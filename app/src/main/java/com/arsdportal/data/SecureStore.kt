@@ -104,6 +104,13 @@ class SecureStore(context: Context) {
 
     fun hasLogin(): Boolean = roll.isNotBlank() && password.isNotBlank()
 
+    /**
+     * True when this phone still holds a record for a student, even if the password is
+     * gone because the portal session expired. The saved attendance and marks stay
+     * readable in that state; only a refresh needs credentials.
+     */
+    fun hasStoredRecord(): Boolean = roll.isNotBlank() || loadSnapshot() != null
+
     // ---- App Preferences (non-PII) ----
 
     var themeMode: ThemeMode

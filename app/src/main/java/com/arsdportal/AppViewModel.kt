@@ -14,7 +14,10 @@ import android.os.Build
 import androidx.biometric.BiometricManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import android.app.PendingIntent
+import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
+import com.arsdportal.R
 import androidx.lifecycle.viewModelScope
 import com.arsdportal.core.LoginFailedException
 import com.arsdportal.core.NetworkClient
@@ -165,6 +168,8 @@ data class AppUiState(
     val savedName: String = "",
     val rememberIdentity: Boolean = true,
     val unlocked: Boolean = true,
+    /** The saved record is readable, but there are no credentials to refresh it. */
+    val needsReauth: Boolean = false,
     val biometricLock: Boolean = false,
     val biometricAvailable: Boolean = false,
     val lockMessage: String? = null,
@@ -250,7 +255,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val biometricAvailable: Boolean = checkBiometricSupport(app)
     private val initialSnap = store.loadSnapshot()
     private val initialNotices = store.loadNotices()
-    private val initialSignedIn = store.hasLogin()
+    // A stored record is enough to open the app. When the portal session has expired the
+    // password is gone, and treating that as "not signed in" used to hide a perfectly
+    // good saved record behind the login screen.
+    private val initialSignedIn = store.hasLogin() || store.loadSnapshot() != null
+    private val initialNeedsReauth = !store.hasLogin() && store.loadSnapshot() != null
     private val effectiveLock = store.biometricLock && biometricAvailable && initialSignedIn
 
     private val _state = MutableStateFlow(
@@ -261,6 +270,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             savedName = if (store.rememberIdentity) store.lastName else "",
             rememberIdentity = store.rememberIdentity,
             unlocked = !effectiveLock,
+            needsReauth = initialNeedsReauth,
             biometricLock = effectiveLock,
             biometricAvailable = biometricAvailable,
             snapshot = initialSnap,
@@ -620,10 +630,55 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _state.value = _state.value.copy(qbankLoading = true)
             try {
                 val items = runCatching { repo.fetchLatestDuQBank() }.getOrElse { emptyList() }
-                _state.value = _state.value.copy(qbankItems = items)
+                // The university question bank lists every paper it has ever set, for
+                // every course. Showing that whole list put other students' papers in
+                // front of him, so the list is cut down to the papers he is actually
+                // registered for: matched by paper code first, then by paper name.
+                // A paper that cannot be matched is left out rather than shown.
+                _state.value = _state.value.copy(qbankItems = papersThatAreHis(items))
             } finally {
                 _state.value = _state.value.copy(qbankLoading = false)
             }
+        }
+    }
+
+    /** Paper codes the portal has given us for this student. */
+    private fun myPaperCodes(): Set<String> {
+        val snap = _state.value.snapshot ?: return emptySet()
+        return (snap.papers.map { it.paperCode } +
+            snap.marks.map { it.paperCode } +
+            snap.attendance.map { it.paperCode })
+            .map { it.trim() }
+            .filter { it.length >= 4 }
+            .toSet()
+    }
+
+    /** Paper names as the portal writes them, normalised for comparison. */
+    private fun myPaperNames(): List<String> {
+        val snap = _state.value.snapshot ?: return emptyList()
+        return (snap.papers.map { it.paperName } + snap.attendance.map { it.paperName })
+            .map { CollegeWebsiteClient.normalizeCourseText(it) }
+            .filter { it.length >= 6 }
+            .distinct()
+    }
+
+    /**
+     * Keeps only question papers that belong to this student. Nothing is guessed: a
+     * paper is kept when its code matches one of his, or when its title carries one of
+     * his paper names in full. Everything else is dropped.
+     */
+    private fun papersThatAreHis(items: List<QuestionPaperItem>): List<QuestionPaperItem> {
+        val codes = myPaperCodes()
+        val names = myPaperNames()
+        if (codes.isEmpty() && names.isEmpty()) return emptyList()
+        return items.filter { item ->
+            val upc = item.upc.trim()
+            val codeHit = upc.isNotBlank() && codes.any { code ->
+                code == upc || code.endsWith(upc) || upc.endsWith(code)
+            }
+            val titleNorm = CollegeWebsiteClient.normalizeCourseText(item.title)
+            val nameHit = names.any { titleNorm.contains(it) }
+            codeHit || nameHit
         }
     }
 
@@ -708,6 +763,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     loginBusy = false,
                     loginStage = null,
                     signedIn = true,
+                    needsReauth = false,
                     sessionExpired = false,
                     savedRoll = if (store.rememberIdentity) cleanRoll else "",
                     savedName = if (store.rememberIdentity) cleanName else "",
@@ -814,6 +870,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refresh(force: Boolean = true, userInitiated: Boolean = true) {
         if (!_state.value.signedIn || syncJob?.isActive == true) return
+        if (!store.hasLogin()) {
+            // The record on screen is still readable, but refreshing it needs a sign-in.
+            // Asking to refresh is the student saying they want live data again.
+            if (store.loadSnapshot() != null) {
+                _state.value = _state.value.copy(needsReauth = true)
+            }
+            return
+        }
         syncJob = viewModelScope.launch {
             val previousSnap = _state.value.snapshot
             _state.value = _state.value.copy(syncing = true, syncStage = "Connecting to portal...", syncError = null)
@@ -1160,6 +1224,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Preferences, Security & Export ----
 
+    /** Re-locks when the app leaves the foreground, so a handed-over phone is not open. */
+    fun lockNow() {
+        val s = _state.value
+        if (s.biometricLock && s.unlocked) {
+            _state.value = s.copy(unlocked = false, lockMessage = null)
+        }
+    }
+
+    /** The student asked to sign in again after the session expired. */
+    fun requestSignIn() {
+        _state.value = _state.value.copy(needsReauth = true)
+    }
+
     fun unlockApp() {
         _state.value = _state.value.copy(unlocked = true, lockMessage = null)
     }
@@ -1485,11 +1562,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val names = short.take(3).joinToString(", ") { it.paperName }
         val extra = if (short.size > 3) " and ${short.size - 3} more" else ""
         val text = "Below $target%: $names$extra"
+        // Tapping the alert opens the app on Attendance. Without a content intent the
+        // notification did nothing at all when tapped.
+        val openAttendance = PendingIntent.getActivity(
+            ctx,
+            0,
+            Intent(ctx, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(MainActivity.EXTRA_OPEN_TAB, "attendance")
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val notification = NotificationCompat.Builder(ctx, "attendance")
-            .setSmallIcon(android.R.drawable.stat_notify_error)
-            .setContentTitle("Attendance needs attention")
+            .setSmallIcon(R.drawable.ic_school)
+            .setContentTitle(ctx.getString(R.string.attendance_alert_title))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(openAttendance)
             .setAutoCancel(true)
             .build()
         runCatching { manager.notify(1001, notification) }
