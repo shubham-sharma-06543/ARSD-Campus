@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.3.3] - 2026-12-13 (Back Button)
+
+### Fixed
+- **Back no longer closes the app from a tab.** The handler was only active when there was a screen to pop, so on Attendance, Academics, Notices or Profile the system back gesture left the app entirely. The rule is now written once, in one place: a detail screen returns to whatever opened it, a tab other than Home returns to Home, and Home is the only screen where back leaves the app. The toolbar arrow uses the same rule, so the gesture and the arrow cannot disagree.
+- **Switching tabs in Academics no longer leaves the old tab's sub-screen in the back stack.** Back after switching tabs used to reopen a screen from the tab the student had just left. The new tab now starts from a clean level.
+
 ## [2.3.2] - 2026-12-13 (Daily Attendance Check, Real Sign-In Cancel)
 
 ### Added

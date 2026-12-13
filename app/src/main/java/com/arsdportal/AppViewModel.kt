@@ -404,7 +404,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun selectAcademicsTab(tab: AcademicsTab) {
-        val currentStack = _state.value.backStack.dropLastWhile { it is AppRoute.Academics } + AppRoute.Academics(tab)
+        // Switching tabs drops anything the previous tab had opened, so back from the new
+        // tab cannot walk into a sub-screen of the tab the student just left.
+        val prefix = _state.value.backStack.takeWhile { it !is AppRoute.Academics }
+        val currentStack = prefix + AppRoute.Academics(tab)
         _state.value = _state.value.copy(academicsTab = tab, backStack = currentStack)
         onEnterAcademics(tab)
     }
