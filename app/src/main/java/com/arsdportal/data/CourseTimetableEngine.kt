@@ -1,0 +1,984 @@
+package com.arsdportal.data
+
+import com.arsdportal.core.NetworkClient
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import java.math.BigDecimal
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
+
+/**
+ * Beta Auto-Timetable Engine:
+ * Automatically computes current Indian academic year (updating every July & Jan)
+ * and Odd/Even semester term, matches the student's ARSD course `.xlsx` workbook,
+ * detects section (`A`/`B`/`C`) and year-vs-semester tabs (`I-A`, `III-B`, `II(H)A`),
+ * extracts structured subject, time, teacher, room, and merges GE / SEC / VAC / AEC EVS schedules.
+ */
+object CourseTimetableEngine {
+
+    const val CACHE_TTL_MILLIS = 12L * 60 * 60 * 1000L
+    private const val MAX_XLSX_BYTES = 10_000_000
+
+    data class AcademicSessionInfo(
+        val academicYear: String, // e.g. "2026-27"
+        val isOddTerm: Boolean,   // true = July-Dec (Sem 1,3,5,7); false = Jan-June (Sem 2,4,6,8)
+        val termLabel: String
+    )
+
+    data class ParsedCellInfo(
+        val subject: String,
+        val teacher: String,
+        val room: String,
+        val type: String,
+        val isElectivePlaceholder: Boolean
+    )
+
+    fun currentAcademicSession(nowMillis: Long = System.currentTimeMillis()): AcademicSessionInfo {
+        val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata")).apply {
+            timeInMillis = nowMillis
+        }
+        val year = cal.get(Calendar.YEAR)
+        val monthOneBased = cal.get(Calendar.MONTH) + 1
+        val isOdd = monthOneBased >= 7
+        val startYear = if (isOdd) year else year - 1
+        val nextShort = (startYear + 1) % 100
+        val yrLabel = String.format(Locale.US, "%d-%02d", startYear, nextShort)
+        val termLabel = if (isOdd) "Odd Sem (Jul–Dec)" else "Even Sem (Jan–May)"
+        return AcademicSessionInfo(yrLabel, isOdd, termLabel)
+    }
+
+    suspend fun buildForStudent(
+        snapshot: Snapshot?,
+        deptLinksInput: List<DepartmentTimetableLink>,
+        courseOverride: String = "",
+        semesterOverride: Int? = null,
+        sectionOverride: String = "",
+        forceDownload: Boolean = false,
+        nowMillis: Long = System.currentTimeMillis(),
+        store: SecureStore? = null,
+        http: NetworkClient = NetworkClient(),
+        website: CollegeWebsiteClient = CollegeWebsiteClient(http)
+    ): AutoTimetableResult = withContext(Dispatchers.IO) {
+        val session = currentAcademicSession(nowMillis)
+        val profile = snapshot?.profile ?: Profile()
+        val desiredCourse = courseOverride.trim()
+            .ifBlank { profile.courseName.ifBlank { profile.courseCode } }
+
+        val links = if (forceDownload || deptLinksInput.isEmpty() || deptLinksInput.any { it.title.equals("VIEW", true) }) {
+            runCatching { website.fetchDepartmentTimetables() }
+                .getOrElse { deptLinksInput }
+                .also { if (it.isNotEmpty()) store?.saveDepartmentTimetables(it) }
+        } else deptLinksInput
+
+        if (links.isEmpty()) {
+            return@withContext AutoTimetableResult(
+                sessionLabel = "${session.academicYear} · ${session.termLabel}",
+                courseLabel = desiredCourse,
+                problem = "Could not load department timetable index from arsdcollege.ac.in. Check internet and tap Refresh.",
+                fetchedAt = nowMillis
+            )
+        }
+
+        if (desiredCourse.isBlank()) {
+            return@withContext AutoTimetableResult(
+                sessionLabel = "${session.academicYear} · ${session.termLabel}",
+                problem = "Select your course above to load your official timetable.",
+                fetchedAt = nowMillis
+            )
+        }
+
+        val warnings = ArrayList<String>()
+        val sourceSheets = ArrayList<String>()
+        val rawPortalSem = semesterOverride ?: resolveSemesterNumber(profile.semester, profile.part, session.isOddTerm)
+        val detectedSection = sectionOverride.trim().uppercase(Locale.US)
+            .ifBlank { inferStudentSection(snapshot) }
+
+        val coreLink = pickCourseWorkbook(links, desiredCourse, session)
+            ?: return@withContext AutoTimetableResult(
+                sessionLabel = "${session.academicYear} · ${session.termLabel}",
+                courseLabel = desiredCourse,
+                semester = rawPortalSem,
+                section = detectedSection,
+                problem = "No matching Excel workbook found for \"$desiredCourse\" on arsdcollege.ac.in yet. Pick your course manually or open Department Sheets.",
+                fetchedAt = nowMillis
+            )
+
+        val coreBytes = loadBytes(coreLink.url, forceDownload, store, http)
+            ?: return@withContext AutoTimetableResult(
+                sessionLabel = "${session.academicYear} · ${session.termLabel}",
+                courseLabel = desiredCourse,
+                semester = rawPortalSem,
+                section = detectedSection,
+                coreWorkbookTitle = coreLink.title,
+                coreWorkbookUrl = coreLink.url,
+                problem = "Could not download ${coreLink.title}. Check internet connection and try again.",
+                fetchedAt = nowMillis
+            )
+
+        if (isLegacyXls(coreBytes)) {
+            return@withContext AutoTimetableResult(
+                sessionLabel = "${session.academicYear} · ${session.termLabel}",
+                courseLabel = desiredCourse,
+                semester = rawPortalSem,
+                section = detectedSection,
+                coreWorkbookTitle = coreLink.title,
+                coreWorkbookUrl = coreLink.url,
+                problem = "${coreLink.title} is in legacy .xls binary format. Tap 'Open source Excel' below to view.",
+                fetchedAt = nowMillis
+            )
+        }
+
+        val coreWorkbook = runCatching { XlsxWorkbookParser.parse(coreBytes) }.getOrNull()
+        if (coreWorkbook == null || coreWorkbook.sheets.isEmpty()) {
+            return@withContext AutoTimetableResult(
+                sessionLabel = "${session.academicYear} · ${session.termLabel}",
+                courseLabel = desiredCourse,
+                semester = rawPortalSem,
+                section = detectedSection,
+                coreWorkbookTitle = coreLink.title,
+                coreWorkbookUrl = coreLink.url,
+                problem = "Could not read sheets from ${coreLink.title}. Try opening the raw sheet directly.",
+                fetchedAt = nowMillis
+            )
+        }
+
+        // If user didn't force semester, verify whether workbook's parity matches portal semester cleanly.
+        var targetSem = rawPortalSem
+        var targetSheet = pickBestSheet(coreWorkbook.sheets, targetSem, detectedSection)
+        if (targetSheet == null && semesterOverride == null) {
+            val altSem = if (session.isOddTerm && targetSem % 2 == 0) {
+                (targetSem + 1).coerceAtMost(7)
+            } else if (!session.isOddTerm && targetSem % 2 == 1) {
+                (targetSem + 1).coerceAtMost(8)
+            } else targetSem
+            if (altSem != targetSem) {
+                val altSheet = pickBestSheet(coreWorkbook.sheets, altSem, detectedSection)
+                if (altSheet != null) {
+                    warnings.add("Portal listed Sem $targetSem, but website holds ${session.termLabel} sheets — auto-matched Sem $altSem.")
+                    targetSem = altSem
+                    targetSheet = altSheet
+                }
+            }
+        }
+
+        val availSections = extractAvailableSections(coreWorkbook.sheets, targetSem)
+        val chosenSection = if (availSections.isEmpty() || detectedSection in availSections) {
+            detectedSection
+        } else {
+            availSections.first()
+        }
+        if (targetSheet == null) {
+            targetSheet = coreWorkbook.sheets.firstOrNull { it.daySchedules.isNotEmpty() } ?: coreWorkbook.sheets.first()
+            warnings.add("Exact Sem $targetSem sheet not found in ${coreLink.title}; showing '${targetSheet.name}'.")
+        }
+
+        sourceSheets.add("${coreLink.title} (${targetSheet.name})")
+
+        val facultyPapers = buildFacultyLookup(snapshot)
+        val parsedClasses = extractClassesFromSheet(targetSheet, facultyPapers, snapshot)
+        if (parsedClasses.isEmpty()) {
+            warnings.add("No timed period grid detected inside '${targetSheet.name}' — tap 'Open source Excel' to inspect raw table.")
+        }
+
+        // Capture placeholder timings (e.g. GE / SEC / VAC slots in the core timetable)
+        val geTimeHint = findElectiveSlotHint(parsedClasses, "GE")
+        val secTimeHint = findElectiveSlotHint(parsedClasses, "SEC")
+        val vacTimeHint = findElectiveSlotHint(parsedClasses, "VAC")
+
+        // Parallel elective + AEC workbook resolution (never crashes whole timetable if one elective fails)
+        val electives = ArrayList<AutoElectiveSchedule>()
+        val extraAecClasses = ArrayList<AutoTimetableClass>()
+        val registeredPapers = collectRegisteredPapers(snapshot)
+
+        if (registeredPapers.isNotEmpty()) {
+            coroutineScope {
+                val geLink = findAuxWorkbook(links, session, listOf("ge ", "generic"), targetSem)
+                val secVacLink = findAuxWorkbook(links, session, listOf("sec", "vac"), targetSem)
+                val aecLink = findAuxWorkbook(links, session, listOf("aec", "evs", "environmental"), targetSem)
+
+                val geDef = async {
+                    if (geLink == null) return@async null
+                    loadElectiveMatches(
+                        link = geLink,
+                        category = "GE",
+                        targetSem = targetSem,
+                        section = chosenSection,
+                        papers = registeredPapers,
+                        slotHint = geTimeHint,
+                        forceDownload = forceDownload,
+                        store = store,
+                        http = http
+                    )
+                }
+                val secDef = async {
+                    if (secVacLink == null) return@async null
+                    loadElectiveMatches(
+                        link = secVacLink,
+                        category = "SEC/VAC",
+                        targetSem = targetSem,
+                        section = chosenSection,
+                        papers = registeredPapers,
+                        slotHint = secTimeHint ?: vacTimeHint,
+                        forceDownload = forceDownload,
+                        store = store,
+                        http = http
+                    )
+                }
+                val aecDef = async {
+                    if (aecLink == null) return@async emptyList<AutoTimetableClass>()
+                    loadAecEvsClasses(
+                        link = aecLink,
+                        courseLabel = desiredCourse,
+                        targetSem = targetSem,
+                        section = chosenSection,
+                        papers = registeredPapers,
+                        forceDownload = forceDownload,
+                        store = store,
+                        http = http
+                    )
+                }
+
+                geDef.await()?.let { (items, warn) ->
+                    electives.addAll(items)
+                    if (warn != null) warnings.add(warn)
+                    if (items.isNotEmpty()) sourceSheets.add(geLink!!.title)
+                }
+                secDef.await()?.let { (items, warn) ->
+                    electives.addAll(items)
+                    if (warn != null) warnings.add(warn)
+                    if (items.isNotEmpty()) sourceSheets.add(secVacLink!!.title)
+                }
+                val aecFound = aecDef.await()
+                if (aecFound.isNotEmpty()) {
+                    extraAecClasses.addAll(aecFound)
+                    sourceSheets.add(aecLink!!.title)
+                }
+            }
+        }
+
+        // Merge any parsed AEC EVS classes cleanly with Core classes if not already duplicated
+        val mergedClasses = (parsedClasses + extraAecClasses).distinctBy {
+            "${it.day}|${it.start}|${it.subject.lowercase(Locale.US)}|${it.room.lowercase(Locale.US)}"
+        }.sortedWith(compareBy({ it.day }, { TimetableCodec.minutes(it.start) }, { it.subject }))
+
+        AutoTimetableResult(
+            sessionLabel = "${session.academicYear} · ${session.termLabel}",
+            courseLabel = desiredCourse,
+            semester = targetSem,
+            section = chosenSection,
+            availableSections = availSections,
+            coreSheetName = targetSheet.name,
+            coreWorkbookTitle = coreLink.title,
+            coreWorkbookUrl = coreLink.url,
+            classes = mergedClasses,
+            electives = electives,
+            sourceSheets = sourceSheets.distinct(),
+            warnings = warnings.distinct(),
+            problem = "",
+            fetchedAt = nowMillis
+        )
+    }
+
+    private suspend fun loadBytes(
+        url: String,
+        force: Boolean,
+        store: SecureStore?,
+        http: NetworkClient
+    ): ByteArray? {
+        if (!force) {
+            store?.loadCachedDocBytes(url)?.let { return it }
+        }
+        val fresh = runCatching { http.getBytes(url, MAX_XLSX_BYTES, retries = 1) }.getOrNull()
+        if (fresh != null && fresh.isNotEmpty()) {
+            store?.saveCachedDocBytes(url, fresh)
+            return fresh
+        }
+        return store?.loadCachedDocBytes(url)
+    }
+
+    private fun isLegacyXls(bytes: ByteArray): Boolean =
+        bytes.size >= 4 &&
+            bytes[0] == 0xD0.toByte() && bytes[1] == 0xCF.toByte() &&
+            bytes[2] == 0x11.toByte() && bytes[3] == 0xE0.toByte()
+
+    internal fun resolveSemesterNumber(rawSem: String, rawPart: String, isOddTerm: Boolean): Int {
+        val explicit = Regex("\\d+").find(rawSem)?.value?.toIntOrNull()
+        if (explicit != null && explicit in 1..8) return explicit
+        val partNum = when (rawPart.trim().uppercase(Locale.US)) {
+            "I", "1" -> 1
+            "II", "2" -> 2
+            "III", "3" -> 3
+            "IV", "4" -> 4
+            else -> Regex("\\d+").find(rawPart)?.value?.toIntOrNull() ?: 1
+        }.coerceIn(1, 4)
+        return ((partNum - 1) * 2 + if (isOddTerm) 1 else 2).coerceIn(1, 8)
+    }
+
+    internal fun inferStudentSection(snapshot: Snapshot?): String {
+        if (snapshot == null) return "A"
+        val counts = HashMap<String, Int>()
+        fun countSection(raw: String) {
+            val cleaned = raw.trim().uppercase(Locale.US)
+                .replace("SECTION", "")
+                .replace("SEC", "")
+                .replace("-", "")
+                .trim()
+            if (cleaned.length in 1..2 && cleaned[0] in 'A'..'F' && cleaned !in setOf("TH", "PR", "TU")) {
+                val key = cleaned.take(1)
+                counts[key] = (counts[key] ?: 0) + 1
+            }
+        }
+        snapshot.papers.forEach { countSection(it.section) }
+        snapshot.tentative.forEach { countSection(it.combination) }
+        return counts.maxByOrNull { it.value }?.key ?: "A"
+    }
+
+    internal fun pickCourseWorkbook(
+        links: List<DepartmentTimetableLink>,
+        courseName: String,
+        session: AcademicSessionInfo
+    ): DepartmentTimetableLink? {
+        val normCourse = CollegeWebsiteClient.normalizeCourseText(courseName)
+        val tokens = normCourse.split(' ')
+            .filter { it.length >= 2 && it !in setOf("of", "and", "in", "the", "with") }
+        val nonDegTokens = tokens.filter { it !in setOf("ba", "bsc", "bcom", "ma", "mcom", "hons", "prog") }
+        val isHons = "hons" in tokens
+        val isProg = "prog" in tokens
+
+        return links.mapNotNull { link ->
+            val hay = CollegeWebsiteClient.normalizeCourseText("${link.title} ${link.url}")
+            if (hay.contains("sec vac") || hay.contains("aec evs") || Regex("\\bge\\b").containsMatchIn(hay) && !hay.contains("english")) {
+                return@mapNotNull null
+            }
+            var score = 0
+            nonDegTokens.forEach { tok ->
+                if (hay.contains(tok)) score += 45
+            }
+            listOf("ba", "bsc", "bcom", "ma", "mcom").forEach { deg ->
+                if (deg in tokens && hay.contains(deg)) score += 35
+            }
+            if (isHons && hay.contains("hons")) score += 25
+            if (isProg && (hay.contains("prog") || hay.contains("programme"))) score += 25
+            if (isHons && !isProg && hay.contains("prog") && !hay.contains("hons")) score -= 45
+            if (isProg && !isHons && hay.contains("hons") && !hay.contains("prog")) score -= 45
+
+            // Prefer links matching current academic year & parity
+            if (link.title.contains(session.academicYear, true) || link.url.contains(session.academicYear, true)) {
+                score += 15
+            }
+            if (session.isOddTerm && hay.contains("odd")) score += 10
+            if (!session.isOddTerm && hay.contains("even")) score += 10
+
+            if (score <= 25) null else score to link
+        }.maxByOrNull { it.first }?.second
+    }
+
+    internal fun pickBestSheet(
+        sheets: List<XlsxSheetContent>,
+        targetSem: Int,
+        section: String
+    ): XlsxSheetContent? {
+        val valid = sheets.filterNot { it.name.trim().matches(Regex("Sheet\\d+", RegexOption.IGNORE_CASE)) }
+            .ifEmpty { sheets }
+        if (valid.isEmpty()) return null
+
+        val romanSem = arrayOf("", "I", "II", "III", "IV", "V", "VI", "VII", "VIII")[targetSem.coerceIn(1, 8)]
+        val yearBasedWorkbook = valid.none { s ->
+            val u = s.name.uppercase(Locale.US)
+            Regex("\\b(?:V|VI|VII|VIII|5TH|6TH|7TH|8TH|5|6|7|8)\\b").containsMatchIn(u)
+        }
+        val yearNum = ((targetSem - 1) / 2 + 1).coerceIn(1, 4)
+        val romanYear = arrayOf("", "I", "II", "III", "IV")[yearNum]
+        val secUpper = section.trim().uppercase(Locale.US)
+
+        return valid.map { sheet ->
+            val rawName = sheet.name.trim()
+            val u = rawName.uppercase(Locale.US).replace(Regex("[^A-Z0-9]+"), " ").trim()
+            val toks = u.split(' ').filter { it.isNotBlank() }
+            var score = 0
+
+            val exactSemHits = toks.any {
+                it == targetSem.toString() ||
+                    it == romanSem ||
+                    it == "${targetSem}ST" || it == "${targetSem}ND" || it == "${targetSem}RD" || it == "${targetSem}TH" ||
+                    it == "${targetSem}SEM"
+            } || Regex("\\b(?:SEM|SEMESTER)\\s*(?:$targetSem|$romanSem)\\b").containsMatchIn(u)
+
+            val subtitleNorm = sheet.subtitle.uppercase(Locale.US)
+            val subtitleSemHit = Regex("\\b(?:$targetSem(?:ST|ND|RD|TH)?|$romanSem)\\s*SEM").containsMatchIn(subtitleNorm)
+
+            if (exactSemHits) score += 100
+            else if (subtitleSemHit) score += 85
+            else if (yearBasedWorkbook && (toks.any { it == romanYear || it == yearNum.toString() })) score += 75
+
+            if (secUpper.isNotBlank()) {
+                val secMatch = toks.lastOrNull() == secUpper ||
+                    toks.any { it == secUpper || it == "SEC$secUpper" } ||
+                    Regex("(?:SEC|SEM|\\))\\s*$secUpper\\b").containsMatchIn(u)
+                if (secMatch) score += 40
+            }
+            if (sheet.daySchedules.isNotEmpty()) score += 10
+            score to sheet
+        }.maxByOrNull { it.first }?.takeIf { it.first >= 40 }?.second
+    }
+
+    internal fun extractAvailableSections(sheets: List<XlsxSheetContent>, targetSem: Int): List<String> {
+        val valid = sheets.filterNot { it.name.trim().matches(Regex("Sheet\\d+", RegexOption.IGNORE_CASE)) }
+        val romanSem = arrayOf("", "I", "II", "III", "IV", "V", "VI", "VII", "VIII")[targetSem.coerceIn(1, 8)]
+        val yearBased = valid.none { s ->
+            Regex("\\b(?:V|VI|VII|VIII|5TH|6TH|7TH|8TH|5|6|7|8)\\b").containsMatchIn(s.name.uppercase(Locale.US))
+        }
+        val romanYear = arrayOf("", "I", "II", "III", "IV")[((targetSem - 1) / 2 + 1).coerceIn(1, 4)]
+
+        val sections = LinkedHashSet<String>()
+        valid.forEach { sheet ->
+            val u = sheet.name.uppercase(Locale.US).replace(Regex("[^A-Z0-9]+"), " ").trim()
+            val toks = u.split(' ').filter { it.isNotBlank() }
+            val semOk = toks.any {
+                it == targetSem.toString() || it == romanSem ||
+                    it == "${targetSem}ST" || it == "${targetSem}ND" || it == "${targetSem}RD" || it == "${targetSem}TH" ||
+                    (yearBased && (it == romanYear))
+            }
+            if (semOk) {
+                val sec = toks.lastOrNull()?.takeIf { it.length == 1 && it[0] in 'A'..'F' }
+                if (sec != null) sections.add(sec)
+            }
+        }
+        return sections.sorted()
+    }
+
+    internal fun extractClassesFromSheet(
+        sheet: XlsxSheetContent,
+        facultyToPaper: Map<String, List<String>>,
+        snapshot: Snapshot?
+    ): List<AutoTimetableClass> {
+        val out = ArrayList<AutoTimetableClass>()
+        val registeredNames = collectRegisteredPapers(snapshot).map { it.second }.filter { it.isNotBlank() }
+        val abbrLegend = parseLegendAbbreviations(sheet.subtitle)
+
+        for (daySched in sheet.daySchedules) {
+            val dayNum = dayNameToNumber(daySched.dayName) ?: continue
+            for ((idx, cell) in daySched.entries.withIndex()) {
+                val (start, end) = parseTimeRange(
+                    rawTime = cell.timeLabel,
+                    rawDetails = cell.details,
+                    fallbackSlotIdx = idx
+                ) ?: continue
+
+                val cleanedDetails = cell.details.replace(Regex("\\s*\\[until[^\\]]*]"), "").trim()
+                if (cleanedDetails.isBlank() || cleanedDetails == "-" ||
+                    cleanedDetails.equals("RECESS", true) || cleanedDetails.equals("BREAK", true)
+                ) {
+                    continue
+                }
+
+                val parsed = parseCellDetails(cleanedDetails, facultyToPaper, registeredNames, abbrLegend)
+                out.add(
+                    AutoTimetableClass(
+                        day = dayNum,
+                        start = start,
+                        end = end,
+                        periodLabel = cell.periodLabel,
+                        subject = parsed.subject,
+                        rawDetails = cleanedDetails,
+                        teacher = parsed.teacher,
+                        room = parsed.room,
+                        type = parsed.type,
+                        isElectivePlaceholder = parsed.isElectivePlaceholder
+                    )
+                )
+            }
+        }
+        return filterProgrammeSheetIfMultiDiscipline(out, sheet.name, registeredNames)
+    }
+
+    private fun parseLegendAbbreviations(subtitle: String): Map<String, String> {
+        if (subtitle.isBlank()) return emptyMap()
+        val map = HashMap<String, String>()
+        Regex("\\b([A-Z]{2,5})\\s*:\\s*([^,;·\\n]+)").findAll(subtitle).forEach { m ->
+            val abbr = m.groupValues[1].trim().uppercase(Locale.US)
+            val full = m.groupValues[2].trim()
+            if (full.length >= 3) map[abbr] = full
+        }
+        return map
+    }
+
+    private fun filterProgrammeSheetIfMultiDiscipline(
+        classes: List<AutoTimetableClass>,
+        sheetName: String,
+        registeredNames: List<String>
+    ): List<AutoTimetableClass> {
+        val isMultiProg = classes.count { it.rawDetails.contains("DC-1", true) || it.rawDetails.contains("DC-2", true) } >= 3 ||
+            sheetName.contains("prog", ignoreCase = true)
+        if (!isMultiProg || registeredNames.isEmpty() || classes.size <= 10) return classes
+
+        val paperKeywords = registeredNames.flatMap { name ->
+            CollegeWebsiteClient.normalizeCourseText(name).split(' ').filter { it.length >= 4 }
+        }.toSet()
+        if (paperKeywords.isEmpty()) return classes
+
+        val filtered = classes.filter { cls ->
+            if (cls.isElectivePlaceholder) return@filter true
+            val norm = CollegeWebsiteClient.normalizeCourseText(cls.rawDetails)
+            paperKeywords.any { norm.contains(it) }
+        }
+        return if (filtered.size >= 2) filtered else classes
+    }
+
+    internal fun parseTimeRange(
+        rawTime: String,
+        rawDetails: String = "",
+        fallbackSlotIdx: Int = 0
+    ): Pair<String, String>? {
+        val norm = rawTime.replace('.', ':').lowercase(Locale.US)
+        val rangeMatch = Regex("(\\d{1,2}:\\d{2})\\s*(?:am|pm)?\\s*[-–to]+\\s*(\\d{1,2}:\\d{2})\\s*(am|pm)?")
+            .find(norm)
+        var start: String? = null
+        var end: String? = null
+
+        if (rangeMatch != null) {
+            start = to24Hour(rangeMatch.groupValues[1], isPmHint = norm.contains("pm"))
+            end = to24Hour(rangeMatch.groupValues[2], isPmHint = rangeMatch.groupValues[3] == "pm")
+        } else {
+            val single = Regex("(\\d{1,2}:\\d{2})\\s*(am|pm)?").find(norm)
+            if (single != null) {
+                start = to24Hour(single.groupValues[1], isPmHint = single.groupValues[2] == "pm")
+                val sMin = TimetableCodec.minutes(start)
+                if (sMin >= 0) end = TimetableCodec.format24(sMin + 60)
+            } else {
+                // Infer standard ARSD period times from Roman period index if timing row is missing
+                val periodMap = mapOf(
+                    "I" to ("08:30" to "09:30"),
+                    "II" to ("09:30" to "10:30"),
+                    "III" to ("10:30" to "11:30"),
+                    "IV" to ("11:30" to "12:30"),
+                    "V" to ("12:30" to "13:30"),
+                    "VI" to ("13:30" to "14:30"),
+                    "VII" to ("14:30" to "15:30"),
+                    "VIII" to ("15:30" to "16:30"),
+                    "IX" to ("16:30" to "17:30")
+                )
+                val tok = norm.uppercase(Locale.US).trim().split(Regex("\\s+")).firstOrNull().orEmpty()
+                val pair = periodMap[tok] ?: periodMap.values.elementAtOrNull(fallbackSlotIdx)
+                if (pair != null) {
+                    start = pair.first
+                    end = pair.second
+                }
+            }
+        }
+
+        val untilMatch = Regex("\\[until\\s*([^\\]]+)]", RegexOption.IGNORE_CASE).find(rawDetails)
+        if (untilMatch != null && start != null) {
+            val uNorm = untilMatch.groupValues[1].replace('.', ':').lowercase(Locale.US)
+            val uTime = Regex("(\\d{1,2}:\\d{2})\\s*(am|pm)?").find(uNorm)
+            if (uTime != null) {
+                val uEnd = to24Hour(uTime.groupValues[1], isPmHint = uTime.groupValues[2] == "pm")
+                if (TimetableCodec.isValidRange(start, uEnd)) end = uEnd
+            }
+        }
+
+        if (start == null || end == null || !TimetableCodec.isValidRange(start, end)) return null
+        return start to end
+    }
+
+    private fun to24Hour(hhmm: String, isPmHint: Boolean = false): String {
+        val h = hhmm.substringBefore(':').toIntOrNull() ?: return hhmm
+        val m = hhmm.substringAfter(':').toIntOrNull() ?: 0
+        val fixedH = when {
+            h in 1..6 -> h + 12
+            isPmHint && h in 7..11 -> h + 12
+            else -> h
+        }
+        return String.format(Locale.US, "%02d:%02d", fixedH, m)
+    }
+
+    internal fun parseCellDetails(
+        raw: String,
+        facultyToPaper: Map<String, List<String>>,
+        registeredNames: List<String>,
+        abbrLegend: Map<String, String> = emptyMap()
+    ): ParsedCellInfo {
+        // Strip leading course/semester labels repeated in every CS / BA Prog cell (e.g. "B.Sc. (H) CS 3rd Sem /")
+        val normalizedRaw = raw
+            .replace(Regex("B\\.?\\s*Sc\\.?\\s*\\(H\\)\\s*CS\\s*\\d+(?:st|nd|rd|th)?\\s*Sem\\s*/?", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("B\\.?A\\.?_?prog[- ]*(?:I|II|III|IV|V|VI|VII|VIII|\\d+)(?:st|nd|rd|th)?\\s*(?:DC-?\\d+)?", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("\\bBAP\\s+(?:I|II|III|IV|V|VI|VII|VIII|\\d+)\\s*(?:DC-?\\d+)?", RegexOption.IGNORE_CASE), "")
+            .trim()
+        val flat = normalizedRaw.replace('\n', ' ').replace(Regex("\\s+"), " ").trim()
+        val upper = flat.uppercase(Locale.US)
+
+        val isElectivePlaceholder = upper == "GE" ||
+            upper.startsWith("GE-") || upper.startsWith("GE ") ||
+            upper == "SEC" || upper.startsWith("SEC-") || upper.startsWith("SEC ") ||
+            upper == "VAC" || upper.startsWith("VAC-") || upper.startsWith("VAC ") ||
+            upper == "AEC" || upper.startsWith("AEC-") || upper.startsWith("AEC ")
+
+        val type = when {
+            Regex("\\b(PRAC|PRACTICAL|LAB|L/P)\\b", RegexOption.IGNORE_CASE).containsMatchIn(flat) -> "Practical"
+            Regex("\\b(TUT|TUTORIAL)\\b|\\(\\s*T\\s*\\)", RegexOption.IGNORE_CASE).containsMatchIn(flat) -> "Tutorial"
+            else -> "Theory"
+        }
+
+        val roomRegex = Regex(
+            "(?:R\\.?\\s*No\\.?\\s*-?\\s*[A-Za-z0-9-]+|R-[A-Za-z0-9-]+|Room\\s*no\\.?\\s*-?\\s*[A-Za-z0-9-]+|" +
+                "CD\\s*-?\\s*\\d+|T\\s*-?\\s*\\d+|CL\\d+|(?:Physics|Chem(?:istry)?|CS|Comp|Bio)?\\s*Lab\\s*-?\\s*[A-Za-z0-9-]+|\\bBL\\b)",
+            RegexOption.IGNORE_CASE
+        )
+        val rooms = roomRegex.findAll(flat).map { it.value.trim() }.distinct().toList()
+        val room = rooms.joinToString(", ")
+
+        // Strip room tokens, section markers & tutorial tags cleanly to inspect remaining chunks for teacher & subject
+        var stripped = flat
+        rooms.forEach { r -> stripped = stripped.replace(r, " ") }
+        stripped = stripped
+            .replace(Regex("\\b(?:Tutorial|Theory|Practical|Prac|TUT)\\b|\\(\\s*T\\s*\\)", RegexOption.IGNORE_CASE), " ")
+            .replace(Regex("\\b(?:I{1,4}|V|VI|VII|VIII)\\s*-\\s*[A-F]\\b"), " ")
+            .replace(Regex("\\bSEC\\s*-\\s*[A-F]\\b", RegexOption.IGNORE_CASE), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+
+        val teacherTitleMatch = Regex(
+            "(?:Dr\\.?|Prof\\.?|Mr\\.?|Ms\\.?|Mrs\\.?)\\s+[A-Za-z. ]{2,36}"
+        ).find(stripped)
+        var teacher = teacherTitleMatch?.value?.trim()?.trimEnd(',', '/') ?: ""
+
+        // Check parenthesized faculty initials like "(SA)" or "(JM)" or legend abbreviations
+        if (teacher.isBlank()) {
+            val parenInit = Regex("\\(([A-Z]{2,5}(?:\\+[A-Z]{2,5})?)\\)").find(stripped)?.groupValues?.getOrNull(1)
+            if (!parenInit.isNullOrBlank()) {
+                teacher = abbrLegend[parenInit.uppercase(Locale.US)] ?: parenInit
+            }
+        }
+
+        // Check if any known portal faculty name appears inside stripped text
+        if (teacher.isBlank()) {
+            val matchedFac = facultyToPaper.keys.firstOrNull { facName ->
+                val lastWord = facName.split(' ').lastOrNull { it.length >= 4 } ?: facName
+                lastWord.length >= 4 && stripped.contains(lastWord, ignoreCase = true)
+            }
+            if (matchedFac != null) {
+                teacher = matchedFac
+            }
+        }
+
+        // Split cell into parts and separate subject vs short teacher initials/name
+        val parts = normalizedRaw.split('\n', '/', ',')
+            .map { it.trim().trim('(', ')') }
+            .filter { p ->
+                p.isNotBlank() &&
+                    !roomRegex.matches(p) &&
+                    !p.matches(Regex("\\b(?:I{1,4}|V|VI|VII|VIII)\\s*-\\s*[A-F]\\b")) &&
+                    !p.equals("Tutorial", true) && !p.equals("TUT", true) &&
+                    !p.equals("Prac", true) && !p.equals("Practical", true)
+            }
+
+        var subjectCandidate = stripped
+        if (teacher.isNotBlank()) {
+            subjectCandidate = subjectCandidate.replace(teacher, " ", ignoreCase = true)
+            abbrLegend.entries.firstOrNull { it.value.equals(teacher, true) }?.key?.let { abbr ->
+                subjectCandidate = subjectCandidate.replace("($abbr)", " ", ignoreCase = true)
+            }
+        } else if (parts.size >= 2) {
+            val maybeTeacher = parts.firstOrNull {
+                it.matches(Regex("[A-Z]{2,5}(?:\\+[A-Z]{2,5})?")) ||
+                    it.startsWith("Dr.", true) || it.startsWith("Prof.", true) ||
+                    (parts.size >= 3 && it == parts[1])
+            }
+            if (maybeTeacher != null) {
+                teacher = abbrLegend[maybeTeacher.uppercase(Locale.US)] ?: maybeTeacher
+                subjectCandidate = parts.filterNot { it == maybeTeacher || roomRegex.containsMatchIn(it) }.joinToString(" · ")
+            }
+        }
+
+        // Resolve legend abbreviation if teacher is still short initials (2..5 chars)
+        if (teacher.matches(Regex("[A-Z]{2,5}"))) {
+            abbrLegend[teacher]?.let { teacher = it }
+        }
+
+        subjectCandidate = subjectCandidate
+            .replace(Regex("\\([A-Z]{2,5}\\)"), " ")
+            .replace(Regex("[,/|()]+"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .ifBlank { parts.firstOrNull().orEmpty().ifBlank { flat.take(36) } }
+
+        // Expand short codes (e.g. UPT -> Understanding Political Theory) via matching portal faculty/papers
+        if (teacher.isNotBlank()) {
+            val linkedPapers = facultyToPaper.entries.firstOrNull { (fac, _) ->
+                fac.contains(teacher, ignoreCase = true) || teacher.contains(fac.substringAfterLast(' '), ignoreCase = true)
+            }?.value.orEmpty()
+            if (linkedPapers.size == 1 && subjectCandidate.length <= 12 && !isElectivePlaceholder) {
+                subjectCandidate = "$subjectCandidate (${linkedPapers.first()})"
+            } else if (linkedPapers.size > 1 && subjectCandidate.length <= 12) {
+                val initialsMatch = linkedPapers.firstOrNull { paperName ->
+                    val acronym = paperName.split(' ').mapNotNull { w -> w.firstOrNull()?.takeIf { it.isLetter() } }
+                        .joinToString("").uppercase(Locale.US)
+                    acronym.contains(subjectCandidate.filter { it.isLetter() }.uppercase(Locale.US))
+                }
+                if (initialsMatch != null) subjectCandidate = "$subjectCandidate ($initialsMatch)"
+            }
+        }
+
+        // If cell matches full registered paper name partially, clean it nicely
+        if (subjectCandidate.length <= 4 && registeredNames.isNotEmpty() && !isElectivePlaceholder) {
+            val match = registeredNames.firstOrNull { it.contains(subjectCandidate, ignoreCase = true) }
+            if (match != null) subjectCandidate = match
+        }
+
+        return ParsedCellInfo(
+            subject = subjectCandidate.trim(),
+            teacher = teacher.trim(),
+            room = room.trim(),
+            type = type,
+            isElectivePlaceholder = isElectivePlaceholder
+        )
+    }
+
+    private fun buildFacultyLookup(snapshot: Snapshot?): Map<String, List<String>> {
+        if (snapshot == null) return emptyMap()
+        val map = HashMap<String, MutableSet<String>>()
+        snapshot.papers.forEach { p ->
+            if (p.faculty.isNotBlank() && p.paperName.isNotBlank()) {
+                map.getOrPut(p.faculty.trim()) { LinkedHashSet() }.add(p.paperName.trim())
+            }
+        }
+        snapshot.attendance.forEach { a ->
+            if (a.faculty.isNotBlank() && a.paperName.isNotBlank()) {
+                map.getOrPut(a.faculty.trim()) { LinkedHashSet() }.add(a.paperName.trim())
+            }
+        }
+        return map.mapValues { it.value.toList() }
+    }
+
+    private fun collectRegisteredPapers(snapshot: Snapshot?): List<Pair<String, String>> {
+        if (snapshot == null) return emptyList()
+        val map = LinkedHashMap<String, String>()
+        snapshot.papers.forEach { if (it.paperName.isNotBlank()) map[normalizePaperCode(it.paperCode)] = it.paperName.trim() }
+        snapshot.tentative.forEach {
+            val c = normalizePaperCode(it.paperCode)
+            if (it.paperName.isNotBlank() && !map.containsKey(c)) map[c] = it.paperName.trim()
+        }
+        snapshot.attendance.forEach {
+            val c = normalizePaperCode(it.paperCode)
+            if (it.paperName.isNotBlank() && !map.containsKey(c)) map[c] = it.paperName.trim()
+        }
+        return map.entries.map { it.key to it.value }
+    }
+
+    internal fun normalizePaperCode(raw: String): String {
+        val t = raw.trim()
+        if (t.isBlank()) return ""
+        if (t.contains('E', ignoreCase = true)) {
+            runCatching { BigDecimal(t).toBigInteger().toString() }.getOrNull()?.let { return it }
+        }
+        return t.filter { it.isLetterOrDigit() }.uppercase(Locale.US)
+    }
+
+    private fun findElectiveSlotHint(classes: List<AutoTimetableClass>, keyword: String): String? {
+        val hit = classes.firstOrNull {
+            it.isElectivePlaceholder && it.subject.contains(keyword, ignoreCase = true)
+        } ?: return null
+        return "${hit.start}–${hit.end}"
+    }
+
+    private fun findAuxWorkbook(
+        links: List<DepartmentTimetableLink>,
+        session: AcademicSessionInfo,
+        keywords: List<String>,
+        sem: Int
+    ): DepartmentTimetableLink? {
+        return links.filter { link ->
+            val l = "${link.title} ${link.url}".lowercase(Locale.US)
+            keywords.any { l.contains(it) }
+        }.maxByOrNull { link ->
+            var s = 0
+            if (link.title.contains(session.academicYear, true) || link.url.contains(session.academicYear, true)) s += 20
+            if (link.title.contains(sem.toString(), true)) s += 10
+            s
+        }
+    }
+
+    private suspend fun loadElectiveMatches(
+        link: DepartmentTimetableLink,
+        category: String,
+        targetSem: Int,
+        section: String,
+        papers: List<Pair<String, String>>,
+        slotHint: String?,
+        forceDownload: Boolean,
+        store: SecureStore?,
+        http: NetworkClient
+    ): Pair<List<AutoElectiveSchedule>, String?> {
+        val bytes = loadBytes(link.url, forceDownload, store, http)
+            ?: return emptyList<AutoElectiveSchedule>() to "${link.title} could not be downloaded right now."
+        if (isLegacyXls(bytes)) {
+            return emptyList<AutoElectiveSchedule>() to "${link.title} uses legacy .xls format."
+        }
+        val wb = runCatching { XlsxWorkbookParser.parse(bytes) }.getOrNull()
+            ?: return emptyList<AutoElectiveSchedule>() to "${link.title} could not be parsed."
+
+        val romanSem = arrayOf("", "I", "II", "III", "IV", "V", "VI", "VII", "VIII")[targetSem.coerceIn(1, 8)]
+        val matchingSheets = wb.sheets.filter { s ->
+            val u = s.name.uppercase(Locale.US)
+            Regex("\\b(?:$targetSem(?:ST|ND|RD|TH)?|$romanSem)\\b").containsMatchIn(u)
+        }.ifEmpty {
+            listOfNotNull(pickBestSheet(wb.sheets, targetSem, section = "") ?: wb.sheets.firstOrNull())
+        }
+
+        val out = ArrayList<AutoElectiveSchedule>()
+        for (sheet in matchingSheets) {
+            val rows = sheet.fallbackRows
+            if (rows.isEmpty()) continue
+
+            // Header-aware table matching (works for GE III & V SEM + SEC&VAC tables)
+            for (row in rows) {
+                if (row.size < 3) continue
+                val rowJoined = row.joinToString(" | ")
+                if (rowJoined.contains("Paper Name", ignoreCase = true) || rowJoined.contains("Paper Code", ignoreCase = true)) continue
+
+                // Find matching code or paper name among student's registered papers
+                val rowCodes = row.map { normalizePaperCode(it) }.filter { it.length >= 6 }
+                val matchedPaper = papers.firstOrNull { (code, name) ->
+                    (code.isNotBlank() && code in rowCodes) ||
+                        (name.length >= 5 && row.any { cell -> isPaperNameMatch(cell, name) })
+                } ?: continue
+
+                val codeStr = rowCodes.firstOrNull { it == matchedPaper.first }.orEmpty().ifBlank { matchedPaper.first }
+                val paperName = row.firstOrNull { it.equals(matchedPaper.second, true) || isPaperNameMatch(it, matchedPaper.second) }
+                    ?: matchedPaper.second
+                val dept = row.getOrNull(1)?.takeIf { !it.matches(Regex("\\d+")) }.orEmpty()
+
+                // Room + days + teacher typically live in trailing columns after Paper Code
+                val tail = row.drop(3).joinToString(" · ")
+                val roomForSec = extractSectionRoom(tail, section)
+                val days = extractDaysSummary(tail)
+                val teacher = row.lastOrNull()?.takeIf { !it.matches(Regex("\\d+(\\.\\d+)?")) }.orEmpty()
+
+                val resolvedCat = when {
+                    category != "SEC/VAC" -> category
+                    sheet.name.contains("VAC", true) || tail.contains("VAC", true) -> "VAC"
+                    else -> "SEC"
+                }
+
+                out.add(
+                    AutoElectiveSchedule(
+                        category = resolvedCat,
+                        paperCode = codeStr,
+                        paperName = paperName,
+                        department = dept,
+                        section = section,
+                        teacher = teacher,
+                        room = roomForSec,
+                        daysSummary = days,
+                        slotTimeHint = slotHint.orEmpty(),
+                        sheetUrl = link.url
+                    )
+                )
+            }
+        }
+        return out.distinctBy { "${it.category}|${it.paperName}" } to null
+    }
+
+    private suspend fun loadAecEvsClasses(
+        link: DepartmentTimetableLink,
+        courseLabel: String,
+        targetSem: Int,
+        section: String,
+        papers: List<Pair<String, String>>,
+        forceDownload: Boolean,
+        store: SecureStore?,
+        http: NetworkClient
+    ): List<AutoTimetableClass> {
+        val hasEvs = papers.any { (_, name) ->
+            name.contains("environmental", true) || name.contains("evs", true) || name.contains("aec", true)
+        }
+        if (!hasEvs) return emptyList()
+
+        val bytes = loadBytes(link.url, forceDownload, store, http) ?: return emptyList()
+        val wb = runCatching { XlsxWorkbookParser.parse(bytes) }.getOrNull() ?: return emptyList()
+        val sheet = wb.sheets.firstOrNull { s ->
+            val roman = arrayOf("", "I", "II", "III", "IV", "V", "VI", "VII", "VIII")[targetSem.coerceIn(1, 8)]
+            Regex("\\b(?:$targetSem|$roman)\\b", RegexOption.IGNORE_CASE).containsMatchIn("${s.name} ${s.subtitle}")
+        } ?: wb.sheets.firstOrNull() ?: return emptyList()
+
+        val courseTokens = CollegeWebsiteClient.normalizeCourseText(courseLabel).split(' ')
+            .filter { it.length >= 2 && it !in setOf("hons", "prog", "of", "and") }
+        val evsPaperName = papers.firstOrNull { (_, n) ->
+            n.contains("environmental", true) || n.contains("evs", true)
+        }?.second ?: "AEC: Environmental Science"
+
+        val out = ArrayList<AutoTimetableClass>()
+        sheet.daySchedules.forEach { ds ->
+            val dayNum = dayNameToNumber(ds.dayName) ?: return@forEach
+            ds.entries.forEachIndexed { idx, cell ->
+                val segments = cell.details.split('&', '\n').map { it.trim() }.filter { it.isNotBlank() }
+                val matchedSeg = segments.firstOrNull { seg ->
+                    val segNorm = CollegeWebsiteClient.normalizeCourseText(seg)
+                    val hits = courseTokens.count { tok -> segNorm.contains(tok) }
+                    val secOk = !segNorm.contains("sec ") || segNorm.contains("sec ${section.lowercase(Locale.US)}")
+                    hits >= 2 && secOk
+                } ?: return@forEachIndexed
+
+                val (start, end) = parseTimeRange(cell.timeLabel, matchedSeg, idx) ?: return@forEachIndexed
+                val parsed = parseCellDetails(matchedSeg, emptyMap(), emptyList())
+                out.add(
+                    AutoTimetableClass(
+                        day = dayNum,
+                        start = start,
+                        end = end,
+                        periodLabel = cell.periodLabel,
+                        subject = evsPaperName,
+                        rawDetails = matchedSeg,
+                        teacher = parsed.teacher,
+                        room = parsed.room,
+                        type = parsed.type
+                    )
+                )
+            }
+        }
+        return out
+    }
+
+    private fun isPaperNameMatch(cell: String, registeredPaperName: String): Boolean {
+        val cNorm = CollegeWebsiteClient.normalizeCourseText(cell)
+        val pNorm = CollegeWebsiteClient.normalizeCourseText(registeredPaperName)
+        if (cNorm.length < 4 || pNorm.length < 4) return false
+        if (cNorm == pNorm || cNorm.contains(pNorm) || pNorm.contains(cNorm)) return true
+        val pTokens = pNorm.split(' ').filter { it.length >= 4 && it !in setOf("paper", "course", "using", "basics", "indian") }
+        return pTokens.size >= 2 && pTokens.count { cNorm.contains(it) } >= pTokens.size
+    }
+
+    private fun extractSectionRoom(raw: String, section: String): String {
+        val secPattern = Regex("(?:Sec:?[^\\n]*?)\\b$section\\s*[-:]\\s*([A-Za-z0-9 -]{2,18})", RegexOption.IGNORE_CASE)
+        secPattern.find(raw)?.groupValues?.getOrNull(1)?.trim()?.trimEnd(',', ')', ';')?.let { return it }
+        val roomMatch = Regex("(?:R\\.?\\s*No\\.?\\s*-?\\s*[A-Za-z0-9-]+|R-\\s*[A-Za-z0-9-]+|CD-\\d+|T-?\\d+|Computer Lab\\d+|Lab\\s*[A-Za-z0-9-]+|\\([A-Za-z0-9 -]{2,14}\\))", RegexOption.IGNORE_CASE)
+            .find(raw)?.value?.trim('(', ')', ' ')
+        return roomMatch.orEmpty()
+    }
+
+    private fun extractDaysSummary(raw: String): String {
+        val dayMatches = Regex("\\b(?:Mon(?:day)?|Tue(?:s(?:day)?)?|Wed(?:nesday)?|Thu(?:rs(?:day)?)?|Fri(?:day)?|Sat(?:urday)?)\\b", RegexOption.IGNORE_CASE)
+            .findAll(raw)
+            .map { it.value.take(3).lowercase(Locale.US).replaceFirstChar { c -> c.uppercase(Locale.US) } }
+            .distinct()
+            .toList()
+        return dayMatches.joinToString(", ")
+    }
+
+    private fun dayNameToNumber(dayName: String): Int? {
+        val u = dayName.trim().uppercase(Locale.US)
+        return when {
+            u.startsWith("MON") -> 1
+            u.startsWith("TUE") -> 2
+            u.startsWith("WED") -> 3
+            u.startsWith("THU") -> 4
+            u.startsWith("FRI") -> 5
+            u.startsWith("SAT") -> 6
+            u.startsWith("SUN") -> 7
+            else -> null
+        }
+    }
+}

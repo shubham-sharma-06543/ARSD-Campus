@@ -1,0 +1,373 @@
+package com.arsdportal.ui.navigation
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import com.arsdportal.AcademicsTab
+import com.arsdportal.AppRoute
+import com.arsdportal.AppUiState
+import com.arsdportal.PrimaryTab
+import com.arsdportal.data.ArticleDetail
+import com.arsdportal.data.CollegeNotice
+import com.arsdportal.data.InAppDocument
+import com.arsdportal.data.QuestionPaperItem
+import com.arsdportal.data.StudyNoteItem
+import com.arsdportal.ui.academics.AcademicsScreen
+import com.arsdportal.ui.attendance.AttendanceListScreen
+import com.arsdportal.ui.attendance.SubjectDetailScreen
+import com.arsdportal.ui.components.SubtleDivider
+import com.arsdportal.ui.home.HomeScreen
+import com.arsdportal.ui.notices.NoticesScreen
+import com.arsdportal.ui.profile.AboutScreen
+import com.arsdportal.ui.profile.AcademicCalendarScreen
+import com.arsdportal.ui.profile.CampusLinksScreen
+import com.arsdportal.ui.profile.HelpDeskScreen
+import com.arsdportal.ui.profile.ProfileScreen
+import com.arsdportal.ui.profile.ScholarshipsScreen
+import com.arsdportal.ui.profile.SettingsScreen
+import com.arsdportal.ui.profile.SocietiesScreen
+import com.arsdportal.ui.profile.StudentGuideScreen
+import com.arsdportal.ui.viewer.DocumentViewerScreen
+import com.arsdportal.ui.viewer.InAppWebScreen
+import java.io.File
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MainAppScaffold(
+    state: AppUiState,
+    onSelectPrimaryTab: (PrimaryTab) -> Unit,
+    onSelectAcademicsTab: (AcademicsTab) -> Unit,
+    onNavigate: (AppRoute) -> Unit,
+    onNavigateBack: () -> Unit,
+    onRefreshPortal: () -> Unit,
+    onRefreshNotices: () -> Unit,
+    onNoticeQuery: (String) -> Unit,
+    onNoticeCategory: (com.arsdportal.data.NoticeCategory) -> Unit,
+    onOpenNotice: (CollegeNotice) -> Unit,
+    onMarkAllNoticesRead: () -> Unit,
+    onOpenDocument: (InAppDocument) -> Unit,
+    onLoadArticle: suspend (String) -> ArticleDetail,
+    onDownloadDocumentBytes: suspend (String, Boolean) -> ByteArray?,
+    onUpsertSlot: (String?, Int, String, String, String, String, String, String) -> Unit,
+    onDeleteSlot: (String) -> Unit,
+    onImportTimetable: (String) -> Boolean,
+    onRefreshExams: () -> Unit,
+    onRefreshDeptTimetables: () -> Unit,
+    onRefreshCalendar: () -> Unit,
+    onRefreshHelpDesk: () -> Unit,
+    onRefreshScholarships: () -> Unit,
+    onSetThemeMode: (com.arsdportal.data.ThemeMode) -> Unit,
+    onSetHighContrast: (Boolean) -> Unit,
+    onSetBiometricLock: (Boolean) -> Unit,
+    onSetAlerts: (Boolean) -> Unit,
+    onSetTargetPercent: (Int) -> Unit,
+    onClearPublicCache: () -> Unit,
+    onExportPdf: suspend () -> File?,
+    onSignOut: () -> Unit,
+    onMessage: (String) -> Unit,
+    onClearMessage: () -> Unit,
+    onRefreshSyllabi: () -> Unit = {},
+    onRefreshSocieties: () -> Unit = {},
+    onSignInAgain: () -> Unit = {},
+    onOpenCampusLinks: () -> Unit = {},
+    onRefreshDepartments: () -> Unit = {},
+    onOpenWebPortal: (String, String, Boolean) -> Unit = { _, _, _ -> },
+    portalCookies: String = "",
+    onSearchStudyNotes: (String) -> Unit = {},
+    onRefreshDuQBank: () -> Unit = {},
+    onOpenStudyNote: (StudyNoteItem) -> Unit = {},
+    onOpenQBankPaper: (QuestionPaperItem) -> Unit = {},
+    onOpenSubjectStudy: (String) -> Unit = {},
+    onLoadAutoTimetable: (Boolean, String, Int?, String) -> Unit = { _, _, _, _ -> },
+    onImportAutoTimetable: () -> Unit = {},
+    onCheckForUpdates: () -> Unit = {},
+    onOpenUpdateDialog: () -> Unit = {},
+    onDismissUpdateBanner: () -> Unit = {}
+) {
+    val snackbarHost = remember { SnackbarHostState() }
+    LaunchedEffect(state.transientMessage) {
+        val msg = state.transientMessage ?: return@LaunchedEffect
+        snackbarHost.showSnackbar(msg)
+        onClearMessage()
+    }
+
+    BackHandler(enabled = state.backStack.size > 1) {
+        onNavigateBack()
+    }
+
+    val route = state.currentRoute
+    val activeTab = route.parentTab
+    val showBack = state.isSecondaryRoute
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHost) },
+        topBar = {
+            Column {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ),
+                    title = {
+                        Text(
+                            text = route.title,
+                            style = MaterialTheme.typography.headlineSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                    },
+                    navigationIcon = {
+                        if (showBack) {
+                            IconButton(onClick = { onNavigateBack() }) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Navigate back"
+                                )
+                            }
+                        }
+                    },
+                    actions = {
+                        if (route == AppRoute.Profile) {
+                            IconButton(onClick = { onNavigate(AppRoute.Settings) }) {
+                                Icon(
+                                    imageVector = Icons.Filled.Settings,
+                                    contentDescription = "Open settings"
+                                )
+                            }
+                        }
+                    }
+                )
+                SubtleDivider()
+            }
+        },
+        bottomBar = {
+            NavigationBar {
+                PrimaryTab.entries.forEach { tab ->
+                    val icon = when (tab) {
+                        PrimaryTab.HOME -> Icons.Filled.Home
+                        PrimaryTab.ATTENDANCE -> Icons.Filled.CheckCircle
+                        PrimaryTab.ACADEMICS -> Icons.Filled.DateRange
+                        PrimaryTab.NOTICES -> Icons.Filled.Notifications
+                        PrimaryTab.PROFILE -> Icons.Filled.Person
+                    }
+                    val unreadCount = if (tab == PrimaryTab.NOTICES) state.newNoticeIds.size else 0
+                    NavigationBarItem(
+                        selected = activeTab == tab,
+                        onClick = { onSelectPrimaryTab(tab) },
+                        icon = {
+                            if (unreadCount > 0) {
+                                BadgedBox(
+                                    badge = {
+                                        Badge {
+                                            Text(if (unreadCount > 9) "9+" else unreadCount.toString())
+                                        }
+                                    }
+                                ) {
+                                    Icon(icon, contentDescription = null)
+                                }
+                            } else {
+                                Icon(icon, contentDescription = null)
+                            }
+                        },
+                        label = { Text(tab.label) },
+                        alwaysShowLabel = true
+                    )
+                }
+            }
+        }
+    ) { innerPadding ->
+        Box(Modifier.padding(innerPadding)) {
+            Crossfade(
+                targetState = route,
+                animationSpec = tween(durationMillis = 180),
+                label = "route_crossfade"
+            ) { activeRoute ->
+            when (activeRoute) {
+                AppRoute.Home -> HomeScreen(
+                    state = state,
+                    onRefresh = onRefreshPortal,
+                    onSelectTab = onSelectPrimaryTab,
+                    onOpenAcademicsTab = { tab ->
+                        onSelectPrimaryTab(PrimaryTab.ACADEMICS)
+                        onSelectAcademicsTab(tab)
+                    },
+                    onOpenDocument = onOpenDocument,
+                    onSignInAgain = onSignInAgain,
+                    onOpenCampusLinks = onOpenCampusLinks,
+                    onDownloadBytes = onDownloadDocumentBytes,
+                    onOpenNotice = onOpenNotice,
+                    onOpenUpdateDialog = onOpenUpdateDialog,
+                    onDismissUpdateBanner = onDismissUpdateBanner
+                )
+                AppRoute.Attendance -> AttendanceListScreen(
+                    state = state,
+                    onRefresh = onRefreshPortal,
+                    onSelectPaper = { paper -> onNavigate(AppRoute.SubjectDetail(paper.id)) },
+                    onSignInAgain = onSignInAgain
+                )
+                is AppRoute.SubjectDetail -> SubjectDetailScreen(
+                    paperId = activeRoute.paperId,
+                    state = state,
+                    onChangeTarget = onSetTargetPercent,
+                    onOpenStudy = onOpenSubjectStudy,
+                    onOpenSyllabus = {
+                        onSelectPrimaryTab(PrimaryTab.ACADEMICS)
+                        onSelectAcademicsTab(AcademicsTab.SYLLABI)
+                    }
+                )
+                is AppRoute.Academics -> AcademicsScreen(
+                    state = state,
+                    onSelectSubTab = onSelectAcademicsTab,
+                    onUpsertSlot = onUpsertSlot,
+                    onDeleteSlot = onDeleteSlot,
+                    onImportTimetable = onImportTimetable,
+                    onRefreshPortal = onRefreshPortal,
+                    onRefreshExams = onRefreshExams,
+                    onRefreshDeptTimetables = onRefreshDeptTimetables,
+                    onOpenDocument = onOpenDocument,
+                    onMessage = onMessage,
+                    onRefreshSyllabi = onRefreshSyllabi,
+                    onOpenWebPortal = onOpenWebPortal,
+                    onSearchStudyNotes = onSearchStudyNotes,
+                    onRefreshDuQBank = onRefreshDuQBank,
+                    onOpenStudyNote = onOpenStudyNote,
+                    onOpenQBankPaper = onOpenQBankPaper,
+                    onOpenSubjectStudy = onOpenSubjectStudy,
+                    onLoadAutoTimetable = onLoadAutoTimetable,
+                    onImportAutoTimetable = onImportAutoTimetable
+                )
+                AppRoute.Notices -> NoticesScreen(
+                    state = state,
+                    onRefresh = onRefreshNotices,
+                    onQueryChange = onNoticeQuery,
+                    onCategoryChange = onNoticeCategory,
+                    onOpenNotice = onOpenNotice,
+                    onMarkAllRead = onMarkAllNoticesRead
+                )
+                AppRoute.Profile -> ProfileScreen(
+                    state = state,
+                    onOpenSettings = { onNavigate(AppRoute.Settings) },
+                    onOpenCampusLinks = { onNavigate(AppRoute.CampusLinks) },
+                    onOpenCalendar = { onNavigate(AppRoute.AcademicCalendar) },
+                    onOpenHelpDesk = { onNavigate(AppRoute.HelpDesk) },
+                    onOpenScholarships = { onNavigate(AppRoute.Scholarships) },
+                    onOpenStudentGuide = { onNavigate(AppRoute.StudentGuide) },
+                    onOpenAbout = { onNavigate(AppRoute.About) },
+                    onExportPdf = onExportPdf,
+                    onSignOut = onSignOut,
+                    onMessage = onMessage,
+                    onOpenSocieties = { onNavigate(AppRoute.Societies) },
+                    onRefresh = onRefreshPortal,
+                    onSignInAgain = onSignInAgain,
+                    onCheckForUpdates = onCheckForUpdates,
+                    onOpenUpdateDialog = onOpenUpdateDialog
+                )
+                AppRoute.Settings -> SettingsScreen(
+                    state = state,
+                    onSetThemeMode = onSetThemeMode,
+                    onSetHighContrast = onSetHighContrast,
+                    onSetBiometricLock = onSetBiometricLock,
+                    onSetAlerts = onSetAlerts,
+                    onSetTargetPercent = onSetTargetPercent,
+                    onRefreshNow = onRefreshPortal,
+                    onClearPublicCache = onClearPublicCache,
+                    onOpenAbout = { onNavigate(AppRoute.About) },
+                    onSignInAgain = onSignInAgain,
+                    onCheckForUpdates = onCheckForUpdates,
+                    onOpenUpdateDialog = onOpenUpdateDialog
+                )
+                AppRoute.CampusLinks -> CampusLinksScreen(
+                    portalLinks = state.snapshot?.portalLinks.orEmpty(),
+                    departments = state.departments,
+                    departmentsLoading = state.departmentsLoading,
+                    onRefreshDepartments = onRefreshDepartments,
+                    onOpenDocument = onOpenDocument,
+                    onOpenWebPortal = onOpenWebPortal,
+                    studentCourse = state.snapshot?.profile?.let { it.courseName.ifBlank { it.courseCode } }.orEmpty()
+                )
+                AppRoute.AcademicCalendar -> AcademicCalendarScreen(
+                    items = state.calendarItems,
+                    loading = state.calendarLoading,
+                    onRefresh = onRefreshCalendar,
+                    onOpenDocument = onOpenDocument
+                )
+                AppRoute.HelpDesk -> HelpDeskScreen(
+                    liveContacts = state.helpDeskContacts,
+                    loading = state.helpDeskLoading,
+                    onRefresh = onRefreshHelpDesk
+                )
+                AppRoute.Scholarships -> ScholarshipsScreen(
+                    items = state.scholarships,
+                    loading = state.scholarshipsLoading,
+                    onRefresh = onRefreshScholarships,
+                    studentCourse = state.snapshot?.profile?.let { it.courseName.ifBlank { it.courseCode } }.orEmpty(),
+                    onOpenWebPortal = onOpenWebPortal
+                )
+                AppRoute.StudentGuide -> StudentGuideScreen()
+                AppRoute.Societies -> SocietiesScreen(
+                    items = state.societies,
+                    loading = state.societiesLoading,
+                    onRefresh = onRefreshSocieties,
+                    onOpenDocument = onOpenDocument
+                )
+                AppRoute.About -> AboutScreen(
+                    onOpenWebPortal = onOpenWebPortal,
+                    onCheckForUpdates = onCheckForUpdates,
+                    isCheckingUpdate = state.updateState.checking
+                )
+                is AppRoute.DocumentViewer -> DocumentViewerScreen(
+                    document = activeRoute.document,
+                    studentSemester = state.snapshot?.profile?.semester.orEmpty(),
+                    onDownloadBytes = onDownloadDocumentBytes,
+                    onLoadArticle = onLoadArticle,
+                    onOpenNestedDocument = onOpenDocument,
+                    onImportSlot = { day, start, end, subject, teacher, room, type ->
+                        onUpsertSlot(null, day, start, end, subject, teacher, room, type)
+                    },
+                    onMessage = onMessage
+                )
+                is AppRoute.WebPortal -> InAppWebScreen(
+                    title = activeRoute.title,
+                    initialUrl = activeRoute.url,
+                    portalCookies = portalCookies,
+                    authenticatedPortal = activeRoute.authenticatedPortal,
+                    onOpenDocument = onOpenDocument,
+                    onMessage = onMessage
+                )
+            }
+            }
+        }
+    }
+}

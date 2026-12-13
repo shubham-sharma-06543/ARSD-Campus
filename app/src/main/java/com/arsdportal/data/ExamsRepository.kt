@@ -1,0 +1,675 @@
+package com.arsdportal.data
+
+import android.content.Context
+import com.arsdportal.core.NetworkClient
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.text.PDFTextStripper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
+import java.io.ByteArrayInputStream
+import java.net.URL
+import java.net.URLEncoder
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
+
+/**
+ * Dynamically discovers DU UG examination date sheets from https://exam.du.ac.in/exam/
+ * (with fallback to misc.exam.du.ac.in), prioritizes revised/updated sheets matching
+ * the student's course, and extracts exam dates for registered 10-digit paper codes.
+ */
+object ExamsRepository {
+
+    const val EXAM_PORTAL_INDEX = "https://exam.du.ac.in/exam/"
+    const val FALLBACK_INDEX = "https://misc.exam.du.ac.in/datesheetnd26/"
+    const val FALLBACK_PG_INDEX = "https://misc.exam.du.ac.in/datesheetnd26/pg/"
+    const val CACHE_TTL_MILLIS = 12 * 60 * 60 * 1000L
+
+    private const val MAX_SHEET_BYTES = 25_000_000
+    private const val MAX_TOTAL_BYTES = 70_000_000
+    private val ist: TimeZone = TimeZone.getTimeZone("Asia/Kolkata")
+    private val http = NetworkClient()
+    @Volatile private var cacheStore: SecureStore? = null
+
+    fun init(context: Context) {
+        runCatching { PDFBoxResourceLoader.init(context.applicationContext) }
+        if (cacheStore == null) {
+            cacheStore = runCatching { SecureStore(context.applicationContext) }.getOrNull()
+        }
+    }
+
+    suspend fun read(course: String, papers: Map<String, String>): ExamResult = withContext(Dispatchers.IO) {
+        val normalizedPapers = LinkedHashMap<String, String>()
+        papers.forEach { (rawCode, name) ->
+            val digits = rawCode.filter { it.isDigit() }
+            if (digits.length in 8..10 && !normalizedPapers.containsKey(digits)) {
+                normalizedPapers[digits] = name
+            }
+        }
+        val targets = normalizedPapers.keys.toList()
+        val preferCbcs = targets.isNotEmpty() && targets.all { it.length == 8 }
+        val indexUrl = discoverActiveDatesheetIndex(course)
+        val html = runCatching { http.get(indexUrl, retries = 2).body }.getOrNull()
+            ?: return@withContext ExamResult(
+                sourceIndexUrl = indexUrl,
+                problem = "Could not reach the Delhi University date sheet page."
+            )
+
+        val doc = Jsoup.parse(html, indexUrl)
+        val candidates = rankCandidates(doc, indexUrl, course, preferCbcs = preferCbcs)
+        val browsableSheets = discoverAllSheets(doc, indexUrl)
+        if (candidates.isEmpty() && browsableSheets.isEmpty()) {
+            return@withContext ExamResult(
+                allSheets = browsableSheets,
+                sourceIndexUrl = indexUrl,
+                fetchedAt = System.currentTimeMillis(),
+                problem = "No date sheet PDFs were found on the university index."
+            )
+        }
+
+        val scanList = if (candidates.isNotEmpty()) candidates else {
+            browsableSheets.take(4).map { SheetCandidate(it.label, it.url, 10) }
+        }
+
+        val found = LinkedHashMap<String, ExamEntry>()
+        val catalog = LinkedHashMap<String, ExamEntry>()
+        val read = ArrayList<String>()
+        val skipped = ArrayList<String>()
+        var total = 0
+
+        for (sheet in scanList) {
+            if (targets.isNotEmpty() && found.keys.containsAll(targets)) break
+            if (total >= MAX_TOTAL_BYTES) {
+                skipped.add(sheet.label)
+                continue
+            }
+            val cachedBytes = cacheStore?.loadCachedDocBytes(sheet.url)
+            val bytes = cachedBytes ?: runCatching {
+                http.getBytes(sheet.url, MAX_SHEET_BYTES, retries = 2)
+            }.getOrNull()?.also { fresh ->
+                cacheStore?.saveCachedDocBytes(sheet.url, fresh)
+            }
+            if (bytes == null) {
+                skipped.add(sheet.label)
+                continue
+            }
+            total += bytes.size
+            val text = runCatching { textOf(bytes) }.getOrNull()
+            if (text.isNullOrBlank()) {
+                skipped.add(sheet.label)
+                continue
+            }
+            read.add(sheet.label)
+
+            if (targets.isNotEmpty()) {
+                for (e in parsePdfText(text, sheet.label, sheet.url, targets)) {
+                    if (!found.containsKey(e.code)) found[e.code] = e
+                }
+            }
+            if (catalog.size < 450) {
+                for (row in extractCatalogEntries(text, sheet.label, sheet.url, maxRows = 450 - catalog.size)) {
+                    val key = "${row.code}|${row.dateText}"
+                    if (!catalog.containsKey(key)) catalog[key] = row
+                }
+            }
+        }
+
+        // Paper-name fallback for any registered paper whose exact code differed slightly in the PDF
+        val missingTargets = targets.filter { !found.containsKey(it) }
+        if (missingTargets.isNotEmpty() && catalog.isNotEmpty()) {
+            for (code in missingTargets) {
+                val wantName = normalizedPapers[code].orEmpty()
+                val match = findBestNameMatch(wantName, catalog.values) ?: continue
+                found[code] = match.copy(code = code, paperName = wantName.ifBlank { match.paperName })
+            }
+        }
+
+        val entries = found.values
+            .map { it.copy(paperName = normalizedPapers[it.code]?.ifBlank { it.paperName } ?: it.paperName) }
+            .sortedBy { if (it.whenMillis == 0L) Long.MAX_VALUE else it.whenMillis }
+
+        val problem = when {
+            entries.isNotEmpty() -> ""
+            targets.isEmpty() && catalog.isNotEmpty() ->
+                "No paper codes found on your portal yet — search the extracted schedule below."
+            targets.isEmpty() ->
+                "No paper codes found on your portal yet — browse official date sheets below."
+            read.isEmpty() -> "Date sheet PDFs could not be downloaded or read right now."
+            skipped.isNotEmpty() -> "Some date sheet PDFs could not be read; search or open sheets below."
+            else -> "Your paper codes were not found in the scanned sheets; try searching below."
+        }
+
+        ExamResult(
+            entries = entries,
+            missing = targets.filter { !found.containsKey(it) },
+            sheetsRead = read,
+            skippedSheets = skipped,
+            allSheets = browsableSheets,
+            catalog = catalog.values.sortedBy { if (it.whenMillis == 0L) Long.MAX_VALUE else it.whenMillis },
+            sourceIndexUrl = indexUrl,
+            fetchedAt = System.currentTimeMillis(),
+            problem = problem
+        )
+    }
+
+    internal fun discoverActiveDatesheetIndex(course: String = ""): String {
+        val wantPg = isPostgraduateCourse(course)
+        val html = runCatching { http.get(EXAM_PORTAL_INDEX, retries = 2).body }.getOrNull()
+            ?: return if (wantPg) FALLBACK_PG_INDEX else FALLBACK_INDEX
+        val doc = Jsoup.parse(html, EXAM_PORTAL_INDEX)
+        val candidateIndexes = doc.select("a[href]")
+            .mapNotNull { a ->
+                val href = a.attr("href").trim()
+                val resolved = runCatching { URL(URL(EXAM_PORTAL_INDEX), href).toString() }.getOrNull()
+                    ?: return@mapNotNull null
+                val lower = resolved.lowercase(Locale.US)
+                if (!lower.startsWith("https://")) return@mapNotNull null
+                if (!lower.contains("datesheet")) return@mapNotNull null
+                if (lower.contains(".pdf") || lower.contains(".html") || lower.contains(".php") || lower.contains("spc")) return@mapNotNull null
+                val isPgLink = lower.contains("/pg")
+                if (isPgLink != wantPg) return@mapNotNull null
+                val score = indexSessionScore(lower)
+                resolved to score
+            }
+            .distinctBy { it.first }
+            .sortedByDescending { it.second }
+
+        return candidateIndexes.firstOrNull()?.first ?: if (wantPg) FALLBACK_PG_INDEX else FALLBACK_INDEX
+    }
+
+    internal fun isPostgraduateCourse(course: String): Boolean {
+        val c = course.trim().uppercase(Locale.US)
+        return c.startsWith("M.A") || c.startsWith("M.SC") || c.startsWith("M.COM") ||
+            c.startsWith("MA ") || c.startsWith("MSC ") || c.startsWith("MCOM ") ||
+            c.contains("MASTER")
+    }
+
+    internal fun indexSessionScore(url: String): Int {
+        val m = Regex("datesheet(mj|nd)(\\d{2})", RegexOption.IGNORE_CASE).find(url) ?: return 0
+        val term = m.groupValues[1].lowercase(Locale.US)
+        val yy = m.groupValues[2].toIntOrNull() ?: 0
+        val termScore = if (term == "nd") 2 else 1
+        var score = yy * 10 + termScore
+        if (url.contains("misc.exam.du.ac.in")) score += 5
+        if (url.endsWith("/")) score += 2
+        return score
+    }
+
+    data class SheetCandidate(val label: String, val url: String, val score: Int)
+
+    internal fun discoverAllSheets(doc: Document, baseUrl: String): List<ExamSheetLink> {
+        val seen = HashSet<String>()
+        val out = ArrayList<ExamSheetLink>()
+        for (a in doc.select("a[href]")) {
+            val href = a.attr("href").trim()
+            if (!href.lowercase(Locale.US).contains(".pdf")) continue
+            val path = href.replace('\\', '/')
+            val label = extractSheetLabel(a.text(), path)
+            val encoded = encodePath(path)
+            val url = runCatching { URL(URL(baseUrl), encoded).toString() }.getOrNull() ?: continue
+            if (!url.startsWith("https://", ignoreCase = true)) continue
+            if (!seen.add(url)) continue
+            if (label.contains("SOL", ignoreCase = true) || label.contains("NCWEB", ignoreCase = true)) continue
+            out.add(ExamSheetLink(label = label, url = url))
+        }
+        return out
+    }
+
+    internal fun extractSheetLabel(anchorText: String, path: String): String {
+        val fileLabel = path.substringAfterLast('/')
+            .substringBeforeLast('.')
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        val textClean = anchorText.replace("↗", "").replace(Regex("\\s+"), " ").trim()
+        if (textClean.isBlank() ||
+            textClean.equals("View datesheet", ignoreCase = true) ||
+            textClean.equals("View", ignoreCase = true) ||
+            textClean.equals("Download", ignoreCase = true) ||
+            textClean.equals("Click here", ignoreCase = true)
+        ) {
+            return fileLabel.ifBlank { textClean }
+        }
+        return if (fileLabel.isNotBlank() && !textClean.contains(fileLabel.take(10), ignoreCase = true)) {
+            fileLabel
+        } else textClean
+    }
+
+    internal fun rankCandidates(
+        doc: Document,
+        baseUrl: String,
+        course: String,
+        preferCbcs: Boolean = false
+    ): List<SheetCandidate> {
+        val seen = HashSet<String>()
+        val out = ArrayList<SheetCandidate>()
+        for (a in doc.select("a[href]")) {
+            val href = a.attr("href").trim()
+            if (!href.lowercase(Locale.US).contains(".pdf")) continue
+            val path = href.replace('\\', '/')
+            val label = extractSheetLabel(a.text(), path)
+            val encoded = encodePath(path)
+            val url = runCatching { URL(URL(baseUrl), encoded).toString() }.getOrNull() ?: continue
+            if (!url.startsWith("https://", ignoreCase = true)) continue
+            if (!seen.add(url)) continue
+            val score = scoreSheet(label, course, path, preferCbcs)
+            if (score > 0) out.add(SheetCandidate(label, url, score))
+        }
+        return out.sortedByDescending { it.score }
+    }
+
+    private fun norm(s: String): String =
+        s.lowercase(Locale.US).replace("&", "and").filter { it.isLetterOrDigit() }
+
+    internal fun scoreSheet(
+        label: String,
+        course: String,
+        path: String = "",
+        preferCbcs: Boolean = false
+    ): Int {
+        val l = norm(label)
+        if (l.isEmpty()) return 0
+        val p = path.lowercase(Locale.US)
+        val c = norm(course)
+        if (l.contains("sol") && !c.contains("sol")) return 0
+        if (l.contains("ncweb") && !c.contains("ncweb")) return 0
+
+        var s = 0
+        val isNep = p.contains("/nep/") || l.contains("nep")
+        val isCbcs = p.contains("cbcs") || l.contains("cbcs")
+        if (!preferCbcs) {
+            if (isNep) s += 40
+            if (isCbcs) s -= 40
+        } else if (isCbcs) {
+            s += 35
+        }
+        if (l.contains("revised") || l.contains("updated") || l.contains("corrigendum")) s += 15
+        if (l.contains("generic")) {
+            s += 20
+        } else if (l.contains("abilityenhancement") || l.contains("skillenhancement") ||
+            l.contains("valueaddition") || l.contains("disciplinespecificelective") ||
+            l.contains("skillbasedcourse")
+        ) {
+            s += 30
+        }
+
+        if (c.isEmpty()) {
+            // If portal hasn't provided courseName yet, still match NEP core UG & elective sheets.
+            if (l.contains("bahons") || l.contains("baprog") || l.contains("bcom") || l.contains("bsc")) s += 20
+            return s.coerceAtLeast(0)
+        }
+
+        val hons = c.contains("hons") || c.contains("honours") ||
+            c.startsWith("bah") || c.startsWith("bcomh") || c.startsWith("bsch")
+        val prog = c.contains("prog") || c.startsWith("bap") || c.startsWith("bcomp") || c.startsWith("bscp")
+        val degree = when {
+            c.contains("bcom") -> if (hons) "bcomhons" else "bcom"
+            c.contains("bsc") || c.contains("bachelorofscience") -> if (hons) "bschons" else "bsc"
+            c.contains("bvoc") || c.contains("bachelorofvocation") -> "bvoc"
+            c.contains("bba") || c.contains("bachelorofbusiness") -> "bba"
+            c.contains("bms") || c.contains("businessmanagement") -> "bms"
+            c.contains("journalism") -> "journalism"
+            c.startsWith("ma") || c.startsWith("msc") || c.startsWith("mcom") || c.contains("master") -> "pg"
+            else -> if (hons) "bahons" else if (prog) "baprog" else ""
+        }
+        if (degree.isNotEmpty()) {
+            val hit = when (degree) {
+                "bcomhons" -> l.contains("bcomhons") || l.contains("bcomh")
+                "bcom" -> l.contains("bcom") && !l.contains("hons")
+                "bschons" -> l.contains("bschons") || l.contains("bsch")
+                "bsc" -> l.contains("bsc") && !l.contains("hons")
+                "bahons" -> l.contains("bahons") || (l.contains("bah") && !l.contains("baprog") && !l.contains("bsc"))
+                "baprog" -> l.contains("baprog")
+                "pg" -> true
+                else -> l.contains(degree)
+            }
+            if (hit) s += 60
+        }
+        return s.coerceAtLeast(0)
+    }
+
+    private fun encodePath(path: String): String =
+        path.split('/').joinToString("/") { seg ->
+            if (seg.startsWith("http", true) || seg.contains("://")) seg
+            else URLEncoder.encode(seg, "UTF-8").replace("+", "%20")
+        }
+
+    private fun textOf(bytes: ByteArray): String {
+        PDDocument.load(ByteArrayInputStream(bytes)).use { doc ->
+            val stripper = PDFTextStripper()
+            stripper.sortByPosition = true
+            return stripper.getText(doc)
+        }
+    }
+
+    private val codeRe = Regex("\\b(?:\\d{8,10}|\\d{3}-\\d{3}-\\d{4})\\b")
+    private val fullDateRe = Regex("\\b(\\d{1,2})[-/.](\\d{1,2})[-/.](\\d{4})\\b")
+    private val partDateRe = Regex("^(\\d{2})-(\\d{2})-$")
+    private val timeRe = Regex("\\b(\\d{1,2}:\\d{2})\\s*(AM|PM)\\b", RegexOption.IGNORE_CASE)
+    private val bareTimeRe = Regex("\\b(\\d{1,2}:\\d{2})\\b")
+    private val meridiemRe = Regex("^(AM|PM)$", RegexOption.IGNORE_CASE)
+    private val headerRe = Regex("DATE\\s*OF\\s*EXAM\\s*:?\\s*(.+)", RegexOption.IGNORE_CASE)
+    private val headerDateRe = Regex("(\\d{1,2})(?:ST|ND|RD|TH)?\\s+([A-Za-z]+),?\\s*(\\d{4})", RegexOption.IGNORE_CASE)
+    private val yearRe = Regex("^\\d{4}$")
+    private val months = listOf(
+        "january", "february", "march", "april", "may", "june",
+        "july", "august", "september", "october", "november", "december"
+    )
+    private val shortMonths = listOf(
+        "jan", "feb", "mar", "apr", "may", "jun",
+        "jul", "aug", "sep", "oct", "nov", "dec"
+    )
+
+    private fun parseMonthIndex(raw: String): Int {
+        val m = raw.trim().lowercase(Locale.US)
+        val full = months.indexOf(m)
+        if (full >= 0) return full + 1
+        val abbr = shortMonths.indexOf(m.take(3))
+        return if (abbr >= 0) abbr + 1 else 0
+    }
+
+    private fun parseInlineDate(line: String): String? {
+        fullDateRe.find(line)?.let { m ->
+            val d = m.groupValues[1].padStart(2, '0')
+            val mo = m.groupValues[2].padStart(2, '0')
+            val y = m.groupValues[3]
+            return "$d-$mo-$y"
+        }
+        headerDateRe.find(line)?.let { m ->
+            val mo = parseMonthIndex(m.groupValues[2])
+            if (mo > 0) {
+                val d = m.groupValues[1].padStart(2, '0')
+                return "$d-${mo.toString().padStart(2, '0')}-${m.groupValues[3]}"
+            }
+        }
+        return null
+    }
+
+    internal fun parsePdfText(
+        text: String,
+        sheet: String,
+        sheetUrl: String,
+        targets: List<String>
+    ): List<ExamEntry> {
+        val targetSet = targets.toSet()
+        val out = ArrayList<ExamEntry>()
+        val lines = text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+        var docTime: String? = null
+        var headerDate: String? = null
+        var headerTime: String? = null
+        var rowDate: String? = null
+        var rowTime: String? = null
+        var pendingDate: String? = null
+        var pendingTime: String? = null
+
+        for (line in lines) {
+            if (docTime == null && line.contains("COMMENCEMENT", true)) {
+                timeRe.find(line)?.let { docTime = it.value.uppercase(Locale.US) }
+            }
+            headerRe.find(line)?.let { m ->
+                val rest = m.groupValues[1]
+                headerDate = parseInlineDate(rest)
+                headerTime = timeRe.find(rest)?.value?.uppercase(Locale.US)
+                rowDate = null
+                rowTime = null
+                pendingDate = null
+                pendingTime = null
+            }
+            val timed = timeRe.find(line)
+            if (timed != null) {
+                rowTime = timed.value.uppercase(Locale.US)
+                pendingTime = null
+            } else if (pendingTime != null && meridiemRe.matches(line)) {
+                rowTime = "$pendingTime ${line.uppercase(Locale.US)}"
+                pendingTime = null
+            } else {
+                bareTimeRe.find(line)?.let { pendingTime = it.value }
+            }
+            parseInlineDate(line)?.let { rowDate = it; pendingDate = null }
+            partDateRe.find(line)?.let { rowDate = null; pendingDate = it.value }
+            if (pendingDate != null && yearRe.matches(line)) {
+                rowDate = pendingDate + line
+                pendingDate = null
+            }
+            for (rawCode in codeRe.findAll(line).map { it.value }) {
+                val code = rawCode.filter { it.isDigit() }
+                if (code !in targetSet) continue
+                if (out.any { it.code == code }) continue
+                val date = rowDate ?: headerDate ?: continue
+                val time = rowTime ?: headerTime ?: docTime ?: ""
+                out.add(ExamEntry(code, extractPaperDesc(line, rawCode), date, time, sheet, sheetUrl, millisOf(date, time)))
+            }
+        }
+        return out
+    }
+
+    internal fun extractCatalogEntries(
+        text: String,
+        sheet: String,
+        sheetUrl: String,
+        maxRows: Int = 300
+    ): List<ExamEntry> {
+        val out = ArrayList<ExamEntry>()
+        val seen = HashSet<String>()
+        val lines = text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+        var docTime: String? = null
+        var headerDate: String? = null
+        var headerTime: String? = null
+        var rowDate: String? = null
+        var rowTime: String? = null
+
+        for (i in lines.indices) {
+            if (out.size >= maxRows) break
+            val line = lines[i]
+            if (docTime == null && line.contains("COMMENCEMENT", true)) {
+                timeRe.find(line)?.let { docTime = it.value.uppercase(Locale.US) }
+            }
+            headerRe.find(line)?.let { m ->
+                val rest = m.groupValues[1]
+                headerDate = parseInlineDate(rest)
+                headerTime = timeRe.find(rest)?.value?.uppercase(Locale.US)
+                rowDate = null
+                rowTime = null
+            }
+            timeRe.find(line)?.let { rowTime = it.value.uppercase(Locale.US) }
+            parseInlineDate(line)?.let { rowDate = it }
+
+            for (rawCode in codeRe.findAll(line).map { it.value }) {
+                val code = rawCode.filter { it.isDigit() }
+                if (code.length !in 8..10) continue
+                val date = rowDate ?: headerDate ?: continue
+                val key = "$code|$date"
+                if (!seen.add(key)) continue
+                val time = rowTime ?: headerTime ?: docTime ?: ""
+                var desc = extractPaperDesc(line, rawCode)
+                if (desc.length < 4 && i + 1 < lines.size && !codeRe.containsMatchIn(lines[i + 1])) {
+                    val nextClean = lines[i + 1].replace(fullDateRe, "").replace(timeRe, "").trim()
+                    if (nextClean.length in 4..90) desc = nextClean
+                }
+                out.add(ExamEntry(code, desc, date, time, sheet, sheetUrl, millisOf(date, time)))
+                if (out.size >= maxRows) break
+            }
+        }
+        return out
+    }
+
+    private fun extractPaperDesc(line: String, rawCode: String): String {
+        val stripped = line
+            .replace(rawCode, " ")
+            .replace(fullDateRe, " ")
+            .replace(timeRe, " ")
+            .replace(Regex("\\s+"), " ")
+            .trim(' ', '-', ':', '|', '/')
+        return if (stripped.length >= 4) stripped.take(85) else ""
+    }
+
+    private fun findBestNameMatch(wantName: String, catalog: Collection<ExamEntry>): ExamEntry? {
+        val stopWords = setOf("and", "the", "for", "with", "paper", "course", "dsc", "dse", "sec", "vac", "aec", "ge", "ii", "iii", "iv", "vi")
+        val tokens = wantName.lowercase(Locale.US)
+            .split(Regex("[^a-z0-9]+"))
+            .filter { it.length >= 3 && it !in stopWords }
+            .distinct()
+        if (tokens.size < 2) return null
+        var best: ExamEntry? = null
+        var bestHits = 0
+        for (item in catalog) {
+            if (item.paperName.isBlank()) continue
+            val cand = item.paperName.lowercase(Locale.US)
+            val hits = tokens.count { cand.contains(it) }
+            if (hits >= 2 && hits > bestHits) {
+                bestHits = hits
+                best = item
+            }
+        }
+        return best
+    }
+
+    internal fun millisOf(dateText: String, timeText: String): Long {
+        val hm = timeRe.find(timeText)
+        val hhmm = if (hm != null) {
+            var h = hm.groupValues[1].split(':')[0].toInt()
+            val m = hm.groupValues[1].split(':')[1]
+            val pm = hm.groupValues[2].equals("PM", true)
+            if (pm && h < 12) h += 12
+            if (!pm && h == 12) h = 0
+            "${h.toString().padStart(2, '0')}:$m"
+        } else "00:00"
+        val fmt = SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.US).apply { timeZone = ist }
+        return runCatching { fmt.parse("$dateText $hhmm")?.time ?: 0L }.getOrDefault(0L)
+    }
+
+    fun upcomingExams(entries: List<ExamEntry>, nowMillis: Long = System.currentTimeMillis()): List<ExamEntry> =
+        entries.filter { it.whenMillis >= nowMillis }.sortedBy { it.whenMillis }
+
+    /** Calendar-day difference in Asia/Kolkata so an exam tomorrow morning never shows "Today". */
+    fun istDaysUntil(targetMillis: Long, nowMillis: Long = System.currentTimeMillis()): Int {
+        if (targetMillis <= 0L) return -1
+        val nowCal = java.util.Calendar.getInstance(ist).apply {
+            timeInMillis = nowMillis
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }
+        val targetCal = java.util.Calendar.getInstance(ist).apply {
+            timeInMillis = targetMillis
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }
+        return ((targetCal.timeInMillis - nowCal.timeInMillis) / (24L * 60 * 60 * 1000L)).toInt()
+    }
+
+    fun encode(r: ExamResult): String {
+        val o = JSONObject()
+        o.put("fetchedAt", r.fetchedAt)
+        o.put("problem", r.problem)
+        o.put("sourceIndexUrl", r.sourceIndexUrl)
+        o.put("missing", JSONArray(r.missing))
+        o.put("sheets", JSONArray(r.sheetsRead))
+        o.put("skipped", JSONArray(r.skippedSheets))
+        val arr = JSONArray()
+        r.entries.forEach { e ->
+            arr.put(JSONObject().apply {
+                put("code", e.code)
+                put("name", e.paperName)
+                put("date", e.dateText)
+                put("time", e.timeText)
+                put("sheet", e.sheet)
+                put("sheetUrl", e.sheetUrl)
+                put("when", e.whenMillis)
+            })
+        }
+        o.put("entries", arr)
+        val sheetsArr = JSONArray()
+        r.allSheets.forEach { sh ->
+            sheetsArr.put(JSONObject().apply {
+                put("label", sh.label)
+                put("url", sh.url)
+            })
+        }
+        o.put("allSheets", sheetsArr)
+        val catArr = JSONArray()
+        r.catalog.take(300).forEach { e ->
+            catArr.put(JSONObject().apply {
+                put("code", e.code)
+                put("name", e.paperName)
+                put("date", e.dateText)
+                put("time", e.timeText)
+                put("sheet", e.sheet)
+                put("sheetUrl", e.sheetUrl)
+                put("when", e.whenMillis)
+            })
+        }
+        o.put("catalog", catArr)
+        return o.toString()
+    }
+
+    fun decode(s: String): ExamResult? = runCatching {
+        val o = JSONObject(s)
+        val arr = o.optJSONArray("entries") ?: JSONArray()
+        val entries = ArrayList<ExamEntry>()
+        for (i in 0 until arr.length()) {
+            val e = arr.getJSONObject(i)
+            entries.add(
+                ExamEntry(
+                    code = e.optString("code"),
+                    paperName = e.optString("name"),
+                    dateText = e.optString("date"),
+                    timeText = e.optString("time"),
+                    sheet = e.optString("sheet"),
+                    sheetUrl = e.optString("sheetUrl"),
+                    whenMillis = e.optLong("when")
+                )
+            )
+        }
+        val missing = ArrayList<String>()
+        o.optJSONArray("missing")?.let { for (i in 0 until it.length()) missing.add(it.getString(i)) }
+        val sheets = ArrayList<String>()
+        o.optJSONArray("sheets")?.let { for (i in 0 until it.length()) sheets.add(it.getString(i)) }
+        val skipped = ArrayList<String>()
+        o.optJSONArray("skipped")?.let { for (i in 0 until it.length()) skipped.add(it.getString(i)) }
+        val allSheets = ArrayList<ExamSheetLink>()
+        o.optJSONArray("allSheets")?.let { sa ->
+            for (i in 0 until sa.length()) {
+                val obj = sa.getJSONObject(i)
+                val label = obj.optString("label")
+                val url = obj.optString("url")
+                if (label.isNotBlank() && url.isNotBlank()) allSheets.add(ExamSheetLink(label, url))
+            }
+        }
+        val catalog = ArrayList<ExamEntry>()
+        o.optJSONArray("catalog")?.let { ca ->
+            for (i in 0 until ca.length()) {
+                val e = ca.getJSONObject(i)
+                catalog.add(
+                    ExamEntry(
+                        code = e.optString("code"),
+                        paperName = e.optString("name"),
+                        dateText = e.optString("date"),
+                        timeText = e.optString("time"),
+                        sheet = e.optString("sheet"),
+                        sheetUrl = e.optString("sheetUrl"),
+                        whenMillis = e.optLong("when")
+                    )
+                )
+            }
+        }
+        ExamResult(
+            entries = entries,
+            missing = missing,
+            sheetsRead = sheets,
+            skippedSheets = skipped,
+            allSheets = allSheets,
+            catalog = catalog,
+            sourceIndexUrl = o.optString("sourceIndexUrl"),
+            fetchedAt = o.optLong("fetchedAt"),
+            problem = o.optString("problem")
+        )
+    }.getOrNull()
+}

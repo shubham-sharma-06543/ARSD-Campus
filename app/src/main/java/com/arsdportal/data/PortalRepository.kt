@@ -1,0 +1,399 @@
+package com.arsdportal.data
+
+import com.arsdportal.core.SessionExpiredException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
+
+/**
+ * Coordinates authenticated portal syncing, public college website scraping,
+ * cache TTLs, partial-failure resilience, and logout race protection.
+ */
+class PortalRepository(
+    private val store: SecureStore,
+    private val portal: PortalClient = PortalClient(),
+    private val website: CollegeWebsiteClient = CollegeWebsiteClient()
+) {
+
+    private val syncMutex = Mutex()
+    private val sessionEpoch = AtomicLong(1L)
+
+    init {
+        val saved = store.cookies
+        if (saved.isNotBlank()) portal.restoreCookies(saved)
+    }
+
+    fun isSyncNeeded(nowMillis: Long = System.currentTimeMillis()): Boolean {
+        val snap = store.loadSnapshot() ?: return true
+        if (snap.fetchedAt <= 0L) return true
+        return nowMillis - snap.fetchedAt >= AUTO_SYNC_TTL_MS
+    }
+
+    suspend fun signIn(
+        roll: String,
+        name: String,
+        password: String,
+        onStage: (String) -> Unit = {}
+    ): Snapshot =
+        withContext(Dispatchers.IO) {
+            syncMutex.withLock {
+                val epoch = sessionEpoch.get()
+                onStage("Signing in to ARSD portal...")
+                portal.login(roll, name, password)
+                if (sessionEpoch.get() != epoch) throw SessionExpiredException()
+                val snap = fetchSnapshot(onStage)
+                if (sessionEpoch.get() != epoch) throw SessionExpiredException()
+                store.roll = roll
+                store.studentName = name
+                if (store.rememberIdentity) {
+                    store.lastRoll = roll
+                    store.lastName = name
+                }
+                store.password = password
+                store.cookies = portal.exportCookies()
+                store.saveSnapshot(snap)
+                snap
+            }
+        }
+
+    /**
+     * Refreshes portal records safely. Never overwrites existing valid cached data
+     * if the network or portal fails, and aborts saving if user signed out mid-sync.
+     */
+    suspend fun refresh(force: Boolean = false, onStage: (String) -> Unit = {}): Snapshot? =
+        withContext(Dispatchers.IO) {
+            if (!store.hasLogin()) return@withContext null
+            if (!force && !isSyncNeeded()) return@withContext store.loadSnapshot()
+
+            syncMutex.withLock {
+                val epoch = sessionEpoch.get()
+                if (!store.hasLogin()) return@withLock null
+                val snap = try {
+                    fetchSnapshot(onStage)
+                } catch (e: SessionExpiredException) {
+                    if (!store.hasLogin() || sessionEpoch.get() != epoch) throw e
+                    onStage("Refreshing session...")
+                    portal.login(store.roll, store.studentName, store.password)
+                    if (sessionEpoch.get() != epoch) throw SessionExpiredException()
+                    store.cookies = portal.exportCookies()
+                    fetchSnapshot(onStage)
+                }
+                if (sessionEpoch.get() != epoch || !store.hasLogin()) {
+                    throw SessionExpiredException()
+                }
+                store.cookies = portal.exportCookies()
+                store.saveSnapshot(snap)
+                snap
+            }
+        }
+
+    private fun fetchSnapshot(onStage: (String) -> Unit = {}): Snapshot {
+        val warnings = ArrayList<String>()
+        val previous = store.loadSnapshot()
+
+        onStage("Syncing student profile...")
+        val profileDoc = portal.studentGet("STD_Basic_Details.aspx")
+        val profile = PortalParser.profile(profileDoc)
+
+        onStage("Syncing attendance records...")
+        val attendanceRows = ArrayList<AttendanceRow>()
+        val attLandingDoc = runCatching { portal.studentGet("Attendance_Report_Monthly.aspx") }.getOrNull()
+        val optionTypes = if (attLandingDoc != null) {
+            PortalParser.attendanceTypeOptions(attLandingDoc)
+        } else {
+            listOf("'TE'", "'PE'", "'TU'")
+        }
+        var attSuccess = false
+        for (opt in optionTypes) {
+            val res = runCatching {
+                val doc = try {
+                    portal.studentPost(
+                        "Attendance_Report_Monthly.aspx",
+                        mapOf("ddlpapertype" to opt),
+                        "btnsearch",
+                        "Search Details",
+                        initialDoc = attLandingDoc
+                    )
+                } catch (e: SessionExpiredException) {
+                    throw e
+                } catch (_: Throwable) {
+                    portal.studentPost(
+                        "Attendance_Report_Monthly.aspx",
+                        mapOf("ddlpapertype" to opt),
+                        "btnsearch",
+                        "Search Details",
+                        initialDoc = null
+                    )
+                }
+                PortalParser.attendance(doc, fallbackType = opt.replace("'", ""))
+            }
+            val err = res.exceptionOrNull()
+            if (err is SessionExpiredException) throw err
+            res.onSuccess {
+                attSuccess = true
+                attendanceRows.addAll(it)
+            }
+        }
+        val attendance = if (attSuccess) {
+            PortalParser.groupAttendance(attendanceRows)
+        } else {
+            warnings.add("Attendance page could not be refreshed.")
+            previous?.attendance ?: emptyList()
+        }
+
+        onStage("Syncing IA & class test marks...")
+        val marks = runCatching {
+            PortalParser.marks(portal.studentGet("Submit_Confirmation_Of_IA_Marks.aspx"))
+        }.getOrElse {
+            if (it is SessionExpiredException) throw it
+            warnings.add("Internal assessment marks could not be refreshed.")
+            previous?.marks ?: emptyList()
+        }
+
+        val classTest = runCatching {
+            PortalParser.classTest(portal.studentGet("CT_ASSI_CA_Marks_Details.aspx"))
+        }.getOrElse {
+            if (it is SessionExpiredException) throw it
+            previous?.classTest ?: emptyList()
+        }
+
+        onStage("Syncing papers & mentor details...")
+
+        val papersDocResult = runCatching {
+            PortalParser.papers(portal.studentGet("PaperDetails.aspx"))
+        }
+        if (papersDocResult.exceptionOrNull() is SessionExpiredException) {
+            throw papersDocResult.exceptionOrNull()!!
+        }
+        val facultyDocResult = runCatching {
+            PortalParser.facultyDetails(portal.studentGet("Check_Student_Faculty_Details.aspx"))
+        }
+        if (facultyDocResult.exceptionOrNull() is SessionExpiredException) {
+            throw facultyDocResult.exceptionOrNull()!!
+        }
+        val papers = if (papersDocResult.isSuccess || facultyDocResult.isSuccess) {
+            PortalParser.mergePapersAndFaculty(
+                papersDocResult.getOrElse { emptyList() },
+                facultyDocResult.getOrElse { emptyList() }
+            )
+        } else {
+            warnings.add("Papers and faculty list could not be refreshed.")
+            previous?.papers ?: emptyList()
+        }
+
+        val mentor = runCatching {
+            PortalParser.mentor(portal.studentGet("Mentor_Details.aspx"))
+        }.getOrElse {
+            if (it is SessionExpiredException) throw it
+            previous?.mentor ?: Mentor()
+        }
+
+        val tentative = runCatching {
+            PortalParser.tentative(portal.studentGet("Std_Tentative_Exam_Form_New.aspx"))
+        }.getOrElse {
+            if (it is SessionExpiredException) throw it
+            previous?.tentative ?: emptyList()
+        }
+
+        val portalLinks = runCatching {
+            PortalParser.portalLinks(portal.studentGet("Home.aspx"))
+        }.getOrElse {
+            if (it is SessionExpiredException) throw it
+            previous?.portalLinks ?: emptyList()
+        }
+
+        return Snapshot(
+            profile = profile,
+            attendance = attendance,
+            marks = marks,
+            papers = papers,
+            fetchedAt = System.currentTimeMillis(),
+            mentor = mentor,
+            tentative = tentative,
+            classTest = classTest,
+            partialWarnings = warnings,
+            portalLinks = portalLinks
+        )
+    }
+
+    suspend fun fetchNotices(force: Boolean = false): Pair<List<CollegeNotice>, Long> =
+        withContext(Dispatchers.IO) {
+            val (cached, fetchedAt) = store.loadNotices()
+            val fresh = cached.isNotEmpty() && System.currentTimeMillis() - fetchedAt < NOTICES_TTL_MS
+            if (!force && fresh) return@withContext cached to fetchedAt
+
+            coroutineScope {
+                val collegeDef = async { runCatching { website.fetchNotices() } }
+                val duDef = async { runCatching { website.fetchDuExamNotices() } }
+                val collegeRes = collegeDef.await()
+                val duRes = duDef.await()
+                if (collegeRes.isFailure && duRes.isFailure && cached.isEmpty()) {
+                    throw collegeRes.exceptionOrNull()
+                        ?: duRes.exceptionOrNull()
+                        ?: IllegalStateException("Unable to load notices.")
+                }
+                val merged = (collegeRes.getOrDefault(emptyList()) + duRes.getOrDefault(emptyList()))
+                    .distinctBy { "${it.title.lowercase(Locale.US)}|${it.url}" }
+                val now = System.currentTimeMillis()
+                if (merged.isNotEmpty()) {
+                    store.saveNotices(merged, now)
+                    merged to now
+                } else {
+                    cached to fetchedAt
+                }
+            }
+        }
+
+    suspend fun fetchDepartmentTimetables(force: Boolean = false): List<DepartmentTimetableLink> =
+        withContext(Dispatchers.IO) {
+            val cached = store.loadDepartmentTimetables()
+            val hasStaleGenericTitles = cached.any { it.title.equals("VIEW", ignoreCase = true) }
+            if (!force && cached.isNotEmpty() && !hasStaleGenericTitles) return@withContext cached
+            val latest = runCatching { website.fetchDepartmentTimetables() }.getOrElse { emptyList() }
+            if (latest.isNotEmpty()) {
+                store.saveDepartmentTimetables(latest)
+                latest
+            } else cached
+        }
+
+    suspend fun fetchScholarships(force: Boolean = false): List<ScholarshipInfo> =
+        withContext(Dispatchers.IO) {
+            val cached = store.loadScholarships()
+            if (!force && cached.isNotEmpty()) return@withContext cached
+            val latest = runCatching { website.fetchScholarships() }.getOrElse { emptyList() }
+            if (latest.isNotEmpty()) {
+                store.saveScholarships(latest)
+                latest
+            } else cached
+        }
+
+    suspend fun fetchCalendar(force: Boolean = false): List<AcademicCalendarItem> =
+        withContext(Dispatchers.IO) {
+            val cached = store.loadCalendar()
+            if (!force && cached.isNotEmpty()) return@withContext cached
+            val latest = runCatching { website.fetchCalendar() }.getOrElse { emptyList() }
+            if (latest.isNotEmpty()) {
+                store.saveCalendar(latest)
+                latest
+            } else cached
+        }
+
+    suspend fun fetchEvents(force: Boolean = false): List<CampusEventItem> =
+        withContext(Dispatchers.IO) {
+            val cached = store.loadEvents()
+            if (!force && cached.isNotEmpty()) return@withContext cached
+            val latest = runCatching { website.fetchEvents() }.getOrElse { emptyList() }
+            if (latest.isNotEmpty()) {
+                store.saveEvents(latest)
+                latest
+            } else cached
+        }
+
+    suspend fun fetchHelpDesk(force: Boolean = false): List<HelpDeskContact> =
+        withContext(Dispatchers.IO) {
+            val cached = store.loadHelpDesk()
+            if (!force && cached.isNotEmpty()) return@withContext cached
+            val latest = runCatching { website.fetchHelpDesk() }.getOrElse { emptyList() }
+            if (latest.isNotEmpty()) {
+                store.saveHelpDesk(latest)
+                latest
+            } else cached
+        }
+
+    suspend fun fetchSyllabi(force: Boolean = false): List<SyllabusItem> =
+        withContext(Dispatchers.IO) {
+            val cached = store.loadSyllabi()
+            if (!force && cached.isNotEmpty()) return@withContext cached
+            val latest = runCatching { website.fetchSyllabi() }.getOrElse { emptyList() }
+            if (latest.isNotEmpty()) {
+                store.saveSyllabi(latest)
+                latest
+            } else cached
+        }
+
+    suspend fun fetchSocieties(force: Boolean = false): List<CollegeSocietyItem> =
+        withContext(Dispatchers.IO) {
+            val cached = store.loadSocieties()
+            if (!force && cached.isNotEmpty()) return@withContext cached
+            val latest = runCatching { website.fetchSocieties() }.getOrElse { emptyList() }
+            if (latest.isNotEmpty()) {
+                store.saveSocieties(latest)
+                latest
+            } else cached
+        }
+
+    suspend fun fetchDepartments(force: Boolean = false): List<DepartmentInfo> =
+        withContext(Dispatchers.IO) {
+            val cached = store.loadDepartments()
+            if (!force && cached.isNotEmpty()) return@withContext cached
+            val latest = runCatching { website.fetchDepartments() }.getOrElse { emptyList() }
+            if (latest.isNotEmpty()) {
+                store.saveDepartments(latest)
+                latest
+            } else cached
+        }
+
+    suspend fun searchStudyNotes(query: String): List<StudyNoteItem> =
+        website.searchStudyNotes(query)
+
+    suspend fun resolveStudyNotePdf(detailUrl: String): String? =
+        website.resolveStudyNotePdf(detailUrl)
+
+    suspend fun fetchLatestDuQBank(): List<QuestionPaperItem> =
+        website.fetchLatestDuQBank()
+
+    suspend fun resolveQBankPdf(detailUrl: String): String? =
+        website.resolveQBankPdf(detailUrl)
+
+    suspend fun fetchArticleDetail(url: String): ArticleDetail =
+        website.fetchArticleDetail(url)
+
+    suspend fun downloadBytes(
+        url: String,
+        maxBytes: Int = 15_000_000,
+        bypassCache: Boolean = false
+    ): ByteArray? = withContext(Dispatchers.IO) {
+        val cached = if (!bypassCache) store.loadCachedDocBytes(url) else null
+        if (cached != null) return@withContext cached
+        val fresh = website.downloadBytes(url, maxBytes)
+        if (fresh != null) {
+            store.saveCachedDocBytes(url, fresh)
+            fresh
+        } else {
+            store.loadCachedDocBytes(url)
+        }
+    }
+
+    fun activeCookies(): String = store.cookies
+
+    suspend fun clearAuthOnly() {
+        sessionEpoch.incrementAndGet()
+        withContext(Dispatchers.IO) {
+            portal.clearSession()
+            store.clearAuthOnly()
+        }
+    }
+
+    suspend fun signOut() {
+        // Bump epoch BEFORE clearing so any running refresh immediately aborts saving.
+        sessionEpoch.incrementAndGet()
+        withContext(Dispatchers.IO) {
+            portal.signOutBestEffort()
+            store.clearAccountData()
+            runCatching {
+                android.webkit.CookieManager.getInstance().removeAllCookies(null)
+                android.webkit.CookieManager.getInstance().flush()
+            }
+        }
+    }
+
+    companion object {
+        const val AUTO_SYNC_TTL_MS = 6 * 60 * 60 * 1000L
+        const val NOTICES_TTL_MS = 60 * 60 * 1000L
+    }
+}
