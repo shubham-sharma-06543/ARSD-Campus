@@ -45,7 +45,7 @@ object PortalParser {
     private fun expandTable(table: org.jsoup.nodes.Element): List<GridRow> {
         val rawRows = ArrayList<RawRow>()
         table.select("tr").forEach { tr ->
-            val cells = tr.children().filter { it.tagName() == "td" || it.tagName() == "th" }
+            val cells = tr.children().toList().filter { it.tagName() == "td" || it.tagName() == "th" }
             if (cells.isEmpty()) return@forEach
             val parsed = cells.map { c ->
                 val span = c.attr("colspan").toIntOrNull()?.coerceIn(1, 20) ?: 1
