@@ -139,7 +139,13 @@ fun UpdateDialog(
                 val metaParts = listOfNotNull(
                     info.publishedDate.takeIf { it.isNotBlank() },
                     AppUpdater.formatSize(info.apkSizeBytes).takeIf { it.isNotBlank() },
-                    if (!info.apkSha256.isNullOrBlank()) "SHA-256 verified" else null
+                    // A published hash is not a verified download. It only says verified
+                    // once the file on this phone has actually been hashed and matched.
+                    when {
+                        readyFile != null && !info.apkSha256.isNullOrBlank() -> "SHA-256 verified"
+                        !info.apkSha256.isNullOrBlank() -> "SHA-256 published"
+                        else -> null
+                    }
                 )
                 if (metaParts.isNotEmpty()) {
                     Text(
