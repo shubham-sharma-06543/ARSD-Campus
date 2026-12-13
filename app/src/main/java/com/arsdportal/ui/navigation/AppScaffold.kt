@@ -123,11 +123,16 @@ fun MainAppScaffold(
         onClearMessage()
     }
 
-    BackHandler(enabled = state.backStack.size > 1) {
-        onNavigateBack()
-    }
-
     val route = state.currentRoute
+    // Back, in one place, so the system gesture and the toolbar arrow cannot drift apart:
+    // a detail screen returns to whatever opened it, a tab other than Home returns to
+    // Home, and Home is the only screen where back leaves the app. Before this, back on
+    // any tab closed the app, because the handler was only enabled with a stack to pop.
+    val canPop = state.backStack.size > 1
+    val backFromTabRoot = !canPop && route != AppRoute.Home
+    BackHandler(enabled = canPop || backFromTabRoot) {
+        if (canPop) onNavigateBack() else onSelectPrimaryTab(PrimaryTab.HOME)
+    }
     val activeTab = route.parentTab
     val showBack = state.isSecondaryRoute
 
