@@ -1052,9 +1052,24 @@ private fun MarksTab(state: AppUiState, onRefresh: () -> Unit) {
                     item { StatusBanner(message = "You are offline — showing saved marks", isError = false) }
                 }
                 item {
+                    // Three different situations, three different sentences. "Nothing has
+                    // been published" is a fact about the college; "it could not be read"
+                    // is a fact about the connection; "not on this phone yet" is a fact
+                    // about this install. Telling them apart stops a failed read looking
+                    // like an empty record.
+                    val neverRead = state.snapshot == null
+                    val failed = state.syncError != null || state.sessionExpired
                     EmptyOrErrorState(
-                        title = "No marks published yet",
-                        body = "Internal assessment, tutorial, and class test marks will appear here once uploaded by your department.",
+                        title = when {
+                            neverRead -> "Marks are not on this phone yet"
+                            failed -> "Marks could not be read just now"
+                            else -> "No marks published yet"
+                        },
+                        body = when {
+                            neverRead -> "Read your record from the college portal to see internal assessment, tutorial and class test marks."
+                            failed -> "The portal did not answer with your marks. The next read will try again, and nothing saved has been removed."
+                            else -> "Internal assessment, tutorial, and class test marks will appear here once uploaded by your department."
+                        },
                         actionLabel = "Refresh",
                         onAction = onRefresh
                     )
@@ -1319,7 +1334,9 @@ private fun PapersAndFacultyTab(
                 item {
                     CleanSurfaceCard {
                         Text(
-                            text = "No papers or faculty records were returned by the portal.",
+                            text = if (state.syncError != null || state.sessionExpired)
+                                "Your papers could not be read just now. The next read will try again."
+                            else "No papers or faculty records were returned by the portal.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
