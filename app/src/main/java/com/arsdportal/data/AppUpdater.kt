@@ -288,6 +288,32 @@ object AppUpdater {
         return started
     }
 
+    /**
+     * Turns the published notes into the short lines the update screen shows.
+     *
+     * What he sees has to be ordinary words: no headings, no markdown, no bullets, no links
+     * and no hashes. Six lines at most, because a longer list is a wall nobody reads.
+     */
+    fun plainNotes(changelog: String, releaseTitle: String): List<String> {
+        val notes = changelog.lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .map { it.replace(Regex("^#+\\s*"), "") }
+            .map { it.replace(Regex("^[-*\u2022]\\s*"), "") }
+            .map { it.replace(Regex("\\*\\*|__|`"), "") }
+            .map { it.replace(Regex("\\[([^\\]]*)\\]\\([^)]*\\)")) { m -> m.groupValues[1] } }
+            .map { it.replace(Regex("\\s+"), " ").trim() }
+            .filter { it.length >= 8 }
+            .filterNot { it.startsWith("changelog", ignoreCase = true) }
+            .filterNot { it.matches(Regex("^v?\\d+\\.\\d+(\\.\\d+)?.*")) }
+            .map { if (it.length > 150) it.take(147).trimEnd() + "..." else it }
+            .take(6)
+            .toList()
+        return notes.ifEmpty {
+            listOf(releaseTitle.ifBlank { "A newer version of the app is ready to install." })
+        }
+    }
+
     internal fun parseReleaseJson(jsonText: String): AppUpdateInfo? {
         val obj = runCatching { JSONObject(jsonText) }.getOrNull() ?: return null
         if (obj.optBoolean("draft", false)) return null

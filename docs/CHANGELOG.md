@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.3.6] - 2026-12-13 (Update Flow)
+
+### Fixed
+- **Updating is now one system screen.** The app used to fire an open-with intent at the downloaded file, which on many phones opened a chooser or a file manager before the installer. The file now goes straight into an install session, so the only thing in the way is the single confirmation Android requires for any app that did not come from the store.
+- **The prompt appears on its own.** It is checked when the app opens, when you come back to it, and every twenty minutes while it is in use, so a new version does not need a restart or a pull to refresh to be noticed.
+- **Later means later for that version.** Saying Later no longer brings the same prompt back on its own; the next version still shows itself.
+- **Plain words only.** The update screen no longer mentions a repository, a release, a file format, a checksum or a version number to compare. It lists what changed in a few short lines, says how big the download is, shows real progress while it downloads, and offers one retry if a download fails. A failed download never touches the app you already have.
+- **A failed install says so.** If the installer reports a failure, the update screen shows it and offers the same single retry, instead of leaving you wondering whether the tap registered.
+
 ## [2.3.5] - 2026-12-13 (Question Papers That Are Actually Yours)
 
 ### Fixed
