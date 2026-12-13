@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.3.4] - 2026-12-13 (Papers and Faculty, Codes Off Screen, HTTPS Redirects)
+
+### Fixed
+- **A paper could show a teacher who never taught him.** The papers page and the faculty page do not describe the same rows: the faculty page can list a paper once per section or once per teacher. The merge took the first row with a matching code, so another section's teacher could land on his paper, and it appended every row it could not match as a paper of its own. A faculty row is now used only when it names the same paper and does not contradict the section the portal printed for him, and rows that cannot be matched are dropped instead of shown. If two different teachers match one paper, the field stays empty rather than naming one of them.
+- **Attendance could name the wrong teacher for a paper.** Month rows can disagree if a paper changed hands mid semester. The first non-empty name used to win; now a teacher is named only when every row for that paper agrees.
+- **The in-app browser checked only the first URL.** A server redirect never passes through the URL hook, so an https page could walk the WebView onto an unencrypted address. Every page that actually loads is now checked before it is left on screen, and an unencrypted one is stopped and reported.
+- **Paper codes appear only inside Papers.** They were also printed on Marks rows, tentative exam selections, exam date sheet rows, elective cards and the calendar entry written for an exam. All of those are gone.
+- **Course codes are off every screen.** The profile header and the profile field list showed the course code, and the list joined code and name with a dash. Both now show the course name only.
+
 ## [2.3.3] - 2026-12-13 (Back Button)
 
 ### Fixed
