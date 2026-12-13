@@ -41,6 +41,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -77,6 +78,7 @@ import androidx.core.content.FileProvider
 import com.arsdportal.data.ArticleDetail
 import com.arsdportal.data.DocumentKind
 import com.arsdportal.data.InAppDocument
+import com.arsdportal.data.PaperOcr
 import com.arsdportal.data.TimetableCodec
 import com.arsdportal.data.XlsxWorkbookData
 import com.arsdportal.data.XlsxWorkbookParser
