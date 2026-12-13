@@ -13,6 +13,15 @@ val keystoreProps = Properties().apply {
     f?.inputStream()?.use { load(it) }
 }
 
+// The app shows what each version changed, so the change list has to be inside the app.
+val copyChangelog by tasks.registering(Copy::class) {
+    from(rootProject.file("docs/CHANGELOG.md"))
+    into(layout.projectDirectory.dir("src/main/assets"))
+    rename { "changelog.md" }
+}
+
+tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(copyChangelog) }
+
 android {
     namespace = "com.arsdportal"
     compileSdk = 35

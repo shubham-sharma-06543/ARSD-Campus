@@ -670,16 +670,25 @@ fun SettingsScreen(
             }
         }
 
-        if (state.installedNotes.isNotEmpty()) {
-            SectionHeader("What changed in this version")
-            CleanSurfaceCard {
-                state.installedNotes.forEach { line ->
+        if (state.whatsNew.isNotEmpty()) {
+            SectionHeader("What's new")
+            state.whatsNew.forEach { entry ->
+                CleanSurfaceCard {
                     Text(
-                        text = line,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        text = entry.label,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.semantics { heading() }
                     )
                     Spacer(Modifier.height(6.dp))
+                    entry.lines.forEach { line ->
+                        Text(
+                            text = line,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.height(6.dp))
+                    }
                 }
             }
         }

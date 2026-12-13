@@ -32,6 +32,7 @@ import com.arsdportal.data.ArticleDetail
 import com.arsdportal.data.AttendancePlanner
 import com.arsdportal.data.AutoTimetableResult
 import com.arsdportal.data.CampusEventItem
+import com.arsdportal.data.ChangelogNotes
 import com.arsdportal.data.ClassSlot
 import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.CollegeSocietyItem
@@ -237,8 +238,8 @@ data class AppUiState(
     val targetAttendancePercent: Int = 67,
     val transientMessage: String? = null,
     val updateState: AppUpdateUiState = AppUpdateUiState(),
-    /** What the version he is running changed, when it was installed from inside the app. */
-    val installedNotes: List<String> = emptyList()
+    /** What the running version changed, and the few before it, from the app's own list. */
+    val whatsNew: List<ChangelogNotes.Entry> = emptyList()
 ) {
     val currentRoute: AppRoute get() = backStack.lastOrNull() ?: AppRoute.Home
     val isSecondaryRoute: Boolean
@@ -306,9 +307,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             highContrast = store.highContrast,
             alertsEnabled = store.shortageAlerts,
             targetAttendancePercent = store.targetAttendancePercent,
-            installedNotes = if (store.notesForVersion == BuildConfig.VERSION_NAME) {
-                store.notesForVersionText.split("\n").map { it.trim() }.filter { it.isNotEmpty() }
-            } else emptyList(),
+            whatsNew = ChangelogNotes.installed(app, BuildConfig.VERSION_NAME),
             updateState = AppUpdateUiState(
                 checkedAtMillis = store.lastUpdateCheckAt,
                 dismissedBannerTag = store.dismissedUpdateTag
@@ -1563,11 +1562,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     },
                     isCancelled = { updateDownloadJob?.isActive == false }
                 )
-                // Remember what this version changed before the installer replaces the app,
-                // so Settings can show it afterwards.
-                val notes = AppUpdater.plainNotes(info.changelog, info.releaseTitle)
-                store.notesForVersion = info.versionName
-                store.notesForVersionText = notes.joinToString("\n")
                 val launched = AppUpdater.launchApkInstaller(app, apkFile)
                 _state.value = _state.value.copy(
                     updateState = _state.value.updateState.copy(
