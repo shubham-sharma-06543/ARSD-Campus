@@ -42,6 +42,16 @@ object ChangelogNotes {
         }
     }
 
+    /**
+     * The change list for one version, from the copy that ships inside the app. This is the
+     * source the update screen uses, so the list is there whether or not the network answers.
+     */
+    fun notesFor(context: Context, versionName: String): List<String> {
+        val wanted = versionName.trim().removePrefix("v").removePrefix("V")
+        val body = parse(readRaw(context)).firstOrNull { it.first == wanted }?.second ?: return emptyList()
+        return AppUpdater.plainNotes(body, "")
+    }
+
     /** Splits the change list into (version, body) pairs. Version strings never leave this file. */
     fun parse(markdown: String): List<Pair<String, String>> {
         val out = ArrayList<Pair<String, String>>()
