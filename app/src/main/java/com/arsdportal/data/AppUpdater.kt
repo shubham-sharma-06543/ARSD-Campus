@@ -89,19 +89,25 @@ object AppUpdater {
                 if (code == 404) {
                     return@withContext UpdateCheckResult.NoReleaseYet
                 }
+                // The check endpoint is rate limited and can be blocked on some networks. Both
+                // are reported as a check that could not run, never as being up to date.
                 if (code == 403 || code == 429) {
                     return@withContext UpdateCheckResult.Failed(
-                        "GitHub rate limit reached. Open GitHub Releases directly or try again shortly."
+                        "Could not check for updates right now. Try again later."
                     )
                 }
                 if (code !in 200..299) {
-                    return@withContext UpdateCheckResult.Failed("GitHub returned HTTP $code.")
+                    return@withContext UpdateCheckResult.Failed("Could not check for updates. Try again later.")
                 }
                 val raw = conn.inputStream.use { stream ->
                     BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).readText()
                 }
+                // A redirect to a login page or an HTML error page arrives here as a 200.
+                if (!raw.trimStart().startsWith("{")) {
+                    return@withContext UpdateCheckResult.Failed("Could not check for updates. Try again later.")
+                }
                 val info = parseReleaseJson(raw)
-                    ?: return@withContext UpdateCheckResult.Failed("Release does not include a downloadable APK asset yet.")
+                    ?: return@withContext UpdateCheckResult.Failed("The newest version has nothing to download yet.")
                 if (compareVersions(info.versionName, currentVersion) > 0) {
                     UpdateCheckResult.Available(info)
                 } else {
@@ -111,7 +117,8 @@ object AppUpdater {
                 conn.disconnect()
             }
         } catch (e: Exception) {
-            UpdateCheckResult.Failed(e.message?.takeIf { it.isNotBlank() } ?: "Could not reach GitHub.")
+            // A dropped connection, a DNS failure or a timeout all mean the same thing here.
+            UpdateCheckResult.Failed("Could not check for updates. Try again later.")
         }
     }
 
@@ -306,8 +313,8 @@ object AppUpdater {
             .filter { it.length >= 8 }
             .filterNot { it.startsWith("changelog", ignoreCase = true) }
             .filterNot { it.matches(Regex("^v?\\d+\\.\\d+(\\.\\d+)?.*")) }
-            .map { if (it.length > 150) it.take(147).trimEnd() + "..." else it }
-            .take(6)
+            .map { if (it.length > 200) it.take(197).trimEnd() + "..." else it }
+            // The whole list, not a summary: the screen is where he reads what changed.
             .toList()
         return notes.ifEmpty {
             listOf(releaseTitle.ifBlank { "A newer version of the app is ready to install." })

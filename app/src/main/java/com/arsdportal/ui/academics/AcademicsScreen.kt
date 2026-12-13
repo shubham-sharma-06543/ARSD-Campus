@@ -90,6 +90,7 @@ import com.arsdportal.data.MarksRow
 import com.arsdportal.data.PortalClient
 import com.arsdportal.data.PortalParser
 import com.arsdportal.data.QBankMatcher
+import com.arsdportal.data.PyqSource
 import com.arsdportal.data.QuestionPaperItem
 import com.arsdportal.data.StudyNoteItem
 import com.arsdportal.data.TimetableCodec
@@ -1698,8 +1699,8 @@ private fun StudyAndPyqTab(
     var query by rememberSaveable(state.studyQuery) { mutableStateOf(state.studyQuery) }
     // The question bank list is already narrowed to his papers by the view model, so
     // the default view is his papers rather than the whole university's.
-    var pyqFilter by rememberSaveable { mutableStateOf("MY") }
-    var pyqFilterMenuOpen by remember { mutableStateOf(false) }
+    // Nothing here filters by a code any more: the view model has already matched papers
+    // from the library to this student's own papers, by printed name and semester.
     val snap = state.snapshot
     val paperNames = remember(snap) {
         if (snap == null) emptyList() else {
@@ -1709,19 +1710,6 @@ private fun StudyAndPyqTab(
                 .distinct()
                 .take(8)
         }
-    }
-    // A question paper counts as his only when it is the same paper: the same code in full,
-    // or, when the page prints no code, the same name in full. A fragment of a code is not
-    // a match, which is what made this screen show other papers.
-    val myPapers = remember(snap) { snap?.papers.orEmpty() }
-    val pyqMatches = remember(state.qbankItems, myPapers) {
-        state.qbankItems.mapNotNull { item ->
-            QBankMatcher.match(item, myPapers)?.let { item to it }
-        }
-    }
-    val pyqRows = remember(state.qbankItems, pyqMatches, pyqFilter, myPapers) {
-        if (pyqFilter == "MY") pyqMatches
-        else state.qbankItems.map { item -> item to QBankMatcher.match(item, myPapers) }
     }
 
     PullRefreshHost(
@@ -1815,37 +1803,6 @@ private fun StudyAndPyqTab(
                             }
                         }
                     }
-                    if (myPapers.isNotEmpty()) {
-                        Box {
-                            OutlinedButton(
-                                onClick = { pyqFilterMenuOpen = true },
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                            ) {
-                                Text(if (pyqFilter == "MY") "My papers" else "Whole bank")
-                                Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
-                            }
-                            DropdownMenu(
-                                expanded = pyqFilterMenuOpen,
-                                onDismissRequest = { pyqFilterMenuOpen = false }
-                            ) {
-                                listOf(
-                                    "MY" to "My papers (${pyqMatches.size})",
-                                    "ALL" to "Whole bank (${state.qbankItems.size})"
-                                ).forEach { (key, label) ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                text = label,
-                                                fontWeight = if (pyqFilter == key) FontWeight.Bold else FontWeight.Normal,
-                                                color = if (pyqFilter == key) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                            )
-                                        },
-                                        onClick = { pyqFilter = key; pyqFilterMenuOpen = false }
-                                    )
-                                }
-                            }
-                        }
-                    }
                 }
                 Spacer(Modifier.height(6.dp))
             }
@@ -1862,41 +1819,47 @@ private fun StudyAndPyqTab(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                if (pyqFilter == "MY" && pyqRows.isEmpty() && state.qbankItems.isNotEmpty()) {
-                    item(key = "qbank_none_mine") {
-                        EmptyOrErrorState(
-                            title = "No question papers for your papers yet",
-                            body = "Nothing in the university question bank carries one of your paper codes. You can still open the whole bank below."
-                        )
+                if (state.pyqPapers.isNotEmpty()) {
+                    item(key = "pyq_hdr") {
+                        SectionHeader("Past papers for your papers (${state.pyqPapers.size})")
                     }
-                }
-                if (pyqRows.isNotEmpty()) {
-                    item(key = "qbank_hdr") {
-                        SectionHeader(
-                            if (pyqFilter == "MY") "Question papers for your papers (${pyqRows.size})"
-                            else "Whole university question bank (${pyqRows.size})"
-                        )
-                    }
-                    itemsIndexed(pyqRows, key = { idx, row -> "qb_${idx}_${row.first.detailUrl}" }) { _, row ->
-                        val item = row.first
-                        val match = row.second
-                        // One spoken sentence per row: the year, that it is a question paper,
-                        // and which of his papers it belongs to. No code anywhere.
-                        CleanSurfaceCard(onClick = { onOpenQBankPaper(item) }) {
+                    itemsIndexed(state.pyqPapers, key = { idx, paper -> "pyq_${idx}_${paper.pdfUrl}" }) { _, paper ->
+                        // One sentence per row, and it says the paper is a scan, because the
+                        // text inside a scanned paper does not read cleanly.
+                        CleanSurfaceCard(
+                            onClick = {
+                                onOpenDocument(
+                                    InAppDocument(
+                                        title = paper.title,
+                                        url = paper.pdfUrl,
+                                        kind = DocumentKind.PDF
+                                    )
+                                )
+                            }
+                        ) {
                             Text(
-                                text = QBankMatcher.sentence(item, match),
+                                text = PyqSource.sentence(paper),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-                            if (match == null) {
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = QBankMatcher.displayTitle(item.title),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
                         }
+                    }
+                }
+                if (state.pyqMessage != null) {
+                    item(key = "pyq_message") {
+                        EmptyOrErrorState(
+                            title = "Past papers",
+                            body = state.pyqMessage
+                        )
+                    }
+                }
+                if (state.pyqLoading && state.pyqPapers.isEmpty()) {
+                    item(key = "pyq_loading") {
+                        Text(
+                            text = "Looking for past papers for your course.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
 

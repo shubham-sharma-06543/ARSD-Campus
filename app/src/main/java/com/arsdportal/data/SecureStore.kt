@@ -68,6 +68,24 @@ class SecureStore(context: Context) {
         get() = prefs.getLong("lastUpdateCheckAt", 0L)
         set(v) = prefs.edit().putLong("lastUpdateCheckAt", v).apply()
 
+    /** Question papers already matched for this student, so a second visit is instant. */
+    var pyqCache: String
+        get() = prefs.getString("pyqCache", "") ?: ""
+        set(v) = prefs.edit().putString("pyqCache", v).apply()
+
+    var pyqCacheAt: Long
+        get() = prefs.getLong("pyqCacheAt", 0L)
+        set(v) = prefs.edit().putLong("pyqCacheAt", v).apply()
+
+    /** The change list of the version installed through the app, so Settings can show it. */
+    var notesForVersion: String
+        get() = prefs.getString("notesForVersion", "") ?: ""
+        set(v) = prefs.edit().putString("notesForVersion", v).apply()
+
+    var notesForVersionText: String
+        get() = prefs.getString("notesForVersionText", "") ?: ""
+        set(v) = prefs.edit().putString("notesForVersionText", v).apply()
+
     var dismissedUpdateTag: String
         get() = prefs.getString("dismissedUpdateTag", "") ?: ""
         set(v) = prefs.edit().putString("dismissedUpdateTag", v).apply()

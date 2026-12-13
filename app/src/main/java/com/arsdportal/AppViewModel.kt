@@ -206,6 +206,11 @@ data class AppUiState(
     val studyQuery: String = "",
     val studyNotesLoading: Boolean = false,
     val qbankItems: List<QuestionPaperItem> = emptyList(),
+    /** Previous year papers that belong to this student's own papers. */
+    val pyqPapers: List<PyqSource.Paper> = emptyList(),
+    val pyqLoading: Boolean = false,
+    val pyqMessage: String? = null,
+    val pyqCourseLabel: String = "",
     val qbankLoading: Boolean = false,
     val scholarships: List<ScholarshipInfo> = emptyList(),
     val scholarshipsLoading: Boolean = false,
@@ -230,7 +235,9 @@ data class AppUiState(
     val alertsEnabled: Boolean = true,
     val targetAttendancePercent: Int = 67,
     val transientMessage: String? = null,
-    val updateState: AppUpdateUiState = AppUpdateUiState()
+    val updateState: AppUpdateUiState = AppUpdateUiState(),
+    /** What the version he is running changed, when it was installed from inside the app. */
+    val installedNotes: List<String> = emptyList()
 ) {
     val currentRoute: AppRoute get() = backStack.lastOrNull() ?: AppRoute.Home
     val isSecondaryRoute: Boolean
@@ -298,6 +305,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             highContrast = store.highContrast,
             alertsEnabled = store.shortageAlerts,
             targetAttendancePercent = store.targetAttendancePercent,
+            installedNotes = if (store.notesForVersion == BuildConfig.VERSION_NAME) {
+                store.notesForVersionText.split("\n").map { it.trim() }.filter { it.isNotEmpty() }
+            } else emptyList(),
             updateState = AppUpdateUiState(
                 checkedAtMillis = store.lastUpdateCheckAt,
                 dismissedBannerTag = store.dismissedUpdateTag
@@ -440,6 +450,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (_state.value.qbankItems.isEmpty() && !_state.value.qbankLoading) {
                     loadDuQBank()
                 }
+                if (_state.value.pyqPapers.isEmpty()) loadPyq()
             }
             AcademicsTab.EXAMS -> loadExams(force = false)
             else -> Unit
@@ -638,6 +649,59 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 _state.value = _state.value.copy(studyNotes = items)
             } finally {
                 _state.value = _state.value.copy(studyNotesLoading = false)
+            }
+        }
+    }
+
+    /**
+     * Loads previous year papers for whoever is signed in: the course and paper names come
+     * from their own portal session, so nothing here is specific to one course. A cached list
+     * is shown immediately and never replaced by an empty screen when a fetch fails.
+     */
+    fun loadPyq(force: Boolean = false) {
+        if (_state.value.pyqLoading) return
+        val snap = _state.value.snapshot ?: return
+        val cached = PyqSource.decodeCache(store.pyqCache)
+        if (cached.isNotEmpty() && _state.value.pyqPapers.isEmpty()) {
+            _state.value = _state.value.copy(pyqPapers = cached)
+        }
+        viewModelScope.launch {
+            _state.value = _state.value.copy(pyqLoading = true)
+            val paperNames = (snap.papers.map { it.paperName } + snap.attendance.map { it.paperName })
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .distinct()
+            val semester = snap.profile.semester.filter { it.isDigit() }.toIntOrNull() ?: 0
+            val result = runCatching {
+                repo.fetchPyqPapers(snap.profile.courseName, paperNames, semester)
+            }.getOrElse {
+                CollegeWebsiteClient.PyqResult.Failed("Could not read the question paper library.")
+            }
+            when (result) {
+                is CollegeWebsiteClient.PyqResult.Papers -> {
+                    store.pyqCache = PyqSource.encodeCache(result.papers)
+                    store.pyqCacheAt = System.currentTimeMillis()
+                    _state.value = _state.value.copy(
+                        pyqLoading = false,
+                        pyqPapers = result.papers,
+                        pyqCourseLabel = result.courseLabel,
+                        pyqMessage = if (result.papers.isEmpty()) {
+                            "The library has nothing for your papers in this semester yet."
+                        } else null
+                    )
+                }
+                CollegeWebsiteClient.PyqResult.CourseNotCarried -> {
+                    _state.value = _state.value.copy(
+                        pyqLoading = false,
+                        pyqMessage = "The question paper library does not carry your course yet."
+                    )
+                }
+                is CollegeWebsiteClient.PyqResult.Failed -> {
+                    _state.value = _state.value.copy(
+                        pyqLoading = false,
+                        pyqMessage = result.message
+                    )
+                }
             }
         }
     }
@@ -1354,7 +1418,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         if (!NetworkClient.isOnline(app)) {
             if (manual) {
-                val msg = "You are offline. Connect to check GitHub for updates."
+                val msg = "You are offline. Connect to the internet to check for updates."
                 _state.value = _state.value.copy(
                     updateState = _state.value.updateState.copy(error = msg)
                 )
@@ -1403,7 +1467,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             error = null
                         )
                     )
-                    if (manual) showTransient("ARSD Campus v${BuildConfig.VERSION_NAME} is up to date.")
+                    if (manual) showTransient("You are on the newest version.")
                 }
                 UpdateCheckResult.NoReleaseYet -> {
                     _state.value = _state.value.copy(
@@ -1415,14 +1479,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             error = null
                         )
                     )
-                    if (manual) showTransient("Running v${BuildConfig.VERSION_NAME}. No newer public release yet.")
+                    if (manual) showTransient("You are on the newest version.")
                 }
                 is UpdateCheckResult.Failed -> {
                     _state.value = _state.value.copy(
                         updateState = _state.value.updateState.copy(
                             checking = false,
                             checkedAtMillis = checkedAt,
-                            error = if (manual) result.message else _state.value.updateState.error
+                            // The failure is kept even for an automatic check, so Settings can
+                            // say the last check could not run instead of implying it did.
+                            error = result.message
                         )
                     )
                     if (manual) showTransient(result.message)
@@ -1496,6 +1562,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     },
                     isCancelled = { updateDownloadJob?.isActive == false }
                 )
+                // Remember what this version changed before the installer replaces the app,
+                // so Settings can show it afterwards.
+                val notes = AppUpdater.plainNotes(info.changelog, info.releaseTitle)
+                store.notesForVersion = info.versionName
+                store.notesForVersionText = notes.joinToString("\n")
                 val launched = AppUpdater.launchApkInstaller(app, apkFile)
                 _state.value = _state.value.copy(
                     updateState = _state.value.updateState.copy(

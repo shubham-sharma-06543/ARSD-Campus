@@ -1,6 +1,7 @@
 package com.arsdportal.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -86,6 +87,37 @@ class PyqSourceTest {
         assertTrue(PyqSource.matchStudent(papers, listOf("COLONIALISM AND NATIONALISM IN INDIA"), 1).isEmpty())
     }
 
+    @Test
+    fun courseBranchIsPickedByTheStudentsOwnCourseName() {
+        val courses = listOf(
+            PyqSource.Course("POLITICAL SCIENCE (2025-2026) I,III,V,VII", "u1"),
+            PyqSource.Course("B COM H (2025-2026) I,III,V,VII", "u2"),
+            PyqSource.Course("B COM P (2025-2026) I,III,V,VII", "u3"),
+            PyqSource.Course("BA P (2025-2026) I,III,V,VII", "u4")
+        )
+        assertEquals("u1", PyqSource.matchCourse(courses, "B.A. (Hons.) Political Science")?.url)
+        assertEquals("u2", PyqSource.matchCourse(courses, "B.Com (Hons.)")?.url)
+        assertEquals("u3", PyqSource.matchCourse(courses, "B.Com (Prog.)")?.url)
+        assertEquals("u4", PyqSource.matchCourse(courses, "B.A. (Prog.)")?.url)
+    }
+
+    @Test
+    fun aCourseTheLibraryDoesNotCarryIsNotGuessed() {
+        val courses = listOf(PyqSource.Course("POLITICAL SCIENCE (2025-2026) I,III,V,VII", "u1"))
+        assertNull(PyqSource.matchCourse(courses, "B.Sc. (Hons.) Mathematics"))
+    }
+
+    @Test
+    fun cachedPapersSurviveARoundTrip() {
+        val papers = listOf(
+            PyqSource.Paper("Colonialism and Nationalism in India", 1, "https://example.test/a.pdf", "a.pdf"),
+            PyqSource.Paper("Ideas and Institutions in Indian Political Thought", 1, "https://example.test/b.pdf", "b.pdf")
+        )
+        val decoded = PyqSource.decodeCache(PyqSource.encodeCache(papers))
+        assertEquals(2, decoded.size)
+        assertEquals(papers[0], decoded[0])
+        assertEquals(papers[1], decoded[1])
+    }
     @Test
     fun theSentenceSaysItIsAScan() {
         val sentence = PyqSource.sentence(PyqSource.Paper("Colonialism and Nationalism in India", 1, "u", "f"))

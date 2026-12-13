@@ -34,7 +34,8 @@ object PyqSource {
         val fileName: String
     )
 
-    private val semesterPattern = Regex("(?i)semester[\\s_-]*(\\d{1,2})")
+    // "Semester  1st" has to lose the ordinal suffix too, or the title ends in "st".
+    private val semesterPattern = Regex("(?i)semester[\\s_-]*(\\d{1,2})(?:st|nd|rd|th)?")
 
     /** The sessions the source publishes, in the order the page prints them. */
     fun parseSessions(html: String): List<Session> {
@@ -123,6 +124,50 @@ object PyqSource {
         }.distinctBy { it.pdfUrl }
     }
 
+    /**
+     * Picks the source's course branch for a student's own course name.
+     *
+     * The two sides print the same course differently: the portal says "B.A. (Hons.) Political
+     * Science" and the source says "POLITICAL SCIENCE (2025-2026) I,III,V,VII". So the words
+     * are compared, with the two abbreviations that actually differ expanded, and the source's
+     * branch has to be fully covered by the student's own course name. Nothing is listed per
+     * course here: a B.Com student matches B COM H by the same rule that a Political Science
+     * student matches POLITICAL SCIENCE.
+     */
+    fun matchCourse(courses: List<Course>, studentCourseName: String): Course? {
+        if (courses.isEmpty()) return null
+        val studentTokens = courseTokens(studentCourseName)
+        if (studentTokens.isEmpty()) return null
+        return courses
+            .map { course -> course to courseTokens(course.label) }
+            .filter { (_, tokens) -> tokens.isNotEmpty() && studentTokens.containsAll(tokens) }
+            .maxByOrNull { (_, tokens) -> tokens.size }
+            ?.first
+    }
+
+    /** Words that carry meaning in a course name, with the usual abbreviations expanded. */
+    fun courseTokens(raw: String): Set<String> {
+        val head = raw.substringBefore('(').ifBlank { raw }
+        return head.lowercase(Locale.US)
+            .replace(Regex("[^a-z0-9\\s]"), " ")
+            .split(' ')
+            .filter { it.isNotBlank() }
+            .flatMap { word ->
+                when (word) {
+                    "ba" -> listOf("b", "a")
+                    "bcom" -> listOf("b", "com")
+                    "bsc" -> listOf("b", "sc")
+                    "ma" -> listOf("m", "a")
+                    "mcom" -> listOf("m", "com")
+                    "hons", "honours", "hon" -> listOf("h")
+                    "prog", "program", "programme" -> listOf("p")
+                    else -> listOf(word)
+                }
+            }
+            .filter { it.length > 0 }
+            .toSet()
+    }
+
     /** The sentence a screen reader hears for one paper. */
     fun sentence(paper: Paper): String {
         val semesterText = if (paper.semester > 0) "Semester ${paper.semester}, " else ""
@@ -144,6 +189,27 @@ object PyqSource {
         val right = b.split(' ').filter { it.length > 2 }.toSet()
         if (right.isEmpty()) return 0.0
         return left.count { it in right }.toDouble() / left.size.toDouble()
+    }
+
+    /**
+     * The list is cached as plain lines so a second visit is instant and a failed fetch never
+     * empties the screen. Tabs separate the fields; a paper title has no tabs in it.
+     */
+    fun encodeCache(papers: List<Paper>): String =
+        papers.joinToString("\n") { paper ->
+            listOf(paper.title, paper.semester.toString(), paper.pdfUrl, paper.fileName)
+                .joinToString("\t")
+        }
+
+    fun decodeCache(raw: String): List<Paper> {
+        if (raw.isBlank()) return emptyList()
+        return raw.lineSequence().mapNotNull { line ->
+            val parts = line.split('\t')
+            if (parts.size < 4) return@mapNotNull null
+            val semester = parts[1].toIntOrNull() ?: 0
+            if (parts[2].isBlank()) return@mapNotNull null
+            Paper(title = parts[0], semester = semester, pdfUrl = parts[2], fileName = parts[3])
+        }.toList()
     }
 
     private fun absolute(href: String): String =

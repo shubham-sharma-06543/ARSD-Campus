@@ -355,6 +355,13 @@ class PortalRepository(
     suspend fun resolveStudyNotePdf(detailUrl: String): String? =
         website.resolveStudyNotePdf(detailUrl)
 
+    /** Question papers for this student from the library that actually carries them. */
+    suspend fun fetchPyqPapers(
+        courseName: String,
+        paperNames: List<String>,
+        semester: Int
+    ): CollegeWebsiteClient.PyqResult = website.fetchPyqPapers(courseName, paperNames, semester)
+
     suspend fun fetchLatestDuQBank(): List<QuestionPaperItem> =
         website.fetchLatestDuQBank()
 
