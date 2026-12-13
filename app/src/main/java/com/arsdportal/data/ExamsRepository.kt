@@ -26,8 +26,25 @@ import java.util.TimeZone
 object ExamsRepository {
 
     const val EXAM_PORTAL_INDEX = "https://exam.du.ac.in/exam/"
-    const val FALLBACK_INDEX = "https://misc.exam.du.ac.in/datesheetnd26/"
-    const val FALLBACK_PG_INDEX = "https://misc.exam.du.ac.in/datesheetnd26/pg/"
+    /**
+     * The university publishes one folder per season, named for the season and the year
+     * (nd for November-December, mj for May-June). Worked out from today's date so the
+     * fallback does not expire with the session it was written for.
+     */
+    fun seasonFolders(now: java.util.Calendar = java.util.Calendar.getInstance()): List<String> {
+        val yy = now.get(java.util.Calendar.YEAR) % 100
+        val month = now.get(java.util.Calendar.MONTH) + 1
+        val winter = month >= 9 || month <= 2
+        val order = if (winter) {
+            listOf("nd$yy", "mj$yy", "nd${yy - 1}", "mj${yy - 1}")
+        } else {
+            listOf("mj$yy", "nd$yy", "mj${yy - 1}", "nd${yy - 1}")
+        }
+        return order.map { "https://misc.exam.du.ac.in/datesheet$it/" }
+    }
+
+    val FALLBACK_INDEX: String get() = seasonFolders().first()
+    val FALLBACK_PG_INDEX: String get() = seasonFolders().first() + "pg/"
     const val CACHE_TTL_MILLIS = 12 * 60 * 60 * 1000L
 
     private const val MAX_SHEET_BYTES = 25_000_000

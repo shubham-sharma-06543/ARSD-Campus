@@ -970,9 +970,9 @@ private fun SlotEditorDialog(
                     }
                 }
 
-                if (error != null) {
+                error?.let { message ->
                     Text(
-                        text = error!!,
+                        text = message,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -1627,7 +1627,9 @@ private fun StudyAndPyqTab(
     onOpenWebPortal: (String, String, Boolean) -> Unit
 ) {
     var query by rememberSaveable(state.studyQuery) { mutableStateOf(state.studyQuery) }
-    var pyqFilter by rememberSaveable { mutableStateOf("ALL") }
+    // The question bank list is already narrowed to his papers by the view model, so
+    // the default view is his papers rather than the whole university's.
+    var pyqFilter by rememberSaveable { mutableStateOf("MY") }
     var pyqFilterMenuOpen by remember { mutableStateOf(false) }
     val snap = state.snapshot
     val paperNames = remember(snap) {
