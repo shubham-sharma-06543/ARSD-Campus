@@ -1182,13 +1182,6 @@ private fun MarksTab(state: AppUiState, onRefresh: () -> Unit) {
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    if (m.paperCode.isNotBlank()) {
-                        Text(
-                            text = "Code ${m.paperCode}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
                     Spacer(Modifier.height(10.dp))
                     MarkMetricRow("Internal assessment", m.ia, m.maxIa)
                     SubtleDivider()
@@ -1975,7 +1968,7 @@ private fun ExamsTab(
         val calIntent = Intent(Intent.ACTION_INSERT).apply {
             data = CalendarContract.Events.CONTENT_URI
             putExtra(CalendarContract.Events.TITLE, "${entry.paperName.ifBlank { entry.code }} Exam")
-            putExtra(CalendarContract.Events.DESCRIPTION, "ARSD / DU Exam · Code ${entry.code} (${entry.sheet})")
+            putExtra(CalendarContract.Events.DESCRIPTION, "ARSD / DU Exam")
             if (entry.whenMillis > 0L) {
                 putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, entry.whenMillis)
                 putExtra(CalendarContract.EXTRA_EVENT_END_TIME, entry.whenMillis + 3L * 60 * 60 * 1000L)
@@ -2284,7 +2277,6 @@ private fun ExamsTab(
                         CleanSurfaceCard(modifier = Modifier.semantics(mergeDescendants = true) {}) {
                             Text(t.paperName, style = MaterialTheme.typography.titleSmall)
                             val meta = listOfNotNull(
-                                t.paperCode.takeIf { it.isNotBlank() },
                                 t.paperType.takeIf { it.isNotBlank() },
                                 t.preference.takeIf { it.isNotBlank() }?.let { "Pref: $it" },
                                 t.semester.takeIf { it.isNotBlank() }?.let { "Sem $it" }
@@ -2344,7 +2336,7 @@ private fun ExamEntryCard(
                     .semantics(mergeDescendants = true) {}
             ) {
                 Text(
-                    text = entry.paperName.ifBlank { "Paper ${entry.code}" },
+                    text = entry.paperName.ifBlank { "Exam paper" },
                     style = MaterialTheme.typography.titleSmall,
                     color = if (isPast) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
                 )
@@ -2353,11 +2345,6 @@ private fun ExamEntryCard(
                     text = listOf(dateLabel, entry.timeText, countdown).filter { it.isNotBlank() }.joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (isPast) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = "Code ${entry.code} · ${entry.sheet}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             if (onAddToCalendar != null) {
@@ -2968,13 +2955,6 @@ private fun AutoElectiveCard(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                )
-            }
-            if (elec.paperCode.isNotBlank()) {
-                Text(
-                    text = "Code ${elec.paperCode}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

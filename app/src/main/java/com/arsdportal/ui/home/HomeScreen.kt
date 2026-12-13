@@ -173,7 +173,7 @@ fun HomeScreen(
         item {
             val meta = listOfNotNull(
                 snap.profile.collegeRoll.takeIf { it.isNotBlank() },
-                snap.profile.courseCode.takeIf { it.isNotBlank() } ?: snap.profile.courseName.takeIf { it.isNotBlank() },
+                snap.profile.courseName.takeIf { it.isNotBlank() },
                 snap.profile.semester.takeIf { it.isNotBlank() }?.let { "Sem $it" },
                 formatRelativeSyncTime(snap.fetchedAt)
             ).joinToString(" · ")

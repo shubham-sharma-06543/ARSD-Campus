@@ -216,7 +216,7 @@ fun ProfileScreen(
                                 )
                                 val sub = listOfNotNull(
                                     p.collegeRoll.takeIf { it.isNotBlank() },
-                                    p.courseCode.takeIf { it.isNotBlank() } ?: p.courseName.takeIf { it.isNotBlank() },
+                                    p.courseName.takeIf { it.isNotBlank() },
                                     p.semester.takeIf { it.isNotBlank() }?.let { "Sem $it" }
                                 ).joinToString(" · ")
                                 if (sub.isNotBlank()) {
@@ -249,7 +249,7 @@ fun ProfileScreen(
                         listOf(
                             "College roll number" to p.collegeRoll,
                             "Exam roll number" to p.examRoll,
-                            "Course" to listOf(p.courseCode, p.courseName).filter { it.isNotBlank() }.joinToString(" — "),
+                            "Course" to p.courseName,
                             "Part & semester" to listOfNotNull(
                                 p.part.takeIf { it.isNotBlank() }?.let { "Part $it" },
                                 p.semester.takeIf { it.isNotBlank() }?.let { "Semester $it" }
