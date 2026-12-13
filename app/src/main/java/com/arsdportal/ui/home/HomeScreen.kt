@@ -104,9 +104,9 @@ fun HomeScreen(
     val upcomingExam = remember(state.exams) {
         state.exams?.entries?.let { ExamsRepository.upcomingExams(it).firstOrNull() }
     }
-    val myPyqCount = remember(snap, state.qbankItems) {
-        if (snap == null) 0 else state.qbankItems.count { QBankMatcher.match(it, snap.papers) != null }
-    }
+    // The same list the past papers section shows, so the number on Home cannot disagree with
+    // what he finds when he opens it.
+    val myPyqCount = state.pyqPapers.size
     val mySyllabusCount = remember(state.syllabi, snap) {
         if (snap == null || state.syllabi.isEmpty()) 0 else {
             val course = snap.profile.courseName.ifBlank { snap.profile.courseCode }

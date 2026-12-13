@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.3.12] - 2026-12-14 (The Paper List Is Reused, And Home Agrees With It)
+
+### Fixed
+- **The past paper list is reused instead of being fetched again on every visit.** A saved list is now trusted for six hours, so opening the tab is instant and the library is not walked again for the same answer. The saved list was already being written; nothing was reading its age.
+- **The number on Home matches the list it opens.** Home counted past papers from the old university bank while the section below showed the library, so the two could disagree. Home now counts the same list.
+
 ## [2.3.11] - 2026-12-14 (Nothing Partial Looks Whole, And No Claim The App Cannot Back)
 
 ### Fixed

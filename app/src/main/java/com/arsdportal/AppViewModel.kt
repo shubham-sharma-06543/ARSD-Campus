@@ -664,8 +664,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.pyqLoading) return
         val snap = _state.value.snapshot ?: return
         val cached = PyqSource.decodeCache(store.pyqCache)
+        val cacheAge = System.currentTimeMillis() - store.pyqCacheAt
         if (cached.isNotEmpty() && _state.value.pyqPapers.isEmpty()) {
             _state.value = _state.value.copy(pyqPapers = cached)
+        }
+        // A fresh cache is used as it is. Walking the library on every visit was slow and
+        // pointless, since papers do not change between one visit and the next.
+        if (!force && cached.isNotEmpty() && cacheAge in 0 until PYQ_CACHE_TTL_MS) {
+            _state.value = _state.value.copy(pyqMessage = null)
+            return
         }
         viewModelScope.launch {
             _state.value = _state.value.copy(pyqLoading = true)
@@ -1639,6 +1646,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         ) {
             installReadyUpdateApk()
         }
+    }
+
+    private companion object {
+        /** How long a saved paper list is trusted before the library is read again. */
+        const val PYQ_CACHE_TTL_MS = 6 * 60 * 60 * 1000L
     }
 
     private fun notifyShortagesIfChanged(snapshot: Snapshot) {
