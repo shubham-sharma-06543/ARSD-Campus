@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,6 +40,7 @@ import com.arsdportal.AcademicsTab
 import com.arsdportal.AppRoute
 import com.arsdportal.AppUiState
 import com.arsdportal.PrimaryTab
+import com.arsdportal.R
 import com.arsdportal.data.ArticleDetail
 import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.InAppDocument
@@ -201,7 +203,16 @@ fun MainAppScaffold(
                                 Icon(icon, contentDescription = null)
                             }
                         },
-                        label = { Text(tab.label) },
+                        label = {
+                            val labelRes = when (tab) {
+                                PrimaryTab.HOME -> R.string.tab_home
+                                PrimaryTab.ATTENDANCE -> R.string.tab_attendance
+                                PrimaryTab.ACADEMICS -> R.string.tab_academics
+                                PrimaryTab.NOTICES -> R.string.tab_notices
+                                PrimaryTab.PROFILE -> R.string.tab_profile
+                            }
+                            Text(stringResource(labelRes))
+                        },
                         alwaysShowLabel = true
                     )
                 }

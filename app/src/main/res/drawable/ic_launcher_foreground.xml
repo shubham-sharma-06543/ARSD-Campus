@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Academic graduation cap / campus crest icon -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,28 L22,43 L54,58 L86,43 Z" />
+    <path
+        android:fillColor="#E6FFFFFF"
+        android:pathData="M34,51.5 V65.5 C34,71.5 43,76 54,76 C65,76 74,71.5 74,65.5 V51.5 L54,61 Z" />
+    <path
+        android:fillColor="#E5A93B"
+        android:pathData="M80,45.8 V67 H84 V44 Z" />
+    <path
+        android:fillColor="#E5A93B"
+        android:pathData="M78,66 A4,4 0 1,0 86,66 A4,4 0 1,0 78,66 Z" />
+</vector>

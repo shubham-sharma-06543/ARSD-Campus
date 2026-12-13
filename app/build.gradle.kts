@@ -8,9 +8,8 @@ plugins {
 // Signing details are never committed. Copy keystore.properties.example to
 // app/keystore.properties (or pass ARSD_KEYSTORE_* env vars) for release signing.
 val keystoreProps = Properties().apply {
-    val f = listOf(file("keystore.properties"), file("/downloads/android-build/keystore.properties"))
-        .firstOrNull { it.exists() }
-    f?.inputStream()?.use { load(it) }
+    val f = file("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
 }
 
 android {
@@ -19,11 +18,10 @@ android {
 
     defaultConfig {
         applicationId = "com.arsdportal"
-        minSdk = 21
+        minSdk = 23
         targetSdk = 35
         versionCode = 100
         versionName = "1.0"
-        multiDexEnabled = true
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -65,7 +63,7 @@ android {
 
     lint {
         checkReleaseBuilds = true
-        abortOnError = false
+        abortOnError = true
     }
 
     buildFeatures {
@@ -96,6 +94,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("androidx.biometric:biometric:1.1.0")
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("org.jsoup:jsoup:1.17.2")
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     implementation("com.google.zxing:core:3.5.3")

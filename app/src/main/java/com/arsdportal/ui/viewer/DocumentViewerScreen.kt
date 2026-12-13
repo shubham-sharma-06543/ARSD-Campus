@@ -1,13 +1,19 @@
 package com.arsdportal.ui.viewer
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color as AndroidColor
 import android.graphics.pdf.PdfRenderer
+import android.os.Build
 import android.os.ParcelFileDescriptor
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -136,6 +142,47 @@ fun DocumentViewerScreen(
 
     val resolvedKind = remember(document) { detectKind(document) }
 
+    fun saveCurrentPayload() {
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    when (val st = payload) {
+                        is ViewerPayload.PdfReady -> {
+                            val name = "${document.title.take(48).trim()}.pdf"
+                            saveBytesToDownloads(context, name, "application/pdf", st.file.readBytes()).getOrThrow()
+                        }
+                        is ViewerPayload.ImageReady -> {
+                            val ext = st.file.extension.ifBlank { "jpg" }
+                            val name = "${document.title.take(48).trim()}.$ext"
+                            saveBytesToDownloads(context, name, "image/$ext", st.file.readBytes()).getOrThrow()
+                        }
+                        is ViewerPayload.XlsxReady -> {
+                            val name = "${document.title.take(48).trim()}.xlsx"
+                            saveBytesToDownloads(
+                                context,
+                                name,
+                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                st.rawBytes
+                            ).getOrThrow()
+                        }
+                        else -> "Nothing to save for this view."
+                    }
+                }
+            }
+            onMessage(result.getOrElse { it.message ?: "Could not save document." })
+        }
+    }
+
+    val storagePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            saveCurrentPayload()
+        } else {
+            onMessage("Storage permission is required to save files to Downloads on Android 6-9.")
+        }
+    }
+
     LaunchedEffect(document.url, reloadKey) {
         payload = ViewerPayload.Loading
         val bypassCache = reloadKey > 0
@@ -158,33 +205,13 @@ fun DocumentViewerScreen(
             document = document,
             payload = payload,
             onSaveToDownloads = {
-                scope.launch {
-                    val result = withContext(Dispatchers.IO) {
-                        runCatching {
-                            when (val st = payload) {
-                                is ViewerPayload.PdfReady -> {
-                                    val name = "${document.title.take(48).trim()}.pdf"
-                                    saveBytesToDownloads(context, name, "application/pdf", st.file.readBytes()).getOrThrow()
-                                }
-                                is ViewerPayload.ImageReady -> {
-                                    val ext = st.file.extension.ifBlank { "jpg" }
-                                    val name = "${document.title.take(48).trim()}.$ext"
-                                    saveBytesToDownloads(context, name, "image/$ext", st.file.readBytes()).getOrThrow()
-                                }
-                                is ViewerPayload.XlsxReady -> {
-                                    val name = "${document.title.take(48).trim()}.xlsx"
-                                    saveBytesToDownloads(
-                                        context,
-                                        name,
-                                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                        st.rawBytes
-                                    ).getOrThrow()
-                                }
-                                else -> "Nothing to save for this view."
-                            }
-                        }
-                    }
-                    onMessage(result.getOrElse { it.message ?: "Could not save document." })
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    != PackageManager.PERMISSION_GRANTED
+                ) {
+                    storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                } else {
+                    saveCurrentPayload()
                 }
             },
             onShare = {

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ARSD Campus</string>
+    <string name="widget_attendance_label">उपस्थिति (Attendance)</string>
+    <string name="widget_next_class_label">अगली कक्षा (Next Class)</string>
+
+    <!-- Primary tabs -->
+    <string name="tab_home">होम</string>
+    <string name="tab_attendance">उपस्थिति</string>
+    <string name="tab_academics">अकादमिक</string>
+    <string name="tab_notices">सूचनाएं</string>
+    <string name="tab_profile">प्रोफ़ाइल</string>
+
+    <!-- App lock -->
+    <string name="app_locked_title">ARSD Campus लॉक है</string>
+    <string name="app_locked_subtitle">आपका शैक्षणिक रिकॉर्ड सुरक्षित रूप से लॉक है।</string>
+    <string name="unlock_button">अनलॉक करें</string>
+    <string name="biometric_prompt_title">ARSD Campus अनलॉक करें</string>
+    <string name="biometric_prompt_subtitle">अपना रिकॉर्ड देखने के लिए पहचान सत्यापित करें</string>
+
+    <!-- Navigation & actions -->
+    <string name="action_back">वापस</string>
+    <string name="action_settings">सेटिंग्स</string>
+    <string name="action_refresh">रीफ़्रेश</string>
+    <string name="action_save">सहेजें</string>
+    <string name="action_share">साझा करें</string>
+    <string name="action_listen">सुनें</string>
+    <string name="action_stop_listening">रोकें</string>
+
+    <!-- Alerts & notifications -->
+    <string name="notif_channel_attendance">उपस्थिति अलर्ट</string>
+    <string name="notif_channel_exams">परीक्षा अनुस्मारक</string>
+    <string name="notif_attendance_short_title">उपस्थिति पर ध्यान दें</string>
+    <string name="notif_attendance_digest_title">साप्ताहिक उपस्थिति सारांश</string>
+    <string name="notif_exam_upcoming_title">आगामी DU परीक्षा रिमाइंडर</string>
+
+    <!-- Updater -->
+    <string name="check_for_updates">अपडेट जांचें</string>
+    <string name="github_releases">GitHub रिलीज़</string>
+</resources>
