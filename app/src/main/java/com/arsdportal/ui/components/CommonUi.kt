@@ -1,0 +1,544 @@
+package com.arsdportal.ui.components
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshContainer
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.arsdportal.ui.theme.LocalSemanticColors
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PullRefreshHost(
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    val pullState = rememberPullToRefreshState()
+    LaunchedEffect(isRefreshing) {
+        if (isRefreshing) {
+            if (!pullState.isRefreshing) pullState.startRefresh()
+        } else {
+            pullState.endRefresh()
+        }
+    }
+    LaunchedEffect(pullState.isRefreshing, isRefreshing) {
+        if (pullState.isRefreshing && !isRefreshing) {
+            onRefresh()
+            delay(250)
+            if (!isRefreshing && pullState.isRefreshing) {
+                pullState.endRefresh()
+            }
+        }
+    }
+    Box(modifier = modifier.nestedScroll(pullState.nestedScrollConnection)) {
+        content()
+        if (pullState.progress > 0f || pullState.isRefreshing) {
+            PullToRefreshContainer(
+                state = pullState,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .clearAndSetSemantics { }
+            )
+        }
+    }
+}
+
+fun safeOpenExternalUri(context: Context, rawUrl: String, onError: ((String) -> Unit)? = null) {
+    val uri = runCatching { Uri.parse(rawUrl.trim()) }.getOrNull()
+    val scheme = uri?.scheme?.lowercase(Locale.US)
+    if (uri == null || scheme !in setOf("https", "http", "mailto", "tel")) {
+        onError?.invoke("Unsupported or invalid link.")
+        return
+    }
+    val action = when (scheme) {
+        "mailto" -> Intent.ACTION_SENDTO
+        "tel" -> Intent.ACTION_DIAL
+        else -> Intent.ACTION_VIEW
+    }
+    runCatching {
+        context.startActivity(Intent(action, uri))
+    }.onFailure {
+        onError?.invoke("No compatible app found to open this link.")
+    }
+}
+
+fun openInCustomTabOrBrowser(
+    context: Context,
+    rawUrl: String,
+    toolbarColorArgb: Int,
+    onError: ((String) -> Unit)? = null
+) {
+    val uri = runCatching { Uri.parse(rawUrl.trim()) }.getOrNull()
+    val scheme = uri?.scheme?.lowercase(Locale.US)
+    if (uri == null || scheme !in setOf("https", "http")) {
+        safeOpenExternalUri(context, rawUrl, onError)
+        return
+    }
+    val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+        putExtras(Bundle().apply {
+            putBinder("android.support.customtabs.extra.SESSION", null)
+        })
+        putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", toolbarColorArgb)
+        putExtra("android.support.customtabs.extra.TITLE_VISIBILITY", 1)
+    }
+    val opened = runCatching { context.startActivity(intent); true }.getOrElse { false }
+    if (!opened) {
+        safeOpenExternalUri(context, rawUrl, onError)
+    }
+}
+
+fun saveBytesToDownloads(
+    context: Context,
+    rawFileName: String,
+    mimeType: String,
+    bytes: ByteArray
+): Result<String> = runCatching {
+    val safeName = rawFileName
+        .replace(Regex("[^A-Za-z0-9._-]"), "_")
+        .trim('_')
+        .ifBlank { "arsd_document_${System.currentTimeMillis()}" }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val resolver = context.contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, safeName)
+            put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/ARSD Campus")
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: throw IllegalStateException("Could not create download entry.")
+        try {
+            resolver.openOutputStream(uri)?.use { out ->
+                out.write(bytes)
+                out.flush()
+            } ?: throw IllegalStateException("Could not open output stream.")
+            val ready = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+            resolver.update(uri, ready, null, null)
+        } catch (e: Throwable) {
+            runCatching { resolver.delete(uri, null, null) }
+            throw e
+        }
+        "Saved \"$safeName\" to Downloads/ARSD Campus."
+    } else {
+        val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+            ?: File(context.filesDir, "downloads")
+        if (!dir.exists()) dir.mkdirs()
+        val target = File(dir, safeName)
+        target.writeBytes(bytes)
+        "Saved \"$safeName\"."
+    }
+}
+
+@Composable
+fun SectionHeader(title: String, modifier: Modifier = Modifier) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier
+            .padding(top = 8.dp, bottom = 4.dp)
+            .semantics { heading() }
+    )
+}
+
+@Composable
+fun CleanSurfaceCard(
+    modifier: Modifier = Modifier,
+    borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
+    containerColor: Color = MaterialTheme.colorScheme.surface,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val base = modifier.fillMaxWidth()
+    Surface(
+        modifier = if (onClick != null) {
+            base.heightIn(min = 52.dp).clickable(onClick = onClick)
+        } else base,
+        shape = MaterialTheme.shapes.medium,
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor)
+    ) {
+        Column(modifier = Modifier.padding(16.dp), content = content)
+    }
+}
+
+@Composable
+fun CompactActionRow(
+    title: String,
+    subtitle: String? = null,
+    icon: ImageVector? = null,
+    painter: Painter? = null,
+    trailingText: String? = null,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(14.dp))
+        } else if (painter != null) {
+            Icon(
+                painter = painter,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(14.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        if (!trailingText.isNullOrBlank()) {
+            Text(
+                text = trailingText,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(end = 4.dp)
+            )
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp)
+        )
+    }
+}
+
+/**
+ * Accessible Switch row: entire row acts as a single Role.Switch stop,
+ * preventing duplicate label reading by TalkBack.
+ */
+@Composable
+fun AccessibleSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    enabled: Boolean = true,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = onCheckedChange
+            )
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            enabled = enabled,
+            modifier = Modifier.clearAndSetSemantics { }
+        )
+    }
+}
+
+@Composable
+fun StatusBanner(
+    message: String,
+    isError: Boolean = true,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    announceOnAppear: Boolean = false
+) {
+    val sem = LocalSemanticColors.current
+    val bg = if (isError) MaterialTheme.colorScheme.errorContainer else sem.warningContainer
+    val fg = if (isError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface
+    val border = if (isError) MaterialTheme.colorScheme.error else sem.warning
+    val semModifier = if (announceOnAppear) {
+        modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }
+    } else {
+        modifier.fillMaxWidth()
+    }
+
+    Surface(
+        modifier = semModifier,
+        shape = MaterialTheme.shapes.small,
+        color = bg,
+        border = BorderStroke(1.dp, border)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = fg,
+                modifier = Modifier.weight(1f)
+            )
+            if (actionLabel != null && onAction != null) {
+                TextButton(onClick = onAction) {
+                    Text(actionLabel)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun EmptyOrErrorState(
+    title: String,
+    body: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(
+            text = body,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (actionLabel != null && onAction != null) {
+            Spacer(Modifier.height(4.dp))
+            TextButton(onClick = onAction) {
+                Text(actionLabel)
+            }
+        }
+    }
+}
+
+@Composable
+fun DecorativeProgressBar(fraction: Float, isWarning: Boolean) {
+    val sem = LocalSemanticColors.current
+    val animatedFraction by animateFloatAsState(
+        targetValue = fraction.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 650),
+        label = "progress_bar"
+    )
+    LinearProgressIndicator(
+        progress = { animatedFraction },
+        color = if (isWarning) sem.warning else MaterialTheme.colorScheme.primary,
+        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(6.dp)
+            .clip(RoundedCornerShape(3.dp))
+            .clearAndSetSemantics { }
+    )
+}
+
+@Composable
+fun SubtleDivider() {
+    HorizontalDivider(color = LocalSemanticColors.current.hairline, thickness = 1.dp)
+}
+
+@Composable
+fun QrCodeImage(content: String, sizeDp: Int = 200) {
+    val bitmapState = produceState<Bitmap?>(initialValue = null, content) {
+        value = withContext(Dispatchers.Default) {
+            runCatching {
+                val hints = mapOf(EncodeHintType.MARGIN to 1)
+                val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, 512, 512, hints)
+                val bmp = Bitmap.createBitmap(matrix.width, matrix.height, Bitmap.Config.ARGB_8888)
+                for (x in 0 until matrix.width) {
+                    for (y in 0 until matrix.height) {
+                        bmp.setPixel(x, y, if (matrix.get(x, y)) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+                    }
+                }
+                bmp
+            }.getOrNull()
+        }
+    }
+    val bmp = bitmapState.value
+    if (bmp != null) {
+        Box(
+            modifier = Modifier
+                .size(sizeDp.dp)
+                .clip(MaterialTheme.shapes.small)
+                .background(Color.White)
+                .padding(8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                bitmap = bmp.asImageBitmap(),
+                contentDescription = "Timetable share QR code",
+                modifier = Modifier.size((sizeDp - 16).dp)
+            )
+        }
+    }
+}
+
+fun formatRelativeSyncTime(millis: Long): String {
+    if (millis <= 0L) return "Not synced yet"
+    val diff = System.currentTimeMillis() - millis
+    val mins = diff / 60_000L
+    return when {
+        mins < 1 -> "Synced just now"
+        mins < 60 -> "Synced $mins min ago"
+        mins < 24 * 60 -> "Synced ${mins / 60} h ago"
+        else -> "Synced " + SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date(millis))
+    }
+}
+
+@Composable
+fun RemoteThumbnailImage(
+    url: String,
+    contentDescription: String?,
+    onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)?,
+    modifier: Modifier = Modifier,
+    maxSizePx: Int = 720
+) {
+    if (url.isBlank() || onDownloadBytes == null) return
+    val bmpState = produceState<Bitmap?>(initialValue = null, url) {
+        value = withContext(Dispatchers.IO) {
+            val bytes = runCatching { onDownloadBytes(url, false) }.getOrNull() ?: return@withContext null
+            runCatching {
+                val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+                if (opts.outWidth <= 0 || opts.outHeight <= 0) return@runCatching null
+                var sample = 1
+                while (opts.outHeight / sample > maxSizePx || opts.outWidth / sample > maxSizePx) {
+                    sample *= 2
+                }
+                val dec = BitmapFactory.Options().apply { inSampleSize = sample }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, dec)
+            }.getOrNull()
+        }
+    }
+    val bmp = bmpState.value ?: return
+    val fade by animateFloatAsState(
+        targetValue = 1f,
+        animationSpec = tween(durationMillis = 320),
+        label = "thumb_fade"
+    )
+    Image(
+        bitmap = bmp.asImageBitmap(),
+        contentDescription = contentDescription,
+        contentScale = ContentScale.Crop,
+        modifier = modifier.alpha(fade)
+    )
+}
+
+fun formatPercent(value: Double): String =
+    String.format(Locale.US, "%.1f%%", value)

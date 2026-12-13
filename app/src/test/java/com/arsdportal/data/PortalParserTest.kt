@@ -1,0 +1,111 @@
+package com.arsdportal.data
+
+import org.jsoup.Jsoup
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PortalParserTest {
+
+    @Test
+    fun strictIntDoesNotConcatenateDecimals() {
+        assertEquals(12, PortalParser.strictInt("12.5"))
+        assertEquals(45, PortalParser.strictInt("45"))
+        assertNull(PortalParser.strictInt("-"))
+        assertNull(PortalParser.strictInt("N/A"))
+        assertNull(PortalParser.strictInt(""))
+    }
+
+    @Test
+    fun profileParsesCourseNameAndAllBasicFields() {
+        val html = """
+            <html><body><table>
+                <tr><td>College Roll No.</td><td><span id="lblrollno">24/10001</span></td></tr>
+                <tr><td>Name</td><td><span id="lblname">AARAV SHARMA</span></td></tr>
+                <tr><td>Enrollment No.</td><td><span id="lbleno">24ARSD001</span></td></tr>
+                <tr><td>Course</td><td><span id="lblcoursecode">527</span></td></tr>
+                <tr><td>Course Name</td><td><span id="lblcoursename">B.A. (Hons) Political Science</span></td></tr>
+                <tr><td>Part</td><td><span id="lblpart">II</span></td></tr>
+                <tr><td>Semester</td><td><span id="lblsem">III</span></td></tr>
+            </table></body></html>
+        """.trimIndent()
+        val p = PortalParser.profile(Jsoup.parse(html))
+        assertEquals("24/10001", p.collegeRoll)
+        assertEquals("AARAV SHARMA", p.name)
+        assertEquals("24ARSD001", p.enrolment)
+        assertEquals("527", p.courseCode)
+        assertEquals("B.A. (Hons) Political Science", p.courseName)
+        assertEquals("II", p.part)
+        assertEquals("III", p.semester)
+    }
+
+    @Test
+    fun attendanceSeparatesTheoryAndPracticalAndDeduplicatesMonths() {
+        val html = """
+            <html><body>
+            <select id="ddlpapertype">
+                <option value="0">--Select--</option>
+                <option value="'TE'">Theory</option>
+                <option value="'PE'">Practical</option>
+            </select>
+            <table id="gvshow">
+                <tr>
+                    <th>Paper Code</th><th>PAPER_NAME</th><th>PAPER_TYPE</th><th>MONTH</th>
+                    <th>LECT_HELD</th><th>LECT_ATTD</th><th>Final Lect. Held</th><th>Final Lect. Attended</th>
+                    <th>Faculty Name</th><th>Bft. Med.</th>
+                </tr>
+                <tr><td>2322101101</td><td>Political Theory</td><td>TE</td><td>Oct</td><td>20</td><td>16</td><td>20</td><td>18</td><td>Dr. Rao</td><td>2</td></tr>
+                <tr><td>2322101101</td><td>Political Theory</td><td>TE</td><td>Oct</td><td>20</td><td>16</td><td>20</td><td>18</td><td>Dr. Rao</td><td>2</td></tr>
+                <tr><td>2322101101</td><td>Political Theory</td><td>PE</td><td>Oct</td><td>10</td><td>9</td><td>10</td><td>9</td><td>Dr. Rao</td><td>0</td></tr>
+            </table>
+            </body></html>
+        """.trimIndent()
+        val doc = Jsoup.parse(html)
+        assertEquals(listOf("'TE'", "'PE'"), PortalParser.attendanceTypeOptions(doc))
+        val rows = PortalParser.attendance(doc)
+        val grouped = PortalParser.groupAttendance(rows)
+        assertEquals(2, grouped.size)
+        val theory = grouped.first { it.category == PaperCategory.THEORY }
+        val practical = grouped.first { it.category == PaperCategory.PRACTICAL }
+        assertEquals(18, theory.effectiveAttended)
+        assertEquals(20, theory.effectiveHeld)
+        assertEquals(2, theory.totalBenefit)
+        assertEquals(9, practical.effectiveAttended)
+        assertEquals(10, practical.effectiveHeld)
+    }
+
+    @Test
+    fun attendanceRespectsNoRecordMessage() {
+        val html = """<html><body><span id="lblmsg">No Record Found!</span></body></html>"""
+        assertTrue(PortalParser.attendance(Jsoup.parse(html)).isEmpty())
+    }
+
+    @Test
+    fun mergePapersAndFacultyCombinesByPaperCode() {
+        val papers = listOf(PaperDetail("2322101101", "Political Theory", maxTheory = "90", maxIa = "70"))
+        val faculty = listOf(PaperDetail("2322101101", "Political Theory", faculty = "Dr. Sharma", facultyCode = "F12", section = "A"))
+        val merged = PortalParser.mergePapersAndFaculty(papers, faculty)
+        assertEquals(1, merged.size)
+        assertEquals("Dr. Sharma", merged[0].faculty)
+        assertEquals("F12", merged[0].facultyCode)
+        assertEquals("A", merged[0].section)
+        assertEquals("90", merged[0].maxTheory)
+    }
+
+    @Test
+    fun portalLinksExtractsHomeMenuItemsAndSkipsLoginLogout() {
+        val html = """
+            <html><body>
+              <a href="STD_Basic_Details.aspx">Basic Details</a>
+              <a href="Attendance_Report_Monthly.aspx">Monthly Attendance</a>
+              <a href="Change_Password.aspx">Change Password</a>
+              <a href="Login.aspx">Logout</a>
+              <a href="https://example.com/ext.aspx">External</a>
+            </body></html>
+        """.trimIndent()
+        val links = PortalParser.portalLinks(Jsoup.parse(html))
+        assertEquals(3, links.size)
+        assertEquals("Change_Password.aspx", links[2].path)
+    }
+}

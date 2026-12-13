@@ -1,0 +1,892 @@
+package com.arsdportal.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.os.Build
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/**
+ * Encrypted local store backed by Android Keystore AES-256.
+ * Account-specific data is strictly separated from device-level UI preferences
+ * and wiped completely on logout.
+ */
+class SecureStore(context: Context) {
+
+    private val docCacheDir = File(context.applicationContext.filesDir, "doc_cache")
+    private val prefs: SharedPreferences = createEncryptedPrefs(context.applicationContext)
+
+    private fun createEncryptedPrefs(appCtx: Context): SharedPreferences {
+        fun open(): SharedPreferences {
+            val key = MasterKey.Builder(appCtx)
+                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                .build()
+            return EncryptedSharedPreferences.create(
+                appCtx,
+                "arsd_portal_secure",
+                key,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+        }
+        return try {
+            open()
+        } catch (_: Exception) {
+            // Recover cleanly if Keystore keys were reset across Android OS updates on older devices.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                appCtx.deleteSharedPreferences("arsd_portal_secure")
+            } else {
+                appCtx.getSharedPreferences("arsd_portal_secure", Context.MODE_PRIVATE).edit().clear().commit()
+                File(appCtx.applicationInfo.dataDir, "shared_prefs/arsd_portal_secure.xml").delete()
+            }
+            open()
+        }
+    }
+
+    // ---- Onboarding & Legal Acknowledgement (device-level) ----
+
+    var disclaimerAccepted: Boolean
+        get() = prefs.getBoolean("disclaimerAccepted", false)
+        set(v) = prefs.edit().putBoolean("disclaimerAccepted", v).apply()
+
+    var acceptedDisclaimerVersion: Int
+        get() = prefs.getInt("acceptedDisclaimerVersion", 0)
+        set(v) = prefs.edit().putInt("acceptedDisclaimerVersion", v).apply()
+
+    var acceptedAtMillis: Long
+        get() = prefs.getLong("acceptedAtMillis", 0L)
+        set(v) = prefs.edit().putLong("acceptedAtMillis", v).apply()
+
+    var firstLoginWelcomeShown: Boolean
+        get() = prefs.getBoolean("firstLoginWelcomeShown", false)
+        set(v) = prefs.edit().putBoolean("firstLoginWelcomeShown", v).apply()
+
+    var lastUpdateCheckAt: Long
+        get() = prefs.getLong("lastUpdateCheckAt", 0L)
+        set(v) = prefs.edit().putLong("lastUpdateCheckAt", v).apply()
+
+    var dismissedUpdateTag: String
+        get() = prefs.getString("dismissedUpdateTag", "") ?: ""
+        set(v) = prefs.edit().putString("dismissedUpdateTag", v).apply()
+
+    // ---- Credentials & Session ----
+
+    var lastRoll: String
+        get() = prefs.getString("lastRoll", "") ?: ""
+        set(v) = prefs.edit().putString("lastRoll", v).apply()
+
+    var lastName: String
+        get() = prefs.getString("lastName", "") ?: ""
+        set(v) = prefs.edit().putString("lastName", v).apply()
+
+    var rememberIdentity: Boolean
+        get() = prefs.getBoolean("rememberIdentity", true)
+        set(v) = prefs.edit().putBoolean("rememberIdentity", v).apply()
+
+    var roll: String
+        get() = prefs.getString("roll", "") ?: ""
+        set(v) = prefs.edit().putString("roll", v).apply()
+
+    var studentName: String
+        get() = prefs.getString("studentName", "") ?: ""
+        set(v) = prefs.edit().putString("studentName", v).apply()
+
+    var password: String
+        get() = prefs.getString("password", "") ?: ""
+        set(v) = prefs.edit().putString("password", v).apply()
+
+    var cookies: String
+        get() = prefs.getString("cookies", "") ?: ""
+        set(v) = prefs.edit().putString("cookies", v).apply()
+
+    fun hasLogin(): Boolean = roll.isNotBlank() && password.isNotBlank()
+
+    // ---- App Preferences (non-PII) ----
+
+    var themeMode: ThemeMode
+        get() {
+            val raw = prefs.getString("themeMode", ThemeMode.SYSTEM.name) ?: ThemeMode.SYSTEM.name
+            return runCatching { ThemeMode.valueOf(raw) }.getOrDefault(ThemeMode.SYSTEM)
+        }
+        set(v) = prefs.edit().putString("themeMode", v.name).apply()
+
+    var highContrast: Boolean
+        get() = prefs.getBoolean("highContrast", false)
+        set(v) = prefs.edit().putBoolean("highContrast", v).apply()
+
+    var biometricLock: Boolean
+        get() = prefs.getBoolean("biometricLock", false)
+        set(v) = prefs.edit().putBoolean("biometricLock", v).apply()
+
+    var shortageAlerts: Boolean
+        get() = prefs.getBoolean("shortageAlerts", true)
+        set(v) = prefs.edit().putBoolean("shortageAlerts", v).apply()
+
+    var targetAttendancePercent: Int
+        get() = prefs.getInt("targetAttendancePercent", 67).coerceIn(50, 95)
+        set(v) = prefs.edit().putInt("targetAttendancePercent", v.coerceIn(50, 95)).apply()
+
+    var lastShortageSignature: String
+        get() = prefs.getString("lastShortageSignature", "") ?: ""
+        set(v) = prefs.edit().putString("lastShortageSignature", v).apply()
+
+    // ---- Account-Bound Data ----
+
+    var timetableJson: String
+        get() = prefs.getString("timetable", "") ?: ""
+        set(v) = prefs.edit().putString("timetable", v).apply()
+
+    fun saveExams(r: ExamResult) = prefs.edit().putString("exams", ExamsRepository.encode(r)).apply()
+
+    fun loadExams(): ExamResult? =
+        prefs.getString("exams", null)?.let { ExamsRepository.decode(it) }
+
+    fun saveSnapshot(s: Snapshot) = prefs.edit().putString("snapshot", SnapshotJson.encode(s)).apply()
+
+    fun loadSnapshot(): Snapshot? = prefs.getString("snapshot", null)?.let {
+        runCatching { SnapshotJson.decode(it) }.getOrNull()
+    }
+
+    // ---- Public Cached Website Data ----
+
+    fun saveNotices(list: List<CollegeNotice>, fetchedAt: Long) {
+        val o = JSONObject()
+        o.put("fetchedAt", fetchedAt)
+        o.put("items", JSONArray().apply {
+            list.forEach { n ->
+                put(JSONObject().apply {
+                    put("id", n.id)
+                    put("title", n.title)
+                    put("dateText", n.dateText)
+                    put("url", n.url)
+                    put("category", n.category.name)
+                    put("attachmentType", n.attachmentType)
+                    put("source", n.source)
+                })
+            }
+        })
+        prefs.edit().putString("notices_cache", o.toString()).apply()
+    }
+
+    fun loadNotices(): Pair<List<CollegeNotice>, Long> {
+        val raw = prefs.getString("notices_cache", null) ?: return emptyList<CollegeNotice>() to 0L
+        return runCatching {
+            val o = JSONObject(raw)
+            val fetchedAt = o.optLong("fetchedAt", 0L)
+            val arr = o.optJSONArray("items") ?: JSONArray()
+            val out = ArrayList<CollegeNotice>(arr.length())
+            for (i in 0 until arr.length()) {
+                val n = arr.getJSONObject(i)
+                val cat = runCatching { NoticeCategory.valueOf(n.optString("category")) }
+                    .getOrDefault(NoticeCategory.GENERAL)
+                out.add(
+                    CollegeNotice(
+                        id = n.optString("id"),
+                        title = n.optString("title"),
+                        dateText = n.optString("dateText"),
+                        url = n.optString("url"),
+                        category = cat,
+                        attachmentType = n.optString("attachmentType"),
+                        source = n.optString("source", "arsdcollege.ac.in")
+                    )
+                )
+            }
+            out to fetchedAt
+        }.getOrElse { emptyList<CollegeNotice>() to 0L }
+    }
+
+    fun saveDepartmentTimetables(list: List<DepartmentTimetableLink>) {
+        val arr = JSONArray()
+        list.forEach {
+            arr.put(JSONObject().apply {
+                put("title", it.title)
+                put("url", it.url)
+            })
+        }
+        prefs.edit().putString("dept_timetables", arr.toString()).apply()
+    }
+
+    fun loadDepartmentTimetables(): List<DepartmentTimetableLink> {
+        val raw = prefs.getString("dept_timetables", null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                DepartmentTimetableLink(o.optString("title"), o.optString("url"))
+            }
+        }.getOrElse { emptyList() }
+    }
+
+    fun clearPublicCaches() {
+        prefs.edit()
+            .remove("notices_cache")
+            .remove("dept_timetables")
+            .remove("scholarships_cache")
+            .remove("calendar_cache")
+            .remove("events_cache")
+            .remove("help_desk_cache")
+            .remove("syllabi_cache")
+            .remove("societies_cache")
+            .remove("departments_cache")
+            .remove("auto_timetable_cache")
+            .apply()
+        clearDocCache()
+    }
+
+    fun loadCachedDocBytes(url: String): ByteArray? = runCatching {
+        val f = File(docCacheDir, docCacheKey(url))
+        if (f.exists() && f.length() > 0L) {
+            f.setLastModified(System.currentTimeMillis())
+            f.readBytes()
+        } else null
+    }.getOrNull()
+
+    fun saveCachedDocBytes(url: String, bytes: ByteArray) {
+        if (bytes.isEmpty() || bytes.size > MAX_CACHED_DOC_BYTES) return
+        runCatching {
+            if (!docCacheDir.exists()) docCacheDir.mkdirs()
+            val target = File(docCacheDir, docCacheKey(url))
+            target.writeBytes(bytes)
+            pruneDocCache()
+        }
+    }
+
+    fun clearDocCache() {
+        runCatching {
+            docCacheDir.listFiles()?.forEach { it.delete() }
+        }
+    }
+
+    private fun pruneDocCache() {
+        val files = docCacheDir.listFiles()?.sortedBy { it.lastModified() }?.toMutableList() ?: return
+        var total = files.sumOf { it.length() }
+        while (files.size > MAX_CACHED_DOCS || total > MAX_DOC_CACHE_TOTAL_BYTES) {
+            val oldest = files.removeAt(0)
+            total -= oldest.length()
+            oldest.delete()
+        }
+    }
+
+    private fun docCacheKey(url: String): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(url.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) } + ".bin"
+    }
+
+    fun saveScholarships(list: List<ScholarshipInfo>) {
+        val arr = JSONArray()
+        list.forEach { s ->
+            arr.put(JSONObject().apply {
+                put("name", s.name)
+                put("criteria", s.criteria)
+                put("course", s.course)
+            })
+        }
+        prefs.edit().putString("scholarships_cache", arr.toString()).apply()
+    }
+
+    fun loadScholarships(): List<ScholarshipInfo> {
+        val raw = prefs.getString("scholarships_cache", null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                ScholarshipInfo(o.optString("name"), o.optString("criteria"), o.optString("course"))
+            }
+        }.getOrElse { emptyList() }
+    }
+
+    fun saveCalendar(list: List<AcademicCalendarItem>) {
+        val arr = JSONArray()
+        list.forEach { c ->
+            arr.put(JSONObject().apply {
+                put("title", c.title)
+                put("url", c.url)
+                put("isCurrent", c.isCurrent)
+            })
+        }
+        prefs.edit().putString("calendar_cache", arr.toString()).apply()
+    }
+
+    fun loadCalendar(): List<AcademicCalendarItem> {
+        val raw = prefs.getString("calendar_cache", null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                AcademicCalendarItem(o.optString("title"), o.optString("url"), o.optBoolean("isCurrent"))
+            }
+        }.getOrElse { emptyList() }
+    }
+
+    fun saveEvents(list: List<CampusEventItem>) {
+        val arr = JSONArray()
+        list.forEach { e ->
+            arr.put(JSONObject().apply {
+                put("id", e.id)
+                put("title", e.title)
+                put("dateText", e.dateText)
+                put("timeText", e.timeText)
+                put("venue", e.venue)
+                put("summary", e.summary)
+                put("url", e.url)
+                put("bannerUrl", e.bannerUrl)
+            })
+        }
+        prefs.edit().putString("events_cache", arr.toString()).apply()
+    }
+
+    fun loadEvents(): List<CampusEventItem> {
+        val raw = prefs.getString("events_cache", null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                CampusEventItem(
+                    id = o.optString("id"),
+                    title = o.optString("title"),
+                    dateText = o.optString("dateText"),
+                    timeText = o.optString("timeText"),
+                    venue = o.optString("venue"),
+                    summary = o.optString("summary"),
+                    url = o.optString("url"),
+                    bannerUrl = o.optString("bannerUrl")
+                )
+            }
+        }.getOrElse { emptyList() }
+    }
+
+    fun saveHelpDesk(list: List<HelpDeskContact>) {
+        val arr = JSONArray()
+        list.forEach { h ->
+            arr.put(JSONObject().apply {
+                put("stream", h.stream)
+                put("officerName", h.officerName)
+                put("phone", h.phone)
+                put("email", h.email)
+            })
+        }
+        prefs.edit().putString("help_desk_cache", arr.toString()).apply()
+    }
+
+    fun loadHelpDesk(): List<HelpDeskContact> {
+        val raw = prefs.getString("help_desk_cache", null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                HelpDeskContact(o.optString("stream"), o.optString("officerName"), o.optString("phone"), o.optString("email"))
+            }
+        }.getOrElse { emptyList() }
+    }
+
+    fun loadSeenNoticeIds(): Set<String> {
+        val raw = prefs.getString("seen_notice_ids", null) ?: return emptySet()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { i -> arr.optString(i).takeIf { it.isNotBlank() } }.toSet()
+        }.getOrElse { emptySet() }
+    }
+
+    fun saveSeenNoticeIds(ids: Set<String>) {
+        prefs.edit().putString("seen_notice_ids", JSONArray(ids.take(200)).toString()).apply()
+    }
+
+    fun saveSyllabi(list: List<SyllabusItem>) {
+        val arr = JSONArray()
+        list.forEach { s ->
+            arr.put(JSONObject().apply {
+                put("course", s.course)
+                put("department", s.department)
+                put("semester", s.semester)
+                put("title", s.title)
+                put("url", s.url)
+            })
+        }
+        prefs.edit().putString("syllabi_cache", arr.toString()).apply()
+    }
+
+    fun loadSyllabi(): List<SyllabusItem> {
+        val raw = prefs.getString("syllabi_cache", null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                SyllabusItem(
+                    course = o.optString("course"),
+                    department = o.optString("department"),
+                    semester = o.optString("semester"),
+                    title = o.optString("title"),
+                    url = o.optString("url")
+                )
+            }
+        }.getOrElse { emptyList() }
+    }
+
+    fun saveSocieties(list: List<CollegeSocietyItem>) {
+        val arr = JSONArray()
+        list.forEach { s ->
+            arr.put(JSONObject().apply {
+                put("name", s.name)
+                put("category", s.category)
+                put("url", s.url)
+            })
+        }
+        prefs.edit().putString("societies_cache", arr.toString()).apply()
+    }
+
+    fun loadSocieties(): List<CollegeSocietyItem> {
+        val raw = prefs.getString("societies_cache", null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                CollegeSocietyItem(
+                    name = o.optString("name"),
+                    category = o.optString("category"),
+                    url = o.optString("url")
+                )
+            }
+        }.getOrElse { emptyList() }
+    }
+
+    fun saveDepartments(list: List<DepartmentInfo>) {
+        val arr = JSONArray()
+        list.forEach { d ->
+            arr.put(JSONObject().apply {
+                put("name", d.name)
+                put("url", d.url)
+            })
+        }
+        prefs.edit().putString("departments_cache", arr.toString()).apply()
+    }
+
+    fun loadDepartments(): List<DepartmentInfo> {
+        val raw = prefs.getString("departments_cache", null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                DepartmentInfo(name = o.optString("name"), url = o.optString("url"))
+            }
+        }.getOrElse { emptyList() }
+    }
+
+    fun saveAutoTimetable(res: AutoTimetableResult) {
+        val o = JSONObject().apply {
+            put("sessionLabel", res.sessionLabel)
+            put("courseLabel", res.courseLabel)
+            put("semester", res.semester)
+            put("section", res.section)
+            put("availableSections", JSONArray(res.availableSections))
+            put("coreSheetName", res.coreSheetName)
+            put("coreWorkbookTitle", res.coreWorkbookTitle)
+            put("coreWorkbookUrl", res.coreWorkbookUrl)
+            put("sourceSheets", JSONArray(res.sourceSheets))
+            put("warnings", JSONArray(res.warnings))
+            put("problem", res.problem)
+            put("fetchedAt", res.fetchedAt)
+            put("classes", JSONArray().apply {
+                res.classes.forEach { c ->
+                    put(JSONObject().apply {
+                        put("day", c.day)
+                        put("start", c.start)
+                        put("end", c.end)
+                        put("periodLabel", c.periodLabel)
+                        put("subject", c.subject)
+                        put("rawDetails", c.rawDetails)
+                        put("teacher", c.teacher)
+                        put("room", c.room)
+                        put("type", c.type)
+                        put("isElectivePlaceholder", c.isElectivePlaceholder)
+                    })
+                }
+            })
+            put("electives", JSONArray().apply {
+                res.electives.forEach { e ->
+                    put(JSONObject().apply {
+                        put("category", e.category)
+                        put("paperCode", e.paperCode)
+                        put("paperName", e.paperName)
+                        put("department", e.department)
+                        put("section", e.section)
+                        put("teacher", e.teacher)
+                        put("room", e.room)
+                        put("daysSummary", e.daysSummary)
+                        put("slotTimeHint", e.slotTimeHint)
+                        put("sheetUrl", e.sheetUrl)
+                    })
+                }
+            })
+        }
+        prefs.edit().putString("auto_timetable_cache", o.toString()).apply()
+    }
+
+    fun loadAutoTimetable(): AutoTimetableResult? {
+        val raw = prefs.getString("auto_timetable_cache", null) ?: return null
+        return runCatching {
+            val o = JSONObject(raw)
+            fun strList(key: String): List<String> {
+                val arr = o.optJSONArray(key) ?: return emptyList()
+                return (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }
+            }
+            val clsArr = o.optJSONArray("classes") ?: JSONArray()
+            val classes = (0 until clsArr.length()).map { i ->
+                val c = clsArr.getJSONObject(i)
+                AutoTimetableClass(
+                    day = c.optInt("day", 1),
+                    start = c.optString("start"),
+                    end = c.optString("end"),
+                    periodLabel = c.optString("periodLabel"),
+                    subject = c.optString("subject"),
+                    rawDetails = c.optString("rawDetails"),
+                    teacher = c.optString("teacher"),
+                    room = c.optString("room"),
+                    type = c.optString("type", "Theory"),
+                    isElectivePlaceholder = c.optBoolean("isElectivePlaceholder", false)
+                )
+            }
+            val elArr = o.optJSONArray("electives") ?: JSONArray()
+            val electives = (0 until elArr.length()).map { i ->
+                val e = elArr.getJSONObject(i)
+                AutoElectiveSchedule(
+                    category = e.optString("category"),
+                    paperCode = e.optString("paperCode"),
+                    paperName = e.optString("paperName"),
+                    department = e.optString("department"),
+                    section = e.optString("section"),
+                    teacher = e.optString("teacher"),
+                    room = e.optString("room"),
+                    daysSummary = e.optString("daysSummary"),
+                    slotTimeHint = e.optString("slotTimeHint"),
+                    sheetUrl = e.optString("sheetUrl")
+                )
+            }
+            AutoTimetableResult(
+                sessionLabel = o.optString("sessionLabel"),
+                courseLabel = o.optString("courseLabel"),
+                semester = o.optInt("semester", 1),
+                section = o.optString("section"),
+                availableSections = strList("availableSections"),
+                coreSheetName = o.optString("coreSheetName"),
+                coreWorkbookTitle = o.optString("coreWorkbookTitle"),
+                coreWorkbookUrl = o.optString("coreWorkbookUrl"),
+                classes = classes,
+                electives = electives,
+                sourceSheets = strList("sourceSheets"),
+                warnings = strList("warnings"),
+                problem = o.optString("problem"),
+                fetchedAt = o.optLong("fetchedAt", 0L)
+            )
+        }.getOrNull()
+    }
+
+    companion object {
+        private const val MAX_CACHED_DOCS = 25
+        private const val MAX_CACHED_DOC_BYTES = 10_000_000
+        private const val MAX_DOC_CACHE_TOTAL_BYTES = 40_000_000L
+    }
+
+    /** Clears active credentials/cookies when a portal session expires while preserving cached academic snapshot & timetable. */
+    fun clearAuthOnly() {
+        prefs.edit()
+            .remove("password")
+            .remove("cookies")
+            .commit()
+    }
+
+    /** Wipes every piece of student-specific data on logout. */
+    fun clearAccountData() {
+        val edit = prefs.edit()
+            .remove("roll")
+            .remove("studentName")
+            .remove("password")
+            .remove("cookies")
+            .remove("snapshot")
+            .remove("exams")
+            .remove("timetable")
+            .remove("auto_timetable_cache")
+            .remove("lastShortageSignature")
+            .remove("biometricLock")
+        if (!rememberIdentity) {
+            edit.remove("lastRoll").remove("lastName")
+        }
+        edit.commit()
+    }
+}
+
+/** Pure JSON serializer/deserializer for Snapshot, separated for unit testing. */
+object SnapshotJson {
+
+    fun encode(s: Snapshot): String {
+        val o = JSONObject()
+        o.put("fetchedAt", s.fetchedAt)
+        o.put("partialWarnings", JSONArray(s.partialWarnings))
+        o.put("profile", JSONObject().apply {
+            put("collegeRoll", s.profile.collegeRoll)
+            put("examRoll", s.profile.examRoll)
+            put("enrolment", s.profile.enrolment)
+            put("name", s.profile.name)
+            put("fathersName", s.profile.fathersName)
+            put("courseCode", s.profile.courseCode)
+            put("courseName", s.profile.courseName)
+            put("part", s.profile.part)
+            put("semester", s.profile.semester)
+            put("category", s.profile.category)
+            put("mobile", s.profile.mobile)
+            put("email", s.profile.email)
+            put("address", s.profile.address)
+        })
+        o.put("attendance", JSONArray().apply {
+            s.attendance.forEach { p ->
+                put(JSONObject().apply {
+                    put("paperCode", p.paperCode)
+                    put("paperName", p.paperName)
+                    put("paperType", p.paperType)
+                    put("held", p.held)
+                    put("attended", p.attended)
+                    put("finalHeld", p.finalHeld)
+                    put("finalAttended", p.finalAttended)
+                    put("faculty", p.faculty)
+                    put("months", JSONArray().apply {
+                        p.months.forEach { m ->
+                            put(JSONObject().apply {
+                                put("paperCode", m.paperCode)
+                                put("paperName", m.paperName)
+                                put("paperType", m.paperType)
+                                put("month", m.month)
+                                put("held", m.held)
+                                put("attended", m.attended)
+                                put("finalHeld", m.finalHeld)
+                                put("finalAttended", m.finalAttended)
+                                put("faculty", m.faculty)
+                                put("medical", m.medical)
+                                put("eca", m.eca)
+                                put("sports", m.sports)
+                                put("ncc", m.ncc)
+                                put("nss", m.nss)
+                            })
+                        }
+                    })
+                })
+            }
+        })
+        o.put("marks", encodeMarksArray(s.marks))
+        o.put("classTest", encodeMarksArray(s.classTest))
+        o.put("tentative", JSONArray().apply {
+            s.tentative.forEach { t ->
+                put(JSONObject().apply {
+                    put("paperCode", t.paperCode)
+                    put("paperName", t.paperName)
+                    put("paperType", t.paperType)
+                    put("preference", t.preference)
+                    put("combination", t.combination)
+                    put("part", t.part)
+                    put("semester", t.semester)
+                })
+            }
+        })
+        o.put("mentor", JSONObject().apply {
+            put("name", s.mentor.name)
+            put("department", s.mentor.department)
+            put("email", s.mentor.email)
+        })
+        o.put("papers", JSONArray().apply {
+            s.papers.forEach { p ->
+                put(JSONObject().apply {
+                    put("paperCode", p.paperCode)
+                    put("paperName", p.paperName)
+                    put("paperType", p.paperType)
+                    put("maxTheory", p.maxTheory)
+                    put("maxIa", p.maxIa)
+                    put("faculty", p.faculty)
+                    put("facultyCode", p.facultyCode)
+                    put("section", p.section)
+                })
+            }
+        })
+        o.put("portalLinks", JSONArray().apply {
+            s.portalLinks.forEach { l ->
+                put(JSONObject().apply {
+                    put("title", l.title)
+                    put("path", l.path)
+                })
+            }
+        })
+        return o.toString()
+    }
+
+    private fun encodeMarksArray(list: List<MarksRow>): JSONArray = JSONArray().apply {
+        list.forEach { m ->
+            put(JSONObject().apply {
+                put("paperCode", m.paperCode)
+                put("paperName", m.paperName)
+                put("maxIa", m.maxIa)
+                put("ia", m.ia)
+                put("maxTu", m.maxTu)
+                put("tu", m.tu)
+                put("classTest", m.classTest)
+                put("maxClassTest", m.maxClassTest)
+                put("assignment", m.assignment)
+                put("maxAssignment", m.maxAssignment)
+            })
+        }
+    }
+
+    fun decode(text: String): Snapshot {
+        val o = JSONObject(text)
+        val pr = o.optJSONObject("profile") ?: JSONObject()
+        val profile = Profile(
+            collegeRoll = pr.optString("collegeRoll"),
+            examRoll = pr.optString("examRoll"),
+            enrolment = pr.optString("enrolment"),
+            name = pr.optString("name"),
+            fathersName = pr.optString("fathersName"),
+            courseCode = pr.optString("courseCode"),
+            courseName = pr.optString("courseName"),
+            part = pr.optString("part"),
+            semester = pr.optString("semester"),
+            category = pr.optString("category"),
+            mobile = pr.optString("mobile"),
+            email = pr.optString("email"),
+            address = pr.optString("address")
+        )
+        val att = ArrayList<PaperAttendance>()
+        o.optJSONArray("attendance")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val p = arr.getJSONObject(i)
+                val months = ArrayList<AttendanceRow>()
+                p.optJSONArray("months")?.let { m ->
+                    for (j in 0 until m.length()) {
+                        val r = m.getJSONObject(j)
+                        months.add(
+                            AttendanceRow(
+                                paperCode = r.optString("paperCode"),
+                                paperName = r.optString("paperName"),
+                                paperType = r.optString("paperType"),
+                                month = r.optString("month"),
+                                held = r.optInt("held"),
+                                attended = r.optInt("attended"),
+                                finalHeld = r.optInt("finalHeld", r.optInt("held")),
+                                finalAttended = r.optInt("finalAttended", r.optInt("attended")),
+                                faculty = r.optString("faculty"),
+                                medical = r.optInt("medical"),
+                                eca = r.optInt("eca"),
+                                sports = r.optInt("sports"),
+                                ncc = r.optInt("ncc"),
+                                nss = r.optInt("nss")
+                            )
+                        )
+                    }
+                }
+                val held = p.optInt("held")
+                val attended = p.optInt("attended")
+                att.add(
+                    PaperAttendance(
+                        paperCode = p.optString("paperCode"),
+                        paperName = p.optString("paperName"),
+                        paperType = p.optString("paperType"),
+                        held = held,
+                        attended = attended,
+                        finalHeld = p.optInt("finalHeld", held),
+                        finalAttended = p.optInt("finalAttended", attended),
+                        faculty = p.optString("faculty"),
+                        months = months
+                    )
+                )
+            }
+        }
+        val marks = decodeMarksArray(o.optJSONArray("marks"))
+        val ct = decodeMarksArray(o.optJSONArray("classTest"))
+        val papers = ArrayList<PaperDetail>()
+        o.optJSONArray("papers")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val p = arr.getJSONObject(i)
+                papers.add(
+                    PaperDetail(
+                        paperCode = p.optString("paperCode"),
+                        paperName = p.optString("paperName"),
+                        paperType = p.optString("paperType"),
+                        maxTheory = p.optString("maxTheory"),
+                        maxIa = p.optString("maxIa"),
+                        faculty = p.optString("faculty"),
+                        facultyCode = p.optString("facultyCode"),
+                        section = p.optString("section")
+                    )
+                )
+            }
+        }
+        val mn = o.optJSONObject("mentor") ?: JSONObject()
+        val mentor = Mentor(
+            name = mn.optString("name"),
+            department = mn.optString("department"),
+            email = mn.optString("email")
+        )
+        val tent = ArrayList<TentativeChoice>()
+        o.optJSONArray("tentative")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val t = arr.getJSONObject(i)
+                tent.add(
+                    TentativeChoice(
+                        paperCode = t.optString("paperCode"),
+                        paperName = t.optString("paperName"),
+                        paperType = t.optString("paperType"),
+                        preference = t.optString("preference"),
+                        combination = t.optString("combination"),
+                        part = t.optString("part"),
+                        semester = t.optString("semester")
+                    )
+                )
+            }
+        }
+        val warnings = ArrayList<String>()
+        o.optJSONArray("partialWarnings")?.let { arr ->
+            for (i in 0 until arr.length()) warnings.add(arr.getString(i))
+        }
+        val portalLinks = ArrayList<PortalLink>()
+        o.optJSONArray("portalLinks")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val l = arr.getJSONObject(i)
+                portalLinks.add(PortalLink(l.optString("title"), l.optString("path")))
+            }
+        }
+        return Snapshot(
+            profile = profile,
+            attendance = att,
+            marks = marks,
+            papers = papers,
+            fetchedAt = o.optLong("fetchedAt"),
+            mentor = mentor,
+            tentative = tent,
+            classTest = ct,
+            partialWarnings = warnings,
+            portalLinks = portalLinks
+        )
+    }
+
+    private fun decodeMarksArray(arr: JSONArray?): List<MarksRow> {
+        if (arr == null) return emptyList()
+        val out = ArrayList<MarksRow>(arr.length())
+        for (i in 0 until arr.length()) {
+            val m = arr.getJSONObject(i)
+            out.add(
+                MarksRow(
+                    paperCode = m.optString("paperCode"),
+                    paperName = m.optString("paperName"),
+                    maxIa = m.optString("maxIa"),
+                    ia = m.optString("ia"),
+                    maxTu = m.optString("maxTu"),
+                    tu = m.optString("tu"),
+                    classTest = m.optString("classTest"),
+                    maxClassTest = m.optString("maxClassTest"),
+                    assignment = m.optString("assignment"),
+                    maxAssignment = m.optString("maxAssignment")
+                )
+            )
+        }
+        return out
+    }
+}

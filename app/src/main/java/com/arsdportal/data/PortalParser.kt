@@ -1,0 +1,385 @@
+package com.arsdportal.data
+
+import org.jsoup.nodes.Document
+import java.util.Locale
+
+/**
+ * Parses authenticated ASP.NET WebForms portal HTML into clean domain models.
+ * Avoids positional assumptions and never turns invalid/decimal strings into mangled integers.
+ */
+object PortalParser {
+
+    private fun clean(s: String?): String =
+        (s ?: "").replace('\u00a0', ' ').replace(Regex("\\s+"), " ").trim()
+
+    /** Strict integer parser: extracts an exact integer token or null (never turns "12.5" into 125). */
+    fun strictInt(raw: String?): Int? {
+        val c = clean(raw)
+        if (c.isEmpty() || c == "-" || c.equals("N/A", ignoreCase = true)) return null
+        c.toIntOrNull()?.let { return it }
+        c.toDoubleOrNull()?.let { return it.toInt() }
+        val m = Regex("^-?\\d+").find(c) ?: return null
+        return m.value.toIntOrNull()
+    }
+
+    private fun findDataTable(doc: Document, mustHave: String): org.jsoup.nodes.Element? {
+        val candidates = doc.select("table").filter { t ->
+            clean(t.select("th").joinToString(" ") { it.text() }).contains(mustHave, ignoreCase = true)
+        }
+        val withBody = candidates.filter { t -> t.select("tr").any { it.select("td").isNotEmpty() } }
+        return (withBody.ifEmpty { candidates }).minByOrNull { it.select("tr").size }
+    }
+
+    private fun headerOf(doc: Document, mustHave: String): List<String> {
+        val table = findDataTable(doc, mustHave) ?: return emptyList()
+        return table.select("tr").firstOrNull { it.select("th").isNotEmpty() }
+            ?.select("th")?.map { clean(it.text()) } ?: emptyList()
+    }
+
+    private fun rowsOf(doc: Document, mustHave: String): List<List<String>> {
+        val table = findDataTable(doc, mustHave) ?: return emptyList()
+        return table.select("tr").map { tr -> tr.select("td").map { td -> clean(td.text()) } }
+            .filter { it.isNotEmpty() }
+    }
+
+    private fun indexOf(header: List<String>, vararg names: String): Int {
+        names.forEach { want ->
+            val i = header.indexOfFirst { clean(it).equals(want, ignoreCase = true) }
+            if (i >= 0) return i
+        }
+        names.forEach { want ->
+            val i = header.indexOfFirst { clean(it).contains(want, ignoreCase = true) }
+            if (i >= 0) return i
+        }
+        return -1
+    }
+
+    private fun cell(row: List<String>, i: Int): String = if (i in row.indices) row[i] else ""
+
+    fun profile(doc: Document): Profile {
+        fun byId(id: String): String = clean(doc.selectFirst("#$id, [id$=_$id]")?.text())
+        fun byLabel(vararg labels: String): String {
+            doc.select("tr").forEach { tr ->
+                val cells = tr.select("td")
+                if (cells.size >= 2) {
+                    val label = clean(cells[0].text()).trimEnd(':')
+                    if (labels.any { label.equals(it, ignoreCase = true) }) {
+                        val value = clean(cells[1].text()).trimStart(':', '-').trim()
+                        if (value.isNotEmpty()) return value
+                    }
+                }
+            }
+            return ""
+        }
+        fun pick(id: String, vararg labels: String): String =
+            byId(id).ifBlank { byLabel(*labels) }
+
+        return Profile(
+            collegeRoll = pick("lblrollno", "College Rollno", "College Roll No."),
+            examRoll = pick("lblexamrollno", "Exam Rollno.", "Univ. Rollno"),
+            enrolment = pick("lbleno", "Enorllment No.", "Enrollment No."),
+            name = pick("lblname", "Name"),
+            fathersName = pick("lblfname", "Father's Name"),
+            courseCode = pick("lblcoursecode", "Course Code", "Course"),
+            courseName = pick("lblcoursename", "Course Name"),
+            part = pick("lblpart", "Part"),
+            semester = pick("lblsem", "Semester"),
+            category = pick("lblcategory", "Category"),
+            mobile = pick("lblmobileno", "Mobile No."),
+            email = pick("lblemail", "Email Id"),
+            address = pick("lbladdress_local", "Local Address", "Correspondence Address")
+        )
+    }
+
+    /** Reads selectable paper-type option values from Attendance_Report_Monthly.aspx. */
+    fun attendanceTypeOptions(doc: Document): List<String> {
+        val options = doc.select("select#ddlpapertype option")
+            .map { it.attr("value").trim() }
+            .filter { it.isNotBlank() && !it.contains("select", ignoreCase = true) && it != "0" && it != "-1" }
+            .distinct()
+        return if (options.isNotEmpty()) options else listOf("'TE'", "'PE'", "'TU'")
+    }
+
+    fun hasNoAttendanceRecordMessage(doc: Document): Boolean {
+        val msg = clean(doc.selectFirst("#lblmsg")?.text()).lowercase(Locale.US)
+        return msg.contains("no record") || msg.contains("not found")
+    }
+
+    fun attendance(doc: Document, fallbackType: String = ""): List<AttendanceRow> {
+        if (hasNoAttendanceRecordMessage(doc)) return emptyList()
+        val header = headerOf(doc, "LECT_HELD").ifEmpty { headerOf(doc, "Lecture Delivered") }
+        if (header.isEmpty()) return emptyList()
+        val mustHave = if (header.any { it.contains("LECT_HELD", true) }) "LECT_HELD" else "Lecture Delivered"
+        val rows = rowsOf(doc, mustHave)
+        val iCode = indexOf(header, "Paper Code", "PAPER_ID", "Course Code")
+        val iName = indexOf(header, "PAPER_NAME", "Paper Name")
+        val iType = indexOf(header, "PAPER_TYPE", "Paper Type")
+        val iMonth = indexOf(header, "MONTH", "Month")
+        val iHeld = indexOf(header, "LECT_HELD", "Lecture Delivered")
+        val iAttd = indexOf(header, "LECT_ATTD", "Lecture Attended")
+        val iFinalHeld = indexOf(header, "Final Lect. Held", "Final Held")
+        val iFinalAttd = indexOf(header, "Final Lect. Attended", "Final Attended")
+        val iFaculty = indexOf(header, "Faculty Name", "FAC_NAME")
+        val iMed = indexOf(header, "Bft. Med.")
+        val iEca = indexOf(header, "Bft. ECA")
+        val iSports = indexOf(header, "Bft. Sports")
+        val iNcc = indexOf(header, "Bft. NCC")
+        val iNss = indexOf(header, "Bft. NSS")
+
+        return rows.mapNotNull { r ->
+            val code = cell(r, iCode)
+            val name = cell(r, iName)
+            if (code.isBlank() && name.isBlank()) return@mapNotNull null
+            val rawHeld = strictInt(cell(r, iHeld)) ?: 0
+            val rawAttended = strictInt(cell(r, iAttd)) ?: 0
+            val finalHeld = strictInt(cell(r, iFinalHeld)) ?: rawHeld
+            val finalAttended = strictInt(cell(r, iFinalAttd)) ?: rawAttended
+            val type = cell(r, iType).ifBlank { fallbackType }
+            AttendanceRow(
+                paperCode = code,
+                paperName = name,
+                paperType = type,
+                month = cell(r, iMonth),
+                held = rawHeld,
+                attended = rawAttended,
+                finalHeld = finalHeld,
+                finalAttended = finalAttended,
+                faculty = cell(r, iFaculty),
+                medical = strictInt(cell(r, iMed)) ?: 0,
+                eca = strictInt(cell(r, iEca)) ?: 0,
+                sports = strictInt(cell(r, iSports)) ?: 0,
+                ncc = strictInt(cell(r, iNcc)) ?: 0,
+                nss = strictInt(cell(r, iNss)) ?: 0
+            )
+        }
+    }
+
+    fun groupAttendance(rows: List<AttendanceRow>): List<PaperAttendance> {
+        val deduped = LinkedHashMap<String, AttendanceRow>()
+        rows.forEach { row ->
+            val key = listOf(
+                row.paperCode.ifBlank { row.paperName.trim().uppercase(Locale.US) },
+                PaperCategory.fromCode(row.paperType).name,
+                row.month.trim().uppercase(Locale.US)
+            ).joinToString("|")
+            val existing = deduped[key]
+            if (existing == null || row.effectiveHeld > existing.effectiveHeld) {
+                deduped[key] = row
+            }
+        }
+
+        val byPaperAndType = LinkedHashMap<String, MutableList<AttendanceRow>>()
+        deduped.values.forEach { row ->
+            val key = "${row.paperCode.ifBlank { row.paperName.trim().uppercase(Locale.US) }}|${PaperCategory.fromCode(row.paperType).name}"
+            byPaperAndType.getOrPut(key) { ArrayList() }.add(row)
+        }
+
+        return byPaperAndType.map { (_, list) ->
+            val first = list.first()
+            PaperAttendance(
+                paperCode = first.paperCode,
+                paperName = first.paperName,
+                paperType = first.paperType.ifBlank { PaperCategory.fromCode(first.paperType).label },
+                held = list.sumOf { it.held },
+                attended = list.sumOf { it.attended },
+                finalHeld = list.sumOf { it.finalHeld },
+                finalAttended = list.sumOf { it.finalAttended },
+                faculty = list.firstOrNull { it.faculty.isNotBlank() }?.faculty ?: "",
+                months = list
+            )
+        }.sortedWith(compareBy({ it.paperName }, { it.category.ordinal }))
+    }
+
+    fun marks(doc: Document): List<MarksRow> {
+        val header = headerOf(doc, "PAPER_ID")
+        if (header.isEmpty()) return emptyList()
+        val rows = rowsOf(doc, "PAPER_ID")
+        val iCode = indexOf(header, "PAPER_ID", "Paper Code")
+        val iName = indexOf(header, "PAPER_NAME", "Paper Name")
+        val iMaxIa = indexOf(header, "Max IA")
+        val iIa = indexOf(header, "IA Marks")
+        val iMaxTu = indexOf(header, "Max TU")
+        val iTu = indexOf(header, "TU Marks")
+        return rows.mapNotNull { r ->
+            val name = cell(r, iName)
+            if (name.isBlank()) return@mapNotNull null
+            MarksRow(
+                paperCode = cell(r, iCode),
+                paperName = name,
+                maxIa = cell(r, iMaxIa),
+                ia = cell(r, iIa),
+                maxTu = cell(r, iMaxTu),
+                tu = cell(r, iTu)
+            )
+        }
+    }
+
+    /** Class test, assignment and continuous assessment parsed by column headers. */
+    fun classTest(doc: Document): List<MarksRow> {
+        val header = headerOf(doc, "PAPER_NAME")
+        if (header.isEmpty()) return emptyList()
+        val rows = rowsOf(doc, "PAPER_NAME")
+        val iName = indexOf(header, "PAPER_NAME", "Paper Name")
+        val iCode = indexOf(header, "PAPER_ID", "PAPER_CODE", "Paper Code")
+        val iMaxCt = indexOf(header, "Max CT", "Max Test", "Max Class Test", "Max CA")
+        val iCt = indexOf(header, "CT Marks", "Class Test", "Test Marks", "CA Marks", "CT")
+        val iMaxAss = indexOf(header, "Max Ass", "Max Assignment")
+        val iAss = indexOf(header, "Assignment", "Assi Marks", "Ass Marks", "ASSI")
+        if (iName < 0) return emptyList()
+
+        return rows.mapNotNull { r ->
+            val name = cell(r, iName)
+            if (name.isBlank()) return@mapNotNull null
+            val fallbackCols = if (iCt < 0 && iAss < 0) {
+                r.filterIndexed { idx, v -> idx > iName && v.isNotBlank() }
+            } else emptyList()
+            MarksRow(
+                paperCode = cell(r, iCode),
+                paperName = name,
+                maxClassTest = if (iMaxCt >= 0) cell(r, iMaxCt) else fallbackCols.getOrNull(0) ?: "",
+                classTest = if (iCt >= 0) cell(r, iCt) else fallbackCols.getOrNull(1) ?: "",
+                maxAssignment = if (iMaxAss >= 0) cell(r, iMaxAss) else fallbackCols.getOrNull(2) ?: "",
+                assignment = if (iAss >= 0) cell(r, iAss) else fallbackCols.getOrNull(3) ?: ""
+            )
+        }
+    }
+
+    fun tentative(doc: Document): List<TentativeChoice> {
+        val header = headerOf(doc, "Preference")
+        if (header.isEmpty()) return emptyList()
+        val rows = rowsOf(doc, "Preference")
+        val iCode = indexOf(header, "Paper Code")
+        val iName = indexOf(header, "Paper Name")
+        val iType = indexOf(header, "Pap Type")
+        val iPref = indexOf(header, "Preference")
+        val iComb = indexOf(header, "Combination")
+        val iPart = indexOf(header, "Part")
+        val iSem = indexOf(header, "Sem")
+        return rows.mapNotNull { r ->
+            val name = cell(r, iName)
+            if (name.isBlank()) return@mapNotNull null
+            TentativeChoice(
+                paperCode = cell(r, iCode),
+                paperName = name,
+                paperType = cell(r, iType),
+                preference = cell(r, iPref),
+                combination = cell(r, iComb),
+                part = cell(r, iPart),
+                semester = cell(r, iSem)
+            )
+        }
+    }
+
+    fun mentor(doc: Document): Mentor {
+        fun byLabel(vararg labels: String): String {
+            doc.select("tr").forEach { tr ->
+                val cells = tr.select("td")
+                if (cells.size >= 2) {
+                    val label = clean(cells[0].text()).trimEnd(':')
+                    if (labels.any { label.equals(it, ignoreCase = true) || label.contains(it, ignoreCase = true) }) {
+                        val value = clean(cells[1].text()).trimStart(':', '-').trim()
+                        if (value.isNotEmpty()) return value
+                    }
+                }
+            }
+            return ""
+        }
+        return Mentor(
+            name = clean(doc.selectFirst("#lblmentor_name, [id$=lblmentor_name]")?.text())
+                .ifBlank { byLabel("Mentor Name", "Mentor") },
+            department = clean(doc.selectFirst("#lblmentor_department, [id$=lblmentor_department]")?.text())
+                .ifBlank { byLabel("Department") },
+            email = clean(doc.selectFirst("#lblemail, [id$=lblemail]")?.text())
+                .ifBlank { byLabel("Email", "Email Id") }
+        )
+    }
+
+    fun papers(doc: Document): List<PaperDetail> {
+        val header = headerOf(doc, "Course Code")
+        if (header.isEmpty()) return emptyList()
+        val rows = rowsOf(doc, "Course Code")
+        val iCode = indexOf(header, "Course Code", "Paper Code")
+        val iName = indexOf(header, "Course Name", "Paper Name")
+        val iType = indexOf(header, "Paper Type", "Pap Type")
+        val iMaxTh = indexOf(header, "Max TH")
+        val iMaxIa = indexOf(header, "MAX TH_IA", "Max IA")
+        val iFaculty = indexOf(header, "Faculty")
+        val iSection = indexOf(header, "Paper Section")
+        return rows.mapNotNull { r ->
+            val code = cell(r, iCode)
+            val name = cell(r, iName)
+            if (code.isBlank() || name.isBlank()) return@mapNotNull null
+            PaperDetail(
+                paperCode = code,
+                paperName = name,
+                paperType = cell(r, iType),
+                maxTheory = cell(r, iMaxTh),
+                maxIa = cell(r, iMaxIa),
+                faculty = cell(r, iFaculty),
+                section = cell(r, iSection)
+            )
+        }
+    }
+
+    fun facultyDetails(doc: Document): List<PaperDetail> {
+        val header = headerOf(doc, "FAC_NAME").ifEmpty { headerOf(doc, "PAPER_NAME") }
+        if (header.isEmpty()) return emptyList()
+        val mustHave = if (header.any { it.contains("FAC_NAME", true) }) "FAC_NAME" else "PAPER_NAME"
+        val rows = rowsOf(doc, mustHave)
+        val iCode = indexOf(header, "Paper Code", "PAPER_ID", "Course Code")
+        val iName = indexOf(header, "PAPER_NAME", "Paper Name", "Subject")
+        val iFac = indexOf(header, "FAC_NAME", "Faculty Name", "Faculty")
+        val iFacCode = indexOf(header, "FAC_CODE", "Faculty Code")
+        val iSection = indexOf(header, "PAPER SECTION", "Paper Section", "Section")
+        return rows.mapNotNull { r ->
+            val code = cell(r, iCode)
+            val name = cell(r, iName)
+            if (code.isBlank() && name.isBlank()) return@mapNotNull null
+            PaperDetail(
+                paperCode = code,
+                paperName = name,
+                faculty = cell(r, iFac),
+                facultyCode = cell(r, iFacCode),
+                section = cell(r, iSection)
+            )
+        }
+    }
+
+    fun mergePapersAndFaculty(papers: List<PaperDetail>, facultyList: List<PaperDetail>): List<PaperDetail> {
+        if (facultyList.isEmpty()) return papers
+        if (papers.isEmpty()) return facultyList
+        val usedFaculty = HashSet<Int>()
+        val merged = papers.map { p ->
+            val idx = facultyList.indexOfFirst { f ->
+                (p.paperCode.isNotBlank() && f.paperCode.equals(p.paperCode, ignoreCase = true)) ||
+                    (p.paperCode.isBlank() && f.paperName.equals(p.paperName, ignoreCase = true))
+            }
+            if (idx >= 0) {
+                usedFaculty.add(idx)
+                val f = facultyList[idx]
+                p.copy(
+                    faculty = p.faculty.ifBlank { f.faculty },
+                    facultyCode = f.facultyCode.ifBlank { p.facultyCode },
+                    section = p.section.ifBlank { f.section }
+                )
+            } else p
+        }
+        val extra = facultyList.filterIndexed { i, _ -> i !in usedFaculty }
+        return merged + extra
+    }
+
+    /** Captures all student portal menu items shown on Home.aspx after sign-in. */
+    fun portalLinks(doc: Document): List<PortalLink> {
+        val out = LinkedHashMap<String, PortalLink>()
+        doc.select("a[href]").forEach { a ->
+            val href = a.attr("href").trim()
+            if (!href.endsWith(".aspx", ignoreCase = true)) return@forEach
+            if (href.startsWith("http", ignoreCase = true)) return@forEach
+            if (href.contains("logout", ignoreCase = true) || href.contains("login", ignoreCase = true)) return@forEach
+            val title = clean(a.text())
+            if (title.length < 3 || title.startsWith("---") || title.contains("....")) return@forEach
+            if (!out.containsKey(href)) out[href] = PortalLink(title, href)
+        }
+        return out.values.toList()
+    }
+}
