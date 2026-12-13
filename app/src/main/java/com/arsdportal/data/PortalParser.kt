@@ -194,7 +194,10 @@ object PortalParser {
                 attended = monthAttended,
                 finalHeld = if (hasPaperTotal) paperHeld else monthHeld,
                 finalAttended = if (hasPaperTotal) paperAttended else monthAttended,
-                faculty = list.firstOrNull { it.faculty.isNotBlank() }?.faculty ?: "",
+                // The month rows can disagree if the paper changed hands mid semester.
+                // One name is a fact; two names are a guess, so the field stays empty.
+                faculty = list.map { it.faculty.trim() }.filter { it.isNotEmpty() }.distinct()
+                    .singleOrNull().orEmpty(),
                 months = list
             )
         }.sortedWith(compareBy({ it.paperName }, { it.category.ordinal }))
@@ -355,27 +358,49 @@ object PortalParser {
         }
     }
 
+    /**
+     * Puts a paper's teacher on the paper, and only when the portal is unambiguous about it.
+     *
+     * The two pages do not describe the same set of rows. The faculty page can list a paper
+     * once per section or once per teacher, and the papers page can be the only one that
+     * loaded. The old version took the first row with a matching code, which can be another
+     * section's teacher, and appended every row it could not match as a paper of its own,
+     * which is how a paper could appear with a teacher who never taught him. Now a row is
+     * used only when it names the same paper and does not contradict the section the portal
+     * printed for him. Anything left over is dropped rather than shown, and if the papers
+     * page itself failed there is nothing to attach a teacher to, so nothing is invented.
+     */
     fun mergePapersAndFaculty(papers: List<PaperDetail>, facultyList: List<PaperDetail>): List<PaperDetail> {
         if (facultyList.isEmpty()) return papers
-        if (papers.isEmpty()) return facultyList
-        val usedFaculty = HashSet<Int>()
-        val merged = papers.map { p ->
-            val idx = facultyList.indexOfFirst { f ->
-                (p.paperCode.isNotBlank() && f.paperCode.equals(p.paperCode, ignoreCase = true)) ||
-                    (p.paperCode.isBlank() && f.paperName.equals(p.paperName, ignoreCase = true))
-            }
-            if (idx >= 0) {
-                usedFaculty.add(idx)
-                val f = facultyList[idx]
-                p.copy(
-                    faculty = p.faculty.ifBlank { f.faculty },
-                    facultyCode = f.facultyCode.ifBlank { p.facultyCode },
-                    section = p.section.ifBlank { f.section }
-                )
-            } else p
+        if (papers.isEmpty()) return emptyList()
+        return papers.map { p ->
+            if (p.faculty.isNotBlank()) return@map p
+            val matches = facultyList.filter { f -> facultyDescribesPaper(p, f) }
+            val names = matches.map { it.faculty.trim() }.filter { it.isNotEmpty() }.distinct()
+            // Two different teachers for one paper means the page is describing sections and
+            // nothing on it says which one is his, so the field stays empty.
+            if (names.size != 1) return@map p
+            val chosen = matches.first { it.faculty.trim().equals(names.first(), ignoreCase = true) }
+            p.copy(
+                faculty = names.first(),
+                facultyCode = chosen.facultyCode.ifBlank { p.facultyCode },
+                section = p.section.ifBlank { chosen.section }
+            )
         }
-        val extra = facultyList.filterIndexed { i, _ -> i !in usedFaculty }
-        return merged + extra
+    }
+
+    /** True when a faculty row is about this paper and does not point at another section. */
+    private fun facultyDescribesPaper(paper: PaperDetail, row: PaperDetail): Boolean {
+        val sameCode = paper.paperCode.isNotBlank() && row.paperCode.isNotBlank() &&
+            row.paperCode.trim().equals(paper.paperCode.trim(), ignoreCase = true)
+        val sameName = paper.paperName.isNotBlank() && row.paperName.isNotBlank() &&
+            row.paperName.trim().equals(paper.paperName.trim(), ignoreCase = true)
+        if (!sameCode && !sameName) return false
+        // Same paper, different section: that is another class, so not his teacher.
+        if (paper.section.isNotBlank() && row.section.isNotBlank() &&
+            !row.section.trim().equals(paper.section.trim(), ignoreCase = true)
+        ) return false
+        return true
     }
 
     /** Captures all student portal menu items shown on Home.aspx after sign-in. */
