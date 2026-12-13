@@ -1,0 +1,29 @@
+# Gradle / Android Studio
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+captures/
+.cxx/
+
+# Android packages & build artifacts
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Signing keys & credentials (NEVER commit secrets)
+*.jks
+*.keystore
+*.key
+*.p12
+keystore.properties
+app/keystore.properties
+app/*.jks
+BUILD-NOTES.txt
+
+# OS / Misc
+.DS_Store
+Thumbs.db

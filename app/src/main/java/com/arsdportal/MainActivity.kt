@@ -1,0 +1,322 @@
+package com.arsdportal
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.arsdportal.data.InAppDocument
+import com.arsdportal.ui.components.StatusBanner
+import com.arsdportal.ui.components.UpdateDialog
+import com.arsdportal.ui.login.LoginScreen
+import com.arsdportal.ui.navigation.MainAppScaffold
+import com.arsdportal.ui.onboarding.FirstLaunchOnboardingScreen
+import com.arsdportal.ui.theme.ArsdCampusTheme
+
+class MainActivity : FragmentActivity() {
+
+    private val vm: AppViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        handleIncomingIntent(intent)
+
+        setContent {
+            val state by vm.state.collectAsState()
+            val lifecycleOwner = LocalLifecycleOwner.current
+
+            DisposableEffect(lifecycleOwner) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME) {
+                        vm.refreshIfStale()
+                        vm.refreshInstallPermissionFlagIfGranted()
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
+
+            ArsdCampusTheme(
+                themeMode = state.themeMode,
+                highContrast = state.highContrast
+            ) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    when {
+                        state.signedIn && state.biometricLock && !state.unlocked -> {
+                            AppLockScreen(
+                                lockMessage = state.lockMessage,
+                                onUnlock = { promptAuthentication() }
+                            )
+                        }
+                        !state.signedIn && !state.onboardingComplete -> {
+                            FirstLaunchOnboardingScreen(
+                                onAgreeAndContinue = vm::acceptDisclaimer,
+                                onExitApp = { finish() }
+                            )
+                        }
+                        !state.signedIn -> {
+                            LoginScreen(
+                                busy = state.loginBusy,
+                                stage = state.loginStage,
+                                error = state.loginError,
+                                savedRoll = state.savedRoll,
+                                savedName = state.savedName,
+                                rememberIdentity = state.rememberIdentity,
+                                onSetRememberIdentity = vm::setRememberIdentity,
+                                onSignIn = { roll, name, pass -> vm.signIn(roll, name, pass) },
+                                onCancel = { vm.cancelSignIn() }
+                            )
+                        }
+                        else -> {
+                            MainAppScaffold(
+                                state = state,
+                                onSelectPrimaryTab = vm::selectPrimaryTab,
+                                onSelectAcademicsTab = vm::selectAcademicsTab,
+                                onNavigate = vm::navigateTo,
+                                onNavigateBack = vm::navigateBack,
+                                onRefreshPortal = { vm.refresh(force = true, userInitiated = true) },
+                                onRefreshNotices = { vm.loadNotices(force = true) },
+                                onNoticeQuery = vm::setNoticeQuery,
+                                onNoticeCategory = vm::setNoticeCategory,
+                                onOpenNotice = { notice ->
+                                    vm.markNoticeSeen(notice.id)
+                                    vm.openDocument(
+                                        title = notice.title,
+                                        url = notice.url,
+                                        parentTab = PrimaryTab.NOTICES,
+                                        sourceLabel = notice.source
+                                    )
+                                },
+                                onMarkAllNoticesRead = vm::markAllNoticesSeen,
+                                onOpenDocument = { doc ->
+                                    vm.openDocument(
+                                        title = doc.title,
+                                        url = doc.url,
+                                        kind = doc.kind,
+                                        sourceLabel = doc.sourceLabel,
+                                        initialSearchQuery = doc.initialSearchQuery
+                                    )
+                                },
+                                onOpenSubjectStudy = vm::openStudyForSubject,
+                                onLoadAutoTimetable = { force, course, sem, sec ->
+                                    vm.loadAutoTimetable(force, course, sem, sec)
+                                },
+                                onImportAutoTimetable = vm::importAutoTimetableToPersonal,
+                                onLoadArticle = vm::loadArticleDetail,
+                                onDownloadDocumentBytes = vm::downloadDocumentBytes,
+                                onOpenCampusLinks = { vm.navigateTo(AppRoute.CampusLinks) },
+                                onRefreshDepartments = { vm.loadDepartments(force = true) },
+                                onOpenWebPortal = { title, url, auth -> vm.openWebPortal(title, url, auth) },
+                                portalCookies = vm.activePortalCookies(),
+                                onSearchStudyNotes = vm::searchStudyNotes,
+                                onRefreshDuQBank = vm::loadDuQBank,
+                                onOpenStudyNote = vm::openStudyNote,
+                                onOpenQBankPaper = vm::openQBankPaper,
+                                onUpsertSlot = vm::upsertClassSlot,
+                                onDeleteSlot = vm::deleteClassSlot,
+                                onImportTimetable = vm::importTimetable,
+                                onRefreshExams = { vm.loadExams(force = true) },
+                                onRefreshDeptTimetables = { vm.loadDepartmentTimetables(force = true) },
+                                onRefreshCalendar = { vm.loadCalendar(force = true) },
+                                onRefreshHelpDesk = { vm.loadHelpDesk(force = true) },
+                                onRefreshScholarships = { vm.loadScholarships(force = true) },
+                                onSetThemeMode = vm::setThemeMode,
+                                onSetHighContrast = vm::setHighContrast,
+                                onSetBiometricLock = vm::setBiometricLock,
+                                onSetAlerts = vm::setAlertsEnabled,
+                                onSetTargetPercent = vm::setTargetAttendancePercent,
+                                onClearPublicCache = vm::clearPublicCaches,
+                                onExportPdf = vm::exportPdfRecord,
+                                onSignOut = vm::signOut,
+                                onMessage = vm::showTransient,
+                                onClearMessage = vm::clearTransientMessage,
+                                onRefreshSyllabi = { vm.loadSyllabi(force = true) },
+                                onRefreshSocieties = { vm.loadSocieties(force = true) },
+                                onSignInAgain = vm::requestReSignIn,
+                                onCheckForUpdates = { vm.checkForUpdates(manual = true) },
+                                onOpenUpdateDialog = vm::openUpdateDialog,
+                                onDismissUpdateBanner = vm::dismissUpdateBanner
+                            )
+
+                            if (state.showFirstLoginWelcome) {
+                                AlertDialog(
+                                    onDismissRequest = { vm.dismissFirstLoginWelcome(openAbout = false) },
+                                    title = { Text("Welcome to ARSD Campus!") },
+                                    text = {
+                                        Text(
+                                            "Thank you for using this independent student project created by Shubham Sharma.\n\n" +
+                                                "Our goal is to make your college experience simpler and more accessible. Please remember that this is not an official ARSD College or DU application — always refer to official college sources for important academic updates."
+                                        )
+                                    },
+                                    confirmButton = {
+                                        TextButton(onClick = { vm.dismissFirstLoginWelcome(openAbout = false) }) {
+                                            Text("Continue to dashboard")
+                                        }
+                                    },
+                                    dismissButton = {
+                                        TextButton(onClick = { vm.dismissFirstLoginWelcome(openAbout = true) }) {
+                                            Text("About this app")
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    if (state.updateState.showDialog && state.updateState.available != null) {
+                        UpdateDialog(
+                            updateState = state.updateState,
+                            onStartDownload = vm::downloadAndInstallUpdate,
+                            onCancelDownload = vm::cancelUpdateDownload,
+                            onInstallReadyApk = vm::installReadyUpdateApk,
+                            onDismiss = vm::dismissUpdateDialog
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
+    private fun handleIncomingIntent(intent: Intent?) {
+        val data: Uri = intent?.data ?: return
+        if (data.scheme == "arsdcampus" && data.host == "timetable") {
+            val encoded = data.toString()
+            if (vm.importTimetable(encoded)) {
+                vm.selectPrimaryTab(PrimaryTab.ACADEMICS)
+                vm.selectAcademicsTab(AcademicsTab.TIMETABLE)
+            }
+        }
+    }
+
+    private fun promptAuthentication() {
+        val manager = BiometricManager.from(this)
+        val authenticators = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        } else {
+            BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        }
+
+        val canAuth = runCatching { manager.canAuthenticate(authenticators) }.getOrDefault(BiometricManager.BIOMETRIC_ERROR_UNSUPPORTED)
+        if (canAuth != BiometricManager.BIOMETRIC_SUCCESS) {
+            vm.reportLockFailure("Device biometric or screen-lock authentication is unavailable.")
+            return
+        }
+
+        val result = runCatching {
+            val executor = ContextCompat.getMainExecutor(this)
+            val prompt = BiometricPrompt(
+                this,
+                executor,
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                        vm.unlockApp()
+                    }
+
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                        vm.reportLockFailure(errString.toString().ifBlank { "Authentication cancelled." })
+                    }
+
+                    override fun onAuthenticationFailed() {
+                        vm.reportLockFailure("Authentication not recognized. Try again.")
+                    }
+                }
+            )
+            val info = BiometricPrompt.PromptInfo.Builder()
+                .setTitle("Unlock ARSD Campus")
+                .setSubtitle("Verify your identity to view your student record")
+                .setAllowedAuthenticators(authenticators)
+                .build()
+            prompt.authenticate(info)
+        }
+
+        // Security invariant: NEVER unlock on BiometricPrompt failure.
+        result.onFailure {
+            vm.reportLockFailure("Could not start authentication prompt. Try again.")
+        }
+    }
+}
+
+@Composable
+private fun AppLockScreen(
+    lockMessage: String?,
+    onUnlock: () -> Unit
+) {
+    Scaffold { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(24.dp)
+                .semantics { paneTitle = "ARSD Campus locked" },
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = "ARSD Campus",
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.semantics { heading() }
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Your academic record is locked.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (!lockMessage.isNullOrBlank()) {
+                Spacer(Modifier.height(14.dp))
+                StatusBanner(message = lockMessage, isError = true)
+            }
+            Spacer(Modifier.height(20.dp))
+            Button(
+                onClick = onUnlock,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp)
+            ) {
+                Text("Unlock")
+            }
+        }
+    }
+}

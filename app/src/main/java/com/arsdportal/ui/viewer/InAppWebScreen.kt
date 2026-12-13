@@ -1,0 +1,296 @@
+package com.arsdportal.ui.viewer
+
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Build
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.arsdportal.data.DocumentKind
+import com.arsdportal.data.InAppDocument
+import com.arsdportal.ui.components.EmptyOrErrorState
+import com.arsdportal.ui.components.SubtleDivider
+import com.arsdportal.ui.components.openInCustomTabOrBrowser
+
+/**
+ * Sandboxed HTTPS-only in-app portal view for interactive forms (fee payment,
+ * password change, basic details, DU Samarth / Results) so students stay inside the app.
+ */
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun InAppWebScreen(
+    title: String,
+    initialUrl: String,
+    portalCookies: String = "",
+    authenticatedPortal: Boolean = false,
+    onOpenDocument: (InAppDocument) -> Unit,
+    onMessage: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val toolbarColor = MaterialTheme.colorScheme.surface.toArgb()
+    var progress by remember(initialUrl) { mutableIntStateOf(0) }
+    var currentUrl by remember(initialUrl) { mutableStateOf(initialUrl) }
+    var canGoBack by remember(initialUrl) { mutableStateOf(false) }
+    var loadError by remember(initialUrl) { mutableStateOf<String?>(null) }
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+
+    BackHandler(enabled = canGoBack) {
+        webViewRef?.goBack()
+    }
+
+    DisposableEffect(initialUrl) {
+        onDispose {
+            runCatching {
+                webViewRef?.stopLoading()
+                webViewRef?.removeAllViews()
+                webViewRef?.destroy()
+            }
+            webViewRef = null
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            if (canGoBack) {
+                IconButton(onClick = { webViewRef?.goBack() }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back inside page")
+                }
+            }
+            Column(Modifier.weight(1f).padding(start = 4.dp)) {
+                val host = runCatching { Uri.parse(currentUrl).host.orEmpty() }.getOrDefault("")
+                Text(
+                    text = host.ifBlank { "Official Portal" },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = if (progress in 1..99) "Loading ($progress%)..." else title,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            IconButton(onClick = {
+                loadError = null
+                webViewRef?.reload()
+            }) {
+                Icon(Icons.Filled.Refresh, contentDescription = "Reload page")
+            }
+            TextButton(onClick = { openInCustomTabOrBrowser(context, currentUrl, toolbarColor, onMessage) }) {
+                Text("Chrome")
+            }
+        }
+        if (progress in 1..99) {
+            LinearProgressIndicator(
+                progress = { progress / 100f },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        SubtleDivider()
+
+        if (!initialUrl.startsWith("https://", ignoreCase = true)) {
+            EmptyOrErrorState(
+                title = "Unsafe URL blocked",
+                body = "ARSD Campus only opens encrypted HTTPS portal pages."
+            )
+            return
+        }
+
+        if (loadError != null) {
+            Column(Modifier.fillMaxWidth()) {
+                EmptyOrErrorState(
+                    title = "Could not load page",
+                    body = loadError ?: "Check your internet connection and try again.",
+                    actionLabel = "Retry",
+                    onAction = {
+                        loadError = null
+                        webViewRef?.reload()
+                    }
+                )
+                TextButton(
+                    onClick = { openInCustomTabOrBrowser(context, currentUrl, toolbarColor, onMessage) },
+                    modifier = Modifier.padding(horizontal = 24.dp)
+                ) {
+                    Text("Open in Chrome tab")
+                }
+            }
+            return
+        }
+
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                WebView(ctx).apply {
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.useWideViewPort = true
+                    settings.loadWithOverviewMode = true
+                    settings.builtInZoomControls = true
+                    settings.displayZoomControls = false
+                    settings.allowFileAccess = false
+                    settings.allowContentAccess = false
+                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+
+                    val cm = CookieManager.getInstance()
+                    cm.setAcceptCookie(true)
+                    cm.setAcceptThirdPartyCookies(this, false)
+                    if (authenticatedPortal && portalCookies.isNotBlank()) {
+                        seedPortalCookies(cm, portalCookies)
+                    }
+
+                    webChromeClient = object : WebChromeClient() {
+                        override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                            progress = newProgress
+                        }
+                    }
+                    webViewClient = object : WebViewClient() {
+                        override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                            if (!url.isNullOrBlank()) currentUrl = url
+                            canGoBack = view?.canGoBack() == true
+                        }
+
+                        override fun onPageFinished(view: WebView?, url: String?) {
+                            if (!url.isNullOrBlank()) currentUrl = url
+                            canGoBack = view?.canGoBack() == true
+                            progress = 100
+                        }
+
+                        private fun handleUrl(urlStr: String): Boolean {
+                            val uri = runCatching { Uri.parse(urlStr) }.getOrNull() ?: return false
+                            val scheme = uri.scheme?.lowercase().orEmpty()
+                            if (scheme == "tel" || scheme == "mailto") {
+                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                                return true
+                            }
+                            if (scheme != "https") {
+                                onMessage("Blocked non-HTTPS redirect for safety.")
+                                return true
+                            }
+                            val pathLower = urlStr.substringBefore('?').lowercase()
+                            when {
+                                pathLower.endsWith(".pdf") -> {
+                                    onOpenDocument(InAppDocument(title = title, url = urlStr, kind = DocumentKind.PDF))
+                                    return true
+                                }
+                                pathLower.endsWith(".xlsx") -> {
+                                    onOpenDocument(InAppDocument(title = title, url = urlStr, kind = DocumentKind.XLSX))
+                                    return true
+                                }
+                                pathLower.endsWith(".jpg") || pathLower.endsWith(".jpeg") || pathLower.endsWith(".png") -> {
+                                    onOpenDocument(InAppDocument(title = title, url = urlStr, kind = DocumentKind.IMAGE))
+                                    return true
+                                }
+                            }
+                            return false
+                        }
+
+                        override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                            val urlStr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                                request?.url?.toString().orEmpty()
+                            } else ""
+                            return if (urlStr.isNotBlank()) handleUrl(urlStr) else false
+                        }
+
+                        @Deprecated("Required for API 21-23 WebView compatibility")
+                        @Suppress("OVERRIDE_DEPRECATION")
+                        override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+                            return if (!url.isNullOrBlank()) handleUrl(url) else false
+                        }
+
+                        override fun onReceivedError(
+                            view: WebView?,
+                            request: WebResourceRequest?,
+                            error: android.webkit.WebResourceError?
+                        ) {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && request?.isForMainFrame == true) {
+                                loadError = error?.description?.toString()
+                                    ?.takeIf { it.isNotBlank() }
+                                    ?: "Portal page could not be reached."
+                            }
+                        }
+
+                        @Deprecated("Required for API 21-22 WebView compatibility")
+                        @Suppress("OVERRIDE_DEPRECATION")
+                        override fun onReceivedError(
+                            view: WebView?,
+                            errorCode: Int,
+                            description: String?,
+                            failingUrl: String?
+                        ) {
+                            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+                                loadError = description?.takeIf { it.isNotBlank() }
+                                    ?: "Portal page could not be reached."
+                            }
+                        }
+                    }
+                    loadUrl(initialUrl)
+                    webViewRef = this
+                }
+            }
+        )
+    }
+}
+
+private fun seedPortalCookies(cm: CookieManager, serialized: String) {
+    serialized.split(';').forEach { raw ->
+        val parts = raw.split('|')
+        if (parts.isEmpty()) return@forEach
+        val nv = parts[0]
+        val eq = nv.indexOf('=')
+        if (eq <= 0) return@forEach
+        val domain = parts.getOrNull(1)?.takeIf { it.isNotBlank() } ?: "arsdcollege.in"
+        if (domain.endsWith("arsdcollege.in", ignoreCase = true)) {
+            cm.setCookie("https://$domain", "$nv; Path=/; Secure")
+        }
+    }
+    cm.flush()
+}

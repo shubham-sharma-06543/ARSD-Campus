@@ -1,0 +1,164 @@
+package com.arsdportal.data
+
+import com.arsdportal.core.LoginFailedException
+import com.arsdportal.core.NetworkClient
+import com.arsdportal.core.PortalUnavailableException
+import com.arsdportal.core.SessionExpiredException
+import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
+import java.net.URL
+import java.util.Locale
+
+/**
+ * Communicates with the official ARSD ASP.NET WebForms student portal over HTTPS.
+ */
+class PortalClient(private val http: NetworkClient = NetworkClient()) {
+
+    fun clearSession() = http.clearCookies()
+
+    fun hasSession(): Boolean = http.hasSessionCookie()
+
+    fun exportCookies(): String = http.serializeCookies()
+
+    fun restoreCookies(raw: String) = http.restoreCookies(raw)
+
+    fun login(roll: String, name: String, password: String) {
+        http.clearCookies()
+        val page = http.get(LOGIN_URL)
+        val doc = Jsoup.parse(page.body, page.finalUrl)
+        val form = doc.selectFirst("form")
+            ?: throw PortalUnavailableException("The college portal login page did not load correctly.")
+
+        val action = resolve(form.attr("action").ifBlank { LOGIN_URL }, page.finalUrl)
+        val fields = collectFields(doc)
+        val rollField = doc.selectFirst("#txtrollno")?.attr("name") ?: "txtrollno"
+        val nameField = doc.selectFirst("#txtname")?.attr("name") ?: "txtname"
+        val passField = doc.selectFirst("#txtpassword")?.attr("name") ?: "txtpassword"
+        val button = doc.selectFirst("#btnsearch")?.attr("name") ?: "btnsearch"
+
+        val params = fields
+            .filterNot { it.first == rollField || it.first == nameField || it.first == passField }
+            .toMutableList()
+        params.add(rollField to roll.trim())
+        params.add(nameField to name.trim().uppercase(Locale.US))
+        params.add(passField to password)
+        params.add(button to "Submit & Login")
+
+        val result = try {
+            http.postForm(action, params, page.finalUrl)
+        } catch (e: PortalUnavailableException) {
+            if (e.finalUrl.contains("Generate_Std_Password", ignoreCase = true) || e.httpCode == 404) {
+                throw LoginFailedException(
+                    "Invalid roll number, student name, or password. Check your details or use Generate / reset password."
+                )
+            }
+            throw e
+        }
+        val html = result.body
+        val finalUrl = result.finalUrl.lowercase(Locale.US)
+
+        val loggedIn = html.contains("StudentHeader1_btnlogout", ignoreCase = true) ||
+            html.contains("Logout", ignoreCase = true) ||
+            finalUrl.contains("home.aspx") ||
+            finalUrl.contains("update_mandatory_basic_details.aspx")
+
+        if (!loggedIn) {
+            val reason = when {
+                finalUrl.contains("generate_std_password") ->
+                    "Invalid roll number, name, or password. Check your details or generate your password on the portal."
+                html.contains("invalid", ignoreCase = true) || html.contains("incorrect", ignoreCase = true) ->
+                    "Invalid roll number, name, or password."
+                html.contains("txtpassword", ignoreCase = true) ->
+                    "Invalid roll number, name, or password."
+                else ->
+                    "The college portal did not accept your login. Please verify your details and try again."
+            }
+            throw LoginFailedException(reason)
+        }
+    }
+
+    fun studentGet(path: String): Document {
+        val target = URL_STUDENT + path
+        val res = http.get(target, URL_STUDENT + "Home.aspx")
+        if (isLoginPage(res.body, res.finalUrl)) throw SessionExpiredException()
+        return Jsoup.parse(res.body, res.finalUrl)
+    }
+
+    fun studentPost(
+        path: String,
+        values: Map<String, String>,
+        buttonName: String,
+        buttonValue: String,
+        initialDoc: Document? = null
+    ): Document {
+        val url = URL_STUDENT + path
+        val doc = initialDoc ?: studentGet(path)
+        val form = doc.selectFirst("form")
+        val action = if (form != null && form.attr("action").isNotBlank()) {
+            resolve(form.attr("action"), url)
+        } else url
+
+        val params = collectFields(doc).toMutableList()
+        values.forEach { (k, v) ->
+            params.removeAll { it.first == k }
+            params.add(k to v)
+        }
+        params.add(buttonName to buttonValue)
+
+        val res = http.postForm(action, params, url)
+        if (isLoginPage(res.body, res.finalUrl)) throw SessionExpiredException()
+        return Jsoup.parse(res.body, res.finalUrl)
+    }
+
+    fun signOutBestEffort() {
+        runCatching {
+            val home = studentGet("Home.aspx")
+            val logoutTarget = home.selectFirst("#StudentHeader1_btnlogout")
+            if (logoutTarget != null) {
+                studentPost("Home.aspx", mapOf("__EVENTTARGET" to "StudentHeader1\$btnlogout"), "StudentHeader1\$btnlogout", "Logout", home)
+            }
+        }
+        http.clearCookies()
+    }
+
+    private fun isLoginPage(html: String, finalUrl: String): Boolean {
+        val lowerUrl = finalUrl.lowercase(Locale.US)
+        if (lowerUrl.contains("login.aspx")) return true
+        return html.contains("txtpassword", ignoreCase = true) &&
+            !html.contains("StudentHeader1_btnlogout", ignoreCase = true)
+    }
+
+    private fun collectFields(doc: Document): List<Pair<String, String>> {
+        val out = ArrayList<Pair<String, String>>()
+        doc.select("input").forEach { el ->
+            val name = el.attr("name")
+            if (name.isBlank()) return@forEach
+            val type = el.attr("type").lowercase(Locale.US)
+            when {
+                type == "submit" || type == "button" || type == "image" -> {}
+                type == "checkbox" || type == "radio" ->
+                    if (el.hasAttr("checked")) out.add(name to el.attr("value"))
+                else -> out.add(name to el.attr("value"))
+            }
+        }
+        doc.select("select").forEach { sel ->
+            val name = sel.attr("name")
+            if (name.isBlank()) return@forEach
+            val chosen = sel.selectFirst("option[selected]") ?: sel.selectFirst("option")
+            if (chosen != null) out.add(name to chosen.attr("value"))
+        }
+        return out
+    }
+
+    private fun resolve(action: String, base: String): String {
+        if (action.isBlank()) return base
+        return runCatching { URL(URL(base), action).toString() }.getOrDefault(base)
+    }
+
+    companion object {
+        const val BASE_URL = "https://arsdcollege.in/Internet/"
+        const val LOGIN_URL = "https://arsdcollege.in/Internet/Student/Login.aspx"
+        const val GENERATE_PASSWORD_URL = "https://www.arsdcollege.in/Internet/Student/Login_Password_Generator.aspx"
+        const val URL_STUDENT = "https://arsdcollege.in/Internet/Student/"
+    }
+}

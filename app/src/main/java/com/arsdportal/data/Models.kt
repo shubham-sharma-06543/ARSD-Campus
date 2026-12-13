@@ -1,0 +1,362 @@
+package com.arsdportal.data
+
+data class Profile(
+    val collegeRoll: String = "",
+    val examRoll: String = "",
+    val enrolment: String = "",
+    val name: String = "",
+    val fathersName: String = "",
+    val courseCode: String = "",
+    val courseName: String = "",
+    val part: String = "",
+    val semester: String = "",
+    val category: String = "",
+    val mobile: String = "",
+    val email: String = "",
+    val address: String = ""
+)
+
+enum class PaperCategory(val label: String) {
+    THEORY("Theory"),
+    PRACTICAL("Practical"),
+    TUTORIAL("Tutorial"),
+    OTHER("Class");
+
+    companion object {
+        fun fromCode(raw: String): PaperCategory {
+            val u = raw.trim().uppercase()
+            return when {
+                u.contains("PR") || u == "PE" || u.contains("PRACT") -> PRACTICAL
+                u.contains("TU") || u.contains("TUT") -> TUTORIAL
+                u.contains("TH") || u == "TE" || u.contains("THEORY") -> THEORY
+                else -> OTHER
+            }
+        }
+    }
+}
+
+/** One paper for one month, as the portal's monthly attendance grid reports it. */
+data class AttendanceRow(
+    val paperCode: String,
+    val paperName: String,
+    val paperType: String,
+    val month: String,
+    val held: Int,
+    val attended: Int,
+    val finalHeld: Int,
+    val finalAttended: Int,
+    val faculty: String,
+    val medical: Int = 0,
+    val eca: Int = 0,
+    val sports: Int = 0,
+    val ncc: Int = 0,
+    val nss: Int = 0
+) {
+    val effectiveHeld: Int get() = if (finalHeld > 0) finalHeld else held
+    val effectiveAttended: Int get() = if (finalHeld > 0) finalAttended else attended
+    val totalBenefit: Int get() = medical + eca + sports + ncc + nss
+}
+
+data class PaperAttendance(
+    val paperCode: String,
+    val paperName: String,
+    val paperType: String = "",
+    val held: Int,
+    val attended: Int,
+    val finalHeld: Int = held,
+    val finalAttended: Int = attended,
+    val faculty: String,
+    val months: List<AttendanceRow>
+) {
+    val id: String
+        get() = "${paperCode.ifBlank { paperName.trim().uppercase() }}|${category.name}"
+
+    val category: PaperCategory
+        get() = PaperCategory.fromCode(paperType)
+
+    val effectiveHeld: Int get() = if (finalHeld > 0) finalHeld else held
+    val effectiveAttended: Int get() = if (finalHeld > 0) finalAttended else attended
+    val totalBenefit: Int get() = months.sumOf { it.totalBenefit }
+    val hasClasses: Boolean get() = effectiveHeld > 0
+    val percentExact: Double
+        get() = if (effectiveHeld <= 0) 0.0 else (effectiveAttended * 100.0) / effectiveHeld
+
+    fun isShort(threshold: Double = AttendancePlanner.DEFAULT_TARGET): Boolean =
+        effectiveHeld > 0 && percentExact < threshold
+}
+
+/** Internal assessment, tutorial, class test and assignment marks for one paper. */
+data class MarksRow(
+    val paperCode: String,
+    val paperName: String,
+    val maxIa: String = "",
+    val ia: String = "",
+    val maxTu: String = "",
+    val tu: String = "",
+    val classTest: String = "",
+    val maxClassTest: String = "",
+    val assignment: String = "",
+    val maxAssignment: String = ""
+)
+
+data class PaperDetail(
+    val paperCode: String,
+    val paperName: String,
+    val paperType: String = "",
+    val maxTheory: String = "",
+    val maxIa: String = "",
+    val faculty: String = "",
+    val facultyCode: String = "",
+    val section: String = ""
+)
+
+data class TentativeChoice(
+    val paperCode: String,
+    val paperName: String,
+    val paperType: String,
+    val preference: String,
+    val combination: String,
+    val part: String,
+    val semester: String
+)
+
+data class Mentor(
+    val name: String = "",
+    val department: String = "",
+    val email: String = ""
+)
+
+data class ClassSlot(
+    val id: String,
+    val day: Int,
+    val start: String,
+    val end: String,
+    val subject: String,
+    val teacher: String = "",
+    val room: String = "",
+    val type: String = "Theory"
+)
+
+enum class NoticeCategory(val label: String) {
+    ALL("All"),
+    EXAMS("Exams"),
+    DU_EXAMS("DU Exams"),
+    DU_RESULTS("DU Results"),
+    SCHOLARSHIPS("Scholarships"),
+    EVENTS("Events"),
+    GENERAL("General")
+}
+
+data class CollegeNotice(
+    val id: String,
+    val title: String,
+    val dateText: String,
+    val url: String,
+    val category: NoticeCategory,
+    val attachmentType: String,
+    val source: String = "arsdcollege.ac.in"
+)
+
+data class DepartmentTimetableLink(
+    val title: String,
+    val url: String
+)
+
+data class ExamEntry(
+    val code: String,
+    val paperName: String,
+    val dateText: String,
+    val timeText: String,
+    val sheet: String,
+    val sheetUrl: String = "",
+    val whenMillis: Long = 0L
+)
+
+data class ExamSheetLink(
+    val label: String,
+    val url: String
+)
+
+data class ExamResult(
+    val entries: List<ExamEntry> = emptyList(),
+    val missing: List<String> = emptyList(),
+    val sheetsRead: List<String> = emptyList(),
+    val skippedSheets: List<String> = emptyList(),
+    val allSheets: List<ExamSheetLink> = emptyList(),
+    val catalog: List<ExamEntry> = emptyList(),
+    val sourceIndexUrl: String = "",
+    val fetchedAt: Long = 0L,
+    val problem: String = ""
+)
+
+enum class DataFreshness {
+    FRESH,
+    CACHED,
+    OFFLINE,
+    FAILED,
+    NEVER
+}
+
+data class Snapshot(
+    val profile: Profile = Profile(),
+    val attendance: List<PaperAttendance> = emptyList(),
+    val marks: List<MarksRow> = emptyList(),
+    val papers: List<PaperDetail> = emptyList(),
+    val fetchedAt: Long = 0L,
+    val mentor: Mentor = Mentor(),
+    val tentative: List<TentativeChoice> = emptyList(),
+    val classTest: List<MarksRow> = emptyList(),
+    val partialWarnings: List<String> = emptyList(),
+    val portalLinks: List<PortalLink> = emptyList()
+) {
+    val overallHeld: Int get() = attendance.sumOf { it.effectiveHeld }
+    val overallAttended: Int get() = attendance.sumOf { it.effectiveAttended }
+    val overallPercentExact: Double
+        get() = if (overallHeld <= 0) 0.0 else (overallAttended * 100.0) / overallHeld
+}
+
+enum class ThemeMode(val label: String) {
+    SYSTEM("System default"),
+    LIGHT("Light"),
+    DARK("Dark")
+}
+
+data class PortalLink(val title: String, val path: String)
+
+data class ScholarshipInfo(
+    val name: String,
+    val criteria: String,
+    val course: String
+)
+
+data class HelpDeskContact(
+    val stream: String,
+    val officerName: String,
+    val phone: String,
+    val email: String
+)
+
+data class AcademicCalendarItem(
+    val title: String,
+    val url: String,
+    val isCurrent: Boolean = false
+)
+
+data class CampusEventItem(
+    val id: String,
+    val title: String,
+    val dateText: String,
+    val timeText: String,
+    val venue: String,
+    val summary: String,
+    val url: String,
+    val bannerUrl: String = ""
+)
+
+data class ArticleDetail(
+    val title: String,
+    val dateText: String = "",
+    val venueText: String = "",
+    val imageUrl: String = "",
+    val imageUrls: List<String> = emptyList(),
+    val paragraphs: List<String> = emptyList(),
+    val attachmentUrls: List<Pair<String, String>> = emptyList(),
+    val sourceUrl: String = ""
+)
+
+enum class AttendanceSortOption(val label: String) {
+    LOWEST_FIRST("Lowest % first"),
+    NAME_AZ("A–Z"),
+    HIGHEST_FIRST("Highest % first")
+}
+
+enum class DocumentKind {
+    AUTO,
+    PDF,
+    IMAGE,
+    XLSX,
+    ARTICLE
+}
+
+data class InAppDocument(
+    val title: String,
+    val url: String,
+    val sourceLabel: String = "arsdcollege.ac.in",
+    val kind: DocumentKind = DocumentKind.AUTO,
+    val initialSearchQuery: String = ""
+)
+
+data class SyllabusItem(
+    val course: String,
+    val department: String,
+    val semester: String,
+    val title: String,
+    val url: String
+)
+
+data class CollegeSocietyItem(
+    val name: String,
+    val category: String,
+    val url: String
+)
+
+data class DepartmentInfo(
+    val name: String,
+    val url: String
+)
+
+data class StudyNoteItem(
+    val title: String,
+    val year: String,
+    val detailUrl: String,
+    val source: String = "eGyanKosh"
+)
+
+data class QuestionPaperItem(
+    val title: String,
+    val upc: String,
+    val detailUrl: String
+)
+
+data class AutoTimetableClass(
+    val day: Int,
+    val start: String,
+    val end: String,
+    val periodLabel: String,
+    val subject: String,
+    val rawDetails: String = "",
+    val teacher: String = "",
+    val room: String = "",
+    val type: String = "Theory",
+    val isElectivePlaceholder: Boolean = false
+)
+
+data class AutoElectiveSchedule(
+    val category: String,
+    val paperCode: String,
+    val paperName: String,
+    val department: String = "",
+    val section: String = "",
+    val teacher: String = "",
+    val room: String = "",
+    val daysSummary: String = "",
+    val slotTimeHint: String = "",
+    val sheetUrl: String = ""
+)
+
+data class AutoTimetableResult(
+    val sessionLabel: String = "",
+    val courseLabel: String = "",
+    val semester: Int = 1,
+    val section: String = "",
+    val availableSections: List<String> = emptyList(),
+    val coreSheetName: String = "",
+    val coreWorkbookTitle: String = "",
+    val coreWorkbookUrl: String = "",
+    val classes: List<AutoTimetableClass> = emptyList(),
+    val electives: List<AutoElectiveSchedule> = emptyList(),
+    val sourceSheets: List<String> = emptyList(),
+    val warnings: List<String> = emptyList(),
+    val problem: String = "",
+    val fetchedAt: Long = 0L
+)

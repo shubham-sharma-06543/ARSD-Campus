@@ -1,0 +1,397 @@
+package com.arsdportal.core
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.Build
+import java.io.BufferedReader
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.InputStreamReader
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
+import java.util.zip.GZIPInputStream
+
+class LoginFailedException(message: String) : Exception(message)
+class SessionExpiredException : Exception("Session expired")
+class PortalUnavailableException(
+    message: String,
+    val httpCode: Int = 0,
+    val finalUrl: String = ""
+) : Exception(message)
+class NetworkUnavailableException(message: String, cause: Throwable? = null) : Exception(message, cause)
+private class TransientGatewayException(val code: Int, val url: String) : IOException("Temporary HTTP $code")
+
+data class HttpResponse(
+    val code: Int,
+    val finalUrl: String,
+    val body: String
+)
+
+data class CookieEntry(
+    val name: String,
+    val value: String,
+    val domain: String,
+    val expiresAtMillis: Long
+) {
+    fun isExpired(nowMillis: Long = System.currentTimeMillis()): Boolean =
+        expiresAtMillis in 1 until nowMillis
+}
+
+/**
+ * HTTPS-only HTTP client with host-scoped cookie handling, strict timeouts,
+ * HTTP error detection, and bounded response reading.
+ */
+class NetworkClient(
+    private val approvedCookieHosts: Set<String> = DEFAULT_PORTAL_HOSTS
+) {
+
+    private val cookieJar = LinkedHashMap<String, CookieEntry>()
+
+    @Synchronized
+    fun clearCookies() {
+        cookieJar.clear()
+    }
+
+    @Synchronized
+    fun hasSessionCookie(): Boolean {
+        purgeExpired()
+        return cookieJar.values.any { it.name.contains("ASP.NET_SessionId", ignoreCase = true) }
+    }
+
+    @Synchronized
+    fun serializeCookies(): String {
+        purgeExpired()
+        return cookieJar.values.joinToString(";") { "${it.name}=${it.value}|${it.domain}|${it.expiresAtMillis}" }
+    }
+
+    @Synchronized
+    fun restoreCookies(raw: String) {
+        cookieJar.clear()
+        if (raw.isBlank()) return
+        val now = System.currentTimeMillis()
+        raw.split(';').forEach { part ->
+            val trimmed = part.trim()
+            if (trimmed.isEmpty()) return@forEach
+            val nv = trimmed.substringBefore('|')
+            val name = nv.substringBefore('=').trim()
+            val value = nv.substringAfter('=', "").trim()
+            val meta = trimmed.substringAfter('|', "")
+            val domain = meta.substringBefore('|', "arsdcollege.in").lowercase(Locale.US)
+            val exp = meta.substringAfter('|', "0").toLongOrNull() ?: 0L
+            if (name.isNotBlank() && isApprovedHost(domain) && (exp == 0L || exp > now)) {
+                cookieJar[cookieKey(domain, name)] = CookieEntry(name, value, domain, exp)
+            }
+        }
+    }
+
+    fun get(url: String, referer: String? = null, retries: Int = 2): HttpResponse {
+        requireHttps(url)
+        var lastErr: IOException? = null
+        for (attempt in 0..retries) {
+            try {
+                return executeRequest("GET", url, null, referer, forceClose = attempt > 0)
+            } catch (e: IOException) {
+                lastErr = e
+                if (attempt < retries) {
+                    Thread.sleep(400L * (attempt + 1))
+                }
+            }
+        }
+        if (lastErr is TransientGatewayException) {
+            throw PortalUnavailableException("The server returned HTTP ${lastErr.code}. Please try again.", lastErr.code, lastErr.url)
+        }
+        throw NetworkUnavailableException("Could not reach server. Check your internet connection.", lastErr)
+    }
+
+    fun postForm(
+        url: String,
+        params: List<Pair<String, String>>,
+        referer: String,
+        retries: Int = 1
+    ): HttpResponse {
+        requireHttps(url)
+        val encoded = params.joinToString("&") { enc(it.first) + "=" + enc(it.second) }
+        var lastErr: IOException? = null
+        for (attempt in 0..retries) {
+            try {
+                return executeRequest("POST", url, encoded, referer, forceClose = attempt > 0)
+            } catch (e: IOException) {
+                lastErr = e
+                if (attempt < retries) {
+                    Thread.sleep(450L * (attempt + 1))
+                }
+            }
+        }
+        if (lastErr is TransientGatewayException) {
+            throw PortalUnavailableException("The server returned HTTP ${lastErr.code}. Please try again.", lastErr.code, lastErr.url)
+        }
+        throw NetworkUnavailableException("Could not reach server. Check your internet connection.", lastErr)
+    }
+
+    fun getBytes(
+        url: String,
+        maxBytes: Int,
+        readTimeoutMs: Int = 45_000,
+        retries: Int = 2
+    ): ByteArray? {
+        requireHttps(url)
+        for (attempt in 0..retries) {
+            val result = runCatching { downloadBytesAttempt(url, maxBytes, readTimeoutMs, forceClose = attempt > 0) }
+            val bytes = result.getOrNull()
+            if (bytes != null) return bytes
+            val err = result.exceptionOrNull()
+            // Don't waste retries on permanent 404/403 HTTP client errors.
+            if (err is PortalUnavailableException && err.httpCode in 400..499 && err.httpCode != 429) {
+                return null
+            }
+            if (attempt < retries) {
+                Thread.sleep(450L * (attempt + 1))
+            }
+        }
+        return null
+    }
+
+    private fun downloadBytesAttempt(
+        url: String,
+        maxBytes: Int,
+        readTimeoutMs: Int,
+        forceClose: Boolean
+    ): ByteArray? {
+        var currentUrl = url
+        for (hop in 0..4) {
+            val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15_000
+                readTimeout = readTimeoutMs
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", USER_AGENT)
+                if (forceClose) setRequestProperty("Connection", "close")
+            }
+            try {
+                val code = conn.responseCode
+                if (code in 300..399) {
+                    val loc = conn.getHeaderField("Location") ?: return null
+                    currentUrl = resolveHttpsRedirect(currentUrl, loc) ?: return null
+                    continue
+                }
+                if (code == 429 || code in 502..504) {
+                    throw TransientGatewayException(code, currentUrl)
+                }
+                if (code !in 200..299) {
+                    throw PortalUnavailableException("HTTP $code", code, currentUrl)
+                }
+                val out = ByteArrayOutputStream()
+                conn.inputStream.use { input ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n <= 0) break
+                        out.write(buf, 0, n)
+                        if (out.size() > maxBytes) return null
+                    }
+                }
+                return out.toByteArray()
+            } finally {
+                conn.disconnect()
+            }
+        }
+        return null
+    }
+
+    private fun executeRequest(
+        method: String,
+        url: String,
+        formBody: String?,
+        referer: String?,
+        forceClose: Boolean = false
+    ): HttpResponse {
+        var currentUrl = url
+        var currentMethod = method
+        var currentBody = formBody
+
+        for (hop in 0..5) {
+            requireHttps(currentUrl)
+            val parsedUrl = URL(currentUrl)
+            val host = parsedUrl.host.lowercase(Locale.US)
+            val conn = (parsedUrl.openConnection() as HttpURLConnection).apply {
+                requestMethod = currentMethod
+                connectTimeout = 15_000
+                readTimeout = if (currentMethod == "POST") 30_000 else 25_000
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", USER_AGENT)
+                setRequestProperty("Accept", "text/html,application/xhtml+xml")
+                setRequestProperty("Accept-Encoding", "gzip")
+                if (forceClose) setRequestProperty("Connection", "close")
+                if (referer != null) setRequestProperty("Referer", referer)
+                if (isApprovedHost(host)) {
+                    val hdr = cookieHeaderFor(host)
+                    if (hdr.isNotEmpty()) setRequestProperty("Cookie", hdr)
+                }
+                if (currentMethod == "POST" && currentBody != null) {
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+                    setRequestProperty("Origin", "https://$host")
+                }
+            }
+            try {
+                if (currentMethod == "POST" && currentBody != null) {
+                    OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(currentBody) }
+                }
+                val code = conn.responseCode
+                if (isApprovedHost(host)) {
+                    storeCookies(conn, host)
+                }
+                if (code in 300..399) {
+                    val loc = conn.getHeaderField("Location")
+                        ?: throw PortalUnavailableException("Portal redirect had no destination.", code, currentUrl)
+                    currentUrl = resolveHttpsRedirect(currentUrl, loc)
+                        ?: throw PortalUnavailableException("Blocked non-HTTPS portal redirect.", code, currentUrl)
+                    if (code == 301 || code == 302 || code == 303) {
+                        currentMethod = "GET"
+                        currentBody = null
+                    }
+                    continue
+                }
+                if (code == 429 || code in 502..504) {
+                    throw TransientGatewayException(code, currentUrl)
+                }
+                if (code >= 400) {
+                    throw PortalUnavailableException("The server returned HTTP $code.", code, currentUrl)
+                }
+                val rawStream: InputStream? = conn.inputStream
+                val decodedStream = if (
+                    rawStream != null &&
+                    conn.contentEncoding?.contains("gzip", ignoreCase = true) == true
+                ) {
+                    GZIPInputStream(rawStream)
+                } else {
+                    rawStream
+                }
+                val body = decodedStream?.use {
+                    BufferedReader(InputStreamReader(it, Charsets.UTF_8)).readText()
+                } ?: ""
+                return HttpResponse(code, currentUrl, body)
+            } finally {
+                conn.disconnect()
+            }
+        }
+        throw PortalUnavailableException("Too many redirects from server.")
+    }
+
+    @Synchronized
+    private fun cookieHeaderFor(host: String): String {
+        purgeExpired()
+        return cookieJar.values
+            .filter { host == it.domain || host.endsWith("." + it.domain) || it.domain == "arsdcollege.in" && host == "www.arsdcollege.in" || it.domain == "www.arsdcollege.in" && host == "arsdcollege.in" }
+            .joinToString("; ") { "${it.name}=${it.value}" }
+    }
+
+    @Synchronized
+    private fun storeCookies(conn: HttpURLConnection, host: String) {
+        val headers = conn.headerFields ?: return
+        for ((key, values) in headers) {
+            if (key == null || !key.equals("Set-Cookie", ignoreCase = true) || values == null) continue
+            for (raw in values) {
+                val parts = raw.split(';')
+                val first = parts.firstOrNull() ?: continue
+                val name = first.substringBefore('=').trim()
+                val value = first.substringAfter('=', "").trim()
+                if (name.isBlank()) continue
+                var domain = host
+                var expires = 0L
+                for (attr in parts.drop(1)) {
+                    val k = attr.substringBefore('=').trim().lowercase(Locale.US)
+                    val v = attr.substringAfter('=', "").trim()
+                    when (k) {
+                        "domain" -> if (v.isNotBlank()) domain = v.trimStart('.').lowercase(Locale.US)
+                        "max-age" -> v.toLongOrNull()?.let { sec ->
+                            expires = if (sec <= 0) 1L else System.currentTimeMillis() + sec * 1000L
+                        }
+                        "expires" -> parseHttpDate(v)?.let { expires = it }
+                    }
+                }
+                if (!isApprovedHost(domain)) continue
+                val ck = cookieKey(domain, name)
+                if (expires in 1 until System.currentTimeMillis()) {
+                    cookieJar.remove(ck)
+                } else {
+                    cookieJar[ck] = CookieEntry(name, value, domain, expires)
+                }
+            }
+        }
+    }
+
+    private fun purgeExpired() {
+        val now = System.currentTimeMillis()
+        val it = cookieJar.entries.iterator()
+        while (it.hasNext()) {
+            if (it.next().value.isExpired(now)) it.remove()
+        }
+    }
+
+    private fun isApprovedHost(host: String): Boolean {
+        val h = host.lowercase(Locale.US)
+        return approvedCookieHosts.any { h == it || h.endsWith(".$it") }
+    }
+
+    private fun cookieKey(domain: String, name: String): String = "$domain|$name"
+
+    private fun requireHttps(url: String) {
+        if (!url.startsWith("https://", ignoreCase = true)) {
+            throw PortalUnavailableException("Blocked insecure non-HTTPS request.")
+        }
+    }
+
+    private fun resolveHttpsRedirect(base: String, location: String): String? {
+        val resolved = runCatching { URL(URL(base), location).toString() }.getOrNull() ?: return null
+        if (resolved.startsWith("https://", ignoreCase = true)) return resolved
+        val host = runCatching { URL(resolved).host.lowercase(Locale.US) }.getOrNull() ?: return null
+        // Upgrade same-host IIS/proxy HTTP redirects on approved ARSD domains to HTTPS.
+        return if (resolved.startsWith("http://", ignoreCase = true) && isApprovedHost(host)) {
+            "https://" + resolved.removePrefix("http://").removePrefix("HTTP://")
+        } else null
+    }
+
+    private fun parseHttpDate(raw: String): Long? {
+        val formats = listOf(
+            "EEE, dd MMM yyyy HH:mm:ss zzz",
+            "EEE, dd-MMM-yyyy HH:mm:ss zzz",
+            "EEE, dd-MMM-yy HH:mm:ss zzz"
+        )
+        for (pattern in formats) {
+            val fmt = SimpleDateFormat(pattern, Locale.US).apply { timeZone = TimeZone.getTimeZone("GMT") }
+            val parsed = runCatching { fmt.parse(raw)?.time }.getOrNull()
+            if (parsed != null) return parsed
+        }
+        return null
+    }
+
+    companion object {
+        val DEFAULT_PORTAL_HOSTS = setOf("arsdcollege.in", "www.arsdcollege.in")
+        private const val USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
+
+        fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
+
+        @Suppress("DEPRECATION")
+        fun isOnline(context: Context): Boolean {
+            return runCatching {
+                val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                    ?: return true
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    val net = cm.activeNetwork ?: return false
+                    val caps = cm.getNetworkCapabilities(net) ?: return false
+                    caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                } else {
+                    cm.activeNetworkInfo?.isConnected == true
+                }
+            }.getOrDefault(true)
+        }
+    }
+}
