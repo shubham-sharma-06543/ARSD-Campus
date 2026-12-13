@@ -49,6 +49,11 @@ import com.arsdportal.ui.theme.ArsdCampusTheme
 
 class MainActivity : FragmentActivity() {
 
+    companion object {
+        /** Set by the attendance notification so a tap lands on the right screen. */
+        const val EXTRA_OPEN_TAB = "com.arsdportal.OPEN_TAB"
+    }
+
     private val vm: AppViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -62,9 +67,15 @@ class MainActivity : FragmentActivity() {
 
             DisposableEffect(lifecycleOwner) {
                 val observer = LifecycleEventObserver { _, event ->
-                    if (event == Lifecycle.Event.ON_RESUME) {
-                        vm.refreshIfStale()
-                        vm.refreshInstallPermissionFlagIfGranted()
+                    when (event) {
+                        Lifecycle.Event.ON_RESUME -> {
+                            vm.refreshIfStale()
+                            vm.refreshInstallPermissionFlagIfGranted()
+                        }
+                        // Leaving the app re-arms the lock. It used to stay unlocked for
+                        // the life of the process, so a handed-over phone was open.
+                        Lifecycle.Event.ON_STOP -> vm.lockNow()
+                        else -> Unit
                     }
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
@@ -89,7 +100,7 @@ class MainActivity : FragmentActivity() {
                                 onExitApp = { finish() }
                             )
                         }
-                        !state.signedIn -> {
+                        state.needsReauth || !state.signedIn -> {
                             LoginScreen(
                                 busy = state.loginBusy,
                                 stage = state.loginStage,
@@ -213,10 +224,17 @@ class MainActivity : FragmentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // Keep the activity's intent in step with the latest one, so a second deep link
+        // is not lost when the activity is recreated.
+        setIntent(intent)
         handleIncomingIntent(intent)
     }
 
     private fun handleIncomingIntent(intent: Intent?) {
+        if (intent?.getStringExtra(EXTRA_OPEN_TAB).equals("attendance", ignoreCase = true)) {
+            vm.selectPrimaryTab(PrimaryTab.ATTENDANCE)
+            return
+        }
         val data: Uri = intent?.data ?: return
         if (data.scheme == "arsdcampus" && data.host == "timetable") {
             val encoded = data.toString()
