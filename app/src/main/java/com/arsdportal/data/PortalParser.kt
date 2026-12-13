@@ -176,14 +176,24 @@ object PortalParser {
 
         return byPaperAndType.map { (_, list) ->
             val first = list.first()
+            val monthHeld = list.sumOf { it.held }
+            val monthAttended = list.sumOf { it.attended }
+            // The portal prints a paper-level running total on every month row
+            // ("Final Lect. Held"). Adding those rows together counts the same lectures
+            // once per month, which is how a paper at 25 held could read as 75. A paper
+            // total is therefore taken as the total when the page gives one, and only a
+            // page without that column falls back to adding the months up.
+            val paperHeld = list.maxOfOrNull { it.finalHeld } ?: 0
+            val paperAttended = list.maxOfOrNull { it.finalAttended } ?: 0
+            val hasPaperTotal = paperHeld > 0 && paperHeld >= monthHeld
             PaperAttendance(
                 paperCode = first.paperCode,
                 paperName = first.paperName,
                 paperType = first.paperType.ifBlank { PaperCategory.fromCode(first.paperType).label },
-                held = list.sumOf { it.held },
-                attended = list.sumOf { it.attended },
-                finalHeld = list.sumOf { it.finalHeld },
-                finalAttended = list.sumOf { it.finalAttended },
+                held = monthHeld,
+                attended = monthAttended,
+                finalHeld = if (hasPaperTotal) paperHeld else monthHeld,
+                finalAttended = if (hasPaperTotal) paperAttended else monthAttended,
                 faculty = list.firstOrNull { it.faculty.isNotBlank() }?.faculty ?: "",
                 months = list
             )
