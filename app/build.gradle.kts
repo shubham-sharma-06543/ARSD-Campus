@@ -30,8 +30,8 @@ android {
         applicationId = "com.arsdportal"
         minSdk = 21
         targetSdk = 35
-        versionCode = 110
-        versionName = "2.3.10"
+        versionCode = 111
+        versionName = "2.3.11"
         multiDexEnabled = true
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -74,10 +74,9 @@ android {
 
     lint {
         checkReleaseBuilds = true
-        // Lint is run on every release build. It does not abort yet: the build has
-        // never been run with it as a gate, and a single finding would block the
-        // update he is waiting for. Turn this on once a lint report has been read.
-        abortOnError = false
+        // Lint is a gate now: a release cannot ship past a real lint error. CI runs the same
+        // check on every push, so a lint failure is caught before a release, not during one.
+        abortOnError = true
     }
 
     buildFeatures {

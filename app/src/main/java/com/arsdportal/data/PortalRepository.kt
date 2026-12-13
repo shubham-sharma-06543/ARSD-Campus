@@ -95,6 +95,14 @@ class PortalRepository(
             }
         }
 
+    private fun attendanceTypeLabel(option: String): String = when {
+        option.contains("TE") && option.contains("TU") -> "theory and tutorial"
+        option.contains("TE") -> "theory"
+        option.contains("TU") -> "tutorial"
+        option.contains("PE") -> "practical"
+        else -> option.replace("'", "")
+    }
+
     private fun cachedTeachers(): List<FacultyDirectory.Teacher> =
         store.teacherDirectory.lineSequence().mapNotNull { line ->
             val parts = line.split('\t')
@@ -119,6 +127,7 @@ class PortalRepository(
             listOf("'TE'", "'PE'", "'TU'")
         }
         var attSuccess = false
+        val failedTypes = ArrayList<String>()
         for (opt in optionTypes) {
             val res = runCatching {
                 val doc = try {
@@ -148,8 +157,16 @@ class PortalRepository(
                 attSuccess = true
                 attendanceRows.addAll(it)
             }
+            if (res.isFailure) failedTypes.add(attendanceTypeLabel(opt))
         }
         val attendance = if (attSuccess) {
+            // A partial read must never look whole: the totals below only cover the parts that
+            // were actually read, so the app says which part is missing.
+            if (failedTypes.isNotEmpty()) {
+                warnings.add(
+                    "Attendance for ${failedTypes.joinToString(", ")} could not be read, so the totals are incomplete."
+                )
+            }
             PortalParser.groupAttendance(attendanceRows)
         } else {
             warnings.add("Attendance page could not be refreshed.")

@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.3.11] - 2026-12-14 (Nothing Partial Looks Whole, And No Claim The App Cannot Back)
+
+### Fixed
+- **A partly read attendance record now says so.** When one paper type could not be read, the app kept the totals it had and said nothing, so an incomplete total looked complete. It now names the part that is missing.
+- **Warnings the app already produced are actually shown.** They were saved with the record but never appeared on a screen. They now appear on Home, where he lands first.
+- **The help desk screen no longer claims to be synced when it is not.** When the college website cannot be read, the contacts shown are written into the app, and the screen now says that and tells him to check them.
+- **The written student guide is labelled as written.** It is not fetched from the college website and it is not dated, so the screen now says that and points him at the notice board for the current rule.
+- **The attendance marks slab is no longer stated as a university rule.** It is the slab this app uses, and the attendance screen and the exported summary now say that and tell him to check his handbook for the official rule.
+
+### Build
+- Lint is now a gate: a release cannot ship past a real lint error, and CI runs the same check on every push.
+
 ## [2.3.10] - 2026-12-14 (An Exam Date Is Never Borrowed)
 
 ### Fixed

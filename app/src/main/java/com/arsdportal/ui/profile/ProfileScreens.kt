@@ -1358,7 +1358,11 @@ fun HelpDeskScreen(
             }
             item {
                 Text(
-                    text = "Official ARSD College student help desk contacts synced from arsdcollege.ac.in.",
+                    text = if (liveContacts.isEmpty()) {
+                        "Contacts written into the app, because the college website could not be read just now. Check them before relying on one."
+                    } else {
+                        "Contacts read from arsdcollege.ac.in, with the college office added."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1583,6 +1587,13 @@ fun StudentGuideScreen() {
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxSize()
     ) {
+        item(key = "guide_provenance") {
+            Text(
+                text = "These notes are written into the app, not read from the college website, and they are not dated. Check the college notice board for the current rule.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         itemsIndexed(studentGuideItems, key = { idx, it -> "${idx}_${it.title}" }) { _, item ->
             CleanSurfaceCard {
                 Text(

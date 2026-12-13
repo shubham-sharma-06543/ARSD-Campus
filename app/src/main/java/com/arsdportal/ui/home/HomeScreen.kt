@@ -116,6 +116,7 @@ fun HomeScreen(
         }
     }
 
+    val partialWarnings = snap?.partialWarnings.orEmpty()
     if (snap == null) {
         PullRefreshHost(
             isRefreshing = state.syncing,
@@ -282,6 +283,17 @@ fun HomeScreen(
             item { StatusBanner(message = state.syncError, isError = false) }
         } else if (!state.syncError.isNullOrBlank()) {
             item { StatusBanner(message = state.syncError, isError = true, actionLabel = "Retry", onAction = onRefresh) }
+        }
+
+        // Warnings the sync produced were stored but never shown, so a partial record looked
+        // complete. They are spoken here, on the screen he lands on.
+        if (partialWarnings.isNotEmpty()) {
+            item {
+                StatusBanner(
+                    message = partialWarnings.joinToString(" "),
+                    isError = false
+                )
+            }
         }
 
         val updAvail = state.updateState.available

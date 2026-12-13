@@ -711,7 +711,7 @@ fun SubjectDetailScreen(
                 Spacer(Modifier.height(6.dp))
                 val reward = AttendancePlanner.rewardMarks(if (projectedHeld > 0) projectedPercent else paper.percentExact)
                 Text(
-                    text = "DU attendance marks slab: $reward / 6.0 marks (67%: 1.2, 70%: 2.4, 75%: 3.6, 80%: 4.8, 85%+: 6.0)",
+                    text = "Attendance marks slab used by this app: $reward / 6.0 (67%: 1.2, 70%: 2.4, 75%: 3.6, 80%: 4.8, 85%+: 6.0). Check your handbook for the official rule.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
