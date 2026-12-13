@@ -30,16 +30,85 @@ object PortalParser {
         return (withBody.ifEmpty { candidates }).minByOrNull { it.select("tr").size }
     }
 
+    private class RawCell(val text: String, val colspan: Int, val rowspan: Int)
+
+    private class RawRow(val cells: List<RawCell>, val isHeader: Boolean)
+
+    private class GridRow(val cells: List<String>, val isHeader: Boolean)
+
+    /**
+     * Reads a table into a grid, expanding colspan and rowspan once. The portal prints a grouped
+     * "Marks" header over the IA and TU columns, and a single spanned header used to shift every
+     * column after it, so a value landed under another column's name with no error anywhere.
+     * Expanding the spans keeps header and body cells on the same column index.
+     */
+    private fun expandTable(table: org.jsoup.nodes.Element): List<GridRow> {
+        val rawRows = ArrayList<RawRow>()
+        table.select("tr").forEach { tr ->
+            val cells = tr.children().filter { it.tagName() == "td" || it.tagName() == "th" }
+            if (cells.isEmpty()) return@forEach
+            val parsed = cells.map { c ->
+                val span = c.attr("colspan").toIntOrNull()?.coerceIn(1, 20) ?: 1
+                val down = c.attr("rowspan").toIntOrNull()?.coerceIn(1, 100) ?: 1
+                RawCell(clean(c.text()), span, down)
+            }
+            rawRows.add(RawRow(parsed, cells.all { it.tagName() == "th" }))
+        }
+        val width = rawRows.maxOfOrNull { r -> r.cells.sumOf { it.colspan } } ?: return emptyList()
+        if (width == 0) return emptyList()
+        val held = HashMap<Int, Pair<String, Int>>()
+        val out = ArrayList<GridRow>(rawRows.size)
+        rawRows.forEach { r ->
+            val row = MutableList(width) { "" }
+            val carry = HashMap<Int, Pair<String, Int>>()
+            var next = 0
+            var col = 0
+            while (col < width) {
+                val spanning = held[col]
+                if (spanning != null) {
+                    row[col] = spanning.first
+                    if (spanning.second > 1) carry[col] = spanning.first to (spanning.second - 1)
+                    col++
+                    continue
+                }
+                if (next >= r.cells.size) {
+                    col++
+                    continue
+                }
+                val c = r.cells[next]
+                next++
+                val start = col
+                repeat(c.colspan) {
+                    if (col < width) row[col++] = c.text
+                }
+                if (c.rowspan > 1) {
+                    for (k in start until col) carry[k] = c.text to (c.rowspan - 1)
+                }
+            }
+            held.clear()
+            held.putAll(carry)
+            out.add(GridRow(row, r.isHeader))
+        }
+        return out
+    }
+
+    /** A table read into header cells and body rows, with spans expanded. Public so a test can prove it. */
+    fun tableGrid(html: String): Pair<List<String>, List<List<String>>> {
+        val table = org.jsoup.Jsoup.parse(html).select("table").firstOrNull() ?: return emptyList<String>() to emptyList()
+        val rows = expandTable(table)
+        val header = rows.firstOrNull { it.isHeader }?.cells ?: emptyList()
+        val body = rows.filter { !it.isHeader }.map { it.cells }
+        return header to body
+    }
+
     private fun headerOf(doc: Document, mustHave: String): List<String> {
         val table = findDataTable(doc, mustHave) ?: return emptyList()
-        return table.select("tr").firstOrNull { it.select("th").isNotEmpty() }
-            ?.select("th")?.map { clean(it.text()) } ?: emptyList()
+        return expandTable(table).firstOrNull { it.isHeader }?.cells ?: emptyList()
     }
 
     private fun rowsOf(doc: Document, mustHave: String): List<List<String>> {
         val table = findDataTable(doc, mustHave) ?: return emptyList()
-        return table.select("tr").map { tr -> tr.select("td").map { td -> clean(td.text()) } }
-            .filter { it.isNotEmpty() }
+        return expandTable(table).filter { !it.isHeader }.map { it.cells }
     }
 
     private fun indexOf(header: List<String>, vararg names: String): Int {
