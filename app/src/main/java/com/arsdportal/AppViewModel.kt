@@ -49,6 +49,7 @@ import com.arsdportal.data.LegalContent
 import com.arsdportal.data.NoticeCategory
 import com.arsdportal.data.PdfExporter
 import com.arsdportal.data.PortalRepository
+import com.arsdportal.data.PyqSource
 import com.arsdportal.data.QuestionPaperItem
 import com.arsdportal.data.ScholarshipInfo
 import com.arsdportal.data.SecureStore
