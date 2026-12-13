@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The mark: an open book whose spine forms an A, on the app's ink blue. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FF8AB4F8"
+        android:pathData="M54,38 L54,74 L34,68 L34,44 Z" />
+    <path
+        android:fillColor="#FFBFD3FB"
+        android:pathData="M54,38 L54,74 L74,68 L74,44 Z" />
+    <path
+        android:fillColor="#FFF2B544"
+        android:pathData="M50,30 L58,30 L58,36 L50,36 Z" />
+</vector>
