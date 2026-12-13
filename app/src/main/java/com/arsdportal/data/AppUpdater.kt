@@ -167,7 +167,8 @@ object AppUpdater {
                     throw IllegalStateException("Download failed with HTTP $code.")
                 }
 
-                val expectedTotal = conn.contentLengthLong.takeIf { it > 0L } ?: info.apkSizeBytes
+                val expectedTotal = conn.getHeaderField("Content-Length")?.toLongOrNull()
+                    ?.takeIf { it > 0L } ?: info.apkSizeBytes
                 if (expectedTotal > MAX_APK_BYTES) {
                     throw IllegalStateException("Release APK size exceeds safe limit.")
                 }
