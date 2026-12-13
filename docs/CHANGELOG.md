@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.3.10] - 2026-12-14 (An Exam Date Is Never Borrowed)
+
+### Fixed
+- **A paper can no longer inherit another paper's exam date.** When a code appeared on a line of its own, the date sheet reader carried the date of the row above it forward, so a paper could show a date that belonged to a different paper. That date also went into the calendar entry. A date now belongs to the papers printed on its own line, or to the papers below a line that printed nothing but a date. If a paper has no date of its own, the app shows no date instead of a borrowed one.
+- **The marks confirmation survives a restart.** The portal's "IA and TU confirm status" and its date were read and shown but never saved, so they disappeared whenever the app restarted. They are kept with the rest of the saved record now.
+
 ## [2.3.9] - 2026-12-14 (One Name For Each Teacher, And No Invented Departments)
 
 ### Fixed

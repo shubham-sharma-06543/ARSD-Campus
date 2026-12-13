@@ -423,18 +423,24 @@ object ExamsRepository {
         var pendingDate: String? = null
         var pendingTime: String? = null
 
+        // A date belongs to the paper codes printed on its own line, or to the codes below a
+        // line that printed nothing but a date. It is never carried over from the previous
+        // paper row: that is how one paper's date ended up on another paper.
+        var announcedDate: String? = null
         for (line in lines) {
+            rowDate = null
+            rowTime = null
             if (docTime == null && line.contains("COMMENCEMENT", true)) {
                 timeRe.find(line)?.let { docTime = it.value.uppercase(Locale.US) }
             }
+            val codesOnLine = codeRe.findAll(line).map { it.value }.toList()
             headerRe.find(line)?.let { m ->
                 val rest = m.groupValues[1]
                 headerDate = parseInlineDate(rest)
                 headerTime = timeRe.find(rest)?.value?.uppercase(Locale.US)
-                rowDate = null
-                rowTime = null
                 pendingDate = null
                 pendingTime = null
+                announcedDate = null
             }
             val timed = timeRe.find(line)
             if (timed != null) {
@@ -446,17 +452,20 @@ object ExamsRepository {
             } else {
                 bareTimeRe.find(line)?.let { pendingTime = it.value }
             }
-            parseInlineDate(line)?.let { rowDate = it; pendingDate = null }
-            partDateRe.find(line)?.let { rowDate = null; pendingDate = it.value }
-            if (pendingDate != null && yearRe.matches(line)) {
-                rowDate = pendingDate + line
-                pendingDate = null
+            var ownDate = parseInlineDate(line)
+            if (ownDate == null && pendingDate != null && yearRe.matches(line)) {
+                ownDate = pendingDate + line
             }
-            for (rawCode in codeRe.findAll(line).map { it.value }) {
+            partDateRe.find(line)?.let { pendingDate = it.value }
+            if (ownDate != null) {
+                pendingDate = null
+                if (codesOnLine.isEmpty()) announcedDate = ownDate else rowDate = ownDate
+            }
+            for (rawCode in codesOnLine) {
                 val code = rawCode.filter { it.isDigit() }
                 if (code !in targetSet) continue
                 if (out.any { it.code == code }) continue
-                val date = rowDate ?: headerDate ?: continue
+                val date = rowDate ?: announcedDate ?: headerDate ?: continue
                 val time = rowTime ?: headerTime ?: docTime ?: ""
                 out.add(ExamEntry(code, extractPaperDesc(line, rawCode), date, time, sheet, sheetUrl, millisOf(date, time)))
             }
@@ -478,6 +487,7 @@ object ExamsRepository {
         var headerTime: String? = null
         var rowDate: String? = null
         var rowTime: String? = null
+        var announcedDate: String? = null
 
         for (i in lines.indices) {
             if (out.size >= maxRows) break
@@ -493,12 +503,17 @@ object ExamsRepository {
                 rowTime = null
             }
             timeRe.find(line)?.let { rowTime = it.value.uppercase(Locale.US) }
-            parseInlineDate(line)?.let { rowDate = it }
+            rowDate = null
+            val codesOnLine = codeRe.findAll(line).map { it.value }.toList()
+            val ownDate = parseInlineDate(line)
+            if (ownDate != null) {
+                if (codesOnLine.isEmpty()) announcedDate = ownDate else rowDate = ownDate
+            }
 
-            for (rawCode in codeRe.findAll(line).map { it.value }) {
+            for (rawCode in codesOnLine) {
                 val code = rawCode.filter { it.isDigit() }
                 if (code.length !in 8..10) continue
-                val date = rowDate ?: headerDate ?: continue
+                val date = rowDate ?: announcedDate ?: headerDate ?: continue
                 val key = "$code|$date"
                 if (!seen.add(key)) continue
                 val time = rowTime ?: headerTime ?: docTime ?: ""
