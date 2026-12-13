@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.3.5] - 2026-12-13 (Question Papers That Are Actually Yours)
+
+### Fixed
+- **Question papers were matched to the wrong papers.** The screen compared the first three digits of a paper code with the paper's own code, so every paper in the university that started with the same three digits counted as his, and the keyword fallback let a longer code that merely ended with his through. A paper now has to be the same paper: the code has to match in full, or, when the page prints no code, the name has to match in full after years and filler words are removed. Anything else is not his and is not shown under his papers.
+- **Each row now reads as one sentence.** "2023 question paper for Political Theory" is what a screen reader hears, with the whole row as the action that opens it. No code, no title with a code stuck in front of it, no second line to decode. Rows from the wider bank say they are from the bank and show a cleaned title underneath.
+- **An honest empty state.** When nothing in the bank carries one of his paper codes the screen says so, instead of quietly showing the whole university list as if it were his.
+- **The Home tile stopped claiming a count it did not have.** It showed the size of the whole university bank as "PYQs ready"; it now counts only papers that match his own.
+
 ## [2.3.4] - 2026-12-13 (Papers and Faculty, Codes Off Screen, HTTPS Redirects)
 
 ### Fixed

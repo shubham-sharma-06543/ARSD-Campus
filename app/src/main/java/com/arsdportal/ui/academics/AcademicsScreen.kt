@@ -89,6 +89,7 @@ import com.arsdportal.data.InAppDocument
 import com.arsdportal.data.MarksRow
 import com.arsdportal.data.PortalClient
 import com.arsdportal.data.PortalParser
+import com.arsdportal.data.QBankMatcher
 import com.arsdportal.data.QuestionPaperItem
 import com.arsdportal.data.StudyNoteItem
 import com.arsdportal.data.TimetableCodec
@@ -1685,28 +1686,18 @@ private fun StudyAndPyqTab(
                 .take(8)
         }
     }
-    val upcPrefixes = remember(snap) {
-        snap?.papers?.mapNotNull { it.paperCode.filter { ch -> ch.isDigit() }.take(3).takeIf { p -> p.length == 3 } }?.toSet().orEmpty()
+    // A question paper counts as his only when it is the same paper: the same code in full,
+    // or, when the page prints no code, the same name in full. A fragment of a code is not
+    // a match, which is what made this screen show other papers.
+    val myPapers = remember(snap) { snap?.papers.orEmpty() }
+    val pyqMatches = remember(state.qbankItems, myPapers) {
+        state.qbankItems.mapNotNull { item ->
+            QBankMatcher.match(item, myPapers)?.let { item to it }
+        }
     }
-    val paperKeywords = remember(paperNames) {
-        paperNames.flatMap { name ->
-            CollegeWebsiteClient.normalizeCourseText(name).split(' ').filter { it.length >= 5 }
-        }.distinct()
-    }
-    val qbankMatchUrls = remember(state.qbankItems, upcPrefixes, paperKeywords) {
-        state.qbankItems.filter { item ->
-            val upcHit = upcPrefixes.any { item.upc.startsWith(it) }
-            val titleNorm = CollegeWebsiteClient.normalizeCourseText(item.title)
-            val kwHit = paperKeywords.count { titleNorm.contains(it) } >= 2
-            upcHit || kwHit
-        }.map { it.detailUrl }.toSet()
-    }
-    val prioritizedQBank = remember(state.qbankItems, qbankMatchUrls, pyqFilter) {
-        val sorted = if (qbankMatchUrls.isEmpty()) state.qbankItems
-        else state.qbankItems.sortedByDescending { if (it.detailUrl in qbankMatchUrls) 1 else 0 }
-        if (pyqFilter == "MY" && qbankMatchUrls.isNotEmpty()) {
-            sorted.filter { it.detailUrl in qbankMatchUrls }
-        } else sorted
+    val pyqRows = remember(state.qbankItems, pyqMatches, pyqFilter, myPapers) {
+        if (pyqFilter == "MY") pyqMatches
+        else state.qbankItems.map { item -> item to QBankMatcher.match(item, myPapers) }
     }
 
     PullRefreshHost(
@@ -1800,20 +1791,23 @@ private fun StudyAndPyqTab(
                             }
                         }
                     }
-                    if (qbankMatchUrls.isNotEmpty()) {
+                    if (myPapers.isNotEmpty()) {
                         Box {
                             OutlinedButton(
                                 onClick = { pyqFilterMenuOpen = true },
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                             ) {
-                                Text(if (pyqFilter == "MY") "Course PYQs" else "All PYQs")
+                                Text(if (pyqFilter == "MY") "My papers" else "Whole bank")
                                 Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
                             }
                             DropdownMenu(
                                 expanded = pyqFilterMenuOpen,
                                 onDismissRequest = { pyqFilterMenuOpen = false }
                             ) {
-                                listOf("ALL" to "All PYQs (${state.qbankItems.size})", "MY" to "Course matches (${qbankMatchUrls.size})").forEach { (key, label) ->
+                                listOf(
+                                    "MY" to "My papers (${pyqMatches.size})",
+                                    "ALL" to "Whole bank (${state.qbankItems.size})"
+                                ).forEach { (key, label) ->
                                     DropdownMenuItem(
                                         text = {
                                             Text(
@@ -1844,47 +1838,40 @@ private fun StudyAndPyqTab(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                if (prioritizedQBank.isNotEmpty()) {
-                    item(key = "qbank_hdr") {
-                        SectionHeader("DU Question Bank PYQs (${prioritizedQBank.size})")
+                if (pyqFilter == "MY" && pyqRows.isEmpty() && state.qbankItems.isNotEmpty()) {
+                    item(key = "qbank_none_mine") {
+                        EmptyOrErrorState(
+                            title = "No question papers for your papers yet",
+                            body = "Nothing in the university question bank carries one of your paper codes. You can still open the whole bank below."
+                        )
                     }
-                    itemsIndexed(prioritizedQBank, key = { idx, it -> "qb_${idx}_${it.detailUrl}" }) { _, item ->
-                        val courseMatch = item.detailUrl in qbankMatchUrls
-                        CleanSurfaceCard(
-                            onClick = { onOpenQBankPaper(item) },
-                            borderColor = if (courseMatch) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = item.title,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                if (courseMatch) {
-                                    Surface(
-                                        shape = MaterialTheme.shapes.extraSmall,
-                                        color = MaterialTheme.colorScheme.primaryContainer
-                                    ) {
-                                        Text(
-                                            text = "Course Match",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
-                            }
-                            Spacer(Modifier.height(2.dp))
+                }
+                if (pyqRows.isNotEmpty()) {
+                    item(key = "qbank_hdr") {
+                        SectionHeader(
+                            if (pyqFilter == "MY") "Question papers for your papers (${pyqRows.size})"
+                            else "Whole university question bank (${pyqRows.size})"
+                        )
+                    }
+                    itemsIndexed(pyqRows, key = { idx, row -> "qb_${idx}_${row.first.detailUrl}" }) { _, row ->
+                        val item = row.first
+                        val match = row.second
+                        // One spoken sentence per row: the year, that it is a question paper,
+                        // and which of his papers it belongs to. No code anywhere.
+                        CleanSurfaceCard(onClick = { onOpenQBankPaper(item) }) {
                             Text(
-                                text = if (item.upc.isNotBlank()) "DU Question Bank · UPC ${item.upc}" else "DU Question Bank PDF",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary
+                                text = QBankMatcher.sentence(item, match),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
+                            if (match == null) {
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = QBankMatcher.displayTitle(item.title),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
