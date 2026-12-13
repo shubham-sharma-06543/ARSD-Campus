@@ -161,7 +161,7 @@ class PortalParserTest {
         )
         val merged = PortalParser.mergePapersAndFaculty(papers, faculty)
         assertEquals(1, merged.size)
-        assertEquals("", merged[0].faculty)
+        assertEquals("Two teachers listed", merged[0].faculty)
     }
 
     @Test

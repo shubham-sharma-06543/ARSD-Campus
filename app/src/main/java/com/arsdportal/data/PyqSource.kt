@@ -145,13 +145,19 @@ object PyqSource {
             ?.first
     }
 
+    private val sessionYears = Regex("\\(\\s*\\d{4}\\s*[-\u2013]\\s*\\d{4}\\s*\\)")
+    private val romanSemester = Regex("^(i|ii|iii|iv|v|vi|vii|viii)$")
+
     /** Words that carry meaning in a course name, with the usual abbreviations expanded. */
     fun courseTokens(raw: String): Set<String> {
-        val head = raw.substringBefore('(').ifBlank { raw }
+        // A session printed in brackets is not part of the course name, but "(Hons.)" is.
+        val head = sessionYears.replace(raw, " ")
         return head.lowercase(Locale.US)
             .replace(Regex("[^a-z0-9\\s]"), " ")
             .split(' ')
             .filter { it.isNotBlank() }
+            .filterNot { it.matches(Regex("\\d+")) }
+            .filterNot { romanSemester.matches(it) }
             .flatMap { word ->
                 when (word) {
                     "ba" -> listOf("b", "a")
