@@ -216,6 +216,7 @@ fun AcademicsScreen(
                 onRefreshQBank = onRefreshDuQBank,
                 onOpenStudyNote = onOpenStudyNote,
                 onOpenQBankPaper = onOpenQBankPaper,
+                onOpenDocument = onOpenDocument,
                 onOpenWebPortal = onOpenWebPortal
             )
             AcademicsTab.EXAMS -> ExamsTab(state, onRefreshExams, onOpenDocument, onOpenWebPortal)
@@ -1694,6 +1695,7 @@ private fun StudyAndPyqTab(
     onRefreshQBank: () -> Unit,
     onOpenStudyNote: (StudyNoteItem) -> Unit,
     onOpenQBankPaper: (QuestionPaperItem) -> Unit,
+    onOpenDocument: (InAppDocument) -> Unit,
     onOpenWebPortal: (String, String, Boolean) -> Unit
 ) {
     var query by rememberSaveable(state.studyQuery) { mutableStateOf(state.studyQuery) }
