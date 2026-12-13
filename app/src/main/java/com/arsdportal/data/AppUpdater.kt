@@ -1,8 +1,10 @@
 package com.arsdportal.data
 
 import android.content.Context
+import android.app.PendingIntent
 import android.content.Intent
 import android.net.Uri
+import android.content.pm.PackageInstaller
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
@@ -235,8 +237,15 @@ object AppUpdater {
     }
 
     /**
-     * Launches Android's package installer for [apkFile], or requests "Install unknown apps"
-     * permission first on Android 8.0+ (returning false when permission settings were opened).
+     * Hands [apkFile] straight to Android's package installer through a session.
+     *
+     * The old version fired an ACTION_VIEW intent at the file, which on many phones opens a
+     * chooser or a file manager before the installer, and that extra step is what he kept
+     * hitting. A session commits the file to the installer directly, so the only thing the
+     * student sees is the one system confirmation that a sideloaded app cannot avoid.
+     *
+     * Returns false only when the "install unknown apps" permission still has to be granted,
+     * which is the one settings screen Android requires.
      */
     fun launchApkInstaller(context: Context, apkFile: File): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
@@ -249,18 +258,34 @@ object AppUpdater {
             context.startActivity(settingsIntent)
             return false
         }
-        val uri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            apkFile
-        )
-        val installIntent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        UpdateInstallState.report(null)
+        val started = runCatching {
+            val installer = context.packageManager.packageInstaller
+            val params = PackageInstaller.SessionParams(
+                PackageInstaller.SessionParams.MODE_FULL_INSTALL
+            ).apply { setAppPackageName(context.packageName) }
+            val sessionId = installer.createSession(params)
+            installer.openSession(sessionId).use { session ->
+                apkFile.inputStream().use { input ->
+                    session.openWrite("arsd-campus.apk", 0, apkFile.length()).use { out ->
+                        input.copyTo(out)
+                        session.fsync(out)
+                    }
+                }
+                val callback = Intent(context, InstallResultReceiver::class.java)
+                val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+                    (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
+                val pending = PendingIntent.getBroadcast(context, sessionId, callback, flags)
+                session.commit(pending.intentSender)
+            }
+            true
+        }.getOrElse { error ->
+            UpdateInstallState.report(
+                error.message?.takeIf { it.isNotBlank() } ?: "The update could not be installed."
+            )
+            false
         }
-        context.startActivity(installIntent)
-        return true
+        return started
     }
 
     internal fun parseReleaseJson(jsonText: String): AppUpdateInfo? {

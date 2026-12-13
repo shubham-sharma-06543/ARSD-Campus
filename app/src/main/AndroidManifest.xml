@@ -49,6 +49,10 @@
         </provider>
 
         <receiver
+            android:name=".data.InstallResultReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".widget.AttendanceWidget"
             android:exported="true"
             android:label="Attendance">
