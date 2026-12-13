@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.3.8] - 2026-12-13 (Past Papers From A Source That Has Them, And An Update Screen You Can Read)
+
+### Added
+- **Past papers for your own papers, from a library that actually carries them.** The college's question paper page answers "no records" for every combination and the university's own repositories are gone, so the app now reads the Ramanujan College library instead. After you sign in it takes your own course, semester and paper names from your portal page, finds the matching course branch in the library, and matches papers by printed name and semester. Nothing about any one course is built in: a B.Com student gets B.Com papers by the same rule. Each row is one spoken sentence, and it says the paper is a scan, because the text inside a scanned paper does not read cleanly. The list is cached, so a second visit is instant, and a failed fetch leaves what was already there instead of emptying the screen.
+
+### Fixed
+- **The update screen carries the whole change list.** It used to offer a link to read what changed. Every change for the release is now written on the screen itself, one per line, in plain words, with nothing to look up.
+- **You can see what you just got.** After updating from inside the app, Settings keeps the change list for the version you are running.
+- **Check for updates answers in one sentence.** Settings has a plain action that says you are on the newest version, or that a new version is ready, or that it could not check. It no longer mentions any service, file format, checksum or build number.
+- **A failed update check is reported instead of swallowed.** A rate limit, a blocked network, an HTML answer where data was expected, or a dropped connection all say the check could not run. None of them claim you are up to date.
+
 ## [2.3.7] - 2026-12-13 (Papers, Faculty and Marks, Read Correctly)
 
 ### Fixed

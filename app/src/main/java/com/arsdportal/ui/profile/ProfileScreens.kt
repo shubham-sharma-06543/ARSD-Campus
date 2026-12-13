@@ -398,11 +398,13 @@ fun ProfileScreen(
                 SubtleDivider()
                 val avail = state.updateState.available
                 CompactActionRow(
-                    title = if (avail != null) "App update available · ${avail.tagName}" else "Check for app updates",
+                    title = if (avail != null) "A new version is ready" else "Check for updates",
                     subtitle = when {
-                        state.updateState.checking -> "Checking GitHub Releases..."
-                        avail != null -> "Tap to download & install newer version (running v${BuildConfig.VERSION_NAME})"
-                        else -> "Running v${BuildConfig.VERSION_NAME} · Fetch latest release from GitHub"
+                        state.updateState.checking -> "Checking for a new version."
+                        avail != null -> "Tap to see what changed and install it."
+                        !state.updateState.error.isNullOrBlank() -> state.updateState.error
+                        state.updateState.upToDate -> "You are on the newest version."
+                        else -> "Ask whether a newer version is available."
                     },
                     icon = Icons.Filled.Refresh,
                     onClick = {
@@ -668,7 +670,20 @@ fun SettingsScreen(
             }
         }
 
-        SectionHeader("App updates & GitHub")
+        if (state.installedNotes.isNotEmpty()) {
+            SectionHeader("What changed in this version")
+            CleanSurfaceCard {
+                state.installedNotes.forEach { line ->
+                    Text(
+                        text = line,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(6.dp))
+                }
+            }
+        }
+        SectionHeader("App updates")
         CleanSurfaceCard {
             val u = state.updateState
             val sem = LocalSemanticColors.current
@@ -679,36 +694,25 @@ fun SettingsScreen(
             ) {
                 Column(Modifier.weight(1f).padding(end = 8.dp)) {
                     Text(
-                        text = "ARSD Campus v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                        text = "ARSD Campus",
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(Modifier.height(2.dp))
+                    // One short sentence, so the answer to "am I up to date" is heard at once.
+                    val updateSentence = when {
+                        u.checking -> "Checking for a new version."
+                        u.downloading -> "Downloading the new version."
+                        u.available != null -> "A new version is ready to install."
+                        !u.error.isNullOrBlank() -> u.error
+                        u.upToDate -> "You are on the newest version."
+                        else -> "Check for a new version any time."
+                    }
                     Text(
-                        text = when {
-                            u.checking -> "Checking GitHub Releases..."
-                            u.downloading -> "Downloading ${u.available?.tagName ?: "update"}..."
-                            u.available != null -> "New version ${u.available.tagName} is ready to install."
-                            u.upToDate -> "You are on the latest GitHub release."
-                            else -> "Updates are delivered directly via signed GitHub Releases."
-                        },
+                        text = updateSentence,
                         style = MaterialTheme.typography.bodySmall,
                         color = if (u.available != null) sem.success else MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
-                if (u.available != null) {
-                    Surface(
-                        shape = MaterialTheme.shapes.extraSmall,
-                        color = MaterialTheme.colorScheme.primaryContainer
-                    ) {
-                        Text(
-                            text = u.available.tagName,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
                 }
             }
             if (!u.error.isNullOrBlank()) {
@@ -734,20 +738,11 @@ fun SettingsScreen(
                     }
                     Text(
                         when {
-                            u.checking -> "Checking..."
-                            u.available != null -> "Install ${u.available.tagName}"
+                            u.checking -> "Checking"
+                            u.available != null -> "Update"
                             else -> "Check for updates"
                         }
                     )
-                }
-                OutlinedButton(
-                    onClick = {
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AppUpdater.RELEASES_URL)))
-                        }
-                    }
-                ) {
-                    Text("GitHub Releases")
                 }
             }
         }

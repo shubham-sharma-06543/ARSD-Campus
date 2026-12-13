@@ -142,6 +142,60 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
         parseDuQBankPdf(Jsoup.parse(res.body, detailUrl))
     }
 
+    /** What a question paper lookup produced. Failure is a result, never an empty list. */
+    sealed interface PyqResult {
+        data class Papers(
+            val papers: List<PyqSource.Paper>,
+            val courseLabel: String,
+            val sessionLabels: List<String>
+        ) : PyqResult
+        data object CourseNotCarried : PyqResult
+        data class Failed(val message: String) : PyqResult
+    }
+
+    /**
+     * Walks the question paper library for this student: the session list, then the course
+     * branch that matches the course on their own portal page, then the papers, which are
+     * matched by printed paper name and semester. Nothing here is specific to one course.
+     */
+    suspend fun fetchPyqPapers(
+        courseName: String,
+        paperNames: List<String>,
+        semester: Int,
+        maxSessions: Int = 2
+    ): PyqResult = withContext(Dispatchers.IO) {
+        val index = runCatching { http.get(PyqSource.INDEX_URL, retries = 1).body }.getOrElse {
+            return@withContext PyqResult.Failed("The question paper library could not be reached.")
+        }
+        // The page prints sessions oldest first, so the newest are at the end.
+        val sessions = PyqSource.parseSessions(index).reversed()
+        if (sessions.isEmpty()) {
+            return@withContext PyqResult.Failed("The question paper library did not list any sessions.")
+        }
+        var matchedCourse: PyqSource.Course? = null
+        val collected = LinkedHashMap<String, PyqSource.Paper>()
+        val usedSessions = ArrayList<String>()
+        for (session in sessions) {
+            if (usedSessions.size >= maxSessions) break
+            val sessionPage = runCatching { http.get(session.url, retries = 1).body }.getOrNull() ?: continue
+            val course = PyqSource.matchCourse(
+                PyqSource.parseCourses(sessionPage, session.url),
+                courseName
+            ) ?: continue
+            if (matchedCourse == null) matchedCourse = course
+            val coursePage = runCatching { http.get(course.url, retries = 1).body }.getOrNull() ?: continue
+            val papers = PyqSource.parsePapers(coursePage, course.url)
+            PyqSource.matchStudent(papers, paperNames, semester)
+                .forEach { collected.putIfAbsent(it.pdfUrl, it) }
+            usedSessions.add(session.label)
+        }
+        val course = matchedCourse
+        when {
+            course == null -> PyqResult.CourseNotCarried
+            else -> PyqResult.Papers(collected.values.toList(), course.label, usedSessions)
+        }
+    }
+
     suspend fun fetchArticleDetail(url: String): ArticleDetail = withContext(Dispatchers.IO) {
         val res = http.get(url, retries = 1)
         parseArticleDetail(Jsoup.parse(res.body, res.finalUrl), res.finalUrl)
