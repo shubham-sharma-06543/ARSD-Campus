@@ -38,7 +38,9 @@ class AttendanceWidget : AppWidgetProvider() {
         private fun paint(context: Context, manager: AppWidgetManager, id: Int) {
             val views = RemoteViews(context.packageName, R.layout.widget_attendance)
             val store = runCatching { SecureStore(context) }.getOrNull()
-            val signedIn = store?.hasLogin() == true
+            // A saved record is still worth showing when the session has expired; the
+            // numbers are labelled with when they were read.
+            val signedIn = store?.hasStoredRecord() == true
             val locked = store?.biometricLock == true
             val snapshot = if (signedIn && !locked) store?.loadSnapshot() else null
 
