@@ -193,12 +193,29 @@ fun InAppWebScreen(
                         }
                     }
                     webViewClient = object : WebViewClient() {
+                        /**
+                         * A server redirect never passes through shouldOverrideUrlLoading, so
+                         * checking only the first URL let an https page walk the WebView onto
+                         * an unencrypted address. Every page that actually loads is checked here
+                         * instead, before it is left on screen.
+                         */
+                        private fun guardLoadedUrl(view: WebView?, url: String?): Boolean {
+                            if (url.isNullOrBlank()) return true
+                            if (url.startsWith("https://", ignoreCase = true)) return true
+                            view?.stopLoading()
+                            onMessage("Blocked an unencrypted redirect.")
+                            loadError = "This page tried to open an unencrypted address, so it was blocked."
+                            return false
+                        }
+
                         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                            if (!guardLoadedUrl(view, url)) return
                             if (!url.isNullOrBlank()) currentUrl = url
                             canGoBack = view?.canGoBack() == true
                         }
 
                         override fun onPageFinished(view: WebView?, url: String?) {
+                            if (!guardLoadedUrl(view, url)) return
                             if (!url.isNullOrBlank()) currentUrl = url
                             canGoBack = view?.canGoBack() == true
                             progress = 100
