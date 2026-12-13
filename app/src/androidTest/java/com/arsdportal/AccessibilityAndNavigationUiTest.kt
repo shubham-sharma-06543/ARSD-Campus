@@ -1,0 +1,291 @@
+package com.arsdportal
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.arsdportal.data.ArticleDetail
+import com.arsdportal.data.ExamEntry
+import com.arsdportal.data.ExamResult
+import com.arsdportal.data.ExamSheetLink
+import com.arsdportal.data.MarksRow
+import com.arsdportal.data.PaperAttendance
+import com.arsdportal.data.PaperDetail
+import com.arsdportal.data.Profile
+import com.arsdportal.data.Snapshot
+import com.arsdportal.data.SyllabusItem
+import com.arsdportal.data.TentativeChoice
+import com.arsdportal.ui.components.AccessibleSwitchRow
+import com.arsdportal.ui.login.LoginScreen
+import com.arsdportal.ui.navigation.MainAppScaffold
+import com.arsdportal.ui.onboarding.FirstLaunchOnboardingScreen
+import com.arsdportal.ui.theme.ArsdCampusTheme
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class AccessibilityAndNavigationUiTest {
+
+    @get:Rule
+    val rule = createComposeRule()
+
+    @androidx.compose.runtime.Composable
+    private fun ScaffoldHarness(
+        state: AppUiState,
+        onNavigateBack: () -> Unit = {},
+        onSelectAcademicsTab: (AcademicsTab) -> Unit = {}
+    ) {
+        MainAppScaffold(
+            state = state,
+            onSelectPrimaryTab = {},
+            onSelectAcademicsTab = onSelectAcademicsTab,
+            onNavigate = {},
+            onNavigateBack = onNavigateBack,
+            onRefreshPortal = {},
+            onRefreshNotices = {},
+            onNoticeQuery = {},
+            onNoticeCategory = {},
+            onOpenNotice = {},
+            onMarkAllNoticesRead = {},
+            onOpenDocument = {},
+            onLoadArticle = { ArticleDetail(title = "") },
+            onDownloadDocumentBytes = { _, _ -> null },
+            onUpsertSlot = { _, _, _, _, _, _, _, _ -> },
+            onDeleteSlot = {},
+            onImportTimetable = { false },
+            onRefreshExams = {},
+            onRefreshDeptTimetables = {},
+            onRefreshCalendar = {},
+            onRefreshHelpDesk = {},
+            onRefreshScholarships = {},
+            onSetThemeMode = {},
+            onSetHighContrast = {},
+            onSetBiometricLock = {},
+            onSetAlerts = {},
+            onSetTargetPercent = {},
+            onClearPublicCache = {},
+            onExportPdf = { null },
+            onSignOut = {},
+            onMessage = {},
+            onClearMessage = {}
+        )
+    }
+
+    @Test
+    fun bottomNavigationExposesNativeSelectionWithoutDuplicateStateDescription() {
+        val state = AppUiState(
+            signedIn = true,
+            snapshot = Snapshot(
+                profile = Profile(name = "Aarav", collegeRoll = "24/10001"),
+                attendance = listOf(PaperAttendance("2322101101", "Political Theory", "Theory", 20, 18, 20, 18, "Dr. Rao", emptyList())),
+                fetchedAt = System.currentTimeMillis()
+            ),
+            backStack = listOf(AppRoute.Attendance)
+        )
+        rule.setContent {
+            ArsdCampusTheme {
+                ScaffoldHarness(state = state)
+            }
+        }
+
+        val noManualStateDesc = SemanticsMatcher("No manual Selected stateDescription") { node ->
+            !node.config.contains(SemanticsProperties.StateDescription)
+        }
+        rule.onNodeWithText("Attendance", useUnmergedTree = false)
+            .assertIsSelected()
+            .assert(noManualStateDesc)
+        rule.onNodeWithText("Home", useUnmergedTree = false)
+            .assertIsNotSelected()
+            .assert(noManualStateDesc)
+    }
+
+    @Test
+    fun attendanceTabDoesNotDisplayPaperCode() {
+        val state = AppUiState(
+            signedIn = true,
+            snapshot = Snapshot(
+                profile = Profile(name = "Aarav", collegeRoll = "24/10001"),
+                attendance = listOf(PaperAttendance("2322101101", "Political Theory", "Theory", 20, 18, 20, 18, "Dr. Rao", emptyList())),
+                fetchedAt = System.currentTimeMillis()
+            ),
+            backStack = listOf(AppRoute.Attendance)
+        )
+        rule.setContent {
+            ArsdCampusTheme {
+                ScaffoldHarness(state = state)
+            }
+        }
+
+        rule.onNodeWithText("Political Theory", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("2322101101", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun academicsSubTabsSwitchCleanlyWithDuplicatePortalRows() {
+        val dupSnap = Snapshot(
+            profile = Profile(name = "Aarav", collegeRoll = "24/10001"),
+            marks = listOf(
+                MarksRow("2342011101", "Programming Using Python", "30", "25", "10", "8"),
+                MarksRow("2342011101", "Programming Using Python", "30", "24", "10", "9")
+            ),
+            classTest = listOf(
+                MarksRow("2342011199", "Orphan Class Test", maxClassTest = "15", classTest = "13")
+            ),
+            papers = listOf(
+                PaperDetail("2342011101", "Programming Using Python", "Theory", faculty = "Dr. Sharma", section = "A"),
+                PaperDetail("2342011101", "Programming Using Python", "Practical", faculty = "Dr. Verma", section = "A")
+            ),
+            tentative = listOf(
+                TentativeChoice("2342011101", "Programming Using Python", "Core", "1", "A", "1", "1"),
+                TentativeChoice("2342011101", "Programming Using Python", "Core", "1", "B", "1", "1")
+            ),
+            fetchedAt = System.currentTimeMillis()
+        )
+        val examRes = ExamResult(
+            entries = listOf(
+                ExamEntry("2342011101", "Programming Using Python", "20-12-2026", "09:30 AM", "B.Sc (H)", "", System.currentTimeMillis() + 86_400_000L),
+                ExamEntry("2342011101", "Programming Using Python", "21-12-2026", "09:30 AM", "B.Sc (H)", "", System.currentTimeMillis() + 172_800_000L)
+            ),
+            allSheets = listOf(
+                ExamSheetLink("B.Sc (Hons) · December 2026", "https://misc.exam.du.ac.in/datesheetnd26/assets/NEP/bsc.pdf")
+            ),
+            fetchedAt = System.currentTimeMillis()
+        )
+        val syllabusList = listOf(
+            SyllabusItem("B.Sc. (Hons.) Computer Science", "Computer Science", "Semester 1", "B.Sc. (Hons.) Computer Science — Semester 1", "https://arsdcollege.ac.in/pdf/cs.pdf")
+        )
+
+        rule.setContent {
+            var uiState by remember {
+                mutableStateOf(
+                    AppUiState(
+                        signedIn = true,
+                        snapshot = dupSnap,
+                        exams = examRes,
+                        syllabi = syllabusList,
+                        backStack = listOf(AppRoute.Academics(AcademicsTab.TIMETABLE))
+                    )
+                )
+            }
+            ArsdCampusTheme {
+                ScaffoldHarness(
+                    state = uiState,
+                    onSelectAcademicsTab = { tab ->
+                        uiState = uiState.copy(academicsTab = tab, backStack = listOf(AppRoute.Academics(tab)))
+                    }
+                )
+            }
+        }
+
+        rule.onNodeWithText("Marks").performClick()
+        rule.onNodeWithText("Orphan Class Test").assertIsDisplayed()
+
+        rule.onNodeWithText("Papers & Faculty").performClick()
+        rule.onNodeWithText("Faculty: Dr. Sharma", substring = true).assertIsDisplayed()
+
+        rule.onNodeWithText("Syllabus").performClick()
+        rule.onNodeWithText("B.Sc. (Hons.) Computer Science").assertIsDisplayed()
+
+        rule.onNodeWithText("Exams").performClick()
+        rule.onNodeWithText("DU Exam Date Sheets").assertIsDisplayed()
+
+        rule.onNodeWithText("Timetable").performClick()
+        rule.onNodeWithText("Add class").assertIsDisplayed()
+    }
+
+    @Test
+    fun secondaryRouteKeepsParentTabSelectedAndShowsBackButton() {
+        val state = AppUiState(
+            signedIn = true,
+            snapshot = Snapshot(
+                attendance = listOf(PaperAttendance("2322101101", "Political Theory", "Theory", 20, 18, 20, 18, "Dr. Rao", emptyList()))
+            ),
+            backStack = listOf(AppRoute.Attendance, AppRoute.SubjectDetail("2322101101|THEORY"))
+        )
+        var backed = false
+        rule.setContent {
+            ArsdCampusTheme {
+                ScaffoldHarness(state = state, onNavigateBack = { backed = true })
+            }
+        }
+
+        rule.onNodeWithText("Attendance").assertIsSelected()
+        rule.onNodeWithContentDescription("Navigate back").assertIsDisplayed().performClick()
+        assertTrue(backed)
+    }
+
+    @Test
+    fun accessibleSwitchRowUnifiesRoleAndToggleState() {
+        var checked = false
+        rule.setContent {
+            ArsdCampusTheme {
+                AccessibleSwitchRow(
+                    title = "High contrast",
+                    subtitle = "Stronger text contrast",
+                    checked = checked,
+                    onCheckedChange = { checked = it }
+                )
+            }
+        }
+        rule.onNode(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)
+                .and(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off))
+        ).assertIsDisplayed().performClick()
+        assertTrue(checked)
+    }
+
+    @Test
+    fun loginScreenValidatesBlankFieldsAndTogglesPasswordVisibility() {
+        var submitted = false
+        rule.setContent {
+            ArsdCampusTheme {
+                LoginScreen(
+                    busy = false,
+                    stage = null,
+                    error = null,
+                    onSignIn = { _, _, _ -> submitted = true },
+                    onCancel = {}
+                )
+            }
+        }
+        rule.onNodeWithText("Sign in").performClick()
+        assertFalse(submitted)
+        rule.onNodeWithText("Enter your college roll number.").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Show password").performClick()
+        rule.onNodeWithContentDescription("Hide password").assertIsDisplayed()
+    }
+
+    @Test
+    fun firstLaunchOnboardingRequiresCheckboxBeforeAgree() {
+        var agreed = false
+        rule.setContent {
+            ArsdCampusTheme {
+                FirstLaunchOnboardingScreen(
+                    onAgreeAndContinue = { agreed = true },
+                    onExitApp = {}
+                )
+            }
+        }
+
+        rule.onNodeWithText("Get started").performClick()
+        rule.onNodeWithText("Agree and continue").assertIsNotEnabled()
+        rule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)).performClick()
+        rule.onNodeWithText("Agree and continue").assertIsEnabled().performClick()
+        assertTrue(agreed)
+    }
+}

@@ -1,0 +1,95 @@
+# Changelog
+
+## [2.3.0] - 2026-12-13 (DU Date Sheets Fix, Connectivity Resilience, In-App Hub & Viewer Upgrades)
+
+### Fixed
+- **DU Exam Date Sheets (Critical Fix — `ExamsRepository`):** Live DU date sheet pages (`misc.exam.du.ac.in/datesheetnd26/`) render generic `"View datesheet ↗"` anchor labels linking to course-named PDFs (for example `assets\NEP\B.Com (Hons) · December 2026.pdf`). Added `extractSheetLabel()` to extract course titles from the PDF filename when anchor text is generic, added abbreviated `(H)` / `(P)` course normalization (`B.A.(H)` / `B.A.(P)`), added `/pg/` datesheet index selection for Master's students (`M.A.`, `M.Sc.`, `M.Com.`), raised `MAX_SHEET_BYTES` to 25 MB (fixing skipped 17 MB `DISCIPLINE SPECIFIC ELECTIVE` PDF), prioritized `/NEP/` sheets over CBCS, added slash/dot/textual date parsing + paper-name fallback + full searchable paper catalog inside `ExamsTab`, and enabled offline caching of scanned date sheets.
+- **Course-Personalized Notes & PYQs Hub (`AcademicsTab.STUDY`, `CollegeWebsiteClient`):**
+  - Added automatic study material search via open `eGyanKosh` units (`egyankosh.ac.in/simple-search`) pre-filled from the student's registered papers/course with 1-tap subject chips and direct in-app PDF reading.
+  - Added live **DU Question Bank (`misc.exam.du.ac.in/qbank/`)** PYQ feed matching the student's registered UPC prefix (`Course Match` badge) with direct PDF opening in `DocumentViewerScreen`, plus in-app search links for full DU QBank & ARSD Question Papers.
+- **Line-by-Line TalkBack PDF Text, Semester-Change Auto-Resync & Native UI Polish (`DocumentViewerScreen`, `AppViewModel`, `Theme`, `HomeScreen`, `ProfileScreens`, `NoticesScreen`):**
+  - Enabled `PDFTextStripper.sortByPosition = true` and split PDF Accessible Text into individual focusable lines inside `LazyColumn` so TalkBack swipes cleanly line-by-line (Line 1 -> Line 2 -> Line 3) instead of reading an entire page in one chunk.
+  - Added automatic semester/paper change detection in `AppViewModel.refresh()` to invalidate stale exam date sheets and auto-refresh DU date sheets, syllabi, and study notes when a student advances to a new semester.
+  - Upgraded Material 3 theme accents (`tertiary` crimson accent, tonal hero surfaces), Home Overall Attendance card with `IA Marks` / `Shortage` pill, Digital Student ID Card on Profile, and pill badges on Notices.
+- **In-App WebPortal & Native Consolidation (`InAppWebScreen`, `CampusLinksScreen`, `ProfileScreens`, `AboutScreen`, `HomeScreen`):**
+  - Added sandboxed HTTPS-only `InAppWebScreen` (`AppRoute.WebPortal`) with active portal session cookie syncing (cleared on logout) and automatic PDF/XLSX/Image interception into `DocumentViewerScreen` so interactive forms (Fee Payment, DU Results, DU Samarth, Change Password, Basic Details, Tentative Exam Form, Question Banks) run inside the app instead of kicking users out to a browser.
+  - Filtered out redundant portal links already covered by native screens (`Home.aspx`, `STD_Basic_Details.aspx`, `Attendance_Report_Monthly.aspx`, IA/CT marks, Papers/Faculty, Mentor), de-cluttered `HomeScreen` to a clean 3-tile quick strip, added distinct vector icons (`res/drawable/ic_*.xml`), and formatted `AboutScreen`, `SettingsScreen`, `LoginScreen`, and `OnboardingScreen` legal sections (`Privacy Policy`, `Terms of Use`, `Disclaimer`, `Notice to Admin`) as clean multi-paragraph `bodyMedium` blocks with wrapping developer link buttons.
+- **Website Images & Event Banners (`CollegeWebsiteClient`, `HomeScreen`, `DocumentViewerScreen`):**
+  - Fixed `parseArticleDetail()` selector matching (`.news-detail-container`, `.event-detail-wrapper`) and added `bannerUrl` extraction on campus events plus multi-image extraction (`imageUrls`) while filtering decorative badges/logos, rendering event thumbnails on `HomeScreen` and full tap-to-zoom photos in `DocumentViewerScreen`.
+- **Connectivity, Retries & Session Expiration Resilience (`NetworkClient`, `PortalRepository`, `AppViewModel`):**
+  - Added automatic exponential-backoff retries (`retries = 1` on `postForm`, `retries = 2` on `get` & `getBytes`) for socket resets/timeouts and transient HTTP `429/502/503/504` gateway responses, forcing `Connection: close` on retry attempts.
+  - Fixed `Attendance_Report_Monthly.aspx` ASP.NET `__VIEWSTATE` handling by keeping a clean landing page document and adding a clean retry fallback per attendance category (`TE`/`PE`/`TU`).
+  - Replaced session-expiry `signOut()` wipes with `clearAuthOnly()` + a `"Session expired — cached records shown"` banner (`Sign in` action) so offline attendance snapshots, marks, and personal timetables are never erased on timeout.
+  - Added `ConnectivityManager.NetworkCallback` observer (API 21–35 compatible) for live offline status and automatic stale sync recovery when connectivity returns.
+
+### Added
+- **Browse All Official DU Date Sheets (`ExamsTab`):** Exposed searchable `allSheets` list (40+ regular DU date sheets) so students can always view any date sheet PDF directly inside the app even if paper codes are not yet matched.
+- **Course & Semester Syllabi Hub (`AcademicsTab.SYLLABI`):** Scrapes `under_graduate_courses.aspx`, `post_graduate_courses.aspx`, and `UGCF-2022.aspx` with student-course prioritization, search filter, offline cache, and in-app PDF viewing.
+- **DU Official Exam & Result Notifications (`NoticesScreen`):** Added concurrent fetching from `https://exam.du.ac.in/exam/notifications?category=STUDENT` and `RESULT`, alongside `DU Exams` and `DU Results` filter chips.
+- **Offline Document Disk Cache & In-App Reader Upgrades (`SecureStore`, `PortalRepository`, `DocumentViewerScreen`, `CollegeWebsiteClient`):**
+  - Added bounded LRU disk cache (`filesDir/doc_cache`, up to 25 files / 40 MB) so previously opened Date Sheets, Syllabi, Academic Calendars, Notices, and `.xlsx` timetables open instantly offline (`Reload` bypasses cache for fresh copies).
+  - Fixed `resolveSafeHttps()` query-string encoding (`?id=...`) so event and news detail links never break, and updated `parseArticleDetail()` to strip `.sidebar-menu`, `.page-breadcrumb`, and navigation chrome so ARSD website pages open cleanly inside the app.
+  - Upgraded `DocumentViewerScreen` with **Save to Downloads** for `.xlsx` spreadsheets and improved `Retry` + `Open in Chrome tab` error layout.
+- **Full Campus Hub, Departments Directory & Academic Upgrades (`CampusLinksScreen`, `AcademicsScreen`, `HomeScreen`, `AttendanceScreens`, `AppScaffold`, `PdfExporter`):**
+  - Added live **Academic Departments Directory** (`department.aspx`), **Library & E-Resources**, **DU Results / Samarth / Revaluation / QBank**, **ARSD Question Papers**, **Principal ARSD Internship Scheme**, and **Grievances / ICC / SC-ST-OBC Cell / Anti-Ragging** all organized in `CampusLinksScreen` (opening college info pages directly in-app).
+  - Added quick-access **DU Results**, **DU Question Bank**, **ARSD Question Papers**, and **DU Samarth (Admit Card)** chips to `ExamsTab`, plus **Syllabi**, **Notices**, and **Campus Hub** quick tiles on `HomeScreen`.
+  - Added Material 3 unread count `Badge` on the `Notices` bottom navigation tab, overall safe-miss / must-attend + DU IA Attendance Marks (`rewardMarks`) on `AttendanceListScreen`, and Class Test / Assignment marks + DU IA Attendance Marks in `PdfExporter`.
+- **Student Societies, Grievances & In-App Viewer Upgrades (`SocietiesScreen`, `CampusLinksScreen`, `DocumentViewerScreen`):**
+  - Added searchable `Student societies & clubs` directory (`student_societies.aspx`), Nodal Public Grievances Officer & Anti-Ragging Committee links, and Android Chrome Custom Tabs launch (`openInCustomTabOrBrowser`) with zero extra library dependencies.
+  - Upgraded `DocumentViewerScreen` with **Save to Downloads** (API 29+ `MediaStore.Downloads` without storage permission dialogs), **Accessible Text search** inside PDFs (up to 80 pages), and `Fit / 1.4x / 1.9x` horizontal-scroll PDF zoom.
+
+## [2.2.0] - 2026-12-13 (Android 5–15/16 Support, Pre-Login Transparency & Developer Statement)
+
+### Added
+- **Universal Android Support (`minSdk = 21` to `targetSdk = 35` / Android 16 compatibility):** Enabled Android 5.0 (Lollipop) through latest Android 15/16 devices with `multiDexEnabled = true`, predictive back (`enableOnBackInvokedCallback="true"`), edge-to-edge enforcement, and Keystore recovery across OS upgrades (`SecureStore`).
+- **Pre-Login First-Launch Onboarding (`FirstLaunchOnboardingScreen`):** Lightweight 2-step transparency screen shown once on first install before Login:
+  - Step 1 explains app purpose, Shubham Sharma's accessibility story, and independent student-project status (no artificial Splash timer).
+  - Step 2 displays the Important Notice, direct links to Privacy Policy, Terms of Use, and Notice to College Administration dialogs, a default-unchecked accessible `Role.Checkbox`, and `Agree and continue` / `Exit app` actions.
+  - Persistent local flags (`disclaimerAccepted`, `acceptedDisclaimerVersion`, `acceptedAtMillis`, `firstLoginWelcomeShown`) preserved across logout in `SecureStore`.
+- **First-Login Welcome Dialog & Legal Hub (`LegalContent`, `LoginScreen`, `SettingsScreen`, `AboutScreen`):**
+  - Clear unofficial project notice and Privacy/Terms/About/Official Portal links directly on LoginScreen.
+  - One-time post-login welcome popup (`Welcome to ARSD Campus!`).
+  - Complete **About the Developer** (Shubham Sharma — B.A. (Hons.) Political Science, ARSD College, visually impaired accessibility mission), **Purpose & Official Disclaimer**, **Notice to College Administration** (with direct developer contact), **Privacy Policy**, and **Terms of Use** added to both `AboutScreen` and `SettingsScreen`.
+
+### Fixed
+- Replaced Java 8 collection methods (`Map.putIfAbsent`, `Collection.removeIf`) and `Context.deleteSharedPreferences` fallback paths so Android 5/6 devices never hit `NoSuchMethodError` (`NewApi = 0` in Android Lint).
+
+## [2.1.0] - 2026-12-13 (In-App Viewers, Stability & UX Refinement)
+
+### Added
+- **In-App Notice, Document & Spreadsheet Viewer (`DocumentViewerScreen`):** Opens official PDFs (`PdfRenderer` with white page backing + zoom + PDFBox **Accessible Text** mode for TalkBack), images (`BitmapFactory` bounded decode + pinch/tap zoom + `FileProvider` share), `.xlsx` department timetables (`XlsxWorkbookParser` using JAXP DOM + `ZipInputStream` with sheet tabs, day schedule cards, and 1-tap `+ Add` into personal timetable), and `arsdcollege.ac.in` event/news articles directly inside the app.
+- **Live Academic Calendar & Holiday Lists (`AcademicCalendarScreen`):** Scrapes `academic_calendar.aspx` (highlighting current 2025–27 calendars and holiday lists) with offline caching and in-app PDF viewing.
+- **Live Campus Events & Help Desk Sync:** Home screen surfaces upcoming events from `arsdcollege.ac.in` and Help Desk syncs live contacts from `help_desk.aspx` with verified offline fallback.
+- **Notice "NEW" Badges & Mark-Read State:** Tracks seen notice IDs across syncs so newly published announcements show a `NEW` indicator.
+- **Native Pull-to-Refresh (`PullRefreshHost`):** Swipe-down refresh on Home, Attendance, Marks, Papers & Faculty, Exams, Notices, Academic Calendar, Help Desk, and Scholarships.
+- **Timetable & Exam Upgrades:** DU standard period quick-slot chips, native `TimePickerDialog`, overlap/conflict detection, weekly overview toggle, course-matched department sheet pinning + search filter, exam countdowns, and "Add to Calendar" (`CalendarContract.Events`) support.
+- **Student Profile ID Header & Remember Identity Opt-In:** Initials header card with quick Attendance % badge, tap-to-copy student fields, and optional roll number + name memory on Login (passwords are never stored after logout).
+
+### Changed & Fixed
+- **Attendance Tab Cleanliness:** Removed `paperCode` from Attendance cards and Subject Detail subtitle per user review; added `Tutorial` filter chip, sort options (`Lowest % first`, `A–Z`, `Highest % first`), search bar (when >6 subjects), credit benefit indicators, and clearer status phrasing (`Can miss X` / `Need X more`).
+- **Marks Tab Bug Fix:** Merged orphan `CT_ASSI_CA_Marks_Details.aspx` class test entries so subjects with Class Test marks uploaded before IA marks still appear; added IA summary header card.
+- **Academics Sub-Tab & Stability Crash Fixes:** Replaced unindexed `LazyColumn` keys with collision-proof `itemsIndexed` keys across `Marks`, `Papers & Faculty`, `Exams`, `Timetable`, `Attendance`, `Notices`, and `Profile` lists so duplicate paper codes/names returned by ASP.NET portal pages never trigger `IllegalArgumentException: Key was already used`; hardened `PullRefreshHost` against stuck refresh states; added mutex-guarded `PdfRenderer` closing in `DocumentViewerScreen` and `CancellationException` rethrowing in `AppViewModel`; scoped `BiometricManager` / `BiometricPrompt` flags safely for Android API < 30; and wrapped `FileProvider` PDF share/calendar/URL intents cleanly.
+- **Home Exam Prefetch & Loading States:** Prefetches DU exam date sheets automatically on launch/sign-in/refresh; added explicit loading/error states for Department Timetables; added gzip compression (`NetworkClient`) and eliminated redundant attendance GET round-trips in `PortalRepository`.
+- **TalkBack Swipe Ergonomics:** Merged read-only multi-line cards (`semantics(mergeDescendants = true)`) while keeping independent action buttons separate, and added descriptive `Decrease`/`Increase` labels on Attendance What-If steppers.
+
+## [2.0.0] - 2026-12-13 (Major Overhaul)
+
+### Added
+- **Official College Notices (`NoticesScreen`):** Live Jsoup integration with `https://arsdcollege.ac.in/announcements.aspx`, search, category filtering (`All`, `Exams`, `Scholarships`, `Events`, `General`), attachment type badges, offline cache, and share action.
+- **Campus Resources & Support (`HelpDeskScreen`, `ScholarshipsScreen`, `StudentGuideScreen`, `AboutScreen`):** Verified official stream dealing assistants & Principal office contacts (1-tap Call/Email), live-parsed college scholarships & awards (`scholarships.aspx`), structured DU/NEP Student Guide (67% undertaking rules, IA marks slab, library limits, Samarth portal), dynamic `Home.aspx` portal menu links + `Change_Password.aspx` / `Update_Mandatory_Basic_Details.aspx` links, and a comprehensive About Us screen.
+- **5-Tab Information Architecture & Back Stack:** `Home`, `Attendance`, `Academics` (`Timetable`, `Marks`, `Papers & Faculty`, `Exams`), `Notices`, and `Profile` with `BackHandler` and TopAppBar Up navigation preserving parent tab selection.
+- **Interactive Attendance What-If Planner:** Subject Detail screen with `+`/`-` future class steppers, configurable threshold (`67%`, `75%`, `85%`), DU attendance marks reward slab reference, and monthly breakdown (including Medical/ECA/Sports/NCC/NSS benefit lectures).
+- **Upgraded Timetable:** Minute-based chronological sorting, Add/Edit/Delete with start & end time validation, quick `+1h / +1.5h / +2h` presets, auto-suggested subjects & teachers, device 12h/24h preference, QR code & deep-link (`arsdcampus://timetable`) sharing via ZXing, and verified official department `.xlsx` timetable links from `arsdcollege.ac.in/time_table_academics.aspx`.
+- **Dynamic DU Exam Datesheets:** Discovers active session datesheet index from `https://exam.du.ac.in/exam/`, prioritizes revised/updated PDFs, removes the 6-sheet limit, adds manual refresh, and separates upcoming vs completed exams.
+- **Theme Preferences:** System Default, Light, and Dark modes alongside High Contrast mode.
+- **Automated Test Suite:** Unit tests for attendance math, HTML/PDF parsing, timetable codec, JSON round-trips, and Jetpack Compose accessibility/navigation UI tests.
+
+### Fixed
+- **Security (Critical):** Removed biometric unlock bypass (`.onFailure { onSuccess() }`); verified device biometric support before enabling; wiped all account-bound data, session cookies, and home-screen widget immediately on logout with `sessionEpoch` race protection; enforced HTTPS-only `network_security_config.xml` and host-scoped cookies; gitignored signing keystores.
+- **Accessibility (Critical):** Fixed duplicate `"Attendance, selected, selected"` TalkBack announcement by adopting Material 3 `NavigationBarItem`; unified `AccessibleSwitchRow` (`Role.Switch`); replaced manual `"Selected:"` radio rows with `Role.RadioButton`; removed focus-stealing `LaunchedEffect(snap.fetchedAt)`; broke up multi-field merged Profile cards and fixed merged clickable buttons on Marks.
+- **Portal Parsing, Auth & Sync:** Verified live `Login.aspx` POST behavior (`Generate_Std_Password.aspx` HTTP 404 invalid-login redirect now maps cleanly to `LoginFailedException`, added `Origin` header & browser-exact maxlength validation), fixed missing `#lblcoursename` parsing that broke Exam Datesheet matching; added Practical (`'PE'`) and Tutorial (`'TU'`) attendance queries alongside Theory (`'TE'`); fixed `strictInt()` decimal bug; added partial-failure resilience so optional page errors do not fail login/refresh; replaced `ON_RESUME` full re-fetch with 6-hour TTL; prevented duplicate shortage notification spam.
+- **Settings Menu Bug:** Top bar / Profile settings now navigate to the real Settings screen instead of an info dialog.
+
+### Removed
+- ML Kit OCR `NoticeScreen` and `play-services-mlkit-text-recognition` dependency (replaced by real college notices, significantly reducing APK size).
+- `WelcomeScreen`, `MoreScreen`, `EverythingElseScreen`, `BuiltByScreen`, non-functional `Text size` card, `PortalPagesScreen` / `GenericReader` blind form dumps, and `Answers` local Q&A bot.
