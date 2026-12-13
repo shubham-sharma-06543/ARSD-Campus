@@ -742,6 +742,9 @@ object SnapshotJson {
                 })
             }
         })
+        // The one fact he asked not to lose across a restart.
+        o.put("iaConfirmStatus", s.iaConfirmStatus)
+        o.put("iaConfirmDate", s.iaConfirmDate)
         o.put("portalLinks", JSONArray().apply {
             s.portalLinks.forEach { l ->
                 put(JSONObject().apply {
@@ -897,7 +900,9 @@ object SnapshotJson {
             tentative = tent,
             classTest = ct,
             partialWarnings = warnings,
-            portalLinks = portalLinks
+            portalLinks = portalLinks,
+            iaConfirmStatus = o.optString("iaConfirmStatus"),
+            iaConfirmDate = o.optString("iaConfirmDate")
         )
     }
 

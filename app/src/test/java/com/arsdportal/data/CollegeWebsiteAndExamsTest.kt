@@ -539,3 +539,41 @@ class CollegeWebsiteAndExamsTest {
         assertTrue(match != null && match.score >= 100 && match.reason.contains("Sem 3"))
     }
 }
+
+// The date rules, added after an audit found one paper's date landing on another.
+class ExamDateRuleTest {
+
+    private val sheet = "Sheet"
+    private val url = "https://example.test/date-sheet.pdf"
+
+    @Test
+    fun aCodeWithItsOwnDateKeepsThatDate() {
+        val text = "12-05-2026 2322101101 UNDERSTANDING POLITICAL THEORY"
+        val entries = ExamsRepository.parsePdfText(text, sheet, url, listOf("2322101101"))
+        assertEquals("12-05-2026", entries.single().dateText)
+    }
+
+    @Test
+    fun aCodeOnItsOwnLineDoesNotBorrowTheDateOfTheRowAbove() {
+        // This is the bug: the second paper has no date of its own, and the row above had one.
+        val text = """
+            12-05-2026 2322101101 UNDERSTANDING POLITICAL THEORY
+            2322101102 IDEAS AND INSTITUTIONS IN INDIAN POLITICAL THOUGHT
+        """.trimIndent()
+        val entries = ExamsRepository.parsePdfText(text, sheet, url, listOf("2322101101", "2322101102"))
+        assertEquals(1, entries.size)
+        assertEquals("2322101101", entries.single().code)
+    }
+
+    @Test
+    fun aDatePrintedOnItsOwnLineAppliesToThePapersBelowIt() {
+        val text = """
+            14-05-2026
+            2322101101 UNDERSTANDING POLITICAL THEORY
+            2322101102 IDEAS AND INSTITUTIONS IN INDIAN POLITICAL THOUGHT
+        """.trimIndent()
+        val entries = ExamsRepository.parsePdfText(text, sheet, url, listOf("2322101101", "2322101102"))
+        assertEquals(2, entries.size)
+        assertTrue(entries.all { it.dateText == "14-05-2026" })
+    }
+}
