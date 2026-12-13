@@ -176,14 +176,23 @@ object PortalParser {
 
         return byPaperAndType.map { (_, list) ->
             val first = list.first()
+            val sumRawHeld = list.sumOf { it.held }
+            val sumFinalHeld = list.sumOf { it.finalHeld }
+            val maxRow = list.maxBy { it.finalHeld }
+            // Some ERP configurations report a running cumulative total in "Final Lect. Held/Attended"
+            // across months while LECT_HELD stays monthly. Detect and take the cumulative peak instead of double-counting.
+            val isCumulativeFinal = list.size >= 2 &&
+                sumRawHeld > 0 &&
+                sumFinalHeld > (sumRawHeld * 1.35) &&
+                maxRow.finalHeld <= (sumRawHeld + list.size * 2 + 5)
             PaperAttendance(
                 paperCode = first.paperCode,
                 paperName = first.paperName,
                 paperType = first.paperType.ifBlank { PaperCategory.fromCode(first.paperType).label },
-                held = list.sumOf { it.held },
+                held = sumRawHeld,
                 attended = list.sumOf { it.attended },
-                finalHeld = list.sumOf { it.finalHeld },
-                finalAttended = list.sumOf { it.finalAttended },
+                finalHeld = if (isCumulativeFinal) maxRow.finalHeld else sumFinalHeld,
+                finalAttended = if (isCumulativeFinal) maxRow.finalAttended else list.sumOf { it.finalAttended },
                 faculty = list.firstOrNull { it.faculty.isNotBlank() }?.faculty ?: "",
                 months = list
             )

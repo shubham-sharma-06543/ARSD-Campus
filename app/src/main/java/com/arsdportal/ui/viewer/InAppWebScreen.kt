@@ -80,6 +80,12 @@ fun InAppWebScreen(
                 webViewRef?.stopLoading()
                 webViewRef?.removeAllViews()
                 webViewRef?.destroy()
+                if (authenticatedPortal) {
+                    val cm = CookieManager.getInstance()
+                    cm.removeSessionCookies(null)
+                    cm.removeAllCookies(null)
+                    cm.flush()
+                }
             }
             webViewRef = null
         }
@@ -194,7 +200,17 @@ fun InAppWebScreen(
                     }
                     webViewClient = object : WebViewClient() {
                         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-                            if (!url.isNullOrBlank()) currentUrl = url
+                            if (!url.isNullOrBlank()) {
+                                if (!url.startsWith("https://", ignoreCase = true) &&
+                                    !url.equals("about:blank", ignoreCase = true)
+                                ) {
+                                    view?.stopLoading()
+                                    loadError = "Blocked insecure non-HTTPS page for safety."
+                                    onMessage("Blocked insecure non-HTTPS redirect.")
+                                    return
+                                }
+                                currentUrl = url
+                            }
                             canGoBack = view?.canGoBack() == true
                         }
 

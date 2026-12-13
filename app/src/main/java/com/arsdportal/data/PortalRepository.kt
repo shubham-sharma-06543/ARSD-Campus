@@ -1,12 +1,15 @@
 package com.arsdportal.data
 
 import com.arsdportal.core.SessionExpiredException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 
@@ -41,13 +44,17 @@ class PortalRepository(
         onStage: (String) -> Unit = {}
     ): Snapshot =
         withContext(Dispatchers.IO) {
+            val epoch = sessionEpoch.incrementAndGet()
             syncMutex.withLock {
-                val epoch = sessionEpoch.get()
+                if (sessionEpoch.get() != epoch) throw CancellationException("Sign in cancelled")
+                coroutineContext.ensureActive()
                 onStage("Signing in to ARSD portal...")
                 portal.login(roll, name, password)
-                if (sessionEpoch.get() != epoch) throw SessionExpiredException()
+                coroutineContext.ensureActive()
+                if (sessionEpoch.get() != epoch) throw CancellationException("Sign in cancelled")
                 val snap = fetchSnapshot(onStage)
-                if (sessionEpoch.get() != epoch) throw SessionExpiredException()
+                coroutineContext.ensureActive()
+                if (sessionEpoch.get() != epoch) throw CancellationException("Sign in cancelled")
                 store.roll = roll
                 store.studentName = name
                 if (store.rememberIdentity) {
@@ -370,6 +377,11 @@ class PortalRepository(
     }
 
     fun activeCookies(): String = store.cookies
+
+    fun cancelActiveAuth() {
+        sessionEpoch.incrementAndGet()
+        portal.clearSession()
+    }
 
     suspend fun clearAuthOnly() {
         sessionEpoch.incrementAndGet()
