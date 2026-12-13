@@ -250,6 +250,8 @@ fun ProfileScreen(
                             "College roll number" to p.collegeRoll,
                             "Exam roll number" to p.examRoll,
                             "Course" to p.courseName,
+                            "Date of birth" to p.dateOfBirth,
+                            "College email" to p.collegeEmail,
                             "Part & semester" to listOfNotNull(
                                 p.part.takeIf { it.isNotBlank() }?.let { "Part $it" },
                                 p.semester.takeIf { it.isNotBlank() }?.let { "Semester $it" }

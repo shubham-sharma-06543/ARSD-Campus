@@ -150,8 +150,14 @@ class PortalRepository(
         }
 
         onStage("Syncing IA & class test marks...")
+        var iaConfirmStatus = previous?.iaConfirmStatus.orEmpty()
+        var iaConfirmDate = previous?.iaConfirmDate.orEmpty()
         val marks = runCatching {
-            PortalParser.marks(portal.studentGet("Submit_Confirmation_Of_IA_Marks.aspx"))
+            val marksPage = portal.studentGet("Submit_Confirmation_Of_IA_Marks.aspx")
+            val confirmation = PortalParser.iaConfirmation(marksPage)
+            iaConfirmStatus = confirmation.first
+            iaConfirmDate = confirmation.second
+            PortalParser.marks(marksPage)
         }.getOrElse {
             if (it is SessionExpiredException) throw it
             warnings.add("Internal assessment marks could not be refreshed.")
@@ -220,7 +226,9 @@ class PortalRepository(
             tentative = tentative,
             classTest = classTest,
             partialWarnings = warnings,
-            portalLinks = portalLinks
+            portalLinks = portalLinks,
+            iaConfirmStatus = iaConfirmStatus,
+            iaConfirmDate = iaConfirmDate
         )
     }
 

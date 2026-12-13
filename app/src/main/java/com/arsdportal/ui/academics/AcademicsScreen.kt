@@ -1176,6 +1176,30 @@ private fun MarksTab(state: AppUiState, onRefresh: () -> Unit) {
                     }
                 }
             }
+            val confirmStatus = state.snapshot?.iaConfirmStatus.orEmpty()
+            val confirmDate = state.snapshot?.iaConfirmDate.orEmpty()
+            if (confirmStatus.isNotBlank() || confirmDate.isNotBlank()) {
+                val confirmed = confirmStatus.isNotBlank() && !confirmStatus.equals("nil", ignoreCase = true)
+                item(key = "ia_confirm") {
+                    CleanSurfaceCard {
+                        Text(
+                            text = if (confirmed) {
+                                "Marks confirmed" + if (confirmDate.isNotBlank()) " on $confirmDate" else ""
+                            } else {
+                                "Marks not confirmed yet"
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (confirmed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "The portal says: $confirmStatus" + if (confirmDate.isNotBlank()) ", $confirmDate" else "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
             itemsIndexed(mergedRows, key = { idx, it -> "${idx}_${it.paperCode}|${it.paperName}" }) { _, m ->
                 CleanSurfaceCard {
                     Text(
