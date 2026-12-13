@@ -59,6 +59,7 @@ import com.arsdportal.data.DataFreshness
 import com.arsdportal.data.DocumentKind
 import com.arsdportal.data.ExamsRepository
 import com.arsdportal.data.InAppDocument
+import com.arsdportal.data.QBankMatcher
 import com.arsdportal.data.TimetableCodec
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.EmptyOrErrorState
@@ -102,6 +103,9 @@ fun HomeScreen(
     }
     val upcomingExam = remember(state.exams) {
         state.exams?.entries?.let { ExamsRepository.upcomingExams(it).firstOrNull() }
+    }
+    val myPyqCount = remember(snap, state.qbankItems) {
+        if (snap == null) 0 else state.qbankItems.count { QBankMatcher.match(it, snap.papers) != null }
     }
     val mySyllabusCount = remember(state.syllabi, snap) {
         if (snap == null || state.syllabi.isEmpty()) 0 else {
@@ -436,7 +440,7 @@ fun HomeScreen(
                 ) {
                     QuickTile(
                         title = "Notes & PYQs",
-                        subtitle = if (state.qbankItems.isNotEmpty()) "${state.qbankItems.size} PYQs ready" else "Course prep",
+                        subtitle = if (myPyqCount > 0) "$myPyqCount papers from past exams" else "Notes and past papers",
                         painter = painterResource(R.drawable.ic_menu_book),
                         modifier = Modifier.weight(1f)
                     ) {
