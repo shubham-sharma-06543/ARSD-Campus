@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.3.2] - 2026-12-13 (Daily Attendance Check, Real Sign-In Cancel)
+
+### Added
+- **A daily attendance check that runs without the app open.** Until now an alert could only appear during a sync while the app was in front of you, which is when it is least useful. A WorkManager job now reads the portal about once a day, only when there is a network and only when credentials are saved, and raises the same alert the app does. The notification code moved into one shared `ShortageNotifier`, so the in-app sync and the background check can never disagree about whether an alert has already been sent. A signed-out phone does nothing.
+
+### Fixed
+- **Cancel now cancels the sign-in.** Cancel stopped the coroutine, but the login is a blocking `HttpURLConnection`, so the request carried on until its own timeout and the button looked dead. The client now carries a cancel flag checked before each request and again when the response headers arrive, and a cancel is treated as a cancel rather than a failure the student has to read about.
+
 ## [2.3.1] - 2026-12-13 (Launcher Icon, Lock, Session Expiry, Attendance Totals, PYQ Filtering)
 
 ### Fixed
