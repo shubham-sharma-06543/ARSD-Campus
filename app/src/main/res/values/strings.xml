@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ARSD Campus</string>
+    <string name="attendance_alert_title">Attendance needs attention</string>
+    <string name="attendance_alert_body">Below %1$s percent: %2$s</string>
+    <string name="lock_title">Unlock ARSD Campus</string>
+    <string name="lock_subtitle">Verify your identity to view your student record</string>
+</resources>
