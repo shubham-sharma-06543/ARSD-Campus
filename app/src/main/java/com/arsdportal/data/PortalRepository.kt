@@ -34,6 +34,9 @@ class PortalRepository(
         return nowMillis - snap.fetchedAt >= AUTO_SYNC_TTL_MS
     }
 
+    /** Stops a login stuck on the network. Safe to call when nothing is running. */
+    fun cancelSignIn() = portal.cancelLogin()
+
     suspend fun signIn(
         roll: String,
         name: String,
