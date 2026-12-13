@@ -71,6 +71,16 @@ object PortalParser {
         return value.replace(Regex("\\s+"), " ").trim().trimEnd(',', '-', ':').trim()
     }
 
+    /**
+     * The portal prints NILL (and sometimes NIL, a dash, or nothing) to mean "this paper has no
+     * section of its own". It is a value, not a blank, so comparing against it rejects every
+     * legitimate teacher. Anything that means "no section" answers true here.
+     */
+    fun isNoSection(raw: String): Boolean {
+        val value = raw.trim().uppercase(Locale.US)
+        return value.isEmpty() || value == "NILL" || value == "NIL" || value == "-" || value == "NA" || value == "N/A"
+    }
+
     /** The code the portal prints in brackets, kept separately so it is never spoken. */
     fun facultyCode(raw: String): String =
         Regex("\\(([A-Za-z0-9 .]{2,})\\)").find(raw)?.groupValues?.get(1)?.trim().orEmpty()
@@ -425,11 +435,17 @@ object PortalParser {
         if (facultyList.isEmpty()) return papers
         if (papers.isEmpty()) return emptyList()
         return papers.map { p ->
-            if (p.faculty.isNotBlank()) return@map p
             val matches = facultyList.filter { f -> facultyDescribesPaper(p, f) }
+            // Teacher identity is the code, compared without case. The name has three casings
+            // across four pages, the code does not, except where the code is itself a name.
+            val codes = matches.map { teacherKey(it) }.filter { it.isNotEmpty() }.distinct()
+            if (codes.size > 1) {
+                // Two teachers for one paper and nothing on either page says which one takes
+                // his group. Naming one of them would be a guess, so the row says so instead.
+                return@map p.copy(faculty = "Two teachers listed", facultyCode = "")
+            }
+            if (p.faculty.isNotBlank()) return@map p
             val names = matches.map { it.faculty.trim() }.filter { it.isNotEmpty() }.distinct()
-            // Two different teachers for one paper means the page is describing sections and
-            // nothing on it says which one is his, so the field stays empty.
             if (names.size != 1) return@map p
             val chosen = matches.first { it.faculty.trim().equals(names.first(), ignoreCase = true) }
             p.copy(
@@ -439,6 +455,10 @@ object PortalParser {
             )
         }
     }
+
+    /** The stable identity of a teacher: the code when there is one, the name otherwise. */
+    private fun teacherKey(row: PaperDetail): String =
+        row.facultyCode.trim().ifBlank { row.faculty.trim() }.uppercase(Locale.US)
 
     /** True when a faculty row is about this paper and does not point at another section. */
     private fun facultyDescribesPaper(paper: PaperDetail, row: PaperDetail): Boolean {

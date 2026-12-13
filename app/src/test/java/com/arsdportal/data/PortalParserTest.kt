@@ -191,6 +191,40 @@ class PortalParserTest {
     }
 
     @Test
+    fun twoTeachersWithNothingToTellThemApartAreNamedAsSuch() {
+        // Digital Empowerment: the papers page names one, the faculty page names two, and
+        // nothing says which one takes his group.
+        val papers = listOf(
+            PaperDetail("6967000027", "DIGITAL EMPOWERMENT", faculty = "MS. SARUCHI TANDON", facultyCode = "ELST")
+        )
+        val faculty = listOf(
+            PaperDetail("6967000027", "DIGITAL EMPOWERMENT", faculty = "Mrs. Anju Rustogi", facultyCode = "ELAR"),
+            PaperDetail("6967000027", "DIGITAL EMPOWERMENT", faculty = "Ms. Saruchi Tandon", facultyCode = "ELST")
+        )
+        val merged = PortalParser.mergePapersAndFaculty(papers, faculty)
+        assertEquals("Two teachers listed", merged.single().faculty)
+    }
+
+    @Test
+    fun teacherIdentityIsTheCodeNotTheName() {
+        // The same teacher is printed with different casings on different pages, and for one
+        // teacher the code is his full name.
+        val papers = listOf(PaperDetail("2344001101", "PROGRAMMING USING C++"))
+        val faculty = listOf(
+            PaperDetail("2344001101", "PROGRAMMING USING C++", faculty = "DR. ROUSHAN KUMAR", facultyCode = "Roushan Kumar")
+        )
+        assertEquals("DR. ROUSHAN KUMAR", PortalParser.mergePapersAndFaculty(papers, faculty).single().faculty)
+    }
+
+    @Test
+    fun theNoSectionSentinelIsRecognised() {
+        assertTrue(PortalParser.isNoSection("NILL"))
+        assertTrue(PortalParser.isNoSection("nil"))
+        assertTrue(PortalParser.isNoSection("-"))
+        assertTrue(PortalParser.isNoSection(""))
+        assertTrue(!PortalParser.isNoSection("A"))
+    }
+    @Test
     fun portalLinksExtractsHomeMenuItemsAndSkipsLoginLogout() {
         val html = """
             <html><body>
