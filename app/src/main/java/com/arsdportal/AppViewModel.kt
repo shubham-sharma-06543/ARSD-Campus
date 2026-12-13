@@ -34,6 +34,7 @@ import com.arsdportal.data.CampusEventItem
 import com.arsdportal.data.ClassSlot
 import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.CollegeSocietyItem
+import com.arsdportal.data.CollegeWebsiteClient
 import com.arsdportal.data.CourseTimetableEngine
 import com.arsdportal.data.DataFreshness
 import com.arsdportal.data.DepartmentInfo
