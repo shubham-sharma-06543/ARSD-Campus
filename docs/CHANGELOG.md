@@ -9,6 +9,8 @@
 - **The update screen carries the whole change list.** It used to offer a link to read what changed. Every change for the release is now written on the screen itself, one per line, in plain words, with nothing to look up.
 - **You can see what you just got.** After updating from inside the app, Settings keeps the change list for the version you are running.
 - **Check for updates answers in one sentence.** Settings has a plain action that says you are on the newest version, or that a new version is ready, or that it could not check. It no longer mentions any service, file format, checksum or build number.
+- **A paper with two teachers now says so.** Where the portal names two teachers for one paper and nothing on either page says which one takes your group, the row reads "Two teachers listed" instead of picking one. Teacher identity is compared by staff code, not by name, because the same name is printed in three different casings across the portal's pages.
+- **The NILL sentinel is no longer treated as a section.** The portal prints NILL to mean "this paper has no section of its own", and comparing against it rejected real teachers.
 - **A failed update check is reported instead of swallowed.** A rate limit, a blocked network, an HTML answer where data was expected, or a dropped connection all say the check could not run. None of them claim you are up to date.
 
 ## [2.3.7] - 2026-12-13 (Papers, Faculty and Marks, Read Correctly)
