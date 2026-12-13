@@ -250,7 +250,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val biometricAvailable: Boolean = checkBiometricSupport(app)
     private val initialSnap = store.loadSnapshot()
     private val initialNotices = store.loadNotices()
-    private val initialSignedIn = store.hasLogin()
+    private val initialSignedIn = store.hasAccountRecord()
+    private val initialSessionExpired = initialSignedIn && !store.hasLogin()
     private val effectiveLock = store.biometricLock && biometricAvailable && initialSignedIn
 
     private val _state = MutableStateFlow(
@@ -263,6 +264,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             unlocked = !effectiveLock,
             biometricLock = effectiveLock,
             biometricAvailable = biometricAvailable,
+            sessionExpired = initialSessionExpired,
             snapshot = initialSnap,
             freshness = if (initialSnap != null && initialSnap.fetchedAt > 0L) DataFreshness.CACHED else DataFreshness.NEVER,
             isOffline = !NetworkClient.isOnline(app),
@@ -296,7 +298,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (store.biometricLock && !biometricAvailable) {
             store.biometricLock = false
         }
-        if (initialSignedIn) {
+        if (initialSignedIn && !initialSessionExpired) {
             refreshIfStale()
             loadExams(force = false)
             loadSyllabi(force = false)
@@ -305,6 +307,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 loadDuQBank()
                 searchStudyNotes(defaultStudyQuery())
             }
+        } else if (initialSignedIn && initialSnap != null && NetworkClient.isOnline(app)) {
+            loadExams(force = false)
+            loadSyllabi(force = false)
+            loadDepartmentTimetables(force = false)
         }
         loadNotices(force = false)
         loadEvents(force = false)
@@ -752,7 +758,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun cancelSignIn() {
+        repo.cancelActiveAuth()
         loginJob?.cancel()
+        loginJob = null
         _state.value = _state.value.copy(loginBusy = false, loginStage = null)
     }
 
@@ -864,7 +872,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         showTransient("Portal data updated.")
                     }
                 } else {
-                    _state.value = _state.value.copy(syncing = false, syncStage = null)
+                    _state.value = _state.value.copy(
+                        syncing = false,
+                        syncStage = null,
+                        sessionExpired = _state.value.sessionExpired || !store.hasLogin()
+                    )
                 }
             } catch (_: SessionExpiredException) {
                 repo.clearAuthOnly()
@@ -1159,6 +1171,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---- Preferences, Security & Export ----
+
+    fun lockIfEnabled() {
+        if (biometricAvailable && store.biometricLock && _state.value.signedIn && _state.value.unlocked) {
+            _state.value = _state.value.copy(unlocked = false, lockMessage = null)
+        }
+    }
 
     fun unlockApp() {
         _state.value = _state.value.copy(unlocked = true, lockMessage = null)

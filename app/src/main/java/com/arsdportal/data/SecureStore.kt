@@ -34,8 +34,8 @@ class SecureStore(context: Context) {
         }
         return try {
             open()
-        } catch (_: Exception) {
-            // Recover cleanly if Keystore keys were reset across Android OS updates on older devices.
+        } catch (_: Throwable) {
+            // Recover cleanly if Keystore keys were reset across Android OS updates or on legacy API levels.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 appCtx.deleteSharedPreferences("arsd_portal_secure")
             } else {
@@ -103,6 +103,9 @@ class SecureStore(context: Context) {
         set(v) = prefs.edit().putString("cookies", v).apply()
 
     fun hasLogin(): Boolean = roll.isNotBlank() && password.isNotBlank()
+
+    /** True if user has active credentials OR a cached offline record (e.g. session expired offline). */
+    fun hasAccountRecord(): Boolean = roll.isNotBlank() && (password.isNotBlank() || prefs.contains("snapshot"))
 
     // ---- App Preferences (non-PII) ----
 

@@ -970,9 +970,9 @@ private fun SlotEditorDialog(
                     }
                 }
 
-                if (error != null) {
+                error?.let { errMsg ->
                     Text(
-                        text = error!!,
+                        text = errMsg,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )

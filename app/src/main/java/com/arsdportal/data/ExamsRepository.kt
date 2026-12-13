@@ -15,20 +15,28 @@ import java.io.ByteArrayInputStream
 import java.net.URL
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
 
 /**
  * Dynamically discovers DU UG examination date sheets from https://exam.du.ac.in/exam/
- * (with fallback to misc.exam.du.ac.in), prioritizes revised/updated sheets matching
+ * (with fallback to calendar-derived seasonal archive URLs), prioritizes revised/updated sheets matching
  * the student's course, and extracts exam dates for registered 10-digit paper codes.
  */
 object ExamsRepository {
 
     const val EXAM_PORTAL_INDEX = "https://exam.du.ac.in/exam/"
-    const val FALLBACK_INDEX = "https://misc.exam.du.ac.in/datesheetnd26/"
-    const val FALLBACK_PG_INDEX = "https://misc.exam.du.ac.in/datesheetnd26/pg/"
     const val CACHE_TTL_MILLIS = 12 * 60 * 60 * 1000L
+
+    internal fun dynamicFallbackIndex(wantPg: Boolean = false, nowMillis: Long = System.currentTimeMillis()): String {
+        val cal = Calendar.getInstance(ist).apply { timeInMillis = nowMillis }
+        val yy = cal.get(Calendar.YEAR) % 100
+        val month = cal.get(Calendar.MONTH) + 1
+        val term = if (month in 1..6) "mj" else "nd"
+        val base = String.format(Locale.US, "https://misc.exam.du.ac.in/datesheet%s%02d/", term, yy)
+        return if (wantPg) "${base}pg/" else base
+    }
 
     private const val MAX_SHEET_BYTES = 25_000_000
     private const val MAX_TOTAL_BYTES = 70_000_000
@@ -160,7 +168,8 @@ object ExamsRepository {
     internal fun discoverActiveDatesheetIndex(course: String = ""): String {
         val wantPg = isPostgraduateCourse(course)
         val html = runCatching { http.get(EXAM_PORTAL_INDEX, retries = 2).body }.getOrNull()
-            ?: return if (wantPg) FALLBACK_PG_INDEX else FALLBACK_INDEX
+            ?: runCatching { http.get("https://exam.du.ac.in/", retries = 1).body }.getOrNull()
+            ?: return dynamicFallbackIndex(wantPg)
         val doc = Jsoup.parse(html, EXAM_PORTAL_INDEX)
         val candidateIndexes = doc.select("a[href]")
             .mapNotNull { a ->
@@ -179,7 +188,7 @@ object ExamsRepository {
             .distinctBy { it.first }
             .sortedByDescending { it.second }
 
-        return candidateIndexes.firstOrNull()?.first ?: if (wantPg) FALLBACK_PG_INDEX else FALLBACK_INDEX
+        return candidateIndexes.firstOrNull()?.first ?: dynamicFallbackIndex(wantPg)
     }
 
     internal fun isPostgraduateCourse(course: String): Boolean {

@@ -50,6 +50,7 @@ import com.arsdportal.ui.theme.ArsdCampusTheme
 class MainActivity : FragmentActivity() {
 
     private val vm: AppViewModel by viewModels()
+    private var ignoreNextStopLock = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -62,9 +63,18 @@ class MainActivity : FragmentActivity() {
 
             DisposableEffect(lifecycleOwner) {
                 val observer = LifecycleEventObserver { _, event ->
-                    if (event == Lifecycle.Event.ON_RESUME) {
-                        vm.refreshIfStale()
-                        vm.refreshInstallPermissionFlagIfGranted()
+                    when (event) {
+                        Lifecycle.Event.ON_RESUME -> {
+                            ignoreNextStopLock = false
+                            vm.refreshIfStale()
+                            vm.refreshInstallPermissionFlagIfGranted()
+                        }
+                        Lifecycle.Event.ON_STOP -> {
+                            if (!isChangingConfigurations && !ignoreNextStopLock) {
+                                vm.lockIfEnabled()
+                            }
+                        }
+                        else -> Unit
                     }
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
@@ -213,6 +223,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         handleIncomingIntent(intent)
     }
 
@@ -268,6 +279,7 @@ class MainActivity : FragmentActivity() {
                 .setSubtitle("Verify your identity to view your student record")
                 .setAllowedAuthenticators(authenticators)
                 .build()
+            ignoreNextStopLock = true
             prompt.authenticate(info)
         }
 

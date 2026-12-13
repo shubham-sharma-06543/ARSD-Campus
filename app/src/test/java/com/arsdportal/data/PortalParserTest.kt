@@ -76,6 +76,31 @@ class PortalParserTest {
     }
 
     @Test
+    fun groupAttendanceHandlesBothMonthlyAndCumulativeFinalColumns() {
+        val monthlyHtml = """
+            <html><body><table id="gvshow">
+                <tr><th>Paper Code</th><th>PAPER_NAME</th><th>PAPER_TYPE</th><th>MONTH</th><th>LECT_HELD</th><th>LECT_ATTD</th><th>Final Lect. Held</th><th>Final Lect. Attended</th></tr>
+                <tr><td>234101</td><td>Data Structures</td><td>TE</td><td>Aug</td><td>14</td><td>11</td><td>14</td><td>12</td></tr>
+                <tr><td>234101</td><td>Data Structures</td><td>TE</td><td>Sep</td><td>16</td><td>13</td><td>16</td><td>14</td></tr>
+            </table></body></html>
+        """.trimIndent()
+        val monthlyPaper = PortalParser.groupAttendance(PortalParser.attendance(Jsoup.parse(monthlyHtml))).single()
+        assertEquals(30, monthlyPaper.effectiveHeld)
+        assertEquals(26, monthlyPaper.effectiveAttended)
+
+        val cumulativeHtml = """
+            <html><body><table id="gvshow">
+                <tr><th>Paper Code</th><th>PAPER_NAME</th><th>PAPER_TYPE</th><th>MONTH</th><th>LECT_HELD</th><th>LECT_ATTD</th><th>Final Lect. Held</th><th>Final Lect. Attended</th></tr>
+                <tr><td>234102</td><td>Operating Systems</td><td>TE</td><td>Aug</td><td>15</td><td>12</td><td>15</td><td>12</td></tr>
+                <tr><td>234102</td><td>Operating Systems</td><td>TE</td><td>Sep</td><td>15</td><td>13</td><td>30</td><td>26</td></tr>
+            </table></body></html>
+        """.trimIndent()
+        val cumPaper = PortalParser.groupAttendance(PortalParser.attendance(Jsoup.parse(cumulativeHtml))).single()
+        assertEquals(30, cumPaper.effectiveHeld)
+        assertEquals(26, cumPaper.effectiveAttended)
+    }
+
+    @Test
     fun attendanceRespectsNoRecordMessage() {
         val html = """<html><body><span id="lblmsg">No Record Found!</span></body></html>"""
         assertTrue(PortalParser.attendance(Jsoup.parse(html)).isEmpty())

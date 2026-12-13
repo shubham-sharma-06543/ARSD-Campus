@@ -38,7 +38,7 @@ class AttendanceWidget : AppWidgetProvider() {
         private fun paint(context: Context, manager: AppWidgetManager, id: Int) {
             val views = RemoteViews(context.packageName, R.layout.widget_attendance)
             val store = runCatching { SecureStore(context) }.getOrNull()
-            val signedIn = store?.hasLogin() == true
+            val signedIn = store?.hasAccountRecord() == true
             val locked = store?.biometricLock == true
             val snapshot = if (signedIn && !locked) store?.loadSnapshot() else null
 
