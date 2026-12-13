@@ -831,6 +831,7 @@ fun CampusLinksScreen(
     portalLinks: List<PortalLink>,
     departments: List<DepartmentInfo> = emptyList(),
     departmentsLoading: Boolean = false,
+    departmentsFetched: Boolean = false,
     onRefreshDepartments: () -> Unit = {},
     onOpenDocument: (InAppDocument) -> Unit,
     onOpenWebPortal: (String, String, Boolean) -> Unit = { _, _, _ -> },
@@ -1018,12 +1019,21 @@ fun CampusLinksScreen(
             }
             if (departmentsLoading && departments.isEmpty()) {
                 item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            } else if (departments.isEmpty() && departmentsFetched) {
+                // The college's department page carries no directory at all, so this says so
+                // rather than offering a button that will never produce a list.
+                item {
+                    EmptyOrErrorState(
+                        title = "No department list published",
+                        body = "The college website has not published a department directory, so there is nothing to show here yet."
+                    )
+                }
             } else if (departments.isEmpty()) {
                 item {
                     CleanSurfaceCard {
                         CompactActionRow(
-                            title = "Load ARSD departments directory",
-                            subtitle = "Tap to fetch all departments from arsdcollege.ac.in",
+                            title = "Look for a department directory",
+                            subtitle = "Checks the college website for a published list",
                             painter = painterResource(R.drawable.ic_school),
                             onClick = onRefreshDepartments
                         )

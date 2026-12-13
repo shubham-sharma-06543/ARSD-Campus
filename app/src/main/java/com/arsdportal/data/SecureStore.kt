@@ -68,6 +68,15 @@ class SecureStore(context: Context) {
         get() = prefs.getLong("lastUpdateCheckAt", 0L)
         set(v) = prefs.edit().putLong("lastUpdateCheckAt", v).apply()
 
+    /** The college's staff list, cached as name and code lines so it survives a failed fetch. */
+    var teacherDirectory: String
+        get() = prefs.getString("teacherDirectory", "") ?: ""
+        set(v) = prefs.edit().putString("teacherDirectory", v).apply()
+
+    var teacherDirectoryAt: Long
+        get() = prefs.getLong("teacherDirectoryAt", 0L)
+        set(v) = prefs.edit().putLong("teacherDirectoryAt", v).apply()
+
     /** Question papers already matched for this student, so a second visit is instant. */
     var pyqCache: String
         get() = prefs.getString("pyqCache", "") ?: ""
