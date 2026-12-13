@@ -52,6 +52,7 @@ import com.arsdportal.data.PortalRepository
 import com.arsdportal.data.QuestionPaperItem
 import com.arsdportal.data.ScholarshipInfo
 import com.arsdportal.data.SecureStore
+import com.arsdportal.data.ShortageNotifier
 import com.arsdportal.data.Snapshot
 import com.arsdportal.data.StudyNoteItem
 import com.arsdportal.data.SyllabusItem
@@ -310,6 +311,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             store.biometricLock = false
         }
         if (initialSignedIn) {
+            // The advertised daily check, scheduled once and kept across launches.
+            com.arsdportal.work.AttendanceCheckScheduler.schedule(app)
             refreshIfStale()
             loadExams(force = false)
             loadSyllabi(force = false)
@@ -1545,51 +1548,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun notifyShortagesIfChanged(snapshot: Snapshot) {
-        if (!store.shortageAlerts) return
-        val ctx = getApplication<Application>()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
-        val target = store.targetAttendancePercent.toDouble()
-        val short = AttendancePlanner.shortPapers(snapshot, target)
-        if (short.isEmpty()) {
-            store.lastShortageSignature = ""
-            return
-        }
-        val signature = short.joinToString("|") { "${it.paperId}:${it.attended}/${it.held}" }
-        if (signature == store.lastShortageSignature) return
-        store.lastShortageSignature = signature
-
-        val manager = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(
-                NotificationChannel("attendance", "Attendance Alerts", NotificationManager.IMPORTANCE_DEFAULT)
-            )
-        }
-        val names = short.take(3).joinToString(", ") { it.paperName }
-        val extra = if (short.size > 3) " and ${short.size - 3} more" else ""
-        val text = "Below $target%: $names$extra"
-        // Tapping the alert opens the app on Attendance. Without a content intent the
-        // notification did nothing at all when tapped.
-        val openAttendance = PendingIntent.getActivity(
-            ctx,
-            0,
-            Intent(ctx, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                putExtra(MainActivity.EXTRA_OPEN_TAB, "attendance")
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val notification = NotificationCompat.Builder(ctx, "attendance")
-            .setSmallIcon(R.drawable.ic_school)
-            .setContentTitle(ctx.getString(R.string.attendance_alert_title))
-            .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setContentIntent(openAttendance)
-            .setAutoCancel(true)
-            .build()
-        runCatching { manager.notify(1001, notification) }
+        // One implementation, shared with the daily background check.
+        ShortageNotifier.notifyIfChanged(getApplication(), snapshot, store)
     }
 }
