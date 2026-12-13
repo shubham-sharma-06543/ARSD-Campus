@@ -71,6 +71,8 @@ class MainActivity : FragmentActivity() {
                         Lifecycle.Event.ON_RESUME -> {
                             vm.refreshIfStale()
                             vm.refreshInstallPermissionFlagIfGranted()
+                            // Coming back to the app is a good moment to notice a new version.
+                            vm.checkForUpdates(manual = false)
                         }
                         // Leaving the app re-arms the lock. It used to stay unlocked for
                         // the life of the process, so a handed-over phone was open.

@@ -61,6 +61,7 @@ import com.arsdportal.data.TimetableCodec
 import com.arsdportal.data.UpdateCheckResult
 import com.arsdportal.widget.AttendanceWidget
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -325,6 +326,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         loadNotices(force = false)
         loadEvents(force = false)
         checkForUpdates(manual = false)
+        // A light check while the app is in use, so a new version is noticed without a
+        // restart. It never blocks the screen and stops with the process.
+        viewModelScope.launch {
+            while (true) {
+                delay(20 * 60_000L)
+                checkForUpdates(manual = false)
+            }
+        }
         registerConnectivityObserver(app)
     }
 
@@ -1354,7 +1363,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val now = System.currentTimeMillis()
-        if (!manual && (now - store.lastUpdateCheckAt) < 12 * 3600_000L && _state.value.updateState.available == null) {
+        // Automatic checks are cheap and quiet, so they run on launch, on coming back to the
+        // app and every twenty minutes while it is in use, without a twelve hour wait before
+        // a new version can be noticed.
+        val minGap = if (manual) 0L else 15 * 60_000L
+        if (!manual && (now - store.lastUpdateCheckAt) < minGap && _state.value.updateState.available == null) {
             return
         }
         updateCheckJob = viewModelScope.launch {
@@ -1366,13 +1379,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             store.lastUpdateCheckAt = checkedAt
             when (result) {
                 is UpdateCheckResult.Available -> {
+                    // A new version shows itself, without a pull to refresh and without a
+                    // restart, unless he already said Later for exactly this version.
+                    val silenced = store.dismissedUpdateTag == result.info.tagName
                     _state.value = _state.value.copy(
                         updateState = _state.value.updateState.copy(
                             checking = false,
                             checkedAtMillis = checkedAt,
                             upToDate = false,
                             available = result.info,
-                            showDialog = if (manual) true else _state.value.updateState.showDialog,
+                            showDialog = if (manual) true else !silenced,
                             error = null
                         )
                     )
@@ -1427,8 +1443,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun dismissUpdateDialog() {
+        // Later means later for this version: the prompt does not come back on its own.
+        val tag = _state.value.updateState.available?.tagName
+        if (!tag.isNullOrBlank()) store.dismissedUpdateTag = tag
         _state.value = _state.value.copy(
-            updateState = _state.value.updateState.copy(showDialog = false, error = null)
+            updateState = _state.value.updateState.copy(
+                showDialog = false,
+                error = null,
+                dismissedBannerTag = tag ?: _state.value.updateState.dismissedBannerTag
+            )
         )
     }
 
