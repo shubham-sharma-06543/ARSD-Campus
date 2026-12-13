@@ -181,7 +181,7 @@ data class AppUiState(
     val sessionExpired: Boolean = false,
     val isOffline: Boolean = false,
     val backStack: List<AppRoute> = listOf(AppRoute.Home),
-    val academicsTab: AcademicsTab = AcademicsTab.TIMETABLE,
+    val academicsTab: AcademicsTab = AcademicsTab.MARKS,
     val classes: List<ClassSlot> = emptyList(),
     val deptTimetables: List<DepartmentTimetableLink> = emptyList(),
     val deptTimetablesLoading: Boolean = false,
