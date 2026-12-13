@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.3.9] - 2026-12-14 (One Name For Each Teacher, And No Invented Departments)
+
+### Fixed
+- **A teacher is spelled the same way on every screen.** The college's own staff list, which lives inside the portal's timetable module and is the only complete list anywhere, is now read with each sync and kept on the phone. Every paper's teacher and the mentor are named through it, so the same person no longer appears under three different spellings, and a shortened name in one place resolves to the full one. A failed fetch keeps the list that was already saved.
+- **The Departments screen no longer offers something that does not exist.** The college's department page carries no directory at all, so the screen used to show a button that could never produce a list. It now says plainly that the college has not published one, and only offers a check when nothing has been looked up yet.
+
 ## [2.3.8] - 2026-12-13 (Past Papers From A Source That Has Them, And An Update Screen You Can Read)
 
 ### Added
