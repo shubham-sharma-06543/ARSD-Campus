@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.3.14] - 2026-12-14 (A Scanned Paper Can Be Read Out)
+
+### Added
+- **The app can read a scanned paper itself.** Every past paper is a scan, and the text inside those files scrambles the reading order, so the text tab used to show nothing useful. A scanned paper now offers "Read the paper": the app renders each page and recognises the text on the phone, shows real page-by-page progress, and then shows what it found, which a screen reader can read and which can be searched. Nothing leaves the phone; the recognition model is part of the app.
+- If the app cannot read any text from a paper, it says so and offers the pages instead, rather than showing an empty box.
+
 ## [2.3.13] - 2026-12-14 (The Change List Comes From The App, Not The Network)
 
 ### Fixed
