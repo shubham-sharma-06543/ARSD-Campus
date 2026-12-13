@@ -71,6 +71,13 @@ object FacultyDirectory {
         return value.replace(Regex("\\s+"), " ").trim().trimEnd(',', '-', ':').trim()
     }
 
+    private val honorifics = Regex("\\b(dr|mr|mrs|ms|prof|professor|shri|smt|sri)\\b")
+
+    /** A name without punctuation or titles, for comparison only. Never for display. */
     private fun normalize(raw: String): String =
-        raw.lowercase(Locale.US).replace(Regex("[^a-z0-9\\s]"), " ").replace(Regex("\\s+"), " ").trim()
+        raw.lowercase(Locale.US)
+            .replace(Regex("[^a-z0-9\\s]"), " ")
+            .replace(honorifics, " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
 }
