@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
@@ -128,18 +129,51 @@ fun AcademicsScreen(
     onLoadAutoTimetable: (Boolean, String, Int?, String) -> Unit = { _, _, _, _ -> },
     onImportAutoTimetable: () -> Unit = {}
 ) {
-    val tabs = AcademicsTab.entries
+    // Four things a student actually comes here for. The rest of the old seven tab row
+    // sits behind one overflow control, because a tab that holds two lines of text is
+    // not a destination, it is noise.
+    val tabs = listOf(
+        AcademicsTab.MARKS,
+        AcademicsTab.PAPERS,
+        AcademicsTab.TIMETABLE,
+        AcademicsTab.STUDY
+    )
+    val otherTabs = AcademicsTab.entries.filterNot { it in tabs }
+    var moreOpen by remember { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxSize()) {
-        ScrollableTabRow(
-            selectedTabIndex = tabs.indexOf(state.academicsTab),
-            edgePadding = 12.dp
-        ) {
-            tabs.forEach { tab ->
-                Tab(
-                    selected = state.academicsTab == tab,
-                    onClick = { onSelectSubTab(tab) },
-                    text = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ScrollableTabRow(
+                selectedTabIndex = tabs.indexOf(state.academicsTab).coerceAtLeast(0),
+                edgePadding = 12.dp,
+                modifier = Modifier.weight(1f)
+            ) {
+                tabs.forEach { tab ->
+                    Tab(
+                        selected = state.academicsTab == tab,
+                        onClick = { onSelectSubTab(tab) },
+                        text = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    )
+                }
+            }
+            Box {
+                IconButton(onClick = { moreOpen = true }) {
+                    Icon(
+                        Icons.Filled.MoreVert,
+                        contentDescription = "More in Academics",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                DropdownMenu(expanded = moreOpen, onDismissRequest = { moreOpen = false }) {
+                    otherTabs.forEach { tab ->
+                        DropdownMenuItem(
+                            text = { Text(tab.label) },
+                            onClick = {
+                                moreOpen = false
+                                onSelectSubTab(tab)
+                            }
+                        )
+                    }
+                }
             }
         }
         SubtleDivider()

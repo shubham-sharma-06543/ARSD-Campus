@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.3.1] - 2026-12-13 (Launcher Icon, Lock, Session Expiry, Attendance Totals, PYQ Filtering)
+
+### Fixed
+- **Launcher icon:** the manifest had no `android:icon` and there was no mipmap folder, so the app showed the default Android robot on the home screen. There is now an adaptive icon (a book whose spine forms an A) with raster fallbacks for Android 7 and 8.
+- **Dark mode launch flash:** `themes.xml` was Material.Light only, so launching in dark mode flashed white. Added `values-night` with a dark window background.
+- **App lock never re-armed:** it unlocked once per process, so a phone handed to someone else stayed open on the last screen. `ON_STOP` now locks again. The biometric prompt stays fail-closed: only an explicit success unlocks, and a thrown exception leaves the app locked.
+- **Saved record hidden after session expiry:** `clearAuthOnly()` removes the password and `hasLogin()` needs it, so the next launch showed the login screen and the cached record became unreachable. A stored record now opens the app with the expired-session notice, and the sign-in screen appears only when a refresh is asked for. The widget follows the same rule.
+- **Attendance double counting:** the portal repeats a paper-level running total on every month row, and the parser added those rows together, so a paper with 25 lectures held could read as 75. A paper total is now preferred when the page provides one, and only a page without that column falls back to adding the months up. Regression tests cover both shapes and a paper total lower than the months.
+- **Previous year papers showed other students' papers:** the DU question bank was listed for every course the university has ever set. The list is now cut to the student's registered paper codes and paper names, unmatched papers are dropped, and the list opens on his own papers.
+- **Downloads on Android 9 and older:** documents went into the app's private folder while the message said Downloads. They now go to the real Downloads folder when storage permission is granted, and the message says where the file went when it is not.
+- **Date sheet fallback folder** was hardcoded to the December 2026 session; it is now worked out from today's date.
+- **Smaller:** removed an unnecessary `!!` after a null check, `onNewIntent` now calls `setIntent`, and the attendance alert opens the Attendance tab instead of doing nothing when tapped.
+
+### Changed
+- **Academics is less crowded:** the seven tab row is now four destinations (Marks, Papers, Timetable, Notes and PYQs) with the rest behind one overflow control, and the section opens on Marks.
+- Attendance alert title moved into `strings.xml`, which is the start of moving user-facing strings out of code.
+
+### Note
+- `versionCode` 101, `versionName` 2.3.1, application id and signing unchanged, so this installs over 1.0 in place.
+
 ## [2.3.0] - 2026-12-13 (DU Date Sheets Fix, Connectivity Resilience, In-App Hub & Viewer Upgrades)
 
 ### Fixed

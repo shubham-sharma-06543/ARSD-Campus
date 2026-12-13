@@ -22,7 +22,7 @@ android {
         minSdk = 21
         targetSdk = 35
         versionCode = 101
-        versionName = "1.1"
+        versionName = "2.3.1"
         multiDexEnabled = true
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
