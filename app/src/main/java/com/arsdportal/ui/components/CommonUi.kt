@@ -193,12 +193,26 @@ fun saveBytesToDownloads(
         }
         "Saved \"$safeName\" to Downloads/ARSD Campus."
     } else {
-        val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-            ?: File(context.filesDir, "downloads")
-        if (!dir.exists()) dir.mkdirs()
-        val target = File(dir, safeName)
-        target.writeBytes(bytes)
-        "Saved \"$safeName\"."
+        // API 21-28: write into the phone's real Downloads folder when the storage
+        // permission is already granted. When it is not, the file goes into the app's
+        // own folder and the message says so, instead of claiming Downloads.
+        val publicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        val publicTarget = File(File(publicDir, "ARSD Campus"), safeName)
+        val canWrite = androidx.core.content.ContextCompat.checkSelfPermission(
+            context, android.Manifest.permission.WRITE_EXTERNAL_STORAGE
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val folderReady = publicTarget.parentFile?.let { it.exists() || it.mkdirs() } == true
+        if (canWrite && folderReady) {
+            publicTarget.writeBytes(bytes)
+            "Saved \"$safeName\" to Downloads/ARSD Campus."
+        } else {
+            val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                ?: File(context.filesDir, "downloads")
+            if (!dir.exists()) dir.mkdirs()
+            File(dir, safeName).writeBytes(bytes)
+            "Saved \"$safeName\" inside the app folder, because this Android version needs " +
+                "storage permission for the public Downloads folder."
+        }
     }
 }
 
