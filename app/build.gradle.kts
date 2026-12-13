@@ -21,8 +21,8 @@ android {
         applicationId = "com.arsdportal"
         minSdk = 21
         targetSdk = 35
-        versionCode = 100
-        versionName = "1.0"
+        versionCode = 101
+        versionName = "1.1"
         multiDexEnabled = true
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -65,7 +65,7 @@ android {
 
     lint {
         checkReleaseBuilds = true
-        abortOnError = false
+        abortOnError = true
     }
 
     buildFeatures {
