@@ -52,6 +52,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // So his own build sits next to the app he uses daily instead of replacing it.
+            // The release application id is unchanged; only the debug variant is renamed.
+            applicationIdSuffix = ".debug"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
