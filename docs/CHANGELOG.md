@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.13] - 2026-12-14 (The Change List Comes From The App, Not The Network)
+
+### Fixed
+- **The update screen now says what changed, always.** It used to read the change list from the release page, so when that page said nothing the screen showed a title and no list. The list now comes from the copy inside the app, which carries every release, so the version he is about to install shows its own changes whether or not the network answers. If a version somehow has no shipped list, the screen says so instead of showing a blank box.
+- **What's new in Settings uses the same shipped list**, so the running version and the ones before it read the same way.
+- **The app cannot silently lose this again.** Two tests check that the shipped list has notes for the running version and that every version in it reads as plain lines with no markup.
+
 ## [2.3.12] - 2026-12-14 (The Paper List Is Reused, And Home Agrees With It)
 
 ### Fixed

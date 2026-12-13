@@ -30,8 +30,8 @@ android {
         applicationId = "com.arsdportal"
         minSdk = 21
         targetSdk = 35
-        versionCode = 112
-        versionName = "2.3.12"
+        versionCode = 113
+        versionName = "2.3.13"
         multiDexEnabled = true
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

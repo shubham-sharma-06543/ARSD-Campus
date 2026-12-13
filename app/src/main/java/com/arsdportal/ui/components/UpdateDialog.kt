@@ -29,12 +29,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.arsdportal.data.AppUpdateUiState
 import com.arsdportal.data.AppUpdater
+import com.arsdportal.data.ChangelogNotes
 import com.arsdportal.ui.theme.LocalSemanticColors
 import java.io.File
 
@@ -102,7 +104,15 @@ fun UpdateDialog(
     val readyFile = updateState.downloadedApkPath
         ?.let { File(it) }
         ?.takeIf { it.exists() && it.length() > 0L }
-    val notes = AppUpdater.plainNotes(info.changelog, info.releaseTitle)
+    val context = LocalContext.current
+    // The list ships inside the app, so it is there whether or not the network answers. What the
+    // release page says is only used if the shipped list has nothing for this version.
+    val shippedNotes = ChangelogNotes.notesFor(context, info.versionName)
+    val notes = shippedNotes.ifEmpty {
+        AppUpdater.plainNotes(info.changelog, "")
+    }.ifEmpty {
+        listOf("The change list for this version is not in the app yet.")
+    }
     val sizeLabel = AppUpdater.formatSize(info.apkSizeBytes)
 
     AlertDialog(
