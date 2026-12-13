@@ -259,7 +259,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // password is gone, and treating that as "not signed in" used to hide a perfectly
     // good saved record behind the login screen.
     private val initialSignedIn = store.hasLogin() || store.loadSnapshot() != null
-    private val initialNeedsReauth = !store.hasLogin() && store.loadSnapshot() != null
     private val effectiveLock = store.biometricLock && biometricAvailable && initialSignedIn
 
     private val _state = MutableStateFlow(
@@ -270,7 +269,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             savedName = if (store.rememberIdentity) store.lastName else "",
             rememberIdentity = store.rememberIdentity,
             unlocked = !effectiveLock,
-            needsReauth = initialNeedsReauth,
+            // Opening on a saved record is the point: the record stays on screen and the
+            // sign-in prompt appears only when the student asks to refresh.
+            needsReauth = false,
             biometricLock = effectiveLock,
             biometricAvailable = biometricAvailable,
             snapshot = initialSnap,
