@@ -204,6 +204,8 @@ data class AppUiState(
     val societiesLoading: Boolean = false,
     val departments: List<DepartmentInfo> = emptyList(),
     val departmentsLoading: Boolean = false,
+    /** True once a department lookup has actually run, so an empty list can be explained. */
+    val departmentsFetched: Boolean = false,
     val studyNotes: List<StudyNoteItem> = emptyList(),
     val studyQuery: String = "",
     val studyNotesLoading: Boolean = false,
@@ -615,7 +617,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _state.value = _state.value.copy(departmentsLoading = true)
             try {
                 val items = repo.fetchDepartments(force = force)
-                _state.value = _state.value.copy(departments = items)
+                _state.value = _state.value.copy(departments = items, departmentsFetched = true)
             } finally {
                 _state.value = _state.value.copy(departmentsLoading = false)
             }

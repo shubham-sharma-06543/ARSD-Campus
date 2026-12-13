@@ -95,6 +95,13 @@ class PortalRepository(
             }
         }
 
+    private fun cachedTeachers(): List<FacultyDirectory.Teacher> =
+        store.teacherDirectory.lineSequence().mapNotNull { line ->
+            val parts = line.split('\t')
+            if (parts.size < 2 || parts[0].isBlank()) null
+            else FacultyDirectory.Teacher(name = parts[0], code = parts[1])
+        }.toList()
+
     private fun fetchSnapshot(onStage: (String) -> Unit = {}): Snapshot {
         val warnings = ArrayList<String>()
         val previous = store.loadSnapshot()
@@ -185,7 +192,7 @@ class PortalRepository(
         if (facultyDocResult.exceptionOrNull() is SessionExpiredException) {
             throw facultyDocResult.exceptionOrNull()!!
         }
-        val papers = if (papersDocResult.isSuccess || facultyDocResult.isSuccess) {
+        var papers = if (papersDocResult.isSuccess || facultyDocResult.isSuccess) {
             PortalParser.mergePapersAndFaculty(
                 papersDocResult.getOrElse { emptyList() },
                 facultyDocResult.getOrElse { emptyList() }
@@ -195,11 +202,39 @@ class PortalRepository(
             previous?.papers ?: emptyList()
         }
 
+        // The timetable module carries the college's own staff list, and it is the only complete
+        // one: the public site has no faculty directory at all. It is used to give every screen
+        // the same spelling of a teacher's name. A failed fetch keeps the cached list.
+        val teachers = runCatching {
+            val directory = FacultyDirectory.parse(
+                portal.studentGet("TeacherWiseTimeTableReport1.aspx")
+            )
+            if (directory.isNotEmpty()) {
+                store.teacherDirectory = directory.joinToString("\n") { "${it.name}\t${it.code}" }
+                store.teacherDirectoryAt = System.currentTimeMillis()
+                directory
+            } else {
+                cachedTeachers()
+            }
+        }.getOrElse {
+            if (it is SessionExpiredException) throw it
+            cachedTeachers()
+        }
+        if (teachers.isNotEmpty()) {
+            papers = papers.map { paper ->
+                if (paper.faculty.isBlank() || paper.faculty.equals("Two teachers listed", true)) paper
+                else paper.copy(faculty = FacultyDirectory.canonicalName(paper.faculty, teachers))
+            }
+        }
+
         val mentor = runCatching {
             PortalParser.mentor(portal.studentGet("Mentor_Details.aspx"))
         }.getOrElse {
             if (it is SessionExpiredException) throw it
             previous?.mentor ?: Mentor()
+        }.let { resolved ->
+            if (resolved.name.isBlank() || teachers.isEmpty()) resolved
+            else resolved.copy(name = FacultyDirectory.canonicalName(resolved.name, teachers))
         }
 
         val tentative = runCatching {

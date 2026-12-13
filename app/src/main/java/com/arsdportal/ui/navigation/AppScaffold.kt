@@ -316,6 +316,7 @@ fun MainAppScaffold(
                 AppRoute.CampusLinks -> CampusLinksScreen(
                     portalLinks = state.snapshot?.portalLinks.orEmpty(),
                     departments = state.departments,
+                    departmentsFetched = state.departmentsFetched,
                     departmentsLoading = state.departmentsLoading,
                     onRefreshDepartments = onRefreshDepartments,
                     onOpenDocument = onOpenDocument,
