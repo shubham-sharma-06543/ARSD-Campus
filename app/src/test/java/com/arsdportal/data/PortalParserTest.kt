@@ -94,12 +94,50 @@ class PortalParserTest {
     }
 
     @Test
-    fun mergeDropsFacultyRowForAnotherSection() {
+    fun mergeUsesFacultyRowWhenThePrintedSectionsDiffer() {
+        // The papers page prints his class section, the faculty page prints a paper section.
+        // They are different columns on different pages, so a difference between them is not
+        // a reason to drop a teacher: the portal itself prints B for one of his papers.
         val papers = listOf(PaperDetail("2322101101", "Political Theory", section = "A"))
-        val faculty = listOf(PaperDetail("2322101101", "Political Theory", faculty = "Dr. Other Section", section = "B"))
+        val faculty = listOf(PaperDetail("2322101101", "Political Theory", faculty = "Dr. Sharma", section = "B"))
         val merged = PortalParser.mergePapersAndFaculty(papers, faculty)
         assertEquals(1, merged.size)
-        assertEquals("", merged[0].faculty)
+        assertEquals("Dr. Sharma", merged[0].faculty)
+    }
+
+    @Test
+    fun facultyCellKeepsOnlyTheName() {
+        assertEquals("DR. SUMIT PRASHER", PortalParser.facultyName("DR. SUMIT PRASHER (PLSP), Paper Sec: A"))
+        assertEquals("MS. SARUCHI TANDON", PortalParser.facultyName("MS. SARUCHI TANDON (ELST), Paper Sec: A"))
+        assertEquals("Dr. Indrajeet Kumar Jha", PortalParser.facultyName("(PLIK) Dr. Indrajeet Kumar Jha"))
+        assertEquals("PLSP", PortalParser.facultyCode("DR. SUMIT PRASHER (PLSP), Paper Sec: A"))
+    }
+
+    @Test
+    fun papersReadTheClassSectionNotThePaperSection() {
+        val html = """
+            <html><body><table>
+              <tr><th>Course Code</th><th>Paper Code</th><th>Paper Name</th><th>Class Section</th><th>Paper Section (If any)</th><th>Faculty with Paper Section</th></tr>
+              <tr><td>22527</td><td>2322101101</td><td>UNDERSTANDING POLITICAL THEORY</td><td>A</td><td>NILL</td><td>DR. SUMIT PRASHER (PLSP), Paper Sec: A</td></tr>
+            </table></body></html>
+        """.trimIndent()
+        val papers = PortalParser.papers(Jsoup.parse(html))
+        assertEquals(1, papers.size)
+        assertEquals("A", papers[0].section)
+        assertEquals("DR. SUMIT PRASHER", papers[0].faculty)
+    }
+
+    @Test
+    fun marksConfirmationFieldsAreRead() {
+        val html = """
+            <html><body><table>
+              <tr><td>IA &amp; TU Confirm Status</td><td>Nil</td></tr>
+              <tr><td>IA &amp; TU Confirm Date</td><td>Nil</td></tr>
+            </table></body></html>
+        """.trimIndent()
+        val confirmation = PortalParser.iaConfirmation(Jsoup.parse(html))
+        assertEquals("Nil", confirmation.first)
+        assertEquals("Nil", confirmation.second)
     }
 
     @Test

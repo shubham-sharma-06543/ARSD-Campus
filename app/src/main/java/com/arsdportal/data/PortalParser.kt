@@ -56,6 +56,48 @@ object PortalParser {
 
     private fun cell(row: List<String>, i: Int): String = if (i in row.indices) row[i] else ""
 
+    /**
+     * The portal packs a teacher into one string: "DR. SUMIT PRASHER (PLSP), Paper Sec: A",
+     * and puts a mentor's code in front of the name: "(PLIK) Dr. Indrajeet Kumar Jha". Both
+     * used to be printed as they arrived, so a screen reader read the code aloud. Only the
+     * name survives here.
+     */
+    fun facultyName(raw: String): String {
+        var value = raw.trim()
+        if (value.isEmpty()) return ""
+        value = value.replace(Regex("(?i),\\s*paper\\s*sec[^,]*$"), "")
+        value = value.replace(Regex("^\\s*\\([A-Za-z0-9 .]{2,}\\)\\s*"), "")
+        value = value.replace(Regex("\\s*\\([A-Za-z0-9 .]{2,}\\)"), " ")
+        return value.replace(Regex("\\s+"), " ").trim().trimEnd(',', '-', ':').trim()
+    }
+
+    /** The code the portal prints in brackets, kept separately so it is never spoken. */
+    fun facultyCode(raw: String): String =
+        Regex("\\(([A-Za-z0-9 .]{2,})\\)").find(raw)?.groupValues?.get(1)?.trim().orEmpty()
+
+    /**
+     * The marks page prints "IA & TU Confirm Status" and "IA & TU Confirm Date" in its header.
+     * He was told not to press Submit Confirmation until the marks are uploaded, so these two
+     * values are what tell him whether it is safe yet.
+     */
+    fun iaConfirmation(doc: Document): Pair<String, String> {
+        fun byLabel(vararg labels: String): String {
+            doc.select("tr").forEach { tr ->
+                val cells = tr.select("td")
+                if (cells.size >= 2) {
+                    val label = clean(cells[0].text()).trimEnd(':').trim()
+                    if (labels.any { label.equals(it, ignoreCase = true) }) {
+                        val value = clean(cells[1].text()).trimStart(':', '-').trim()
+                        if (value.isNotEmpty()) return value
+                    }
+                }
+            }
+            return ""
+        }
+        return byLabel("IA & TU Confirm Status", "Confirm Status", "IA Confirm Status") to
+            byLabel("IA & TU Confirm Date", "Confirm Date", "IA Confirm Date")
+    }
+
     fun profile(doc: Document): Profile {
         fun byId(id: String): String = clean(doc.selectFirst("#$id, [id$=_$id]")?.text())
         fun byLabel(vararg labels: String): String {
@@ -87,7 +129,9 @@ object PortalParser {
             category = pick("lblcategory", "Category"),
             mobile = pick("lblmobileno", "Mobile No."),
             email = pick("lblemail", "Email Id"),
-            address = pick("lbladdress_local", "Local Address", "Correspondence Address")
+            address = pick("lbladdress_local", "Local Address", "Correspondence Address"),
+            dateOfBirth = pick("lbldob", "Date of Birth", "DOB"),
+            collegeEmail = pick("lblemail_alt", "College Email", "Email Id (College)", "Alternate Email")
         )
     }
 
@@ -298,8 +342,10 @@ object PortalParser {
             return ""
         }
         return Mentor(
-            name = clean(doc.selectFirst("#lblmentor_name, [id$=lblmentor_name]")?.text())
-                .ifBlank { byLabel("Mentor Name", "Mentor") },
+            name = facultyName(
+                clean(doc.selectFirst("#lblmentor_name, [id$=lblmentor_name]")?.text())
+                    .ifBlank { byLabel("Mentor Name", "Mentor") }
+            ),
             department = clean(doc.selectFirst("#lblmentor_department, [id$=lblmentor_department]")?.text())
                 .ifBlank { byLabel("Department") },
             email = clean(doc.selectFirst("#lblemail, [id$=lblemail]")?.text())
@@ -316,19 +362,23 @@ object PortalParser {
         val iType = indexOf(header, "Paper Type", "Pap Type")
         val iMaxTh = indexOf(header, "Max TH")
         val iMaxIa = indexOf(header, "MAX TH_IA", "Max IA")
-        val iFaculty = indexOf(header, "Faculty")
-        val iSection = indexOf(header, "Paper Section")
+        val iFaculty = indexOf(header, "Faculty with Paper Section", "Faculty")
+        // "Class Section" is his section. "Paper Section" is a different column and reads NILL
+        // on every paper, which is why every row used to say Section NILL.
+        val iSection = indexOf(header, "Class Section")
         return rows.mapNotNull { r ->
             val code = cell(r, iCode)
             val name = cell(r, iName)
             if (code.isBlank() || name.isBlank()) return@mapNotNull null
+            val rawFaculty = cell(r, iFaculty)
             PaperDetail(
                 paperCode = code,
                 paperName = name,
                 paperType = cell(r, iType),
                 maxTheory = cell(r, iMaxTh),
                 maxIa = cell(r, iMaxIa),
-                faculty = cell(r, iFaculty),
+                faculty = facultyName(rawFaculty),
+                facultyCode = facultyCode(rawFaculty),
                 section = cell(r, iSection)
             )
         }
@@ -348,11 +398,12 @@ object PortalParser {
             val code = cell(r, iCode)
             val name = cell(r, iName)
             if (code.isBlank() && name.isBlank()) return@mapNotNull null
+            val rawFaculty = cell(r, iFac)
             PaperDetail(
                 paperCode = code,
                 paperName = name,
-                faculty = cell(r, iFac),
-                facultyCode = cell(r, iFacCode),
+                faculty = facultyName(rawFaculty),
+                facultyCode = cell(r, iFacCode).ifBlank { facultyCode(rawFaculty) },
                 section = cell(r, iSection)
             )
         }
@@ -395,12 +446,10 @@ object PortalParser {
             row.paperCode.trim().equals(paper.paperCode.trim(), ignoreCase = true)
         val sameName = paper.paperName.isNotBlank() && row.paperName.isNotBlank() &&
             row.paperName.trim().equals(paper.paperName.trim(), ignoreCase = true)
-        if (!sameCode && !sameName) return false
-        // Same paper, different section: that is another class, so not his teacher.
-        if (paper.section.isNotBlank() && row.section.isNotBlank() &&
-            !row.section.trim().equals(paper.section.trim(), ignoreCase = true)
-        ) return false
-        return true
+        // The two pages print different sections: the papers page prints his class section,
+        // the faculty page prints a paper section. Comparing them rejected real teachers, so
+        // only the paper identity is compared here.
+        return sameCode || sameName
     }
 
     /** Captures all student portal menu items shown on Home.aspx after sign-in. */

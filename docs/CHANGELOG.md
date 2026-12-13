@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.3.7] - 2026-12-13 (Papers, Faculty and Marks, Read Correctly)
+
+### Fixed
+- **Section was read from the wrong column.** The app printed the portal's paper section, which is NILL on every paper, instead of the class section, which is A. Every row used to say Section NILL.
+- **Faculty names no longer carry a code.** The portal packs a teacher into one string, for example "DR. SUMIT PRASHER (PLSP), Paper Sec: A", and the app printed all of it, so a screen reader read the code aloud. Only the name is shown now. The mentor name had the same problem with a code in front of it and is cleaned the same way.
+- **Marks confirmation is shown.** The marks page prints IA and TU confirm status and date, and the app threw them away. They now appear above the marks list, in the portal's own words, so he can see whether the college has confirmed the marks before he is asked to press anything.
+- **Two profile fields that were missing.** Date of birth and the college email are now read from the portal and shown on the Profile tab.
+- **Teachers are no longer dropped for a section mismatch.** The papers page prints his class section and the faculty page prints a paper section; the app compared the two and rejected real teachers. Only the paper identity is compared now.
+
 ## [2.3.6] - 2026-12-13 (Update Flow)
 
 ### Fixed

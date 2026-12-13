@@ -13,7 +13,9 @@ data class Profile(
     val category: String = "",
     val mobile: String = "",
     val email: String = "",
-    val address: String = ""
+    val address: String = "",
+    val dateOfBirth: String = "",
+    val collegeEmail: String = ""
 )
 
 enum class PaperCategory(val label: String) {
@@ -207,7 +209,11 @@ data class Snapshot(
     val tentative: List<TentativeChoice> = emptyList(),
     val classTest: List<MarksRow> = emptyList(),
     val partialWarnings: List<String> = emptyList(),
-    val portalLinks: List<PortalLink> = emptyList()
+    val portalLinks: List<PortalLink> = emptyList(),
+    // The portal's own words about whether the marks have been confirmed, printed on the
+    // marks page the app already downloads. It says Nil until the college confirms them.
+    val iaConfirmStatus: String = "",
+    val iaConfirmDate: String = ""
 ) {
     val overallHeld: Int get() = attendance.sumOf { it.effectiveHeld }
     val overallAttended: Int get() = attendance.sumOf { it.effectiveAttended }
