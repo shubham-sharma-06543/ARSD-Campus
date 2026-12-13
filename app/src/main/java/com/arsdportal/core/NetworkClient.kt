@@ -26,6 +26,13 @@ class PortalUnavailableException(
     val finalUrl: String = ""
 ) : Exception(message)
 class NetworkUnavailableException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/**
+ * The student pressed Cancel. A blocking HttpURLConnection cannot be interrupted by
+ * cancelling the coroutine, so the client carries a flag that is checked between
+ * requests and after the response headers arrive, and the request gives up there.
+ */
+class RequestCancelledException : Exception("Request cancelled")
 private class TransientGatewayException(val code: Int, val url: String) : IOException("Temporary HTTP $code")
 
 data class HttpResponse(
@@ -53,6 +60,23 @@ class NetworkClient(
 ) {
 
     private val cookieJar = LinkedHashMap<String, CookieEntry>()
+
+    @Volatile
+    private var cancelRequested = false
+
+    /** Called before a user initiated operation so an earlier cancel does not leak into it. */
+    fun beginOperation() {
+        cancelRequested = false
+    }
+
+    /** Called when the student cancels: the request in flight stops at its next check. */
+    fun cancelOperation() {
+        cancelRequested = true
+    }
+
+    private fun ensureNotCancelled() {
+        if (cancelRequested) throw RequestCancelledException()
+    }
 
     @Synchronized
     fun clearCookies() {
@@ -216,6 +240,7 @@ class NetworkClient(
         var currentBody = formBody
 
         for (hop in 0..5) {
+            ensureNotCancelled()
             requireHttps(currentUrl)
             val parsedUrl = URL(currentUrl)
             val host = parsedUrl.host.lowercase(Locale.US)
@@ -244,6 +269,7 @@ class NetworkClient(
                     OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(currentBody) }
                 }
                 val code = conn.responseCode
+                ensureNotCancelled()
                 if (isApprovedHost(host)) {
                     storeCookies(conn, host)
                 }

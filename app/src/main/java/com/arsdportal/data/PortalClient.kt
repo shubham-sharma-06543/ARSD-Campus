@@ -16,6 +16,12 @@ class PortalClient(private val http: NetworkClient = NetworkClient()) {
 
     fun clearSession() = http.clearCookies()
 
+    /** A fresh user initiated attempt: clears any cancel left from a previous one. */
+    fun beginLogin() = http.beginOperation()
+
+    /** Stops the blocking login request at its next check point. */
+    fun cancelLogin() = http.cancelOperation()
+
     fun hasSession(): Boolean = http.hasSessionCookie()
 
     fun exportCookies(): String = http.serializeCookies()
@@ -23,6 +29,7 @@ class PortalClient(private val http: NetworkClient = NetworkClient()) {
     fun restoreCookies(raw: String) = http.restoreCookies(raw)
 
     fun login(roll: String, name: String, password: String) {
+        http.beginLogin()
         http.clearCookies()
         val page = http.get(LOGIN_URL)
         val doc = Jsoup.parse(page.body, page.finalUrl)

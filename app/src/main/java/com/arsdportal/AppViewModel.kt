@@ -23,6 +23,7 @@ import com.arsdportal.core.LoginFailedException
 import com.arsdportal.core.NetworkClient
 import com.arsdportal.core.NetworkUnavailableException
 import com.arsdportal.core.PortalUnavailableException
+import com.arsdportal.core.RequestCancelledException
 import com.arsdportal.core.SessionExpiredException
 import com.arsdportal.data.AcademicCalendarItem
 import com.arsdportal.data.AppUpdateUiState
@@ -797,6 +798,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     loginStage = null,
                     loginError = e.message ?: "The college portal is temporarily unavailable."
                 )
+            } catch (e: RequestCancelledException) {
+                // The student cancelled. That is not a failure to report back to them.
+                _state.value = _state.value.copy(loginBusy = false, loginStage = null, loginError = null)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -810,6 +814,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun cancelSignIn() {
+        // Cancel the job and the socket. Cancelling only the job leaves the blocking HTTP
+        // call running until it times out, which is why Cancel looked like it did nothing.
+        runCatching { repo.cancelSignIn() }
         loginJob?.cancel()
         _state.value = _state.value.copy(loginBusy = false, loginStage = null)
     }
