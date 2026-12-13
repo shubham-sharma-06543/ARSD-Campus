@@ -94,6 +94,65 @@ class PortalParserTest {
     }
 
     @Test
+    fun mergeDropsFacultyRowForAnotherSection() {
+        val papers = listOf(PaperDetail("2322101101", "Political Theory", section = "A"))
+        val faculty = listOf(PaperDetail("2322101101", "Political Theory", faculty = "Dr. Other Section", section = "B"))
+        val merged = PortalParser.mergePapersAndFaculty(papers, faculty)
+        assertEquals(1, merged.size)
+        assertEquals("", merged[0].faculty)
+    }
+
+    @Test
+    fun mergeDropsFacultyRowsThatMatchNoPaper() {
+        val papers = listOf(PaperDetail("2322101101", "Political Theory"))
+        val faculty = listOf(
+            PaperDetail("2322101101", "Political Theory", faculty = "Dr. Sharma", section = "A"),
+            PaperDetail("2322109900", "Some Other Paper", faculty = "Dr. Not His", section = "A")
+        )
+        val merged = PortalParser.mergePapersAndFaculty(papers, faculty)
+        assertEquals(1, merged.size)
+        assertEquals("Dr. Sharma", merged[0].faculty)
+    }
+
+    @Test
+    fun mergeLeavesFacultyEmptyWhenTwoTeachersMatchOnePaper() {
+        val papers = listOf(PaperDetail("2322101101", "Political Theory"))
+        val faculty = listOf(
+            PaperDetail("2322101101", "Political Theory", faculty = "Dr. One"),
+            PaperDetail("2322101101", "Political Theory", faculty = "Dr. Two")
+        )
+        val merged = PortalParser.mergePapersAndFaculty(papers, faculty)
+        assertEquals(1, merged.size)
+        assertEquals("", merged[0].faculty)
+    }
+
+    @Test
+    fun mergeShowsNothingWhenThePapersPageDidNotLoad() {
+        val faculty = listOf(PaperDetail("2322101101", "Political Theory", faculty = "Dr. Sharma"))
+        assertTrue(PortalParser.mergePapersAndFaculty(emptyList(), faculty).isEmpty())
+    }
+
+    @Test
+    fun attendanceNamesATeacherOnlyWhenEveryMonthAgrees() {
+        fun row(month: String, faculty: String) = AttendanceRow(
+            paperCode = "2322101101",
+            paperName = "Political Theory",
+            paperType = "TE",
+            month = month,
+            held = 10,
+            attended = 8,
+            finalHeld = 30,
+            finalAttended = 24,
+            faculty = faculty
+        )
+        val agrees = PortalParser.groupAttendance(listOf(row("Aug", "Dr. Sharma"), row("Sep", "Dr. Sharma")))
+        assertEquals("Dr. Sharma", agrees.single().faculty)
+
+        val disagrees = PortalParser.groupAttendance(listOf(row("Aug", "Dr. Sharma"), row("Sep", "Dr. Verma")))
+        assertEquals("", disagrees.single().faculty)
+    }
+
+    @Test
     fun portalLinksExtractsHomeMenuItemsAndSkipsLoginLogout() {
         val html = """
             <html><body>
