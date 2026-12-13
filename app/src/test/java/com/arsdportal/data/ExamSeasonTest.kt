@@ -1,0 +1,51 @@
+package com.arsdportal.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Calendar
+
+/**
+ * The date sheet folder used to be hardcoded to the December 2026 session, so the app
+ * would have pointed at a dead folder the moment the next session started. The folder is
+ * now worked out from today's date, and these tests pin the order.
+ */
+class ExamSeasonTest {
+
+    private fun at(year: Int, month: Int): Calendar =
+        Calendar.getInstance().apply { clear(); set(year, month, 15, 12, 0) }
+
+    @Test
+    fun decemberLooksAtTheWinterSessionFirst() {
+        val folders = ExamsRepository.seasonFolders(at(2026, Calendar.DECEMBER))
+        assertEquals("https://misc.exam.du.ac.in/datesheetnd26/", folders.first())
+    }
+
+    @Test
+    fun juneLooksAtTheSummerSessionFirst() {
+        val folders = ExamsRepository.seasonFolders(at(2026, Calendar.JUNE))
+        assertEquals("https://misc.exam.du.ac.in/datesheetmj26/", folders.first())
+    }
+
+    @Test
+    fun januaryStillBelongsToTheWinterSessionOfItsOwnYear() {
+        val folders = ExamsRepository.seasonFolders(at(2027, Calendar.JANUARY))
+        assertEquals("https://misc.exam.du.ac.in/datesheetnd27/", folders.first())
+    }
+
+    @Test
+    fun lastYearsSessionsAreTriedLast() {
+        val folders = ExamsRepository.seasonFolders(at(2026, Calendar.NOVEMBER))
+        assertTrue(folders.last().contains("mj25"))
+        assertEquals(4, folders.size)
+    }
+
+    @Test
+    fun theFallbackIsTheCurrentSeasonAndNotAFixedFolder() {
+        // The property the old constant could not satisfy: the fallback follows the year.
+        val thisYear = ExamsRepository.seasonFolders(at(2026, Calendar.DECEMBER)).first()
+        val nextYear = ExamsRepository.seasonFolders(at(2027, Calendar.DECEMBER)).first()
+        assertTrue(thisYear != nextYear)
+        assertTrue(nextYear.contains("nd27"))
+    }
+}
