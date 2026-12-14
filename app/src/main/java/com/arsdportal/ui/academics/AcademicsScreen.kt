@@ -3,18 +3,23 @@ package com.arsdportal.ui.academics
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.arsdportal.AcademicsTab
 import com.arsdportal.AppUiState
@@ -48,26 +53,55 @@ fun AcademicsScreen(
 ) {
     val allTabs = AcademicsTab.entries
     Column(modifier = Modifier.fillMaxSize()) {
-        // A row of buttons rather than a tab strip. A tab has a fixed height, so at a large font
-        // setting its label was cut off with an ellipsis. These grow with their text, wrap onto a
-        // second line when they must, and the row scrolls sideways, so no section name is lost.
+        // A row of buttons rather than a fixed height tab strip, because a tab's label is cut off
+        // at a large font setting. The row scrolls to the section he is on, and every item carries
+        // the tab role and its own selected state, so a screen reader says which one is current and
+        // which position it is in, whether or not it happens to be on screen.
+        val sectionIndex = allTabs.indexOf(state.academicsTab).coerceAtLeast(0)
+        val sectionRow = rememberLazyListState()
+        LaunchedEffect(sectionIndex) {
+            sectionRow.animateScrollToItem(sectionIndex)
+        }
         LazyRow(
-            modifier = Modifier.fillMaxWidth(),
+            state = sectionRow,
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectableGroup()
+                .testTag("academics_sections"),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(allTabs, key = { it.name }) { tab ->
+            itemsIndexed(allTabs, key = { _, tab -> tab.name }) { _, tab ->
                 val isSelected = state.academicsTab == tab
-                val label: @Composable () -> Unit = {
-                    Text(text = tab.label, maxLines = 2, softWrap = true)
-                }
-                if (isSelected) {
-                    Button(
-                        onClick = { onSelectSubTab(tab) },
-                        modifier = Modifier.semantics { selected = true }
-                    ) { label() }
-                } else {
-                    OutlinedButton(onClick = { onSelectSubTab(tab) }) { label() }
+                // One component for both states, so tapping a section does not replace the node
+                // under his finger with a different one.
+                Surface(
+                    modifier = Modifier.selectable(
+                        selected = isSelected,
+                        role = Role.Tab,
+                        onClick = { onSelectSubTab(tab) }
+                    ),
+                    shape = MaterialTheme.shapes.small,
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    },
+                    border = BorderStroke(
+                        1.dp,
+                        if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                    )
+                ) {
+                    Text(
+                        text = tab.label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                    )
                 }
             }
         }
@@ -76,9 +110,7 @@ fun AcademicsScreen(
         // One sub tab at a time, for the same reason as the main screens: a crossfade composes and
         // draws the outgoing and incoming tab together, so a tap during the fade can land on the tab
         // he just left and a screen reader can read both.
-        run {
-            val activeSubTab = state.academicsTab
-            when (activeSubTab) {
+        when (state.academicsTab) {
                 AcademicsTab.TIMETABLE -> TimetableTab(
                     state = state,
                     onUpsertSlot = onUpsertSlot,
@@ -114,7 +146,6 @@ fun AcademicsScreen(
                     onOpenWebPortal = onOpenWebPortal
                 )
                 AcademicsTab.EXAMS -> ExamsTab(state, onRefreshExams, onOpenDocument, onOpenWebPortal)
-            }
         }
     }
 }

@@ -17,6 +17,9 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performClick
 import com.arsdportal.data.ArticleDetail
 import com.arsdportal.data.ExamEntry
@@ -158,6 +161,12 @@ class AccessibilityAndNavigationUiTest {
         rule.onNodeWithText("Political Theory", substring = true).assertIsDisplayed()
     }
 
+    /** The section row only composes what fits, so a section has to be scrolled into view first. */
+    private fun clickSection(label: String) {
+        rule.onNodeWithTag("academics_sections").performScrollToNode(hasText(label))
+        rule.onNodeWithText(label).performClick()
+    }
+
     @Test
     fun academicsSubTabsSwitchCleanlyWithDuplicatePortalRows() {
         val dupSnap = Snapshot(
@@ -215,19 +224,19 @@ class AccessibilityAndNavigationUiTest {
             }
         }
 
-        rule.onNodeWithText("Marks").performClick()
+        clickSection("Marks")
         rule.onNodeWithText("Orphan Class Test").assertIsDisplayed()
 
-        rule.onNodeWithText("Papers & Faculty").performClick()
+        clickSection("Papers & Faculty")
         rule.onNodeWithText("Faculty: Dr. Sharma", substring = true).assertIsDisplayed()
 
-        rule.onNodeWithText("Syllabus").performClick()
+        clickSection("Syllabus")
         rule.onNodeWithText("B.Sc. (Hons.) Computer Science").assertIsDisplayed()
 
-        rule.onNodeWithText("Exams").performClick()
+        clickSection("Exams")
         rule.onNodeWithText("DU Exam Date Sheets").assertIsDisplayed()
 
-        rule.onNodeWithText("Timetable").performClick()
+        clickSection("Timetable")
         rule.onNodeWithText("Add class").assertIsDisplayed()
     }
 
