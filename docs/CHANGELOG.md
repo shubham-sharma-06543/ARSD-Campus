@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.4.19] - 2026-12-14 (Updates That Say What They Will Do)
+
+### Fixed
+- **The update prompt asks to notify you, and says what the install will do.** The app can only reopen itself after installing if it is allowed to notify, and it used to ask only when attendance alerts were switched on. It now asks when the update starts, and the prompt says plainly that the app closes to install and comes back on its own, and to open it from your home screen if it does not.
+- **The study tab no longer searches for a course you may not be taking.** With nothing to search for, it used to fall back to one particular course and show that course's material. It now waits for you to pick one of your own subjects or type a topic.
+
 ## [2.4.18] - 2026-12-14 (Right Semester, and the App Comes Back)
 
 ### Fixed
