@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.4.16] - 2026-12-14 (The Change List, Read Properly)
+
+### Fixed
+- **No more sentences cut off in the change list.** Every line was being cut at two hundred characters, so a screen reader read sentences that stopped mid-word. The prompt now shows whole lines.
+- **The prompt says it is reading the change list while it waits,** instead of saying it could not be read and then correcting itself.
+- **The change list is read from that release, not from the newest version of the file,** so editing an old entry no longer changes what an older update prompt shows.
+
 ## [2.4.15] - 2026-12-14 (What Changed, Right There in the Prompt)
 
 ### Fixed
