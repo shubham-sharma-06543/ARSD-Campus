@@ -94,16 +94,18 @@ class UpcomingEventsTest {
     }
 
     @Test
-    fun theNoneListedSentenceIsOnlyUsedWhenTheSiteReallyListedNothing() {
-        val nothingListed = publicLoadNotice(PublicSource.Events, 0, PublicFetchOutcome.EmptyFromSite)
-        val nothingText = nothingListed?.message.orEmpty()
-        assertTrue(nothingText.contains("could not read a list"))
-        assertFalse(nothingText.contains("listed none"))
-        assertFalse(nothingText.contains("No campus events"))
+    fun theEmptyAnswerSentenceNeverClaimsTheCollegeListedNothing() {
+        // No saved copy: the screen says it could not read a list, and names the list it means.
+        val none = publicLoadNotice(PublicSource.Events, 0, PublicFetchOutcome.EmptyFromSite)
+        assertEquals(PublicLoadState.NothingFound, none?.state)
+        assertTrue(none?.message.orEmpty().contains("campus events"))
+        assertFalse(none?.message.orEmpty().contains("listed none"))
 
-        // Once a successful empty answer clears the saved copy, the screen can no longer show a
-        // saved list under that sentence.
-        val nothingAfterClearing = publicLoadNotice(PublicSource.Events, 0, PublicFetchOutcome.EmptyFromSite)
-        assertEquals(PublicLoadState.NothingFound, nothingAfterClearing?.state)
+        // With a saved copy the sentence has to change to say what is on screen is old. A wrong
+        // item count would collapse these two into one, so the difference is asserted.
+        val saved = publicLoadNotice(PublicSource.Events, 3, PublicFetchOutcome.EmptyFromSite)
+        assertEquals(PublicLoadState.ShowingSaved, saved?.state)
+        assertTrue(saved?.message.orEmpty().startsWith("Showing saved campus events"))
+        assertFalse(saved?.message == none?.message)
     }
 }

@@ -38,7 +38,6 @@ import com.arsdportal.data.SyllabusItem
 import com.arsdportal.data.TentativeChoice
 import com.arsdportal.ui.components.AccessibleSwitchRow
 import com.arsdportal.ui.login.LoginScreen
-import com.arsdportal.data.CrashLog
 import com.arsdportal.ui.navigation.MainAppScaffold
 import com.arsdportal.ui.profile.SettingsScreen
 import com.arsdportal.ui.onboarding.FirstLaunchOnboardingScreen
@@ -422,10 +421,9 @@ class AccessibilityAndNavigationUiTest {
     }
 
     @Test
-    fun theDiagnosticsResultIsAnnouncedAsAPoliteLiveRegion() {
-        val context = androidx.test.platform.app.InstrumentationRegistry
-            .getInstrumentation().targetContext
-        CrashLog.record(context, Thread.currentThread(), IllegalStateException("diagnostics test"))
+    fun theDiagnosticsLineIsALiveRegionBeforeAnythingIsTapped() {
+        // No crash record is written and nothing is put on the clipboard: this test only reads
+        // the screen, so running the suite on a phone leaves the app's own state alone.
         rule.setContent {
             ArsdCampusTheme {
                 SettingsScreen(
@@ -441,18 +439,14 @@ class AccessibilityAndNavigationUiTest {
                 )
             }
         }
-
-        // The crash record is read off the main thread when the screen opens.
-        rule.waitUntil(timeoutMillis = 5_000) {
-            rule.onAllNodesWithText("Copy").fetchSemanticsNodes().isNotEmpty()
-        }
-        rule.onNodeWithText("Copy").performClick()
         rule.waitForIdle()
 
         val politeLiveRegion = SemanticsMatcher("Polite live region") { node ->
             node.config.contains(SemanticsProperties.LiveRegion) &&
                 node.config[SemanticsProperties.LiveRegion] == LiveRegionMode.Polite
         }
-        rule.onNode(politeLiveRegion).assertExists()
+        // The line exists before any tap, so the first result is a text change on a node that was
+        // already there rather than a node appearing.
+        assertTrue(rule.onAllNodes(politeLiveRegion).fetchSemanticsNodes().isNotEmpty())
     }
 }
