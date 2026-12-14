@@ -822,12 +822,14 @@ object CourseTimetableEngine {
     }
 
     internal fun normalizePaperCode(raw: String): String {
-        val t = raw.trim()
-        if (t.isBlank()) return ""
+        val t = raw.trim().substringBefore('#').trim()
+        if (t.isBlank() || t.contains(':')) return ""
         if (t.contains('E', ignoreCase = true)) {
             runCatching { BigDecimal(t).toBigInteger().toString() }.getOrNull()?.let { return it }
         }
-        return t.filter { it.isLetterOrDigit() }.uppercase(Locale.US)
+        val clean = t.filter { it.isLetterOrDigit() }.uppercase(Locale.US)
+        // Exclude pure word/prose tokens (e.g. MONDAY, SECTION, THEORY) from being treated as paper codes.
+        return if (clean.any { it.isDigit() }) clean else ""
     }
 
     private fun findElectiveSlotHint(classes: List<AutoTimetableClass>, keyword: String): String? {
@@ -893,7 +895,7 @@ object CourseTimetableEngine {
                 if (rowJoined.contains("Paper Name", ignoreCase = true) || rowJoined.contains("Paper Code", ignoreCase = true)) continue
 
                 // Find matching code or paper name among student's registered papers
-                val rowCodes = row.map { normalizePaperCode(it) }.filter { it.length >= 6 }
+                val rowCodes = row.map { normalizePaperCode(it) }.filter { it.count { c -> c.isDigit() } >= 6 }
                 val matchedPaper = papers.firstOrNull { (code, name) ->
                     (code.isNotBlank() && code in rowCodes) ||
                         (name.length >= 5 && row.any { cell -> isPaperNameMatch(cell, name) })

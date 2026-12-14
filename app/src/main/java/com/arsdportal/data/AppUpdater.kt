@@ -533,6 +533,8 @@ object AppUpdater {
             }
         }
 
+    const val MAX_PLAIN_NOTES = 10
+
     fun plainNotes(changelog: String, releaseTitle: String): List<String> {
         val notes = changelog.lineSequence()
             .map { it.trim() }
@@ -546,6 +548,7 @@ object AppUpdater {
             .filterNot { it.startsWith("changelog", ignoreCase = true) }
             .filterNot { it.matches(Regex("^v?\\d+\\.\\d+(\\.\\d+)?.*")) }
             .map { if (it.length > 200) it.take(197).trimEnd() + "..." else it }
+            .take(MAX_PLAIN_NOTES)
             .toList()
         return notes.ifEmpty {
             listOf(releaseTitle.ifBlank { "A newer version of the app is ready to install." })

@@ -863,7 +863,7 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
                 if (href.isBlank() || text.isBlank()) return@forEach
                 val url = resolveSafeHttps(DU_QBANK_URL, href) ?: return@forEach
                 if (!seen.add(url)) return@forEach
-                val upc = Regex("\\b\\d{8,10}\\b").find(text)?.value.orEmpty()
+                val upc = Regex("\\b\\d{8,10}\\b").find(text.substringBefore('#'))?.value.orEmpty()
                 out.add(QuestionPaperItem(title = text, upc = upc, detailUrl = url))
             }
             return out

@@ -22,6 +22,33 @@ object PortalParser {
         return m.value.toIntOrNull()
     }
 
+    /** Exact decimal mark parser preserving fractional values like 12.5. */
+    fun strictDecimal(raw: String?): Double? {
+        val c = clean(raw).replace(",", "")
+        if (c.isEmpty() || c == "-" || c.equals("N/A", ignoreCase = true)) return null
+        c.toDoubleOrNull()?.let { return it }
+        val m = Regex("^-?\\d+(?:\\.\\d+)?").find(c) ?: return null
+        return m.value.toDoubleOrNull()
+    }
+
+    /** Formats numeric marks cleanly without losing fractional parts ("12.5" stays "12.5", "25.0" -> "25"). */
+    fun formatMark(value: Double): String {
+        val rounded = kotlin.math.round(value * 100.0) / 100.0
+        val whole = rounded.toLong()
+        return if (kotlin.math.abs(rounded - whole) < 0.005) {
+            whole.toString()
+        } else {
+            String.format(Locale.US, "%.2f", rounded).trimEnd('0').trimEnd('.')
+        }
+    }
+
+    /** Drops accidental URL/anchor fragment codes (#...) from portal code fields. */
+    fun cleanPaperCode(raw: String?): String {
+        val c = clean(raw)
+        if (c.startsWith("#")) return ""
+        return c.substringBefore('#').trim()
+    }
+
     private fun directRows(table: org.jsoup.nodes.Element): List<org.jsoup.nodes.Element> {
         val out = ArrayList<org.jsoup.nodes.Element>()
         table.children().forEach { child ->
@@ -300,7 +327,7 @@ object PortalParser {
         val iNss = indexOf(header, "Bft. NSS")
 
         return rows.mapNotNull { r ->
-            val code = cell(r, iCode)
+            val code = cleanPaperCode(cell(r, iCode))
             val name = cell(r, iName)
             if ((code.isBlank() && name.isBlank()) || isSummaryRow(code, name)) return@mapNotNull null
             val rawHeld = strictInt(cell(r, iHeld)) ?: 0
@@ -389,7 +416,7 @@ object PortalParser {
         val iTu = indexOf(header, "TU Marks")
         return rows.mapNotNull { r ->
             val name = cell(r, iName)
-            val code = cell(r, iCode)
+            val code = cleanPaperCode(cell(r, iCode))
             if (name.isBlank() || isSummaryRow(code, name)) return@mapNotNull null
             MarksRow(
                 paperCode = code,
@@ -416,7 +443,7 @@ object PortalParser {
 
         return rows.mapNotNull { r ->
             val name = cell(r, iName)
-            val code = cell(r, iCode)
+            val code = cleanPaperCode(cell(r, iCode))
             if (name.isBlank() || isSummaryRow(code, name)) return@mapNotNull null
             val fallbackCols = if (iCt < 0 && iAss < 0) {
                 r.filterIndexed { idx, v -> idx > iName && v.isNotBlank() }
@@ -497,7 +524,7 @@ object PortalParser {
         // on every paper, which is why every row used to say Section NILL.
         val iSection = indexOf(header, "Class Section")
         return rows.mapNotNull { r ->
-            val code = cell(r, iCode)
+            val code = cleanPaperCode(cell(r, iCode))
             val name = cell(r, iName)
             if (code.isBlank() || name.isBlank() || isSummaryRow(code, name)) return@mapNotNull null
             val rawFaculty = cell(r, iFaculty)
@@ -524,7 +551,7 @@ object PortalParser {
         val iFacCode = indexOf(header, "FAC_CODE", "Faculty Code")
         val iSection = indexOf(header, "PAPER SECTION", "Paper Section", "Section")
         return rows.mapNotNull { r ->
-            val code = cell(r, iCode)
+            val code = cleanPaperCode(cell(r, iCode))
             val name = cell(r, iName)
             if ((code.isBlank() && name.isBlank()) || isSummaryRow(code, name)) return@mapNotNull null
             val rawFaculty = cell(r, iFac)
@@ -555,29 +582,36 @@ object PortalParser {
         if (papers.isEmpty()) return emptyList()
         return papers.map { p ->
             val matches = facultyList.filter { f -> facultyDescribesPaper(p, f) }
-            // Teacher identity is the code, compared without case. The name has three casings
-            // across four pages, the code does not, except where the code is itself a name.
-            val codes = matches.map { teacherKey(it) }.filter { it.isNotEmpty() }.distinct()
-            if (codes.size > 1) {
-                // Two teachers for one paper and nothing on either page says which one takes
-                // his group. Naming one of them would be a guess, so the row says so instead.
+            // Identify teachers by facultyCode (case-insensitive) when coded rows exist, and never
+            // compare a coded row's code against an uncoded row's display name.
+            val codedKeys = matches.mapNotNull { codedTeacherKey(it) }.distinct()
+            if (codedKeys.size > 1) {
                 return@map p.copy(faculty = "Two teachers listed", facultyCode = "")
             }
+            if (codedKeys.isEmpty()) {
+                val uncodedNames = matches.map { it.faculty.trim().uppercase(Locale.US) }
+                    .filter { it.isNotEmpty() }.distinct()
+                if (uncodedNames.size > 1) {
+                    return@map p.copy(faculty = "Two teachers listed", facultyCode = "")
+                }
+            }
             if (p.faculty.isNotBlank()) return@map p
-            val names = matches.map { it.faculty.trim() }.filter { it.isNotEmpty() }.distinct()
-            if (names.size != 1) return@map p
-            val chosen = matches.first { it.faculty.trim().equals(names.first(), ignoreCase = true) }
+            val chosen = matches.firstOrNull { it.facultyCode.isNotBlank() && it.faculty.isNotBlank() }
+                ?: matches.firstOrNull { it.faculty.isNotBlank() }
+                ?: return@map p
+            val chosenName = chosen.faculty.trim()
+            if (chosenName.isEmpty()) return@map p
             p.copy(
-                faculty = names.first(),
+                faculty = chosenName,
                 facultyCode = chosen.facultyCode.ifBlank { p.facultyCode },
                 section = p.section.ifBlank { chosen.section }
             )
         }
     }
 
-    /** The stable identity of a teacher: the code when there is one, the name otherwise. */
-    private fun teacherKey(row: PaperDetail): String =
-        row.facultyCode.trim().ifBlank { row.faculty.trim() }.uppercase(Locale.US)
+    /** Normalized code identity for rows that carry a staff code; null for uncoded rows. */
+    private fun codedTeacherKey(row: PaperDetail): String? =
+        row.facultyCode.trim().uppercase(Locale.US).ifEmpty { null }
 
     /** True when a faculty row is about this paper and does not point at another section. */
     private fun facultyDescribesPaper(paper: PaperDetail, row: PaperDetail): Boolean {

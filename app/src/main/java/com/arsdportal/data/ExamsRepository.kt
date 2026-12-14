@@ -65,7 +65,7 @@ object ExamsRepository {
     suspend fun read(course: String, papers: Map<String, String>, forceRefresh: Boolean = false): ExamResult = withContext(Dispatchers.IO) {
         val normalizedPapers = LinkedHashMap<String, String>()
         papers.forEach { (rawCode, name) ->
-            val digits = rawCode.filter { it.isDigit() }
+            val digits = cleanPaperCodeDigits(rawCode)
             if (digits.length in 8..10 && !normalizedPapers.containsKey(digits)) {
                 normalizedPapers[digits] = name
             }
@@ -138,13 +138,18 @@ object ExamsRepository {
             }
         }
 
-        // Paper-name fallback for any registered paper whose exact code differed slightly in the PDF
+        // Exact digit normalization fallback (never borrow another paper's date by name)
         val missingTargets = targets.filter { !found.containsKey(it) }
         if (missingTargets.isNotEmpty() && catalog.isNotEmpty()) {
+            val byCode = catalog.values
+                .filter { it.code.isNotBlank() }
+                .groupBy { digitsOnly(it.code) }
             for (code in missingTargets) {
-                val wantName = normalizedPapers[code].orEmpty()
-                val match = findBestNameMatch(wantName, catalog.values) ?: continue
-                found[code] = match.copy(code = code, paperName = wantName.ifBlank { match.paperName })
+                val same = byCode[digitsOnly(code)]?.firstOrNull() ?: continue
+                found[code] = same.copy(
+                    code = code,
+                    paperName = normalizedPapers[code]?.ifBlank { same.paperName } ?: same.paperName
+                )
             }
         }
 
@@ -242,7 +247,7 @@ object ExamsRepository {
         val seen = HashSet<String>()
         for (a in doc.select("a[href]")) {
             val href = a.attr("href").trim()
-            if (!href.substringBefore('?').lowercase(Locale.US).endsWith(".pdf")) continue
+            if (!href.substringBefore('#').substringBefore('?').lowercase(Locale.US).endsWith(".pdf")) continue
             val path = href.replace('\\', '/')
             val label = extractSheetLabel(a.text(), path)
             val encoded = encodePath(path)
@@ -453,7 +458,9 @@ object ExamsRepository {
         // line that printed nothing but a date. It is never carried over from the previous
         // paper row: that is how one paper's date ended up on another paper.
         var announcedDate: String? = null
-        for (line in lines) {
+        for (rawLine in lines) {
+            val line = stripUrlFragments(rawLine)
+            if (line.isEmpty()) continue
             var rowDate: String? = null
             var rowTime: String? = null
             if (docTime == null && line.contains("COMMENCEMENT", true)) {
@@ -515,7 +522,8 @@ object ExamsRepository {
 
         for (i in lines.indices) {
             if (out.size >= maxRows) break
-            val line = lines[i]
+            val line = stripUrlFragments(lines[i])
+            if (line.isEmpty()) continue
             var rowDate: String? = null
             var rowTime: String? = null
             if (docTime == null && line.contains("COMMENCEMENT", true)) {
@@ -563,25 +571,23 @@ object ExamsRepository {
         return if (stripped.length >= 4) stripped.take(85) else ""
     }
 
-    private fun findBestNameMatch(wantName: String, catalog: Collection<ExamEntry>): ExamEntry? {
-        val stopWords = setOf("and", "the", "for", "with", "paper", "course", "dsc", "dse", "sec", "vac", "aec", "ge", "ii", "iii", "iv", "vi")
-        val tokens = wantName.lowercase(Locale.US)
-            .split(Regex("[^a-z0-9]+"))
-            .filter { it.length >= 3 && it !in stopWords }
-            .distinct()
-        if (tokens.size < 2) return null
-        var best: ExamEntry? = null
-        var bestHits = 0
-        for (item in catalog) {
-            if (item.paperName.isBlank()) continue
-            val cand = item.paperName.lowercase(Locale.US)
-            val hits = tokens.count { cand.contains(it) }
-            if (hits >= 2 && hits > bestHits) {
-                bestHits = hits
-                best = item
-            }
-        }
-        return best
+    private fun stripUrlFragments(line: String): String =
+        line.replace(Regex("https?://\\S+", RegexOption.IGNORE_CASE), " ")
+            .replace(Regex("#[A-Za-z0-9_-]+"), " ")
+            .trim()
+
+    /** Extracts paper code digits only from actual code strings, excluding URL #fragments and prose. */
+    internal fun cleanPaperCodeDigits(raw: String): String {
+        val beforeFrag = raw.trim().substringBefore('#').trim()
+        if (beforeFrag.isEmpty() || beforeFrag.contains(':')) return ""
+        val compacted = beforeFrag.replace("-", "").replace(" ", "")
+        return if (compacted.all { it.isDigit() }) compacted else ""
+    }
+
+    /** The digits of a paper code, so a sheet printing 12345678 and a portal printing 1234 5678 agree. */
+    internal fun digitsOnly(raw: String): String {
+        val digits = raw.substringBefore('#').filter { it.isDigit() }
+        return digits.trimStart('0').ifEmpty { digits }
     }
 
     internal fun millisOf(dateText: String, timeText: String): Long {
