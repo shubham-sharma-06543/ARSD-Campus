@@ -1,9 +1,19 @@
 # Changelog
 
+## [2.4.5] - 2026-12-14 (The Section Buttons Say Where You Are)
+
+### Fixed
+- **The row of section buttons moves to the section you are on.** Coming back to Academics, or opening it straight on Marks from the home screen, used to leave the row at the start, so the section being read was off screen and nothing looked selected. The row now scrolls to it.
+- **Each section button says it is a tab, and which one.** They were plain buttons, so a screen reader gave a name and nothing else. Each one now reports that it is a tab, whether it is the current one, and its position, for example the second of seven.
+- **Tapping a section no longer swaps the button under your finger for a different one.** The current section and the others were two different kinds of button; they are now one kind with a different fill and border.
+
+### Changed
+- **A correction to the last change list.** It said the section names wrap onto a second line when they need to. Inside a scrolling row each button is measured with as much width as it wants, so they do not wrap. The entry now says what the row actually does.
+
 ## [2.4.4] - 2026-12-14 (The Section Buttons Fit Any Text Size)
 
 ### Changed
-- **The buttons that switch sections inside Academics work with large text.** They were a fixed height tab strip, so at a large font setting the words were cut off with an ellipsis. They are now buttons that grow with their text, wrap onto a second line when they need to, and scroll sideways, so every section name stays readable at any text size.
+- **The buttons that switch sections inside Academics work with large text.** They were a fixed height tab strip, so at a large font setting the words were cut off with an ellipsis. They are now buttons that grow with their text and the row scrolls sideways, so every section name stays readable at any text size.
 
 ### Fixed
 - **The older change list entry now describes what was built.** The entry for the version before this one said that each icon speaks its tab name. It now says the icons carry their tab name for a screen reader, which is what the app does.
