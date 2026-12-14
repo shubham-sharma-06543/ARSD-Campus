@@ -27,7 +27,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -121,6 +123,7 @@ fun UpdateDialog(
     }
     val sizeLabel = AppUpdater.formatSize(info.apkSizeBytes)
     val isBusy = updateState.downloading || updateState.installing
+    var releasePageFailed by remember(info.tagName) { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = { if (!isBusy) onDismiss() },
@@ -256,6 +259,16 @@ fun UpdateDialog(
                         announceOnAppear = true
                     )
                 }
+
+                if (releasePageFailed) {
+                    StatusBanner(
+                        message = "No browser opened on this phone. Open this address on a " +
+                            "phone or computer that has one, then install the update from there. " +
+                            info.htmlUrl,
+                        isError = true,
+                        announceOnAppear = true
+                    )
+                }
             }
         },
         confirmButton = {
@@ -293,7 +306,7 @@ fun UpdateDialog(
                 UpdatePrimaryAction.OpenReleasePage -> {
                     val uriHandler = LocalUriHandler.current
                     Button(onClick = {
-                        runCatching { uriHandler.openUri(info.htmlUrl) }
+                        releasePageFailed = runCatching { uriHandler.openUri(info.htmlUrl) }.isFailure
                     }) {
                         Text("Open release page")
                     }

@@ -1686,6 +1686,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                                 available = result.info,
                                 downloadedApkPath = if (sameRelease) cur.updateState.downloadedApkPath else null,
                                 needsInstallPermission = if (sameRelease) cur.updateState.needsInstallPermission else false,
+                                // A different release is a different file, so a mismatch recorded for
+                                // the old one must not keep this prompt on the release page.
+                                manualInstallNeeded = if (sameRelease) cur.updateState.manualInstallNeeded else false,
                                 showDialog = if (manual) true else !silenced,
                                 error = null
                             )
