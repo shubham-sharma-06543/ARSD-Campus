@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performClick
@@ -36,7 +38,9 @@ import com.arsdportal.data.SyllabusItem
 import com.arsdportal.data.TentativeChoice
 import com.arsdportal.ui.components.AccessibleSwitchRow
 import com.arsdportal.ui.login.LoginScreen
+import com.arsdportal.data.CrashLog
 import com.arsdportal.ui.navigation.MainAppScaffold
+import com.arsdportal.ui.profile.SettingsScreen
 import com.arsdportal.ui.onboarding.FirstLaunchOnboardingScreen
 import com.arsdportal.ui.theme.ArsdCampusTheme
 import org.junit.Assert.assertEquals
@@ -415,5 +419,40 @@ class AccessibilityAndNavigationUiTest {
         rule.waitForIdle()
 
         assertEquals(listOf("Notice one about exams", "Notice two about fees"), opened)
+    }
+
+    @Test
+    fun theDiagnosticsResultIsAnnouncedAsAPoliteLiveRegion() {
+        val context = androidx.test.platform.app.InstrumentationRegistry
+            .getInstrumentation().targetContext
+        CrashLog.record(context, Thread.currentThread(), IllegalStateException("diagnostics test"))
+        rule.setContent {
+            ArsdCampusTheme {
+                SettingsScreen(
+                    state = AppUiState(signedIn = true),
+                    onSetThemeMode = {},
+                    onSetHighContrast = {},
+                    onSetBiometricLock = {},
+                    onSetAlerts = {},
+                    onSetExamReminders = {},
+                    onSetTargetPercent = {},
+                    onRefreshNow = {},
+                    onClearPublicCache = {}
+                )
+            }
+        }
+
+        // The crash record is read off the main thread when the screen opens.
+        rule.waitUntil(timeoutMillis = 5_000) {
+            rule.onAllNodesWithText("Copy").fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNodeWithText("Copy").performClick()
+        rule.waitForIdle()
+
+        val politeLiveRegion = SemanticsMatcher("Polite live region") { node ->
+            node.config.contains(SemanticsProperties.LiveRegion) &&
+                node.config[SemanticsProperties.LiveRegion] == LiveRegionMode.Polite
+        }
+        rule.onNode(politeLiveRegion).assertExists()
     }
 }

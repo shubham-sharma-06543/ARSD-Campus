@@ -33,7 +33,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -75,7 +77,7 @@ fun SettingsScreen(
     var stepText by remember { mutableStateOf<String?>(null) }
     var showCrashDetails by remember { mutableStateOf(false) }
     var showSteps by remember { mutableStateOf(false) }
-    var copiedNote by remember { mutableStateOf<String?>(null) }
+    var diagnosticsNote by remember { mutableStateOf<String?>(null) }
     // Reading the crash record touches files, so it happens off the main thread, once, when the
     // screen opens rather than on every redraw.
     LaunchedEffect(Unit) {
@@ -352,11 +354,18 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = { showCrashDetails = !showCrashDetails }) {
+                    TextButton(onClick = {
+                        showCrashDetails = !showCrashDetails
+                        diagnosticsNote = if (showCrashDetails) {
+                            "Crash details shown."
+                        } else {
+                            "Crash details hidden."
+                        }
+                    }) {
                         Text(if (showCrashDetails) "Hide details" else "Show details")
                     }
                     TextButton(onClick = {
-                        copiedNote = if (copyDiagnostics(context, crashText.orEmpty())) {
+                        diagnosticsNote = if (copyDiagnostics(context, crashText.orEmpty())) {
                             "Crash details copied."
                         } else {
                             "Could not copy the crash details."
@@ -371,7 +380,7 @@ fun SettingsScreen(
                         stepText = null
                         showCrashDetails = false
                         showSteps = false
-                        copiedNote = "Crash record cleared."
+                        diagnosticsNote = "Crash record cleared."
                     }) {
                         Text("Clear")
                     }
@@ -387,12 +396,15 @@ fun SettingsScreen(
                     }
                 }
             }
-            if (!copiedNote.isNullOrBlank()) {
+            if (!diagnosticsNote.isNullOrBlank()) {
                 Spacer(Modifier.height(4.dp))
+                // The result of Copy, Clear or a toggle is a change the reader has to hear: it is
+                // the only sign that the tap did anything.
                 Text(
-                    text = copiedNote.orEmpty(),
+                    text = diagnosticsNote.orEmpty(),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                 )
             }
             if (!stepText.isNullOrBlank()) {
@@ -402,7 +414,14 @@ fun SettingsScreen(
                     title = "Recent update steps",
                     subtitle = "What the update flow did the last few times it ran",
                     trailingText = if (showSteps) "Hide" else "Show",
-                    onClick = { showSteps = !showSteps }
+                    onClick = {
+                        showSteps = !showSteps
+                        diagnosticsNote = if (showSteps) {
+                            "Update steps shown."
+                        } else {
+                            "Update steps hidden."
+                        }
+                    }
                 )
                 if (showSteps) {
                     SelectionContainer {
