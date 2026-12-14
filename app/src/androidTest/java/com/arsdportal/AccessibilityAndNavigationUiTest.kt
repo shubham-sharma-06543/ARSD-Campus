@@ -1,15 +1,18 @@
 package com.arsdportal
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -22,6 +25,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.performClick
 import com.arsdportal.data.ArticleDetail
 import com.arsdportal.data.CollegeNotice
@@ -448,5 +453,36 @@ class AccessibilityAndNavigationUiTest {
         // The line exists before any tap, so the first result is a text change on a node that was
         // already there rather than a node appearing.
         assertTrue(rule.onAllNodes(politeLiveRegion).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
+    fun theIconOnlyTabBarStillNamesEveryTabAndStaysTappableAtALargeFont() {
+        val state = AppUiState(
+            signedIn = true,
+            snapshot = Snapshot(
+                profile = Profile(name = "Aarav", collegeRoll = "24/10001"),
+                fetchedAt = System.currentTimeMillis()
+            ),
+            backStack = listOf(AppRoute.Home)
+        )
+        // A font scale well past the point where the labels are dropped, which is the setting this
+        // bar has never been checked at on a phone.
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(density = 2.75f, fontScale = 2f)) {
+                ArsdCampusTheme {
+                    ScaffoldHarness(state = state)
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        listOf("Home", "Attendance", "Academics", "Notices", "Profile").forEach { name ->
+            val tab = rule.onNodeWithContentDescription(name)
+            tab.assertExists()
+            // Every tab keeps a full touch target even with no visible label.
+            tab.assertHeightIsAtLeast(48.dp)
+        }
+        rule.onNodeWithContentDescription("Home").assertIsSelected()
+        rule.onNodeWithContentDescription("Attendance").assertIsNotSelected()
     }
 }
