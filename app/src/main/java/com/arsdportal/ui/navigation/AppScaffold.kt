@@ -104,6 +104,7 @@ fun MainAppScaffold(
     onSetThemeMode: (com.arsdportal.data.ThemeMode) -> Unit,
     onSetHighContrast: (Boolean) -> Unit,
     onSetBiometricLock: (Boolean) -> Unit,
+    onSetRememberIdentity: (Boolean) -> Unit = {},
     onSetAlerts: (Boolean) -> Unit,
     onSetExamReminders: (Boolean) -> Unit,
     onSetTargetPercent: (Int) -> Unit,
@@ -391,8 +392,11 @@ fun MainAppScaffold(
                     onSetAlerts = onSetAlerts,
                     onSetExamReminders = onSetExamReminders,
                     onSetTargetPercent = onSetTargetPercent,
+                    onSetRememberIdentity = onSetRememberIdentity,
                     onRefreshNow = onRefreshPortal,
                     onClearPublicCache = onClearPublicCache,
+                    onCheckForUpdates = onCheckForUpdates,
+                    onOpenUpdateDialog = onOpenUpdateDialog,
                     onSignInAgain = onSignInAgain
                 )
                 AppRoute.CampusLinks -> CampusLinksScreen(
@@ -436,9 +440,8 @@ fun MainAppScaffold(
                     notice = state.publicNotices[com.arsdportal.data.PublicSource.Societies]
                 )
                 AppRoute.About -> AboutScreen(
-                    onOpenWebPortal = onOpenWebPortal,
-                    onCheckForUpdates = onCheckForUpdates,
-                    isCheckingUpdate = state.updateState.checking
+                    state = state,
+                    onOpenWebPortal = onOpenWebPortal
                 )
                 is AppRoute.DocumentViewer -> DocumentViewerScreen(
                     document = route.document,

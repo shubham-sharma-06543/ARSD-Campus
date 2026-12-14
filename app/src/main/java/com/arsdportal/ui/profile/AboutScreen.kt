@@ -4,19 +4,26 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
@@ -24,6 +31,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.arsdportal.AppUiState
 import com.arsdportal.BuildConfig
 import com.arsdportal.data.AppUpdater
 import com.arsdportal.data.LegalContent
@@ -45,14 +53,60 @@ private fun MultiParagraphBody(text: String, color: Color = MaterialTheme.colorS
     }
 }
 
+/**
+ * A card that starts closed and opens from its own header, so a long page stays short until
+ * something in it is wanted.
+ */
+@Composable
+private fun CollapsibleCard(
+    title: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    initiallyHiddenNote: String? = null,
+    content: @Composable () -> Unit
+) {
+    CleanSurfaceCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() }
+            )
+            TextButton(onClick = onToggle) {
+                Text(if (expanded) "Hide" else "Show")
+            }
+        }
+        if (expanded) {
+            Spacer(Modifier.height(4.dp))
+            content()
+        } else if (initiallyHiddenNote != null) {
+            Text(
+                text = initiallyHiddenNote,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AboutScreen(
-    onOpenWebPortal: (String, String, Boolean) -> Unit = { _, _, _ -> },
-    onCheckForUpdates: () -> Unit = {},
-    isCheckingUpdate: Boolean = false
+    state: AppUiState,
+    onOpenWebPortal: (String, String, Boolean) -> Unit = { _, _, _ -> }
 ) {
     val uriHandler = LocalUriHandler.current
+    var showWhatsNew by rememberSaveable { mutableStateOf(false) }
+    var showTerms by rememberSaveable { mutableStateOf(false) }
+    var showDiagnostics by rememberSaveable { mutableStateOf(false) }
+    val running = state.whatsNew.firstOrNull()
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -84,11 +138,27 @@ fun AboutScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Button(onClick = onCheckForUpdates, enabled = !isCheckingUpdate) {
-                    Text(if (isCheckingUpdate) "Checking..." else "Check for updates")
-                }
                 OutlinedButton(onClick = { runCatching { uriHandler.openUri(AppUpdater.REPO_URL) } }) {
                     Text("GitHub Repository")
+                }
+            }
+        }
+
+        if (running != null) {
+            CollapsibleCard(
+                title = "What changed in this version",
+                expanded = showWhatsNew,
+                onToggle = { showWhatsNew = !showWhatsNew },
+                initiallyHiddenNote = "Version ${running.version}. Tap Show to read it."
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    running.lines.forEach { line ->
+                        Text(
+                            text = line,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                 }
             }
         }
@@ -160,10 +230,44 @@ fun AboutScreen(
             MultiParagraphBody(LegalContent.privacyPolicy)
         }
 
-        CleanSurfaceCard {
-            Text("Terms of Use", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
-            Spacer(Modifier.height(8.dp))
+        CollapsibleCard(
+            title = "Terms of Use",
+            expanded = showTerms,
+            onToggle = { showTerms = !showTerms },
+            initiallyHiddenNote = "Tap Show to read the terms."
+        ) {
             MultiParagraphBody(LegalContent.termsOfUse)
         }
+
+        CollapsibleCard(
+            title = "Diagnostics",
+            expanded = showDiagnostics,
+            onToggle = { showDiagnostics = !showDiagnostics },
+            initiallyHiddenNote = "What the app recorded the last time it closed by itself, and what the update flow did."
+        ) {
+            DiagnosticsSection()
+        }
+    }
+}
+
+/** A small row used inside the About page for one line of text with a value beside it. */
+@Composable
+internal fun AboutValueRow(label: String, value: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 40.dp)
+            .padding(vertical = 4.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
 }
