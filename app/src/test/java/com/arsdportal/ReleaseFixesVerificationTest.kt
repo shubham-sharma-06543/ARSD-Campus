@@ -4,6 +4,10 @@ import com.arsdportal.core.DocumentTooLargeException
 import com.arsdportal.data.ClassSlot
 import com.arsdportal.data.CourseTimetableEngine
 import com.arsdportal.data.PaperAttendance
+import com.arsdportal.data.PublicFetchOutcome
+import com.arsdportal.data.PublicLoadState
+import com.arsdportal.data.PublicSource
+import com.arsdportal.data.publicLoadNotice
 import com.arsdportal.data.UpdatePrimaryAction
 import com.arsdportal.data.MANUAL_INSTALL_FALLBACK_NOTICE
 import com.arsdportal.data.UpdateInstallStatus
@@ -19,6 +23,7 @@ import com.arsdportal.widget.AttendanceWidget
 import com.arsdportal.widget.NextClassWidget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -167,6 +172,45 @@ class ReleaseFixesVerificationTest {
         // again cannot fix that, so neither Install nor Try again is offered.
         assertEquals(UpdatePrimaryAction.OpenReleasePage, action(manualInstallNeeded = true, hasError = true))
         assertEquals(UpdatePrimaryAction.OpenReleasePage, action(manualInstallNeeded = true, apkReady = true))
+    }
+
+    @Test
+    fun aPublicScreenSaysWhichOfTheThreeFactsIsTrue() {
+        // Current data needs no sentence at all.
+        assertNull(publicLoadNotice(PublicSource.Societies, 12, PublicFetchOutcome.Refreshed))
+        assertNull(publicLoadNotice(PublicSource.Societies, 12, PublicFetchOutcome.FromCache))
+
+        // The site answered and listed nothing. That is not the same fact as the site being down.
+        val none = publicLoadNotice(PublicSource.Societies, 0, PublicFetchOutcome.EmptyFromSite)
+        assertNotNull(none)
+        assertEquals(PublicLoadState.NothingFound, none!!.state)
+        assertEquals("No societies were listed on arsdcollege.ac.in just now.", none.message)
+        assertEquals("Check again", none.actionLabel)
+
+        // The site could not be reached and nothing is saved.
+        val down = publicLoadNotice(PublicSource.Societies, 0, PublicFetchOutcome.Failed)
+        assertNotNull(down)
+        assertEquals(PublicLoadState.CouldNotLoad, down!!.state)
+        assertEquals("Could not load societies from arsdcollege.ac.in.", down.message)
+        assertEquals("Try again", down.actionLabel)
+
+        // A saved list is showing, so the screen has to say it is old.
+        val staleAfterFailure = publicLoadNotice(PublicSource.Societies, 4, PublicFetchOutcome.Failed)
+        assertEquals(PublicLoadState.ShowingSaved, staleAfterFailure!!.state)
+        assertEquals(
+            "Showing saved societies. They could not be refreshed from arsdcollege.ac.in.",
+            staleAfterFailure.message
+        )
+        assertEquals("Try again", staleAfterFailure.actionLabel)
+
+        val staleAfterEmpty = publicLoadNotice(PublicSource.Societies, 4, PublicFetchOutcome.EmptyFromSite)
+        assertEquals(PublicLoadState.ShowingSaved, staleAfterEmpty!!.state)
+        assertTrue(staleAfterEmpty.message.contains("listed none"))
+
+        // The three facts never collapse into one sentence.
+        assertNotEquals(none.message, down.message)
+        assertNotEquals(none.message, staleAfterEmpty.message)
+        assertNotEquals(down.message, staleAfterEmpty.message)
     }
 
     @Test
