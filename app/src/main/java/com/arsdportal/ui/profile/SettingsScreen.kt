@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -459,13 +460,17 @@ private fun copyDiagnostics(context: android.content.Context, text: String): Boo
  */
 @Composable
 private fun AnnouncementLine(text: String) {
-    val blank = text.isBlank()
+    // The line keeps its height whether or not it has something to say. A node squeezed to zero
+    // height is one the accessibility layer may drop, and a node it has dropped cannot announce
+    // the result that arrives a moment later.
     Text(
         text = text,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier
-            .then(if (blank) Modifier.height(0.dp) else Modifier.padding(top = 4.dp))
+            .fillMaxWidth()
+            .heightIn(min = 20.dp)
+            .padding(top = 4.dp)
             .semantics { liveRegion = LiveRegionMode.Polite }
     )
 }
