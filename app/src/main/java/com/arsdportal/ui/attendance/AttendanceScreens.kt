@@ -577,14 +577,14 @@ fun SubjectDetailScreen(
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                     ) {
-                        Text("Notes & PYQs", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Notes & PYQs", maxLines = 2, softWrap = true)
                     }
                     OutlinedButton(
                         onClick = onOpenSyllabus,
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                     ) {
-                        Text("Syllabus", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Syllabus", maxLines = 2, softWrap = true)
                     }
                 }
             }

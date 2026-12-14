@@ -60,7 +60,14 @@ fun AcademicsScreen(
         val sectionIndex = allTabs.indexOf(state.academicsTab).coerceAtLeast(0)
         val sectionRow = rememberLazyListState()
         LaunchedEffect(sectionIndex) {
-            sectionRow.animateScrollToItem(sectionIndex)
+            // Only move the row when the section he is on is not already fully in view, so tapping a
+            // visible section does not slide the row under his finger.
+            val info = sectionRow.layoutInfo
+            val item = info.visibleItemsInfo.firstOrNull { it.index == sectionIndex }
+            val fullyVisible = item != null &&
+                item.offset >= info.viewportStartOffset &&
+                item.offset + item.size <= info.viewportEndOffset
+            if (!fullyVisible) sectionRow.animateScrollToItem(sectionIndex)
         }
         LazyRow(
             state = sectionRow,
@@ -100,7 +107,7 @@ fun AcademicsScreen(
                         } else {
                             MaterialTheme.colorScheme.onSurface
                         },
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)
                     )
                 }
             }
@@ -111,41 +118,41 @@ fun AcademicsScreen(
         // draws the outgoing and incoming tab together, so a tap during the fade can land on the tab
         // he just left and a screen reader can read both.
         when (state.academicsTab) {
-                AcademicsTab.TIMETABLE -> TimetableTab(
-                    state = state,
-                    onUpsertSlot = onUpsertSlot,
-                    onDeleteSlot = onDeleteSlot,
-                    onImportTimetable = onImportTimetable,
-                    onRefreshDeptTimetables = onRefreshDeptTimetables,
-                    onOpenDocument = onOpenDocument,
-                    onMessage = onMessage
-                )
-                AcademicsTab.AUTO_TIMETABLE -> AutoTimetableBetaTab(
-                    state = state,
-                    onLoad = onLoadAutoTimetable,
-                    onImportToPersonal = onImportAutoTimetable,
-                    onOpenDocument = onOpenDocument
-                )
-                AcademicsTab.MARKS -> MarksTab(state, onRefreshPortal, onSignInAgain)
-                AcademicsTab.PAPERS -> PapersAndFacultyTab(
-                    state = state,
-                    onRefresh = onRefreshPortal,
-                    onOpenSubjectStudy = onOpenSubjectStudy,
-                    onOpenSyllabus = { onSelectSubTab(AcademicsTab.SYLLABI) },
-                    onMessage = onMessage,
-                    onSignInAgain = onSignInAgain
-                )
-                AcademicsTab.SYLLABI -> SyllabusTab(state, onRefreshSyllabi, onOpenDocument)
-                AcademicsTab.STUDY -> StudyAndPyqTab(
-                    state = state,
-                    onSearchNotes = onSearchStudyNotes,
-                    onRefreshQBank = onRefreshDuQBank,
-                    onOpenStudyNote = onOpenStudyNote,
-                    onOpenQBankPaper = onOpenQBankPaper,
-                    onOpenDocument = onOpenDocument,
-                    onOpenWebPortal = onOpenWebPortal
-                )
-                AcademicsTab.EXAMS -> ExamsTab(state, onRefreshExams, onOpenDocument, onOpenWebPortal)
+            AcademicsTab.TIMETABLE -> TimetableTab(
+                state = state,
+                onUpsertSlot = onUpsertSlot,
+                onDeleteSlot = onDeleteSlot,
+                onImportTimetable = onImportTimetable,
+                onRefreshDeptTimetables = onRefreshDeptTimetables,
+                onOpenDocument = onOpenDocument,
+                onMessage = onMessage
+            )
+            AcademicsTab.AUTO_TIMETABLE -> AutoTimetableBetaTab(
+                state = state,
+                onLoad = onLoadAutoTimetable,
+                onImportToPersonal = onImportAutoTimetable,
+                onOpenDocument = onOpenDocument
+            )
+            AcademicsTab.MARKS -> MarksTab(state, onRefreshPortal, onSignInAgain)
+            AcademicsTab.PAPERS -> PapersAndFacultyTab(
+                state = state,
+                onRefresh = onRefreshPortal,
+                onOpenSubjectStudy = onOpenSubjectStudy,
+                onOpenSyllabus = { onSelectSubTab(AcademicsTab.SYLLABI) },
+                onMessage = onMessage,
+                onSignInAgain = onSignInAgain
+            )
+            AcademicsTab.SYLLABI -> SyllabusTab(state, onRefreshSyllabi, onOpenDocument)
+            AcademicsTab.STUDY -> StudyAndPyqTab(
+                state = state,
+                onSearchNotes = onSearchStudyNotes,
+                onRefreshQBank = onRefreshDuQBank,
+                onOpenStudyNote = onOpenStudyNote,
+                onOpenQBankPaper = onOpenQBankPaper,
+                onOpenDocument = onOpenDocument,
+                onOpenWebPortal = onOpenWebPortal
+            )
+            AcademicsTab.EXAMS -> ExamsTab(state, onRefreshExams, onOpenDocument, onOpenWebPortal)
         }
     }
 }
