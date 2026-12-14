@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.4.0] - 2026-12-14 (Institutional Redesign, Updater Hardening & Reliability Audit)
+
+### Added
+- **Official ARSD FAQ and Contact parity.** Added direct links for Frequently Asked Questions, College Contact Directory, Grievance Redressal, and the Internal Assessment Monitoring Committee inside Campus Services.
+- **Offline fallback banner on sign-in.** When an expired session prompts you to sign in again, a new button lets you return cleanly to your saved offline record.
+- **CI lint gate.** GitHub Actions now enforces Android Lint checks on every push and pull request alongside unit tests and instrumentation test compilation.
+
+### Improved
+- **Cleaner institutional ARSD visual identity.** Unified dark navy and crimson surfaces, matched launch window backgrounds to prevent flash, strengthened high-contrast semantic colors, and removed cluttered header photos.
+- **Complete TalkBack and navigation polish.** Fixed the Academics tab underline bug, added accessible dropdown and switch roles, grouped PDF accessible text by paragraphs, added widget speech summaries, and replaced unstable list keys.
+- **Smarter, faster document viewing.** Moved PDF opening onto background threads, cached rendered PDF pages cleanly, bounded XLSX zip parsing, and routed fee payments and large handbooks straight to the browser.
+- **Resilient in-app updater.** Added HTTP Range resume downloads, strict size and signing-certificate checks, background installation launch, and Android Settings permission return recovery.
+
+### Fixed
+- **Timetable and portal parsing accuracy.** Fixed AM-to-PM range parsing in department Excel sheets, nested table row bleed in portal screens, calendar year detection, and cookie serialization decoding inside WebView.
+- **Thread-safe background sync and state management.** Shared sync locks across UI and WorkManager, serialized atomic UI state updates, and unified shortage, weekly digest, exam, and update notifications.
+
 ## [2.3.15] - 2026-12-14 (A Next Class Widget, Alerts, and Two Buttons Gone)
 
 ### Added

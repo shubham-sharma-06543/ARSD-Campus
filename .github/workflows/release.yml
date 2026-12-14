@@ -55,8 +55,8 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Run Unit Tests & Compile Verification
-        run: ./gradlew :app:compileDebugKotlin :app:compileDebugAndroidTestKotlin :app:testDebugUnitTest --no-daemon --console=plain
+      - name: Run Unit Tests, Lint & Compile Verification
+        run: ./gradlew :app:compileDebugKotlin :app:compileDebugAndroidTestKotlin :app:testDebugUnitTest :app:lintDebug --no-daemon --console=plain
 
       - name: Restore Signing Keystore from Encrypted Secrets
         env:

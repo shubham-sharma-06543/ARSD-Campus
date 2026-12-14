@@ -40,15 +40,17 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Compile Kotlin, AndroidTests & Run Unit Tests
-        run: ./gradlew :app:compileDebugKotlin :app:compileDebugAndroidTestKotlin :app:testDebugUnitTest :app:assembleDebug --no-daemon --console=plain
+      - name: Compile, Lint, Test & Build Debug APK
+        run: ./gradlew :app:compileDebugKotlin :app:compileDebugAndroidTestKotlin :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon --console=plain
 
-      - name: Upload Unit Test Report
+      - name: Upload Unit Test & Lint Reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: unit-test-results
-          path: app/build/reports/tests/testDebugUnitTest/
+          name: ci-reports
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/reports/lint-results-debug.html
           if-no-files-found: ignore
 
       - name: Upload Debug APK Artifact
