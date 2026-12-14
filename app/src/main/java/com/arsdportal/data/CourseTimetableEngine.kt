@@ -1,6 +1,8 @@
 package com.arsdportal.data
 
 import com.arsdportal.core.NetworkClient
+import com.arsdportal.core.RequestCancelledException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -71,9 +73,17 @@ object CourseTimetableEngine {
             .ifBlank { profile.courseName.ifBlank { profile.courseCode } }
 
         val links = if (forceDownload || deptLinksInput.isEmpty() || deptLinksInput.any { it.title.equals("VIEW", true) }) {
-            runCatching { website.fetchDepartmentTimetables() }
-                .getOrElse { deptLinksInput }
-                .also { if (it.isNotEmpty()) store?.saveDepartmentTimetables(it) }
+            try {
+                website.fetchDepartmentTimetables().also {
+                    if (it.isNotEmpty()) store?.saveDepartmentTimetables(it)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: RequestCancelledException) {
+                throw e
+            } catch (_: Throwable) {
+                deptLinksInput
+            }
         } else deptLinksInput
 
         if (links.isEmpty()) {
@@ -173,6 +183,9 @@ object CourseTimetableEngine {
         } else {
             availSections.first()
         }
+        if (chosenSection != detectedSection) {
+            targetSheet = pickBestSheet(coreWorkbook.sheets, targetSem, chosenSection) ?: targetSheet
+        }
         if (targetSheet == null) {
             targetSheet = coreWorkbook.sheets.firstOrNull { it.daySchedules.isNotEmpty() } ?: coreWorkbook.sheets.first()
             warnings.add("Exact Sem $targetSem sheet not found in ${coreLink.title}; showing '${targetSheet.name}'.")
@@ -198,7 +211,7 @@ object CourseTimetableEngine {
 
         if (registeredPapers.isNotEmpty()) {
             coroutineScope {
-                val geLink = findAuxWorkbook(links, session, listOf("ge ", "generic"), targetSem)
+                val geLink = findAuxWorkbook(links, session, listOf("ge", "generic"), targetSem)
                 val secVacLink = findAuxWorkbook(links, session, listOf("sec", "vac"), targetSem)
                 val aecLink = findAuxWorkbook(links, session, listOf("aec", "evs", "environmental"), targetSem)
 
@@ -297,18 +310,39 @@ object CourseTimetableEngine {
         )
     }
 
+    private fun docTimestampKey(url: String): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(url.toByteArray(Charsets.UTF_8))
+            .take(8)
+            .joinToString("") { "%02x".format(it) }
+        return "xlsx_$digest"
+    }
+
     private suspend fun loadBytes(
         url: String,
         force: Boolean,
         store: SecureStore?,
         http: NetworkClient
     ): ByteArray? {
-        if (!force) {
-            store?.loadCachedDocBytes(url)?.let { return it }
+        val tsKey = docTimestampKey(url)
+        if (!force && store != null) {
+            val age = System.currentTimeMillis() - store.publicCacheFetchedAt(tsKey)
+            if (age in 0..CACHE_TTL_MILLIS) {
+                store.loadCachedDocBytes(url)?.let { return it }
+            }
         }
-        val fresh = runCatching { http.getBytes(url, MAX_XLSX_BYTES, retries = 1) }.getOrNull()
+        val fresh = try {
+            http.getBytes(url, MAX_XLSX_BYTES, retries = 1)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RequestCancelledException) {
+            throw e
+        } catch (_: Throwable) {
+            null
+        }
         if (fresh != null && fresh.isNotEmpty()) {
             store?.saveCachedDocBytes(url, fresh)
+            store?.markPublicCacheFetched(tsKey)
             return fresh
         }
         return store?.loadCachedDocBytes(url)
@@ -341,7 +375,9 @@ object CourseTimetableEngine {
                 .replace("SEC", "")
                 .replace("-", "")
                 .trim()
-            if (cleaned.length in 1..2 && cleaned[0] in 'A'..'F' && cleaned !in setOf("TH", "PR", "TU")) {
+            if (cleaned.isNotEmpty() && cleaned[0] in 'A'..'F' &&
+                (cleaned.length == 1 || (cleaned.length == 2 && cleaned[1].isDigit()))
+            ) {
                 val key = cleaned.take(1)
                 counts[key] = (counts[key] ?: 0) + 1
             }
@@ -365,7 +401,9 @@ object CourseTimetableEngine {
 
         return links.mapNotNull { link ->
             val hay = CollegeWebsiteClient.normalizeCourseText("${link.title} ${link.url}")
-            if (hay.contains("sec vac") || hay.contains("aec evs") || Regex("\\bge\\b").containsMatchIn(hay) && !hay.contains("english")) {
+            if (Regex("\\b(?:sec|vac|aec|evs)\\b").containsMatchIn(hay) ||
+                (Regex("\\bge\\b").containsMatchIn(hay) && !hay.contains("english"))
+            ) {
                 return@mapNotNull null
             }
             var score = 0
@@ -549,14 +587,14 @@ object CourseTimetableEngine {
         fallbackSlotIdx: Int = 0
     ): Pair<String, String>? {
         val norm = rawTime.replace('.', ':').lowercase(Locale.US)
-        val rangeMatch = Regex("(\\d{1,2}:\\d{2})\\s*(?:am|pm)?\\s*[-–to]+\\s*(\\d{1,2}:\\d{2})\\s*(am|pm)?")
+        val rangeMatch = Regex("(\\d{1,2}:\\d{2})\\s*(am|pm)?\\s*[-–to]+\\s*(\\d{1,2}:\\d{2})\\s*(am|pm)?")
             .find(norm)
         var start: String? = null
         var end: String? = null
 
         if (rangeMatch != null) {
-            start = to24Hour(rangeMatch.groupValues[1], isPmHint = norm.contains("pm"))
-            end = to24Hour(rangeMatch.groupValues[2], isPmHint = rangeMatch.groupValues[3] == "pm")
+            start = to24Hour(rangeMatch.groupValues[1], isPmHint = rangeMatch.groupValues[2] == "pm")
+            end = to24Hour(rangeMatch.groupValues[3], isPmHint = rangeMatch.groupValues[4] == "pm")
         } else {
             val single = Regex("(\\d{1,2}:\\d{2})\\s*(am|pm)?").find(norm)
             if (single != null) {
@@ -806,8 +844,8 @@ object CourseTimetableEngine {
         sem: Int
     ): DepartmentTimetableLink? {
         return links.filter { link ->
-            val l = "${link.title} ${link.url}".lowercase(Locale.US)
-            keywords.any { l.contains(it) }
+            val norm = "${link.title} ${link.url}".lowercase(Locale.US).replace(Regex("[^a-z0-9]+"), " ")
+            keywords.any { kw -> Regex("\\b${Regex.escape(kw.trim())}\\b").containsMatchIn(norm) }
         }.maxByOrNull { link ->
             var s = 0
             if (link.title.contains(session.academicYear, true) || link.url.contains(session.academicYear, true)) s += 20
@@ -913,6 +951,7 @@ object CourseTimetableEngine {
         if (!hasEvs) return emptyList()
 
         val bytes = loadBytes(link.url, forceDownload, store, http) ?: return emptyList()
+        if (isLegacyXls(bytes)) return emptyList()
         val wb = runCatching { XlsxWorkbookParser.parse(bytes) }.getOrNull() ?: return emptyList()
         val sheet = wb.sheets.firstOrNull { s ->
             val roman = arrayOf("", "I", "II", "III", "IV", "V", "VI", "VII", "VIII")[targetSem.coerceIn(1, 8)]
@@ -933,7 +972,8 @@ object CourseTimetableEngine {
                 val matchedSeg = segments.firstOrNull { seg ->
                     val segNorm = CollegeWebsiteClient.normalizeCourseText(seg)
                     val hits = courseTokens.count { tok -> segNorm.contains(tok) }
-                    val secOk = !segNorm.contains("sec ") || segNorm.contains("sec ${section.lowercase(Locale.US)}")
+                    val hasSecTag = Regex("\\bsec(?:tion)?\\b").containsMatchIn(segNorm)
+                    val secOk = !hasSecTag || Regex("\\bsec(?:tion)?\\b[^\\n&]*\\b${Regex.escape(section.lowercase(Locale.US))}\\b").containsMatchIn(segNorm)
                     hits >= 2 && secOk
                 } ?: return@forEachIndexed
 

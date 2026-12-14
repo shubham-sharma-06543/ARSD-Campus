@@ -37,9 +37,9 @@ object LegalContent {
             "If the college administration has any concerns, objections, or suggestions regarding this project, the developer welcomes direct discussion and is willing to cooperate, modify features, or discontinue components where requested."
 
     val privacyPolicy: String =
-        "1. Direct Connection Only: ARSD Campus has zero intermediary developer servers, zero analytics, and zero advertising SDKs. All requests connect over HTTPS directly from your device to arsdcollege.in, arsdcollege.ac.in, exam.du.ac.in, and misc.exam.du.ac.in.\n\n" +
+        "1. Direct Connection Only: ARSD Campus has zero intermediary developer servers, zero analytics, and zero advertising SDKs. All requests connect over HTTPS directly from your device to arsdcollege.in, arsdcollege.ac.in, exam.du.ac.in, misc.exam.du.ac.in, durslt.du.ac.in, slc.uod.ac.in, egyankosh.ac.in, library.ramanujancollege.ac.in, and GitHub (only for optional app update checks and downloads).\n\n" +
             "2. Credentials & Local Encryption: Your college credentials and portal session cookies are never collected, viewed, or transmitted to the developer or any third party. On your device, session cookies and cached sign-in credentials (kept only while signed in so your portal session can refresh without constant re-typing) are stored inside Android Keystore AES-256 EncryptedSharedPreferences.\n\n" +
-            "3. Complete Removal on Log Out: Tapping Log Out wipes your saved password, active session cookies, cached attendance, marks, timetable, exam cache, and home-screen widget data from the device.\n\n" +
+            "3. Complete Removal on Log Out: Tapping Log Out wipes your saved password, active session cookies, cached attendance, marks, timetable, auto-timetable, exams, faculty directory, PYQ cache, offline PDF exports, and home-screen widget data from the device.\n\n" +
             "4. Optional Identity Memory & Permissions: You may optionally keep only your Roll Number and Name prefilled on the login screen for faster re-login (passwords are always cleared on logout). Device lock uses Android BiometricPrompt locally; notifications are optional and offline PDF/timetable exports stay on your device unless you explicitly share them."
 
     val termsOfUse: String =

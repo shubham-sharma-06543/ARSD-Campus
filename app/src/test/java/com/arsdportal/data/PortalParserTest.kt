@@ -239,4 +239,36 @@ class PortalParserTest {
         assertEquals(3, links.size)
         assertEquals("Change_Password.aspx", links[2].path)
     }
+
+    @Test
+    fun attendanceSkipsTotalSummaryRowsAndSnapshotRoundTripsExtendedProfile() {
+        val html = """
+            <html><body>
+            <table id="gvshow">
+                <tr>
+                    <th>Paper Code</th><th>PAPER_NAME</th><th>PAPER_TYPE</th><th>MONTH</th>
+                    <th>LECT_HELD</th><th>LECT_ATTD</th>
+                </tr>
+                <tr><td>2322101101</td><td>Political Theory</td><td>TE</td><td>Oct</td><td>20</td><td>16</td></tr>
+                <tr><td></td><td>Grand Total</td><td></td><td></td><td>20</td><td>16</td></tr>
+            </table>
+            </body></html>
+        """.trimIndent()
+        val rows = PortalParser.attendance(Jsoup.parse(html))
+        assertEquals(1, rows.size)
+        assertEquals("Political Theory", rows.single().paperName)
+
+        val original = Snapshot(
+            profile = Profile(
+                collegeRoll = "24/10001",
+                name = "AARAV SHARMA",
+                dateOfBirth = "15-08-2005",
+                collegeEmail = "24.10001@arsd.du.ac.in"
+            ),
+            fetchedAt = 1_700_000_000_000L
+        )
+        val restored = SnapshotJson.decode(SnapshotJson.encode(original))
+        assertEquals("15-08-2005", restored.profile.dateOfBirth)
+        assertEquals("24.10001@arsd.du.ac.in", restored.profile.collegeEmail)
+    }
 }

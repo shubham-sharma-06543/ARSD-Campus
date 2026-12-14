@@ -1,23 +1,14 @@
 package com.arsdportal
 
-import android.Manifest
 import android.app.Application
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.content.Context
-import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
 import androidx.biometric.BiometricManager
-import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
-import android.app.PendingIntent
-import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
-import com.arsdportal.R
 import androidx.lifecycle.viewModelScope
 import com.arsdportal.core.LoginFailedException
 import com.arsdportal.core.NetworkClient
@@ -26,10 +17,10 @@ import com.arsdportal.core.PortalUnavailableException
 import com.arsdportal.core.RequestCancelledException
 import com.arsdportal.core.SessionExpiredException
 import com.arsdportal.data.AcademicCalendarItem
+import com.arsdportal.data.AppUpdateInfo
 import com.arsdportal.data.AppUpdateUiState
 import com.arsdportal.data.AppUpdater
 import com.arsdportal.data.ArticleDetail
-import com.arsdportal.data.AttendancePlanner
 import com.arsdportal.data.AutoTimetableResult
 import com.arsdportal.data.CampusEventItem
 import com.arsdportal.data.ChangelogNotes
@@ -46,6 +37,7 @@ import com.arsdportal.data.ExamResult
 import com.arsdportal.data.ExamsRepository
 import com.arsdportal.data.HelpDeskContact
 import com.arsdportal.data.InAppDocument
+import com.arsdportal.data.InstallLaunchResult
 import com.arsdportal.data.LegalContent
 import com.arsdportal.data.NoticeCategory
 import com.arsdportal.data.PdfExporter
@@ -54,24 +46,29 @@ import com.arsdportal.data.PyqSource
 import com.arsdportal.data.QuestionPaperItem
 import com.arsdportal.data.ScholarshipInfo
 import com.arsdportal.data.SecureStore
-import com.arsdportal.data.ShortageNotifier
 import com.arsdportal.data.Snapshot
 import com.arsdportal.data.StudyNoteItem
 import com.arsdportal.data.SyllabusItem
 import com.arsdportal.data.ThemeMode
 import com.arsdportal.data.TimetableCodec
 import com.arsdportal.data.UpdateCheckResult
+import com.arsdportal.data.UpdateInstallState
+import com.arsdportal.data.UpdateInstallStatus
 import com.arsdportal.notifications.ArsdAlerts
+import com.arsdportal.notifications.ArsdSyncWorker
 import com.arsdportal.widget.AttendanceWidget
 import com.arsdportal.widget.NextClassWidget
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 
 enum class PrimaryTab(val label: String) {
     HOME("Home"),
@@ -265,17 +262,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var examJob: Job? = null
     private var autoTimetableJob: Job? = null
     private var noticeJob: Job? = null
+    private var studyJob: Job? = null
+    private var pyqJob: Job? = null
+    private var syllabiJob: Job? = null
+    private var deptTimetablesJob: Job? = null
     private var updateCheckJob: Job? = null
     private var updateDownloadJob: Job? = null
+    private val updateDownloadCancelled = AtomicBoolean(false)
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     private val biometricAvailable: Boolean = checkBiometricSupport(app)
     private val initialSnap = store.loadSnapshot()
     private val initialNotices = store.loadNotices()
+    private val initialPyq = PyqSource.decodeCache(store.pyqCache)
+    private val restoredPendingUpdate = restorePendingUpdateState()
     // A stored record is enough to open the app. When the portal session has expired the
     // password is gone, and treating that as "not signed in" used to hide a perfectly
     // good saved record behind the login screen.
-    private val initialSignedIn = store.hasLogin() || store.loadSnapshot() != null
+    private val initialSignedIn = store.hasLogin() || initialSnap != null
     private val effectiveLock = store.biometricLock && biometricAvailable && initialSignedIn
 
     private val _state = MutableStateFlow(
@@ -305,6 +309,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             events = store.loadEvents(),
             helpDeskContacts = store.loadHelpDesk(),
             exams = store.loadExams(),
+            pyqPapers = initialPyq,
             notices = initialNotices.first,
             noticesFetchedAt = initialNotices.second,
             themeMode = store.themeMode,
@@ -312,10 +317,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             alertsEnabled = store.shortageAlerts,
             targetAttendancePercent = store.targetAttendancePercent,
             whatsNew = ChangelogNotes.installed(app, BuildConfig.VERSION_NAME),
-            updateState = AppUpdateUiState(
-                checkedAtMillis = store.lastUpdateCheckAt,
-                dismissedBannerTag = store.dismissedUpdateTag
-            )
+            updateState = restoredPendingUpdate
         )
     )
     val state: StateFlow<AppUiState> = _state
@@ -325,32 +327,115 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (store.biometricLock && !biometricAvailable) {
             store.biometricLock = false
         }
+        observeInstallStatus()
         if (initialSignedIn) {
-            // The advertised daily check, scheduled once and kept across launches.
-            com.arsdportal.work.AttendanceCheckScheduler.schedule(app)
-            // His twelve hour sync, which keeps the widgets and reminders fresh while the app is shut.
-            com.arsdportal.notifications.ArsdSyncWorker.schedule(app)
+            if (store.shortageAlerts) {
+                ArsdSyncWorker.schedule(app)
+            } else {
+                ArsdSyncWorker.cancel(app)
+            }
             refreshIfStale()
             loadExams(force = false)
             loadSyllabi(force = false)
             loadDepartmentTimetables(force = false)
             if (initialSnap != null && NetworkClient.isOnline(app)) {
-                loadDuQBank()
+                loadPyq(force = false)
                 searchStudyNotes(defaultStudyQuery())
             }
         }
         loadNotices(force = false)
         loadEvents(force = false)
         checkForUpdates(manual = false)
-        // A light check while the app is in use, so a new version is noticed without a
-        // restart. It never blocks the screen and stops with the process.
+        registerConnectivityObserver(app)
+    }
+
+    private fun restorePendingUpdateState(): AppUpdateUiState {
+        val base = AppUpdateUiState(
+            checkedAtMillis = store.lastUpdateCheckAt,
+            dismissedBannerTag = store.dismissedUpdateTag
+        )
+        val raw = store.pendingUpdateJson
+        if (raw.isBlank()) return base
+        val parsed = runCatching {
+            val o = JSONObject(raw)
+            val info = AppUpdateInfo.fromJsonString(o.optString("info")) ?: return@runCatching null
+            val path = o.optString("apkPath").trim().takeIf { it.isNotBlank() }
+            val needsPerm = o.optBoolean("needsPerm", false)
+            val file = path?.let { File(it) }?.takeIf { it.exists() && it.length() > 0L }
+            if (file == null || AppUpdater.compareVersions(info.versionName, BuildConfig.VERSION_NAME) <= 0) {
+                store.pendingUpdateJson = ""
+                return@runCatching null
+            }
+            base.copy(
+                available = info,
+                downloadedApkPath = file.absolutePath,
+                downloadedBytes = file.length(),
+                totalBytes = file.length(),
+                needsInstallPermission = needsPerm,
+                showDialog = needsPerm
+            )
+        }.getOrNull()
+        return parsed ?: base
+    }
+
+    private fun persistPendingUpdate(info: AppUpdateInfo?, apkPath: String?, needsPerm: Boolean) {
+        if (info == null || apkPath.isNullOrBlank()) {
+            store.pendingUpdateJson = ""
+            return
+        }
+        store.pendingUpdateJson = JSONObject().apply {
+            put("info", info.toJsonString())
+            put("apkPath", apkPath)
+            put("needsPerm", needsPerm)
+        }.toString()
+    }
+
+    private fun observeInstallStatus() {
         viewModelScope.launch {
-            while (true) {
-                delay(20 * 60_000L)
-                checkForUpdates(manual = false)
+            UpdateInstallState.status.collect { st ->
+                when (st) {
+                    UpdateInstallStatus.Idle -> Unit
+                    UpdateInstallStatus.PendingUserAction -> {
+                        _state.update {
+                            it.copy(updateState = it.updateState.copy(installing = true, error = null))
+                        }
+                    }
+                    UpdateInstallStatus.Success -> {
+                        store.pendingUpdateJson = ""
+                        _state.update {
+                            it.copy(
+                                updateState = it.updateState.copy(
+                                    installing = false,
+                                    downloadedApkPath = null,
+                                    needsInstallPermission = false,
+                                    showDialog = false,
+                                    error = null
+                                )
+                            )
+                        }
+                        showTransient("ARSD Campus updated.")
+                    }
+                    is UpdateInstallStatus.Failed -> {
+                        _state.update {
+                            it.copy(
+                                updateState = it.updateState.copy(
+                                    installing = false,
+                                    error = st.message
+                                )
+                            )
+                        }
+                    }
+                }
             }
         }
-        registerConnectivityObserver(app)
+    }
+
+    private fun refreshWidgetsAsync() {
+        val app = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            AttendanceWidget.refresh(app)
+            NextClassWidget.refresh(app)
+        }
     }
 
     private fun registerConnectivityObserver(context: Context) {
@@ -358,16 +443,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 val wasOffline = _state.value.isOffline
-                _state.value = _state.value.copy(isOffline = false)
+                _state.update { it.copy(isOffline = false) }
                 if (wasOffline) {
-                    if (_state.value.signedIn && !_state.value.sessionExpired) refreshIfStale()
-                    if (_state.value.notices.isEmpty()) loadNotices(force = false)
-                    if (_state.value.exams == null) loadExams(force = false)
+                    val cur = _state.value
+                    if (cur.signedIn && !cur.sessionExpired) refreshIfStale()
+                    if (cur.notices.isEmpty()) loadNotices(force = false)
+                    if (cur.exams == null) loadExams(force = false)
                 }
             }
 
             override fun onLost(network: Network) {
-                _state.value = _state.value.copy(isOffline = !NetworkClient.isOnline(getApplication()))
+                val offline = !NetworkClient.isOnline(getApplication())
+                _state.update { it.copy(isOffline = offline) }
             }
         }
         val registered = runCatching {
@@ -419,7 +506,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             PrimaryTab.NOTICES -> AppRoute.Notices
             PrimaryTab.PROFILE -> AppRoute.Profile
         }
-        _state.value = _state.value.copy(backStack = listOf(root))
+        _state.update { it.copy(backStack = listOf(root)) }
         if (tab == PrimaryTab.NOTICES && _state.value.notices.isEmpty()) {
             loadNotices(force = false)
         }
@@ -433,7 +520,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // tab cannot walk into a sub-screen of the tab the student just left.
         val prefix = _state.value.backStack.takeWhile { it !is AppRoute.Academics }
         val currentStack = prefix + AppRoute.Academics(tab)
-        _state.value = _state.value.copy(academicsTab = tab, backStack = currentStack)
+        _state.update { it.copy(academicsTab = tab, backStack = currentStack) }
         onEnterAcademics(tab)
     }
 
@@ -453,9 +540,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (_state.value.studyNotes.isEmpty() && !_state.value.studyNotesLoading) {
                     searchStudyNotes(defaultStudyQuery())
                 }
-                if (_state.value.qbankItems.isEmpty() && !_state.value.qbankLoading) {
-                    loadDuQBank()
-                }
                 if (_state.value.pyqPapers.isEmpty()) loadPyq()
             }
             AcademicsTab.EXAMS -> loadExams(force = false)
@@ -464,10 +548,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun navigateTo(route: AppRoute) {
-        val stack = _state.value.backStack
-        if (stack.lastOrNull() == route) return
-        val nextTab = (route as? AppRoute.Academics)?.tab ?: _state.value.academicsTab
-        _state.value = _state.value.copy(backStack = stack + route, academicsTab = nextTab)
+        _state.update { cur ->
+            if (cur.backStack.lastOrNull() == route) return@update cur
+            val nextTab = (route as? AppRoute.Academics)?.tab ?: cur.academicsTab
+            cur.copy(backStack = cur.backStack + route, academicsTab = nextTab)
+        }
         if (route is AppRoute.Academics) onEnterAcademics(route.tab)
         if (route == AppRoute.Scholarships && _state.value.scholarships.isEmpty()) loadScholarships()
         if (route == AppRoute.AcademicCalendar && _state.value.calendarItems.isEmpty()) loadCalendar()
@@ -503,15 +588,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             .replace(Regex("\\([^)]*\\)"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
-        val stack = _state.value.backStack.filterNot { it is AppRoute.SubjectDetail }
-            .dropLastWhile { it is AppRoute.Academics } + AppRoute.Academics(AcademicsTab.STUDY)
-        _state.value = _state.value.copy(
-            academicsTab = AcademicsTab.STUDY,
-            backStack = stack
-        )
-        if (_state.value.qbankItems.isEmpty() && !_state.value.qbankLoading) {
-            loadDuQBank()
+        _state.update { cur ->
+            val stack = cur.backStack.filterNot { it is AppRoute.SubjectDetail }
+                .dropLastWhile { it is AppRoute.Academics } + AppRoute.Academics(AcademicsTab.STUDY)
+            cur.copy(academicsTab = AcademicsTab.STUDY, backStack = stack)
         }
+        if (_state.value.pyqPapers.isEmpty()) loadPyq()
         if (cleaned.isNotBlank()) {
             searchStudyNotes(cleaned)
         } else if (_state.value.studyNotes.isEmpty()) {
@@ -540,12 +622,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun loadScholarships(force: Boolean = false) {
         if (_state.value.scholarshipsLoading) return
         viewModelScope.launch {
-            _state.value = _state.value.copy(scholarshipsLoading = true)
+            _state.update { it.copy(scholarshipsLoading = true) }
             try {
                 val items = repo.fetchScholarships(force = force)
-                _state.value = _state.value.copy(scholarships = items)
+                _state.update { it.copy(scholarships = items) }
             } finally {
-                _state.value = _state.value.copy(scholarshipsLoading = false)
+                _state.update { it.copy(scholarshipsLoading = false) }
             }
         }
     }
@@ -553,12 +635,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun loadCalendar(force: Boolean = false) {
         if (_state.value.calendarLoading) return
         viewModelScope.launch {
-            _state.value = _state.value.copy(calendarLoading = true)
+            _state.update { it.copy(calendarLoading = true) }
             try {
                 val items = repo.fetchCalendar(force = force)
-                _state.value = _state.value.copy(calendarItems = items)
+                _state.update { it.copy(calendarItems = items) }
             } finally {
-                _state.value = _state.value.copy(calendarLoading = false)
+                _state.update { it.copy(calendarLoading = false) }
             }
         }
     }
@@ -566,12 +648,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun loadEvents(force: Boolean = false) {
         if (_state.value.eventsLoading) return
         viewModelScope.launch {
-            _state.value = _state.value.copy(eventsLoading = true)
+            _state.update { it.copy(eventsLoading = true) }
             try {
                 val items = repo.fetchEvents(force = force)
-                _state.value = _state.value.copy(events = items)
+                _state.update { it.copy(events = items) }
             } finally {
-                _state.value = _state.value.copy(eventsLoading = false)
+                _state.update { it.copy(eventsLoading = false) }
             }
         }
     }
@@ -579,25 +661,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun loadHelpDesk(force: Boolean = false) {
         if (_state.value.helpDeskLoading) return
         viewModelScope.launch {
-            _state.value = _state.value.copy(helpDeskLoading = true)
+            _state.update { it.copy(helpDeskLoading = true) }
             try {
                 val items = repo.fetchHelpDesk(force = force)
-                _state.value = _state.value.copy(helpDeskContacts = items)
+                _state.update { it.copy(helpDeskContacts = items) }
             } finally {
-                _state.value = _state.value.copy(helpDeskLoading = false)
+                _state.update { it.copy(helpDeskLoading = false) }
             }
         }
     }
 
     fun loadSyllabi(force: Boolean = false) {
         if (_state.value.syllabiLoading) return
-        viewModelScope.launch {
-            _state.value = _state.value.copy(syllabiLoading = true)
+        syllabiJob = viewModelScope.launch {
+            _state.update { it.copy(syllabiLoading = true) }
             try {
                 val items = repo.fetchSyllabi(force = force)
-                _state.value = _state.value.copy(syllabi = items)
+                _state.update { it.copy(syllabi = items) }
             } finally {
-                _state.value = _state.value.copy(syllabiLoading = false)
+                _state.update { it.copy(syllabiLoading = false) }
             }
         }
     }
@@ -605,12 +687,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun loadSocieties(force: Boolean = false) {
         if (_state.value.societiesLoading) return
         viewModelScope.launch {
-            _state.value = _state.value.copy(societiesLoading = true)
+            _state.update { it.copy(societiesLoading = true) }
             try {
                 val items = repo.fetchSocieties(force = force)
-                _state.value = _state.value.copy(societies = items)
+                _state.update { it.copy(societies = items) }
             } finally {
-                _state.value = _state.value.copy(societiesLoading = false)
+                _state.update { it.copy(societiesLoading = false) }
             }
         }
     }
@@ -618,12 +700,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun loadDepartments(force: Boolean = false) {
         if (_state.value.departmentsLoading) return
         viewModelScope.launch {
-            _state.value = _state.value.copy(departmentsLoading = true)
+            _state.update { it.copy(departmentsLoading = true) }
             try {
+                val online = NetworkClient.isOnline(getApplication())
                 val items = repo.fetchDepartments(force = force)
-                _state.value = _state.value.copy(departments = items, departmentsFetched = true)
+                _state.update { it.copy(departments = items, departmentsFetched = items.isNotEmpty() || online) }
             } finally {
-                _state.value = _state.value.copy(departmentsLoading = false)
+                _state.update { it.copy(departmentsLoading = false) }
             }
         }
     }
@@ -647,14 +730,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun searchStudyNotes(query: String = _state.value.studyQuery) {
         val q = query.trim().ifBlank { defaultStudyQuery() }
-        if (_state.value.studyNotesLoading) return
-        viewModelScope.launch {
-            _state.value = _state.value.copy(studyQuery = q, studyNotesLoading = true)
+        studyJob?.cancel()
+        studyJob = viewModelScope.launch {
+            _state.update { it.copy(studyQuery = q, studyNotesLoading = true) }
             try {
-                val items = runCatching { repo.searchStudyNotes(q) }.getOrElse { emptyList() }
-                _state.value = _state.value.copy(studyNotes = items)
+                val items = try {
+                    repo.searchStudyNotes(q)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    emptyList()
+                }
+                _state.update { it.copy(studyNotes = items) }
             } finally {
-                _state.value = _state.value.copy(studyNotesLoading = false)
+                _state.update { it.copy(studyNotesLoading = false) }
             }
         }
     }
@@ -665,55 +754,64 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * is shown immediately and never replaced by an empty screen when a fetch fails.
      */
     fun loadPyq(force: Boolean = false) {
-        if (_state.value.pyqLoading) return
+        if (_state.value.pyqLoading && !force) return
         val snap = _state.value.snapshot ?: return
         val cached = PyqSource.decodeCache(store.pyqCache)
         val cacheAge = System.currentTimeMillis() - store.pyqCacheAt
         if (cached.isNotEmpty() && _state.value.pyqPapers.isEmpty()) {
-            _state.value = _state.value.copy(pyqPapers = cached)
+            _state.update { it.copy(pyqPapers = cached) }
         }
         // A fresh cache is used as it is. Walking the library on every visit was slow and
         // pointless, since papers do not change between one visit and the next.
         if (!force && cached.isNotEmpty() && cacheAge in 0 until PYQ_CACHE_TTL_MS) {
-            _state.value = _state.value.copy(pyqMessage = null)
+            _state.update { it.copy(pyqMessage = null) }
             return
         }
-        viewModelScope.launch {
-            _state.value = _state.value.copy(pyqLoading = true)
+        pyqJob?.cancel()
+        pyqJob = viewModelScope.launch {
+            _state.update { it.copy(pyqLoading = true) }
             val paperNames = (snap.papers.map { it.paperName } + snap.attendance.map { it.paperName })
                 .map { it.trim() }
                 .filter { it.isNotBlank() }
                 .distinct()
             val semester = snap.profile.semester.filter { it.isDigit() }.toIntOrNull() ?: 0
-            val result = runCatching {
+            val result = try {
                 repo.fetchPyqPapers(snap.profile.courseName, paperNames, semester)
-            }.getOrElse {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
                 CollegeWebsiteClient.PyqResult.Failed("Could not read the question paper library.")
             }
             when (result) {
                 is CollegeWebsiteClient.PyqResult.Papers -> {
                     store.pyqCache = PyqSource.encodeCache(result.papers)
                     store.pyqCacheAt = System.currentTimeMillis()
-                    _state.value = _state.value.copy(
-                        pyqLoading = false,
-                        pyqPapers = result.papers,
-                        pyqCourseLabel = result.courseLabel,
-                        pyqMessage = if (result.papers.isEmpty()) {
-                            "The library has nothing for your papers in this semester yet."
-                        } else null
-                    )
+                    _state.update {
+                        it.copy(
+                            pyqLoading = false,
+                            pyqPapers = result.papers,
+                            pyqCourseLabel = result.courseLabel,
+                            pyqMessage = if (result.papers.isEmpty()) {
+                                "The library has nothing for your papers in this semester yet."
+                            } else null
+                        )
+                    }
                 }
                 CollegeWebsiteClient.PyqResult.CourseNotCarried -> {
-                    _state.value = _state.value.copy(
-                        pyqLoading = false,
-                        pyqMessage = "The question paper library does not carry your course yet."
-                    )
+                    _state.update {
+                        it.copy(
+                            pyqLoading = false,
+                            pyqMessage = "The question paper library does not carry your course yet."
+                        )
+                    }
                 }
                 is CollegeWebsiteClient.PyqResult.Failed -> {
-                    _state.value = _state.value.copy(
-                        pyqLoading = false,
-                        pyqMessage = result.message
-                    )
+                    _state.update {
+                        it.copy(
+                            pyqLoading = false,
+                            pyqMessage = result.message
+                        )
+                    }
                 }
             }
         }
@@ -814,11 +912,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun requestReSignIn() {
-        _state.value = _state.value.copy(
-            signedIn = false,
-            sessionExpired = false,
-            loginError = "Your portal session expired. Enter your password to sign in again."
-        )
+        _state.update {
+            it.copy(
+                needsReauth = true,
+                loginError = "Your portal session expired. Enter your password to sign in again."
+            )
+        }
+    }
+
+    fun dismissReauth() {
+        if (_state.value.snapshot != null) {
+            _state.update { it.copy(needsReauth = false, loginError = null) }
+        }
     }
 
     suspend fun loadArticleDetail(url: String): ArticleDetail = repo.fetchArticleDetail(url)
@@ -827,10 +932,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         repo.downloadBytes(url, bypassCache = bypassCache)
 
     fun navigateBack(): Boolean {
-        val stack = _state.value.backStack
-        if (stack.size <= 1) return false
-        _state.value = _state.value.copy(backStack = stack.dropLast(1))
-        return true
+        var popped = false
+        _state.update { cur ->
+            val stack = cur.backStack
+            if (stack.size <= 1) return@update cur
+            popped = true
+            val nextStack = stack.dropLast(1)
+            val revealed = nextStack.lastOrNull() as? AppRoute.Academics
+            cur.copy(
+                backStack = nextStack,
+                academicsTab = revealed?.tab ?: cur.academicsTab
+            )
+        }
+        return popped
     }
 
     // ---- Authentication ----
@@ -840,78 +954,83 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val cleanRoll = roll.trim()
         val cleanName = name.trim()
         if (cleanRoll.isBlank() || cleanName.isBlank() || password.isBlank()) {
-            _state.value = _state.value.copy(
-                loginError = "Enter your college roll number, full name, and portal password."
-            )
+            _state.update {
+                it.copy(loginError = "Enter your college roll number, full name, and portal password.")
+            }
             return
         }
         loginJob = viewModelScope.launch {
-            _state.value = _state.value.copy(loginBusy = true, loginStage = "Connecting to portal...", loginError = null)
+            _state.update { it.copy(loginBusy = true, loginStage = "Connecting to portal...", loginError = null) }
             try {
                 val snap = repo.signIn(cleanRoll, cleanName, password) { stage ->
-                    _state.value = _state.value.copy(loginStage = stage)
+                    _state.update { it.copy(loginStage = stage) }
                 }
                 val firstLogin = !store.firstLoginWelcomeShown
-                _state.value = _state.value.copy(
-                    onboardingComplete = true,
-                    showFirstLoginWelcome = firstLogin,
-                    loginBusy = false,
-                    loginStage = null,
-                    signedIn = true,
-                    needsReauth = false,
-                    sessionExpired = false,
-                    savedRoll = if (store.rememberIdentity) cleanRoll else "",
-                    savedName = if (store.rememberIdentity) cleanName else "",
-                    unlocked = true,
-                    snapshot = snap,
-                    freshness = DataFreshness.FRESH,
-                    syncError = null,
-                    backStack = listOf(AppRoute.Home)
-                )
-                AttendanceWidget.refresh(getApplication())
-                NextClassWidget.refresh(getApplication())
+                _state.update {
+                    it.copy(
+                        onboardingComplete = true,
+                        showFirstLoginWelcome = firstLogin,
+                        loginBusy = false,
+                        loginStage = null,
+                        signedIn = true,
+                        needsReauth = false,
+                        sessionExpired = false,
+                        savedRoll = if (store.rememberIdentity) cleanRoll else "",
+                        savedName = if (store.rememberIdentity) cleanName else "",
+                        unlocked = true,
+                        snapshot = snap,
+                        freshness = DataFreshness.FRESH,
+                        syncError = null,
+                        backStack = listOf(AppRoute.Home)
+                    )
+                }
+                refreshWidgetsAsync()
+                if (store.shortageAlerts) ArsdSyncWorker.schedule(getApplication())
                 loadNotices(force = false)
                 loadEvents(force = false)
                 loadDepartmentTimetables(force = false)
                 loadSyllabi(force = false)
                 loadExams(force = false)
-                loadDuQBank()
+                loadPyq(force = false)
                 searchStudyNotes(defaultStudyQuery())
             } catch (e: LoginFailedException) {
-                _state.value = _state.value.copy(loginBusy = false, loginStage = null, loginError = e.message)
-            } catch (e: NetworkUnavailableException) {
-                _state.value = _state.value.copy(
-                    loginBusy = false,
-                    loginStage = null,
-                    loginError = "No internet connection. Check Wi-Fi or mobile data and try again."
-                )
+                _state.update { it.copy(loginBusy = false, loginStage = null, loginError = e.message) }
+            } catch (_: NetworkUnavailableException) {
+                _state.update {
+                    it.copy(
+                        loginBusy = false,
+                        loginStage = null,
+                        loginError = "No internet connection. Check Wi-Fi or mobile data and try again."
+                    )
+                }
             } catch (e: PortalUnavailableException) {
-                _state.value = _state.value.copy(
-                    loginBusy = false,
-                    loginStage = null,
-                    loginError = e.message ?: "The college portal is temporarily unavailable."
-                )
-            } catch (e: RequestCancelledException) {
-                // The student cancelled. That is not a failure to report back to them.
-                _state.value = _state.value.copy(loginBusy = false, loginStage = null, loginError = null)
+                _state.update {
+                    it.copy(
+                        loginBusy = false,
+                        loginStage = null,
+                        loginError = e.message ?: "The college portal is temporarily unavailable."
+                    )
+                }
+            } catch (_: RequestCancelledException) {
+                _state.update { it.copy(loginBusy = false, loginStage = null, loginError = null) }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
-                _state.value = _state.value.copy(
-                    loginBusy = false,
-                    loginStage = null,
-                    loginError = "Could not sign in right now. Please try again shortly."
-                )
+            } catch (_: Exception) {
+                _state.update {
+                    it.copy(
+                        loginBusy = false,
+                        loginStage = null,
+                        loginError = "Could not sign in right now. Please try again shortly."
+                    )
+                }
             }
         }
     }
 
     fun cancelSignIn() {
-        // Cancel the job and the socket. Cancelling only the job leaves the blocking HTTP
-        // call running until it times out, which is why Cancel looked like it did nothing.
         runCatching { repo.cancelSignIn() }
         loginJob?.cancel()
-        _state.value = _state.value.copy(loginBusy = false, loginStage = null)
+        _state.update { it.copy(loginBusy = false, loginStage = null) }
     }
 
     fun setRememberIdentity(enabled: Boolean) {
@@ -920,11 +1039,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             store.lastRoll = ""
             store.lastName = ""
         }
-        _state.value = _state.value.copy(
-            rememberIdentity = enabled,
-            savedRoll = if (enabled) store.lastRoll else "",
-            savedName = if (enabled) store.lastName else ""
-        )
+        _state.update {
+            it.copy(
+                rememberIdentity = enabled,
+                savedRoll = if (enabled) store.lastRoll else "",
+                savedName = if (enabled) store.lastName else ""
+            )
+        }
     }
 
     fun signOut() {
@@ -932,61 +1053,66 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         syncJob?.cancel()
         examJob?.cancel()
         autoTimetableJob?.cancel()
+        noticeJob?.cancel()
+        studyJob?.cancel()
+        pyqJob?.cancel()
+        syllabiJob?.cancel()
+        deptTimetablesJob?.cancel()
         viewModelScope.launch {
             repo.signOut()
-            val prevNotices = _state.value.notices
-            val prevNewNotices = _state.value.newNoticeIds
-            val prevNoticesTime = _state.value.noticesFetchedAt
-            val prevDepts = _state.value.deptTimetables
-            val prevEvents = _state.value.events
-            val prevCal = _state.value.calendarItems
-            _state.value = AppUiState(
-                onboardingComplete = store.disclaimerAccepted && store.acceptedDisclaimerVersion >= LegalContent.CURRENT_LEGAL_VERSION,
-                signedIn = false,
-                savedRoll = if (store.rememberIdentity) store.lastRoll else "",
-                savedName = if (store.rememberIdentity) store.lastName else "",
-                rememberIdentity = store.rememberIdentity,
-                unlocked = true,
-                biometricLock = false,
-                biometricAvailable = biometricAvailable,
-                notices = prevNotices,
-                newNoticeIds = prevNewNotices,
-                noticesFetchedAt = prevNoticesTime,
-                deptTimetables = prevDepts,
-                events = prevEvents,
-                calendarItems = prevCal,
-                themeMode = store.themeMode,
-                highContrast = store.highContrast,
-                alertsEnabled = store.shortageAlerts,
-                targetAttendancePercent = store.targetAttendancePercent
-            )
-            AttendanceWidget.refresh(getApplication())
-            NextClassWidget.refresh(getApplication())
+            ArsdSyncWorker.cancel(getApplication())
+            _state.update { prev ->
+                AppUiState(
+                    onboardingComplete = store.disclaimerAccepted && store.acceptedDisclaimerVersion >= LegalContent.CURRENT_LEGAL_VERSION,
+                    signedIn = false,
+                    savedRoll = if (store.rememberIdentity) store.lastRoll else "",
+                    savedName = if (store.rememberIdentity) store.lastName else "",
+                    rememberIdentity = store.rememberIdentity,
+                    unlocked = true,
+                    biometricLock = false,
+                    biometricAvailable = biometricAvailable,
+                    isOffline = !NetworkClient.isOnline(getApplication()),
+                    notices = prev.notices,
+                    newNoticeIds = prev.newNoticeIds,
+                    noticesFetchedAt = prev.noticesFetchedAt,
+                    deptTimetables = prev.deptTimetables,
+                    events = prev.events,
+                    calendarItems = prev.calendarItems,
+                    themeMode = store.themeMode,
+                    highContrast = store.highContrast,
+                    alertsEnabled = store.shortageAlerts,
+                    targetAttendancePercent = store.targetAttendancePercent,
+                    whatsNew = prev.whatsNew,
+                    updateState = prev.updateState
+                )
+            }
+            refreshWidgetsAsync()
         }
     }
 
     // ---- Portal Sync ----
 
     fun refreshIfStale() {
-        if (repo.isSyncNeeded()) refresh(force = false, userInitiated = false)
+        // Background auto-sync only runs when credentials exist; saved offline records stay visible until user taps Refresh.
+        if (store.hasLogin() && repo.isSyncNeeded()) {
+            refresh(force = false, userInitiated = false)
+        }
     }
 
     fun refresh(force: Boolean = true, userInitiated: Boolean = true) {
         if (!_state.value.signedIn || syncJob?.isActive == true) return
         if (!store.hasLogin()) {
-            // The record on screen is still readable, but refreshing it needs a sign-in.
-            // Asking to refresh is the student saying they want live data again.
-            if (store.loadSnapshot() != null) {
-                _state.value = _state.value.copy(needsReauth = true)
+            if (userInitiated && store.loadSnapshot() != null) {
+                _state.update { it.copy(needsReauth = true) }
             }
             return
         }
         syncJob = viewModelScope.launch {
             val previousSnap = _state.value.snapshot
-            _state.value = _state.value.copy(syncing = true, syncStage = "Connecting to portal...", syncError = null)
+            _state.update { it.copy(syncing = true, syncStage = "Connecting to portal...", syncError = null) }
             try {
                 val snap = repo.refresh(force = force) { stage ->
-                    _state.value = _state.value.copy(syncStage = stage)
+                    _state.update { it.copy(syncStage = stage) }
                 }
                 if (snap != null) {
                     val semChanged = previousSnap != null &&
@@ -1000,28 +1126,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     if (academicCycleChanged) {
                         store.saveExams(ExamResult())
                     }
-                    _state.value = _state.value.copy(
-                        syncing = false,
-                        syncStage = null,
-                        sessionExpired = false,
-                        snapshot = snap,
-                        freshness = if (force || repo.isSyncNeeded(snap.fetchedAt)) DataFreshness.FRESH else DataFreshness.CACHED,
-                        syncError = null,
-                        exams = if (academicCycleChanged) null else _state.value.exams,
-                        studyNotes = if (academicCycleChanged) emptyList() else _state.value.studyNotes,
-                        autoTimetable = if (academicCycleChanged) null else _state.value.autoTimetable
-                    )
-                    AttendanceWidget.refresh(getApplication())
-                    NextClassWidget.refresh(getApplication())
-                    notifyShortagesIfChanged(snap)
+                    _state.update { cur ->
+                        cur.copy(
+                            syncing = false,
+                            syncStage = null,
+                            sessionExpired = false,
+                            snapshot = snap,
+                            freshness = if (force || repo.isSyncNeeded(snap.fetchedAt)) DataFreshness.FRESH else DataFreshness.CACHED,
+                            syncError = null,
+                            exams = if (academicCycleChanged) null else cur.exams,
+                            studyNotes = if (academicCycleChanged) emptyList() else cur.studyNotes,
+                            autoTimetable = if (academicCycleChanged) null else cur.autoTimetable
+                        )
+                    }
+                    refreshWidgetsAsync()
                     loadExams(force = academicCycleChanged)
                     if (academicCycleChanged) {
+                        loadPyq(force = true)
                         loadSyllabi(force = true)
                         if (_state.value.academicsTab == AcademicsTab.AUTO_TIMETABLE) {
                             loadAutoTimetable(force = true)
                         }
+                    } else if (_state.value.syllabi.isEmpty()) {
+                        loadSyllabi(force = false)
                     }
-                    else if (_state.value.syllabi.isEmpty()) loadSyllabi(force = false)
                     if (userInitiated) {
                         loadNotices(force = true)
                         loadEvents(force = true)
@@ -1032,40 +1160,61 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         showTransient("Portal data updated.")
                     }
                 } else {
-                    _state.value = _state.value.copy(syncing = false, syncStage = null)
+                    _state.update { it.copy(syncing = false, syncStage = null) }
                 }
             } catch (_: SessionExpiredException) {
                 repo.clearAuthOnly()
-                _state.value = _state.value.copy(
-                    syncing = false,
-                    syncStage = null,
-                    sessionExpired = true,
-                    freshness = if (_state.value.snapshot != null) DataFreshness.CACHED else DataFreshness.FAILED,
-                    syncError = "Portal session expired. Sign in again to refresh live records."
-                )
+                _state.update { cur ->
+                    cur.copy(
+                        syncing = false,
+                        syncStage = null,
+                        sessionExpired = true,
+                        freshness = if (cur.snapshot != null) DataFreshness.CACHED else DataFreshness.FAILED,
+                        syncError = "Portal session expired. Sign in again to refresh live records."
+                    )
+                }
+            } catch (e: LoginFailedException) {
+                repo.clearAuthOnly()
+                _state.update { cur ->
+                    cur.copy(
+                        syncing = false,
+                        syncStage = null,
+                        sessionExpired = true,
+                        freshness = if (cur.snapshot != null) DataFreshness.CACHED else DataFreshness.FAILED,
+                        syncError = e.message ?: "Saved portal password was rejected. Sign in again to refresh."
+                    )
+                }
+            } catch (_: RequestCancelledException) {
+                _state.update { it.copy(syncing = false, syncStage = null) }
             } catch (_: NetworkUnavailableException) {
-                _state.value = _state.value.copy(
-                    syncing = false,
-                    syncStage = null,
-                    freshness = if (_state.value.snapshot != null) DataFreshness.OFFLINE else DataFreshness.FAILED,
-                    syncError = if (userInitiated) "Offline: showing saved records." else null
-                )
+                _state.update { cur ->
+                    cur.copy(
+                        syncing = false,
+                        syncStage = null,
+                        freshness = if (cur.snapshot != null) DataFreshness.OFFLINE else DataFreshness.FAILED,
+                        syncError = if (userInitiated) "Offline: showing saved records." else null
+                    )
+                }
             } catch (e: PortalUnavailableException) {
-                _state.value = _state.value.copy(
-                    syncing = false,
-                    syncStage = null,
-                    freshness = if (_state.value.snapshot != null) DataFreshness.CACHED else DataFreshness.FAILED,
-                    syncError = if (userInitiated) (e.message ?: "College portal is not responding.") else null
-                )
+                _state.update { cur ->
+                    cur.copy(
+                        syncing = false,
+                        syncStage = null,
+                        freshness = if (cur.snapshot != null) DataFreshness.CACHED else DataFreshness.FAILED,
+                        syncError = if (userInitiated) (e.message ?: "College portal is not responding.") else null
+                    )
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                _state.value = _state.value.copy(
-                    syncing = false,
-                    syncStage = null,
-                    freshness = if (_state.value.snapshot != null) DataFreshness.CACHED else DataFreshness.FAILED,
-                    syncError = if (userInitiated) "Could not refresh from the portal right now." else null
-                )
+                _state.update { cur ->
+                    cur.copy(
+                        syncing = false,
+                        syncStage = null,
+                        freshness = if (cur.snapshot != null) DataFreshness.CACHED else DataFreshness.FAILED,
+                        syncError = if (userInitiated) "Could not refresh from the portal right now." else null
+                    )
+                }
             }
         }
     }
@@ -1075,7 +1224,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun loadNotices(force: Boolean = false) {
         if (noticeJob?.isActive == true) return
         noticeJob = viewModelScope.launch {
-            _state.value = _state.value.copy(noticesLoading = true, noticesError = null)
+            _state.update { it.copy(noticesLoading = true, noticesError = null) }
             try {
                 val (items, fetchedAt) = repo.fetchNotices(force = force)
                 val seen = store.loadSeenNoticeIds()
@@ -1085,24 +1234,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 } else {
                     items.map { it.id }.filterNot { it in seen }.toSet()
                 }
-                _state.value = _state.value.copy(
-                    noticesLoading = false,
-                    notices = items,
-                    newNoticeIds = newIds,
-                    noticesFetchedAt = fetchedAt,
-                    noticesError = if (items.isEmpty()) "No official notices were found right now." else null
-                )
+                _state.update {
+                    it.copy(
+                        noticesLoading = false,
+                        notices = items,
+                        newNoticeIds = newIds,
+                        noticesFetchedAt = fetchedAt,
+                        noticesError = if (items.isEmpty()) "No official notices were found right now." else null
+                    )
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                _state.value = _state.value.copy(
-                    noticesLoading = false,
-                    noticesError = if (_state.value.notices.isEmpty()) {
-                        "Could not load official notices from arsdcollege.ac.in."
-                    } else {
-                        "Could not refresh notices. Showing saved notices."
-                    }
-                )
+                _state.update { cur ->
+                    cur.copy(
+                        noticesLoading = false,
+                        noticesError = if (cur.notices.isEmpty()) {
+                            "Could not load official notices from arsdcollege.ac.in."
+                        } else {
+                            "Could not refresh notices. Showing saved notices."
+                        }
+                    )
+                }
             }
         }
     }
@@ -1112,21 +1265,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (id !in currentNew) return
         val seen = store.loadSeenNoticeIds() + id
         store.saveSeenNoticeIds(seen)
-        _state.value = _state.value.copy(newNoticeIds = currentNew - id)
+        _state.update { it.copy(newNoticeIds = it.newNoticeIds - id) }
     }
 
     fun markAllNoticesSeen() {
         val allIds = _state.value.notices.map { it.id }.toSet()
         store.saveSeenNoticeIds(store.loadSeenNoticeIds() + allIds)
-        _state.value = _state.value.copy(newNoticeIds = emptySet())
+        _state.update { it.copy(newNoticeIds = emptySet()) }
     }
 
     fun setNoticeQuery(q: String) {
-        _state.value = _state.value.copy(noticeQuery = q)
+        _state.update { it.copy(noticeQuery = q) }
     }
 
     fun setNoticeCategory(cat: NoticeCategory) {
-        _state.value = _state.value.copy(noticeCategory = cat)
+        _state.update { it.copy(noticeCategory = cat) }
     }
 
     // ---- Exams ----
@@ -1134,8 +1287,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun loadExams(force: Boolean = false) {
         val snap = _state.value.snapshot ?: return
         val cached = _state.value.exams
+        val age = if (cached != null) System.currentTimeMillis() - cached.fetchedAt else Long.MAX_VALUE
         val fresh = !force && cached != null && cached.problem.isBlank() && cached.entries.isNotEmpty() &&
-            System.currentTimeMillis() - cached.fetchedAt < ExamsRepository.CACHE_TTL_MILLIS
+            age in 0 until ExamsRepository.CACHE_TTL_MILLIS
         if (fresh || examJob?.isActive == true) return
 
         val papers = LinkedHashMap<String, String>()
@@ -1154,9 +1308,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         examJob = viewModelScope.launch {
-            _state.value = _state.value.copy(examBusy = true, examProblem = null)
+            _state.update { it.copy(examBusy = true, examProblem = null) }
             val courseLabel = snap.profile.courseName.ifBlank { snap.profile.courseCode }
-            val result = runCatching { ExamsRepository.read(courseLabel, papers) }.getOrElse {
+            val result = try {
+                ExamsRepository.read(courseLabel, papers, forceRefresh = force)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
                 ExamResult(problem = "Could not load date sheets from exam.du.ac.in right now.")
             }
             val hasUsefulData = result.entries.isNotEmpty() || result.catalog.isNotEmpty() || result.allSheets.isNotEmpty()
@@ -1164,11 +1322,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 store.saveExams(result)
                 ArsdAlerts.notifyUpcomingExams(getApplication(), store, result)
             }
-            _state.value = _state.value.copy(
-                examBusy = false,
-                exams = if (hasUsefulData || cached == null) result else cached,
-                examProblem = result.problem.ifBlank { null }
-            )
+            _state.update { cur ->
+                cur.copy(
+                    examBusy = false,
+                    exams = if (hasUsefulData || cached == null) result else cached,
+                    examProblem = result.problem.ifBlank { null }
+                )
+            }
         }
     }
 
@@ -1176,20 +1336,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadDepartmentTimetables(force: Boolean = false) {
         if (_state.value.deptTimetablesLoading) return
-        viewModelScope.launch {
-            _state.value = _state.value.copy(deptTimetablesLoading = true, deptTimetablesError = null)
-            val result = runCatching { repo.fetchDepartmentTimetables(force = force) }
+        deptTimetablesJob = viewModelScope.launch {
+            _state.update { it.copy(deptTimetablesLoading = true, deptTimetablesError = null) }
+            val result = try {
+                Result.success(repo.fetchDepartmentTimetables(force = force))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                Result.failure(t)
+            }
             result.onSuccess { links ->
-                _state.value = _state.value.copy(
-                    deptTimetables = links,
-                    deptTimetablesLoading = false,
-                    deptTimetablesError = if (links.isEmpty()) "Could not load department timetables right now." else null
-                )
+                _state.update {
+                    it.copy(
+                        deptTimetables = links,
+                        deptTimetablesLoading = false,
+                        deptTimetablesError = if (links.isEmpty()) "Could not load department timetables right now." else null
+                    )
+                }
             }.onFailure {
-                _state.value = _state.value.copy(
-                    deptTimetablesLoading = false,
-                    deptTimetablesError = "Could not load department timetables. Check internet connection."
-                )
+                _state.update {
+                    it.copy(
+                        deptTimetablesLoading = false,
+                        deptTimetablesError = "Could not load department timetables. Check internet connection."
+                    )
+                }
             }
         }
     }
@@ -1215,28 +1385,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             room = room.trim(),
             type = type.ifBlank { "Theory" }
         )
-        val filtered = if (existingId != null) {
-            _state.value.classes.filterNot { it.id == existingId }
-        } else _state.value.classes
-        val updated = TimetableCodec.sortSlots(filtered + slot)
-        store.timetableJson = TimetableCodec.encodeJson(updated)
-        _state.value = _state.value.copy(classes = updated)
-        NextClassWidget.refresh(getApplication())
+        _state.update { cur ->
+            val filtered = if (existingId != null) cur.classes.filterNot { it.id == existingId } else cur.classes
+            val updated = TimetableCodec.sortSlots(filtered + slot)
+            store.timetableJson = TimetableCodec.encodeJson(updated)
+            cur.copy(classes = updated)
+        }
+        refreshWidgetsAsync()
     }
 
     fun deleteClassSlot(id: String) {
-        val updated = _state.value.classes.filterNot { it.id == id }
-        store.timetableJson = TimetableCodec.encodeJson(updated)
-        _state.value = _state.value.copy(classes = updated)
-        NextClassWidget.refresh(getApplication())
+        _state.update { cur ->
+            val updated = cur.classes.filterNot { it.id == id }
+            store.timetableJson = TimetableCodec.encodeJson(updated)
+            cur.copy(classes = updated)
+        }
+        refreshWidgetsAsync()
     }
 
     fun importTimetable(rawCodeOrLink: String): Boolean {
         val decoded = TimetableCodec.decodeShareUri(rawCodeOrLink) ?: return false
         val normalized = TimetableCodec.sortSlots(decoded.map { it.copy(id = UUID.randomUUID().toString()) })
         store.timetableJson = TimetableCodec.encodeJson(normalized)
-        _state.value = _state.value.copy(classes = normalized)
-        NextClassWidget.refresh(getApplication())
+        _state.update { it.copy(classes = normalized) }
+        refreshWidgetsAsync()
         showTransient("Imported ${normalized.size} timetable slots.")
         return true
     }
@@ -1253,23 +1425,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             sectionOverride != cur.autoTimetableSectionOverride
         val activeSession = CourseTimetableEngine.currentAcademicSession().let { "${it.academicYear} · ${it.termLabel}" }
         val cached = cur.autoTimetable
+        val age = if (cached != null) System.currentTimeMillis() - cached.fetchedAt else Long.MAX_VALUE
         val cacheFresh = !force && !overridesChanged && cached != null &&
             cached.problem.isBlank() &&
             cached.sessionLabel == activeSession &&
             cached.classes.isNotEmpty() &&
-            (System.currentTimeMillis() - cached.fetchedAt < CourseTimetableEngine.CACHE_TTL_MILLIS)
+            age in 0 until CourseTimetableEngine.CACHE_TTL_MILLIS
 
-        _state.value = cur.copy(
-            autoTimetableCourseOverride = courseOverride,
-            autoTimetableSemOverride = semOverride,
-            autoTimetableSectionOverride = sectionOverride
-        )
+        _state.update {
+            it.copy(
+                autoTimetableCourseOverride = courseOverride,
+                autoTimetableSemOverride = semOverride,
+                autoTimetableSectionOverride = sectionOverride
+            )
+        }
         if (cacheFresh) return
 
         autoTimetableJob?.cancel()
         autoTimetableJob = viewModelScope.launch {
-            _state.value = _state.value.copy(autoTimetableLoading = true, autoTimetableError = null)
-            val result = runCatching {
+            _state.update { it.copy(autoTimetableLoading = true, autoTimetableError = null) }
+            val result = try {
                 CourseTimetableEngine.buildForStudent(
                     snapshot = _state.value.snapshot,
                     deptLinksInput = _state.value.deptTimetables,
@@ -1279,7 +1454,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     forceDownload = force,
                     store = store
                 )
-            }.getOrElse { err ->
+            } catch (e: CancellationException) {
+                throw e
+            } catch (err: Exception) {
                 AutoTimetableResult(
                     sessionLabel = activeSession,
                     problem = err.message?.takeIf { it.isNotBlank() }
@@ -1289,12 +1466,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (result.problem.isBlank() && result.classes.isNotEmpty()) {
                 store.saveAutoTimetable(result)
             }
-            _state.value = _state.value.copy(
-                autoTimetableLoading = false,
-                autoTimetable = result,
-                autoTimetableError = result.problem.ifBlank { null },
-                deptTimetables = store.loadDepartmentTimetables().ifEmpty { _state.value.deptTimetables }
-            )
+            _state.update { stateNow ->
+                stateNow.copy(
+                    autoTimetableLoading = false,
+                    autoTimetable = result,
+                    autoTimetableError = result.problem.ifBlank { null },
+                    deptTimetables = store.loadDepartmentTimetables().ifEmpty { stateNow.deptTimetables }
+                )
+            }
         }
     }
 
@@ -1317,18 +1496,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             showTransient("No valid timed slots available to import.")
             return
         }
-        val existingKeys = _state.value.classes.map {
-            "${it.day}|${it.start}|${it.subject.lowercase(java.util.Locale.US)}"
-        }.toSet()
-        val added = candidateSlots.filterNot {
-            "${it.day}|${it.start}|${it.subject.lowercase(java.util.Locale.US)}" in existingKeys
+        var addedCount = 0
+        _state.update { cur ->
+            val existingKeys = cur.classes.map {
+                "${it.day}|${it.start}|${it.subject.lowercase(java.util.Locale.US)}"
+            }.toSet()
+            val added = candidateSlots.filterNot {
+                "${it.day}|${it.start}|${it.subject.lowercase(java.util.Locale.US)}" in existingKeys
+            }
+            addedCount = added.size
+            val merged = TimetableCodec.sortSlots(cur.classes + added)
+            store.timetableJson = TimetableCodec.encodeJson(merged)
+            cur.copy(classes = merged)
         }
-        val merged = TimetableCodec.sortSlots(_state.value.classes + added)
-        store.timetableJson = TimetableCodec.encodeJson(merged)
-        _state.value = _state.value.copy(classes = merged)
-        NextClassWidget.refresh(getApplication())
+        refreshWidgetsAsync()
         showTransient(
-            if (added.isNotEmpty()) "Added ${added.size} classes to your Timetable."
+            if (addedCount > 0) "Added $addedCount classes to your Timetable."
             else "All ${candidateSlots.size} classes are already in your Timetable."
         )
     }
@@ -1337,33 +1520,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Re-locks when the app leaves the foreground, so a handed-over phone is not open. */
     fun lockNow() {
-        val s = _state.value
-        if (s.biometricLock && s.unlocked) {
-            _state.value = s.copy(unlocked = false, lockMessage = null)
+        _state.update { s ->
+            if (s.biometricLock && s.unlocked) s.copy(unlocked = false, lockMessage = null) else s
         }
     }
 
-    /** The student asked to sign in again after the session expired. */
-    fun requestSignIn() {
-        _state.value = _state.value.copy(needsReauth = true)
-    }
-
     fun unlockApp() {
-        _state.value = _state.value.copy(unlocked = true, lockMessage = null)
+        _state.update { it.copy(unlocked = true, lockMessage = null) }
     }
 
     fun reportLockFailure(message: String) {
-        _state.value = _state.value.copy(unlocked = false, lockMessage = message)
+        _state.update { it.copy(unlocked = false, lockMessage = message) }
     }
 
     fun setThemeMode(mode: ThemeMode) {
         store.themeMode = mode
-        _state.value = _state.value.copy(themeMode = mode)
+        _state.update { it.copy(themeMode = mode) }
     }
 
     fun setHighContrast(enabled: Boolean) {
         store.highContrast = enabled
-        _state.value = _state.value.copy(highContrast = enabled)
+        _state.update { it.copy(highContrast = enabled) }
     }
 
     fun setBiometricLock(enabled: Boolean) {
@@ -1372,42 +1549,51 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         store.biometricLock = enabled
-        _state.value = _state.value.copy(
-            biometricLock = enabled,
-            unlocked = true,
-            lockMessage = null
-        )
-        AttendanceWidget.refresh(getApplication())
-        NextClassWidget.refresh(getApplication())
+        _state.update {
+            it.copy(
+                biometricLock = enabled,
+                unlocked = true,
+                lockMessage = null
+            )
+        }
+        refreshWidgetsAsync()
     }
 
     fun setAlertsEnabled(enabled: Boolean) {
         store.shortageAlerts = enabled
-        _state.value = _state.value.copy(alertsEnabled = enabled)
+        _state.update { it.copy(alertsEnabled = enabled) }
+        if (enabled && _state.value.signedIn) {
+            ArsdSyncWorker.schedule(getApplication())
+        } else {
+            ArsdSyncWorker.cancel(getApplication())
+        }
     }
 
     fun setTargetAttendancePercent(percent: Int) {
         val clamped = percent.coerceIn(50, 95)
         store.targetAttendancePercent = clamped
-        _state.value = _state.value.copy(targetAttendancePercent = clamped)
+        _state.update { it.copy(targetAttendancePercent = clamped) }
     }
 
     fun clearPublicCaches() {
         store.clearPublicCaches()
-        _state.value = _state.value.copy(
-            notices = emptyList(),
-            newNoticeIds = emptySet(),
-            noticesFetchedAt = 0L,
-            deptTimetables = emptyList(),
-            syllabi = emptyList(),
-            societies = emptyList(),
-            departments = emptyList(),
-            scholarships = emptyList(),
-            calendarItems = emptyList(),
-            events = emptyList(),
-            helpDeskContacts = emptyList(),
-            autoTimetable = null
-        )
+        _state.update {
+            it.copy(
+                notices = emptyList(),
+                newNoticeIds = emptySet(),
+                noticesFetchedAt = 0L,
+                deptTimetables = emptyList(),
+                syllabi = emptyList(),
+                societies = emptyList(),
+                departments = emptyList(),
+                departmentsFetched = false,
+                scholarships = emptyList(),
+                calendarItems = emptyList(),
+                events = emptyList(),
+                helpDeskContacts = emptyList(),
+                autoTimetable = null
+            )
+        }
         showTransient("Cached notices and offline documents cleared.")
     }
 
@@ -1420,21 +1606,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         store.disclaimerAccepted = true
         store.acceptedDisclaimerVersion = LegalContent.CURRENT_LEGAL_VERSION
         store.acceptedAtMillis = System.currentTimeMillis()
-        _state.value = _state.value.copy(onboardingComplete = true)
+        _state.update { it.copy(onboardingComplete = true) }
     }
 
     fun dismissFirstLoginWelcome(openAbout: Boolean = false) {
         store.firstLoginWelcomeShown = true
-        _state.value = _state.value.copy(showFirstLoginWelcome = false)
+        _state.update { it.copy(showFirstLoginWelcome = false) }
         if (openAbout) navigateTo(AppRoute.About)
     }
 
     fun clearTransientMessage() {
-        _state.value = _state.value.copy(transientMessage = null)
+        _state.update { it.copy(transientMessage = null) }
     }
 
     fun showTransient(msg: String) {
-        _state.value = _state.value.copy(transientMessage = msg)
+        _state.update { it.copy(transientMessage = msg) }
     }
 
     fun checkForUpdates(manual: Boolean = true) {
@@ -1443,78 +1629,73 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (!NetworkClient.isOnline(app)) {
             if (manual) {
                 val msg = "You are offline. Connect to the internet to check for updates."
-                _state.value = _state.value.copy(
-                    updateState = _state.value.updateState.copy(error = msg)
-                )
+                _state.update { it.copy(updateState = it.updateState.copy(error = msg)) }
                 showTransient(msg)
             }
             return
         }
         val now = System.currentTimeMillis()
-        // Automatic checks are cheap and quiet, so they run on launch, on coming back to the
-        // app and every twenty minutes while it is in use, without a twelve hour wait before
-        // a new version can be noticed.
         val minGap = if (manual) 0L else 15 * 60_000L
-        if (!manual && (now - store.lastUpdateCheckAt) < minGap && _state.value.updateState.available == null) {
+        val elapsed = now - store.lastUpdateCheckAt
+        if (!manual && elapsed in 0 until minGap) {
             return
         }
         updateCheckJob = viewModelScope.launch {
-            _state.value = _state.value.copy(
-                updateState = _state.value.updateState.copy(checking = true, error = null)
-            )
+            _state.update { it.copy(updateState = it.updateState.copy(checking = true, error = null)) }
             val result = AppUpdater.checkForUpdate(BuildConfig.VERSION_NAME)
             val checkedAt = System.currentTimeMillis()
             store.lastUpdateCheckAt = checkedAt
             when (result) {
                 is UpdateCheckResult.Available -> {
-                    // A new version shows itself, without a pull to refresh and without a
-                    // restart, unless he already said Later for exactly this version.
                     val silenced = store.dismissedUpdateTag == result.info.tagName
-                    _state.value = _state.value.copy(
-                        updateState = _state.value.updateState.copy(
-                            checking = false,
-                            checkedAtMillis = checkedAt,
-                            upToDate = false,
-                            available = result.info,
-                            showDialog = if (manual) true else !silenced,
-                            error = null
+                    _state.update { cur ->
+                        val prevInfo = cur.updateState.available
+                        val sameRelease = prevInfo?.tagName == result.info.tagName
+                        if (!sameRelease) {
+                            store.pendingUpdateJson = ""
+                        }
+                        cur.copy(
+                            updateState = cur.updateState.copy(
+                                checking = false,
+                                checkedAtMillis = checkedAt,
+                                upToDate = false,
+                                available = result.info,
+                                downloadedApkPath = if (sameRelease) cur.updateState.downloadedApkPath else null,
+                                needsInstallPermission = if (sameRelease) cur.updateState.needsInstallPermission else false,
+                                showDialog = if (manual) true else !silenced,
+                                error = null
+                            )
                         )
-                    )
+                    }
                 }
-                is UpdateCheckResult.UpToDate -> {
-                    _state.value = _state.value.copy(
-                        updateState = _state.value.updateState.copy(
-                            checking = false,
-                            checkedAtMillis = checkedAt,
-                            upToDate = true,
-                            available = null,
-                            error = null
-                        )
-                    )
-                    if (manual) showTransient("You are on the newest version.")
-                }
+                is UpdateCheckResult.UpToDate,
                 UpdateCheckResult.NoReleaseYet -> {
-                    _state.value = _state.value.copy(
-                        updateState = _state.value.updateState.copy(
-                            checking = false,
-                            checkedAtMillis = checkedAt,
-                            upToDate = true,
-                            available = null,
-                            error = null
+                    store.pendingUpdateJson = ""
+                    _state.update {
+                        it.copy(
+                            updateState = it.updateState.copy(
+                                checking = false,
+                                checkedAtMillis = checkedAt,
+                                upToDate = true,
+                                available = null,
+                                downloadedApkPath = null,
+                                needsInstallPermission = false,
+                                error = null
+                            )
                         )
-                    )
+                    }
                     if (manual) showTransient("You are on the newest version.")
                 }
                 is UpdateCheckResult.Failed -> {
-                    _state.value = _state.value.copy(
-                        updateState = _state.value.updateState.copy(
-                            checking = false,
-                            checkedAtMillis = checkedAt,
-                            // The failure is kept even for an automatic check, so Settings can
-                            // say the last check could not run instead of implying it did.
-                            error = result.message
+                    _state.update {
+                        it.copy(
+                            updateState = it.updateState.copy(
+                                checking = false,
+                                checkedAtMillis = checkedAt,
+                                error = result.message
+                            )
                         )
-                    )
+                    }
                     if (manual) showTransient(result.message)
                 }
             }
@@ -1524,138 +1705,202 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun openUpdateDialog() {
         val current = _state.value.updateState
         if (current.available != null) {
-            _state.value = _state.value.copy(
-                updateState = current.copy(showDialog = true, error = null)
-            )
+            _state.update { it.copy(updateState = it.updateState.copy(showDialog = true, error = null)) }
         } else {
             checkForUpdates(manual = true)
         }
     }
 
     fun dismissUpdateDialog() {
-        // Later means later for this version: the prompt does not come back on its own.
         val tag = _state.value.updateState.available?.tagName
         if (!tag.isNullOrBlank()) store.dismissedUpdateTag = tag
-        _state.value = _state.value.copy(
-            updateState = _state.value.updateState.copy(
-                showDialog = false,
-                error = null,
-                dismissedBannerTag = tag ?: _state.value.updateState.dismissedBannerTag
+        _state.update {
+            it.copy(
+                updateState = it.updateState.copy(
+                    showDialog = false,
+                    error = null,
+                    dismissedBannerTag = tag ?: it.updateState.dismissedBannerTag
+                )
             )
-        )
+        }
     }
 
     fun dismissUpdateBanner() {
         val tag = _state.value.updateState.available?.tagName ?: return
         store.dismissedUpdateTag = tag
-        _state.value = _state.value.copy(
-            updateState = _state.value.updateState.copy(dismissedBannerTag = tag)
-        )
+        _state.update { it.copy(updateState = it.updateState.copy(dismissedBannerTag = tag)) }
     }
 
     fun downloadAndInstallUpdate() {
         val info = _state.value.updateState.available ?: return
         if (updateDownloadJob?.isActive == true) return
         val app = getApplication<Application>()
+        updateDownloadCancelled.set(false)
+        UpdateInstallState.reset()
         updateDownloadJob = viewModelScope.launch {
-            _state.value = _state.value.copy(
-                updateState = _state.value.updateState.copy(
-                    downloading = true,
-                    downloadedBytes = 0L,
-                    totalBytes = info.apkSizeBytes,
-                    needsInstallPermission = false,
-                    error = null
+            _state.update {
+                it.copy(
+                    updateState = it.updateState.copy(
+                        downloading = true,
+                        installing = false,
+                        downloadedBytes = 0L,
+                        totalBytes = info.apkSizeBytes,
+                        needsInstallPermission = false,
+                        error = null
+                    )
                 )
-            )
+            }
             var lastUiEmit = 0L
             try {
                 val apkFile = AppUpdater.downloadApk(
+                    context = app,
                     cacheDir = app.cacheDir,
                     info = info,
                     onProgress = { read, total ->
                         val t = System.currentTimeMillis()
-                        if (t - lastUiEmit >= 120L || read == total) {
+                        if (t - lastUiEmit >= 120L || (total > 0L && read == total)) {
                             lastUiEmit = t
-                            _state.value = _state.value.copy(
-                                updateState = _state.value.updateState.copy(
-                                    downloadedBytes = read,
-                                    totalBytes = total
+                            _state.update { cur ->
+                                if (!cur.updateState.downloading) cur
+                                else cur.copy(
+                                    updateState = cur.updateState.copy(
+                                        downloadedBytes = read,
+                                        totalBytes = total
+                                    )
                                 )
-                            )
+                            }
                         }
                     },
-                    isCancelled = { updateDownloadJob?.isActive == false }
+                    isCancelled = { updateDownloadCancelled.get() }
                 )
-                val launched = AppUpdater.launchApkInstaller(app, apkFile)
-                _state.value = _state.value.copy(
-                    updateState = _state.value.updateState.copy(
-                        downloading = false,
-                        downloadedBytes = apkFile.length(),
-                        totalBytes = apkFile.length(),
-                        downloadedApkPath = apkFile.absolutePath,
-                        needsInstallPermission = !launched,
-                        error = null
-                    )
-                )
+                launchInstallerForFile(info, apkFile)
             } catch (_: CancellationException) {
-                _state.value = _state.value.copy(
-                    updateState = _state.value.updateState.copy(
-                        downloading = false,
-                        downloadedBytes = 0L,
-                        error = null
+                _state.update {
+                    it.copy(
+                        updateState = it.updateState.copy(
+                            downloading = false,
+                            installing = false,
+                            downloadedBytes = 0L,
+                            error = null
+                        )
                     )
-                )
+                }
             } catch (_: InterruptedException) {
-                _state.value = _state.value.copy(
-                    updateState = _state.value.updateState.copy(
-                        downloading = false,
-                        downloadedBytes = 0L,
-                        error = null
+                _state.update {
+                    it.copy(
+                        updateState = it.updateState.copy(
+                            downloading = false,
+                            installing = false,
+                            downloadedBytes = 0L,
+                            error = null
+                        )
                     )
-                )
+                }
             } catch (e: Exception) {
-                _state.value = _state.value.copy(
-                    updateState = _state.value.updateState.copy(
-                        downloading = false,
-                        error = e.message?.takeIf { it.isNotBlank() } ?: "Could not download update APK."
+                _state.update {
+                    it.copy(
+                        updateState = it.updateState.copy(
+                            downloading = false,
+                            installing = false,
+                            error = e.message?.takeIf { m -> m.isNotBlank() } ?: "Could not download update APK."
+                        )
                     )
-                )
+                }
             }
         }
     }
 
     fun cancelUpdateDownload() {
+        updateDownloadCancelled.set(true)
         updateDownloadJob?.cancel()
         updateDownloadJob = null
-        _state.value = _state.value.copy(
-            updateState = _state.value.updateState.copy(
-                downloading = false,
-                downloadedBytes = 0L,
-                error = null
+        _state.update {
+            it.copy(
+                updateState = it.updateState.copy(
+                    downloading = false,
+                    installing = false,
+                    downloadedBytes = 0L,
+                    error = null
+                )
             )
-        )
+        }
     }
 
     fun installReadyUpdateApk() {
+        val info = _state.value.updateState.available ?: return
         val path = _state.value.updateState.downloadedApkPath ?: return
         val file = File(path)
-        if (!file.exists()) {
-            _state.value = _state.value.copy(
-                updateState = _state.value.updateState.copy(downloadedApkPath = null)
-            )
+        if (!file.exists() || file.length() <= 0L) {
+            store.pendingUpdateJson = ""
+            _state.update { it.copy(updateState = it.updateState.copy(downloadedApkPath = null)) }
             downloadAndInstallUpdate()
             return
         }
+        viewModelScope.launch {
+            launchInstallerForFile(info, file)
+        }
+    }
+
+    private suspend fun launchInstallerForFile(info: AppUpdateInfo, apkFile: File) {
         val app = getApplication<Application>()
-        val launched = AppUpdater.launchApkInstaller(app, file)
-        _state.value = _state.value.copy(
-            updateState = _state.value.updateState.copy(needsInstallPermission = !launched)
-        )
+        _state.update {
+            it.copy(
+                updateState = it.updateState.copy(
+                    downloading = false,
+                    downloadedBytes = apkFile.length(),
+                    totalBytes = apkFile.length(),
+                    downloadedApkPath = apkFile.absolutePath,
+                    installing = true,
+                    error = null
+                )
+            )
+        }
+        when (val result = AppUpdater.launchApkInstaller(app, apkFile)) {
+            InstallLaunchResult.Launched -> {
+                persistPendingUpdate(info, apkFile.absolutePath, needsPerm = false)
+                _state.update {
+                    it.copy(
+                        updateState = it.updateState.copy(
+                            needsInstallPermission = false,
+                            installing = true,
+                            error = null
+                        )
+                    )
+                }
+            }
+            InstallLaunchResult.NeedsUnknownSourcesPermission -> {
+                persistPendingUpdate(info, apkFile.absolutePath, needsPerm = true)
+                _state.update {
+                    it.copy(
+                        updateState = it.updateState.copy(
+                            needsInstallPermission = true,
+                            installing = false,
+                            error = null
+                        )
+                    )
+                }
+            }
+            is InstallLaunchResult.Failed -> {
+                persistPendingUpdate(info, apkFile.absolutePath, needsPerm = false)
+                _state.update {
+                    it.copy(
+                        updateState = it.updateState.copy(
+                            needsInstallPermission = false,
+                            installing = false,
+                            error = result.message
+                        )
+                    )
+                }
+            }
+        }
     }
 
     fun refreshInstallPermissionFlagIfGranted() {
-        val us = _state.value.updateState
-        if (us.needsInstallPermission &&
+        val cur = _state.value
+        val us = cur.updateState
+        if (cur.unlocked &&
+            us.needsInstallPermission &&
+            !us.installing &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             getApplication<Application>().packageManager.canRequestPackageInstalls()
         ) {
@@ -1666,11 +1911,5 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private companion object {
         /** How long a saved paper list is trusted before the library is read again. */
         const val PYQ_CACHE_TTL_MS = 6 * 60 * 60 * 1000L
-    }
-
-    private fun notifyShortagesIfChanged(snapshot: Snapshot) {
-        // One implementation, shared with the daily background check.
-        ShortageNotifier.notifyIfChanged(getApplication(), snapshot, store)
-        ArsdAlerts.notifyWeeklyDigestIfChanged(getApplication(), store, snapshot)
     }
 }

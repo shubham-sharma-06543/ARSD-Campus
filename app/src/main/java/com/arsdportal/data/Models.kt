@@ -81,7 +81,7 @@ data class PaperAttendance(
     val totalBenefit: Int get() = months.sumOf { it.totalBenefit }
     val hasClasses: Boolean get() = effectiveHeld > 0
     val percentExact: Double
-        get() = if (effectiveHeld <= 0) 0.0 else (effectiveAttended * 100.0) / effectiveHeld
+        get() = if (effectiveHeld <= 0) 0.0 else (effectiveAttended.coerceIn(0, effectiveHeld) * 100.0) / effectiveHeld
 
     fun isShort(threshold: Double = AttendancePlanner.DEFAULT_TARGET): Boolean =
         effectiveHeld > 0 && percentExact < threshold
@@ -218,7 +218,7 @@ data class Snapshot(
     val overallHeld: Int get() = attendance.sumOf { it.effectiveHeld }
     val overallAttended: Int get() = attendance.sumOf { it.effectiveAttended }
     val overallPercentExact: Double
-        get() = if (overallHeld <= 0) 0.0 else (overallAttended * 100.0) / overallHeld
+        get() = if (overallHeld <= 0) 0.0 else (overallAttended.coerceIn(0, overallHeld) * 100.0) / overallHeld
 }
 
 enum class ThemeMode(val label: String) {

@@ -16,8 +16,10 @@ import java.io.File
  */
 class SecureStore(context: Context) {
 
-    private val docCacheDir = File(context.applicationContext.filesDir, "doc_cache")
-    private val prefs: SharedPreferences = createEncryptedPrefs(context.applicationContext)
+    private val appCtx = context.applicationContext
+    private val docCacheDir = File(appCtx.filesDir, "doc_cache")
+    private val docCacheLock = Any()
+    private val prefs: SharedPreferences = createEncryptedPrefs(appCtx)
 
     private fun createEncryptedPrefs(appCtx: Context): SharedPreferences {
         fun open(): SharedPreferences {
@@ -39,10 +41,21 @@ class SecureStore(context: Context) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 appCtx.deleteSharedPreferences("arsd_portal_secure")
             } else {
-                appCtx.getSharedPreferences("arsd_portal_secure", Context.MODE_PRIVATE).edit().clear().commit()
+                appCtx.getSharedPreferences("arsd_portal_secure", Context.MODE_PRIVATE).edit().clear().apply()
                 File(appCtx.applicationInfo.dataDir, "shared_prefs/arsd_portal_secure.xml").delete()
             }
-            open()
+            try {
+                open()
+            } catch (_: Throwable) {
+                runCatching {
+                    val ks = java.security.KeyStore.getInstance("AndroidKeyStore")
+                    ks.load(null)
+                    if (ks.containsAlias(MasterKey.DEFAULT_MASTER_KEY_ALIAS)) {
+                        ks.deleteEntry(MasterKey.DEFAULT_MASTER_KEY_ALIAS)
+                    }
+                }
+                open()
+            }
         }
     }
 
@@ -98,6 +111,17 @@ class SecureStore(context: Context) {
     var dismissedUpdateTag: String
         get() = prefs.getString("dismissedUpdateTag", "") ?: ""
         set(v) = prefs.edit().putString("dismissedUpdateTag", v).apply()
+
+    /** Persisted pending update metadata so granting Unknown App Sources survives process restart. */
+    var pendingUpdateJson: String
+        get() = prefs.getString("pendingUpdateJson", "") ?: ""
+        set(v) = prefs.edit().putString("pendingUpdateJson", v).apply()
+
+    fun publicCacheFetchedAt(key: String): Long = prefs.getLong("pub_ts_$key", 0L)
+
+    fun markPublicCacheFetched(key: String, atMillis: Long = System.currentTimeMillis()) {
+        prefs.edit().putLong("pub_ts_$key", atMillis).apply()
+    }
 
     // ---- Credentials & Session ----
 
@@ -274,31 +298,52 @@ class SecureStore(context: Context) {
             .remove("societies_cache")
             .remove("departments_cache")
             .remove("auto_timetable_cache")
+            .remove("pub_ts_dept_timetables")
+            .remove("pub_ts_scholarships")
+            .remove("pub_ts_calendar")
+            .remove("pub_ts_events")
+            .remove("pub_ts_help_desk")
+            .remove("pub_ts_syllabi")
+            .remove("pub_ts_societies")
+            .remove("pub_ts_departments")
             .apply()
         clearDocCache()
+        clearExportsCache()
     }
 
-    fun loadCachedDocBytes(url: String): ByteArray? = runCatching {
-        val f = File(docCacheDir, docCacheKey(url))
-        if (f.exists() && f.length() > 0L) {
-            f.setLastModified(System.currentTimeMillis())
-            f.readBytes()
-        } else null
-    }.getOrNull()
+    fun clearExportsCache() {
+        runCatching {
+            File(appCtx.cacheDir, "exports").listFiles()?.forEach { it.delete() }
+        }
+    }
+
+    fun loadCachedDocBytes(url: String): ByteArray? = synchronized(docCacheLock) {
+        runCatching {
+            val f = File(docCacheDir, docCacheKey(url))
+            if (f.exists() && f.length() > 0L) {
+                f.setLastModified(System.currentTimeMillis())
+                f.readBytes()
+            } else null
+        }.getOrNull()
+    }
 
     fun saveCachedDocBytes(url: String, bytes: ByteArray) {
         if (bytes.isEmpty() || bytes.size > MAX_CACHED_DOC_BYTES) return
-        runCatching {
-            if (!docCacheDir.exists()) docCacheDir.mkdirs()
-            val target = File(docCacheDir, docCacheKey(url))
-            target.writeBytes(bytes)
-            pruneDocCache()
+        synchronized(docCacheLock) {
+            runCatching {
+                if (!docCacheDir.exists()) docCacheDir.mkdirs()
+                val target = File(docCacheDir, docCacheKey(url))
+                target.writeBytes(bytes)
+                pruneDocCache()
+            }
         }
     }
 
     fun clearDocCache() {
-        runCatching {
-            docCacheDir.listFiles()?.forEach { it.delete() }
+        synchronized(docCacheLock) {
+            runCatching {
+                docCacheDir.listFiles()?.forEach { it.delete() }
+            }
         }
     }
 
@@ -434,7 +479,8 @@ class SecureStore(context: Context) {
     }
 
     fun saveSeenNoticeIds(ids: Set<String>) {
-        prefs.edit().putString("seen_notice_ids", JSONArray(ids.take(200)).toString()).apply()
+        // Keep the newest 200 entries rather than the oldest 200.
+        prefs.edit().putString("seen_notice_ids", JSONArray(ids.toList().takeLast(200)).toString()).apply()
     }
 
     fun saveSyllabi(list: List<SyllabusItem>) {
@@ -655,6 +701,10 @@ class SecureStore(context: Context) {
             .remove("exams")
             .remove("timetable")
             .remove("auto_timetable_cache")
+            .remove("pyqCache")
+            .remove("pyqCacheAt")
+            .remove("teacherDirectory")
+            .remove("teacherDirectoryAt")
             .remove("lastShortageSignature")
             .remove("lastExamReminderSignature")
             .remove("lastWeeklyDigestAt")
@@ -663,6 +713,7 @@ class SecureStore(context: Context) {
             edit.remove("lastRoll").remove("lastName")
         }
         edit.commit()
+        clearExportsCache()
     }
 }
 
@@ -687,6 +738,8 @@ object SnapshotJson {
             put("mobile", s.profile.mobile)
             put("email", s.profile.email)
             put("address", s.profile.address)
+            put("dateOfBirth", s.profile.dateOfBirth)
+            put("collegeEmail", s.profile.collegeEmail)
         })
         o.put("attendance", JSONArray().apply {
             s.attendance.forEach { p ->
@@ -803,16 +856,18 @@ object SnapshotJson {
             category = pr.optString("category"),
             mobile = pr.optString("mobile"),
             email = pr.optString("email"),
-            address = pr.optString("address")
+            address = pr.optString("address"),
+            dateOfBirth = pr.optString("dateOfBirth"),
+            collegeEmail = pr.optString("collegeEmail")
         )
         val att = ArrayList<PaperAttendance>()
         o.optJSONArray("attendance")?.let { arr ->
             for (i in 0 until arr.length()) {
-                val p = arr.getJSONObject(i)
+                val p = arr.optJSONObject(i) ?: continue
                 val months = ArrayList<AttendanceRow>()
                 p.optJSONArray("months")?.let { m ->
                     for (j in 0 until m.length()) {
-                        val r = m.getJSONObject(j)
+                        val r = m.optJSONObject(j) ?: continue
                         months.add(
                             AttendanceRow(
                                 paperCode = r.optString("paperCode"),
@@ -855,7 +910,7 @@ object SnapshotJson {
         val papers = ArrayList<PaperDetail>()
         o.optJSONArray("papers")?.let { arr ->
             for (i in 0 until arr.length()) {
-                val p = arr.getJSONObject(i)
+                val p = arr.optJSONObject(i) ?: continue
                 papers.add(
                     PaperDetail(
                         paperCode = p.optString("paperCode"),
@@ -879,7 +934,7 @@ object SnapshotJson {
         val tent = ArrayList<TentativeChoice>()
         o.optJSONArray("tentative")?.let { arr ->
             for (i in 0 until arr.length()) {
-                val t = arr.getJSONObject(i)
+                val t = arr.optJSONObject(i) ?: continue
                 tent.add(
                     TentativeChoice(
                         paperCode = t.optString("paperCode"),
@@ -900,7 +955,7 @@ object SnapshotJson {
         val portalLinks = ArrayList<PortalLink>()
         o.optJSONArray("portalLinks")?.let { arr ->
             for (i in 0 until arr.length()) {
-                val l = arr.getJSONObject(i)
+                val l = arr.optJSONObject(i) ?: continue
                 portalLinks.add(PortalLink(l.optString("title"), l.optString("path")))
             }
         }
@@ -924,7 +979,7 @@ object SnapshotJson {
         if (arr == null) return emptyList()
         val out = ArrayList<MarksRow>(arr.length())
         for (i in 0 until arr.length()) {
-            val m = arr.getJSONObject(i)
+            val m = arr.optJSONObject(i) ?: continue
             out.add(
                 MarksRow(
                     paperCode = m.optString("paperCode"),

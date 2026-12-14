@@ -18,16 +18,21 @@ import com.arsdportal.data.AttendancePlanner
 import com.arsdportal.data.ExamResult
 import com.arsdportal.data.ExamsRepository
 import com.arsdportal.data.SecureStore
-import com.arsdportal.data.ShortageNotifier
 import com.arsdportal.data.Snapshot
 import java.util.Locale
 
+/**
+ * Unified notification manager for attendance shortage alerts, weekly digests,
+ * upcoming DU exam reminders, and app update prompts/actions.
+ */
 object ArsdAlerts {
     const val EXTRA_OPEN_TAB = "extra_open_tab"
     const val EXTRA_ACADEMICS_SUBTAB = "extra_academics_subtab"
+    const val EXTRA_OPEN_UPDATES = "extra_open_updates"
 
     private const val CHANNEL_ATTENDANCE = "attendance"
     private const val CHANNEL_EXAMS = "exams"
+    private const val CHANNEL_UPDATES = "updates"
     private const val WEEKLY_DIGEST_INTERVAL_MS = 7L * 24L * 60L * 60L * 1000L
 
     private fun canPostNotifications(context: Context): Boolean {
@@ -50,6 +55,13 @@ object ArsdAlerts {
                 CHANNEL_EXAMS,
                 context.getString(R.string.notif_channel_exams),
                 NotificationManager.IMPORTANCE_DEFAULT
+            )
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_UPDATES,
+                context.getString(R.string.notif_channel_updates),
+                NotificationManager.IMPORTANCE_HIGH
             )
         )
     }
@@ -75,13 +87,52 @@ object ArsdAlerts {
         )
     }
 
+    fun notifyShortagesIfChanged(
+        context: Context,
+        store: SecureStore,
+        snapshot: Snapshot
+    ) {
+        if (!store.shortageAlerts || !canPostNotifications(context)) return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        ensureChannels(context, manager)
+
+        val targetPct = store.targetAttendancePercent
+        val short = AttendancePlanner.shortPapers(snapshot, targetPct.toDouble())
+        if (short.isEmpty()) {
+            store.lastShortageSignature = ""
+            return
+        }
+        val signature = short.joinToString("|") { "${it.paperId}:${it.attended}/${it.held}" }
+        if (signature == store.lastShortageSignature) return
+
+        val names = short.take(3).joinToString(", ") { it.paperName }
+        val extra = if (short.size > 3) " and ${short.size - 3} more" else ""
+        val text = context.getString(R.string.attendance_alert_body, targetPct.toString(), "$names$extra")
+        val openAttendance = tabPendingIntent(context, 1001, PrimaryTab.ATTENDANCE)
+        val notification = NotificationCompat.Builder(context, CHANNEL_ATTENDANCE)
+            .setSmallIcon(R.drawable.ic_school)
+            .setContentTitle(context.getString(R.string.attendance_alert_title))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(openAttendance)
+            .setAutoCancel(true)
+            .build()
+        val posted = runCatching {
+            manager.notify(1001, notification)
+            true
+        }.getOrDefault(false)
+        if (posted) {
+            store.lastShortageSignature = signature
+        }
+    }
+
     fun notifyShortagesAndDigestIfChanged(
         context: Context,
         store: SecureStore,
         snapshot: Snapshot,
         nowMillis: Long = System.currentTimeMillis()
     ) {
-        ShortageNotifier.notifyIfChanged(context, snapshot, store)
+        notifyShortagesIfChanged(context, store, snapshot)
         notifyWeeklyDigestIfChanged(context, store, snapshot, nowMillis)
     }
 
@@ -100,7 +151,8 @@ object ArsdAlerts {
         ensureChannels(context, manager)
         val openAttendance = tabPendingIntent(context, 1001, PrimaryTab.ATTENDANCE)
 
-        if (snapshot.overallHeld > 0 && nowMillis - store.lastWeeklyDigestAt >= WEEKLY_DIGEST_INTERVAL_MS) {
+        val age = nowMillis - store.lastWeeklyDigestAt
+        if (snapshot.overallHeld > 0 && (store.lastWeeklyDigestAt == 0L || age >= WEEKLY_DIGEST_INTERVAL_MS)) {
             val minSafePaper = snapshot.attendance
                 .filter { it.hasClasses }
                 .map { it to AttendancePlanner.plan(it, target) }
@@ -124,7 +176,6 @@ object ArsdAlerts {
                     overallPlan.canMiss
                 )
             }
-            store.lastWeeklyDigestAt = nowMillis
             val digestNotif = NotificationCompat.Builder(context, CHANNEL_ATTENDANCE)
                 .setSmallIcon(R.drawable.ic_school)
                 .setContentTitle(context.getString(R.string.notif_attendance_digest_title))
@@ -133,7 +184,13 @@ object ArsdAlerts {
                 .setContentIntent(openAttendance)
                 .setAutoCancel(true)
                 .build()
-            runCatching { manager.notify(1003, digestNotif) }
+            val posted = runCatching {
+                manager.notify(1003, digestNotif)
+                true
+            }.getOrDefault(false)
+            if (posted) {
+                store.lastWeeklyDigestAt = nowMillis
+            }
         }
     }
 
@@ -151,14 +208,14 @@ object ArsdAlerts {
 
         val sig = soon.joinToString("|") { "${it.code}:${it.dateText}" }
         if (sig == store.lastExamReminderSignature) return
-        store.lastExamReminderSignature = sig
 
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         ensureChannels(context, manager)
 
         val first = soon.first()
         val extra = if (soon.size > 1) " (+${soon.size - 1} more upcoming)" else ""
-        val body = "${first.paperName} (${first.code}) on ${first.dateText} ${first.timeText}$extra"
+        val name = first.paperName.ifBlank { "Exam paper" }
+        val body = "$name on ${first.dateText} ${first.timeText}$extra".trim()
         val openExams = tabPendingIntent(context, 1002, PrimaryTab.ACADEMICS, AcademicsTab.EXAMS)
         val notif = NotificationCompat.Builder(context, CHANNEL_EXAMS)
             .setSmallIcon(R.drawable.ic_school)
@@ -168,6 +225,56 @@ object ArsdAlerts {
             .setContentIntent(openExams)
             .setAutoCancel(true)
             .build()
-        runCatching { manager.notify(1002, notif) }
+        val posted = runCatching {
+            manager.notify(1002, notif)
+            true
+        }.getOrDefault(false)
+        if (posted) {
+            store.lastExamReminderSignature = sig
+        }
+    }
+
+    /**
+     * Posts a high-priority notification when the Android package installer requires user
+     * confirmation while the app is backgrounded (avoids Android 14/15 BAL blocks).
+     */
+    fun notifyUpdateActionRequired(
+        context: Context,
+        title: String,
+        body: String,
+        confirmIntent: Intent? = null
+    ) {
+        if (!canPostNotifications(context)) return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        ensureChannels(context, manager)
+        val contentIntent = if (confirmIntent != null) {
+            PendingIntent.getActivity(
+                context,
+                1004,
+                confirmIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        } else {
+            val openApp = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(EXTRA_OPEN_UPDATES, true)
+            }
+            PendingIntent.getActivity(
+                context,
+                1004,
+                openApp,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+        val notif = NotificationCompat.Builder(context, CHANNEL_UPDATES)
+            .setSmallIcon(R.drawable.ic_school)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(contentIntent)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .build()
+        runCatching { manager.notify(1004, notif) }
     }
 }

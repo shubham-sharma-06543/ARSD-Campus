@@ -3,6 +3,7 @@ package com.arsdportal.data
 import android.content.Context
 import com.arsdportal.core.NetworkClient
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +54,7 @@ object ExamsRepository {
     private val http = NetworkClient()
     @Volatile private var cacheStore: SecureStore? = null
 
+    @Synchronized
     fun init(context: Context) {
         runCatching { PDFBoxResourceLoader.init(context.applicationContext) }
         if (cacheStore == null) {
@@ -60,7 +62,7 @@ object ExamsRepository {
         }
     }
 
-    suspend fun read(course: String, papers: Map<String, String>): ExamResult = withContext(Dispatchers.IO) {
+    suspend fun read(course: String, papers: Map<String, String>, forceRefresh: Boolean = false): ExamResult = withContext(Dispatchers.IO) {
         val normalizedPapers = LinkedHashMap<String, String>()
         papers.forEach { (rawCode, name) ->
             val digits = rawCode.filter { it.isDigit() }
@@ -105,7 +107,7 @@ object ExamsRepository {
                 skipped.add(sheet.label)
                 continue
             }
-            val cachedBytes = cacheStore?.loadCachedDocBytes(sheet.url)
+            val cachedBytes = if (!forceRefresh) cacheStore?.loadCachedDocBytes(sheet.url) else null
             val bytes = cachedBytes ?: runCatching {
                 http.getBytes(sheet.url, MAX_SHEET_BYTES, retries = 2)
             }.getOrNull()?.also { fresh ->
@@ -177,26 +179,33 @@ object ExamsRepository {
     internal fun discoverActiveDatesheetIndex(course: String = ""): String {
         val wantPg = isPostgraduateCourse(course)
         val html = runCatching { http.get(EXAM_PORTAL_INDEX, retries = 2).body }.getOrNull()
-            ?: return if (wantPg) FALLBACK_PG_INDEX else FALLBACK_INDEX
-        val doc = Jsoup.parse(html, EXAM_PORTAL_INDEX)
-        val candidateIndexes = doc.select("a[href]")
-            .mapNotNull { a ->
-                val href = a.attr("href").trim()
-                val resolved = runCatching { URL(URL(EXAM_PORTAL_INDEX), href).toString() }.getOrNull()
-                    ?: return@mapNotNull null
-                val lower = resolved.lowercase(Locale.US)
-                if (!lower.startsWith("https://")) return@mapNotNull null
-                if (!lower.contains("datesheet")) return@mapNotNull null
-                if (lower.contains(".pdf") || lower.contains(".html") || lower.contains(".php") || lower.contains("spc")) return@mapNotNull null
-                val isPgLink = lower.contains("/pg")
-                if (isPgLink != wantPg) return@mapNotNull null
-                val score = indexSessionScore(lower)
-                resolved to score
+        if (html != null) {
+            val doc = Jsoup.parse(html, EXAM_PORTAL_INDEX)
+            val candidateIndexes = doc.select("a[href]")
+                .mapNotNull { a ->
+                    val href = a.attr("href").trim()
+                    val resolved = runCatching { URL(URL(EXAM_PORTAL_INDEX), encodePath(href)).toString() }.getOrNull()
+                        ?: return@mapNotNull null
+                    val lower = resolved.lowercase(Locale.US)
+                    if (!lower.startsWith("https://")) return@mapNotNull null
+                    if (!lower.contains("datesheet")) return@mapNotNull null
+                    if (lower.contains(".pdf") || lower.contains(".html") || lower.contains(".php") || lower.contains("spc")) return@mapNotNull null
+                    val isPgLink = lower.contains("/pg")
+                    if (isPgLink != wantPg) return@mapNotNull null
+                    val score = indexSessionScore(lower)
+                    resolved to score
+                }
+                .distinctBy { it.first }
+                .sortedByDescending { it.second }
+            candidateIndexes.firstOrNull()?.first?.let { return it }
+        }
+        val seasonCandidates = seasonFolders().map { if (wantPg) "${it}pg/" else it }
+        for (url in seasonCandidates) {
+            if (runCatching { http.get(url, retries = 0).code in 200..299 }.getOrDefault(false)) {
+                return url
             }
-            .distinctBy { it.first }
-            .sortedByDescending { it.second }
-
-        return candidateIndexes.firstOrNull()?.first ?: if (wantPg) FALLBACK_PG_INDEX else FALLBACK_INDEX
+        }
+        return if (wantPg) FALLBACK_PG_INDEX else FALLBACK_INDEX
     }
 
     internal fun isPostgraduateCourse(course: String): Boolean {
@@ -219,26 +228,43 @@ object ExamsRepository {
 
     data class SheetCandidate(val label: String, val url: String, val score: Int)
 
-    internal fun discoverAllSheets(doc: Document, baseUrl: String): List<ExamSheetLink> {
+    private val solWordRe = Regex("\\bsol\\b", RegexOption.IGNORE_CASE)
+    private val ncwebWordRe = Regex("\\bncweb\\b", RegexOption.IGNORE_CASE)
+
+    private fun isExcludedDistanceLabel(label: String): Boolean =
+        solWordRe.containsMatchIn(label) || ncwebWordRe.containsMatchIn(label)
+
+    private inline fun collectSheetLinks(
+        doc: Document,
+        baseUrl: String,
+        crossinline onLink: (label: String, path: String, url: String) -> Unit
+    ) {
         val seen = HashSet<String>()
-        val out = ArrayList<ExamSheetLink>()
         for (a in doc.select("a[href]")) {
             val href = a.attr("href").trim()
-            if (!href.lowercase(Locale.US).contains(".pdf")) continue
+            if (!href.substringBefore('?').lowercase(Locale.US).endsWith(".pdf")) continue
             val path = href.replace('\\', '/')
             val label = extractSheetLabel(a.text(), path)
             val encoded = encodePath(path)
             val url = runCatching { URL(URL(baseUrl), encoded).toString() }.getOrNull() ?: continue
             if (!url.startsWith("https://", ignoreCase = true)) continue
             if (!seen.add(url)) continue
-            if (label.contains("SOL", ignoreCase = true) || label.contains("NCWEB", ignoreCase = true)) continue
-            out.add(ExamSheetLink(label = label, url = url))
+            onLink(label, path, url)
+        }
+    }
+
+    internal fun discoverAllSheets(doc: Document, baseUrl: String): List<ExamSheetLink> {
+        val out = ArrayList<ExamSheetLink>()
+        collectSheetLinks(doc, baseUrl) { label, _, url ->
+            if (!isExcludedDistanceLabel(label)) {
+                out.add(ExamSheetLink(label = label, url = url))
+            }
         }
         return out
     }
 
     internal fun extractSheetLabel(anchorText: String, path: String): String {
-        val fileLabel = path.substringAfterLast('/')
+        val fileLabel = path.substringBefore('?').substringAfterLast('/')
             .substringBeforeLast('.')
             .replace(Regex("\\s+"), " ")
             .trim()
@@ -262,17 +288,8 @@ object ExamsRepository {
         course: String,
         preferCbcs: Boolean = false
     ): List<SheetCandidate> {
-        val seen = HashSet<String>()
         val out = ArrayList<SheetCandidate>()
-        for (a in doc.select("a[href]")) {
-            val href = a.attr("href").trim()
-            if (!href.lowercase(Locale.US).contains(".pdf")) continue
-            val path = href.replace('\\', '/')
-            val label = extractSheetLabel(a.text(), path)
-            val encoded = encodePath(path)
-            val url = runCatching { URL(URL(baseUrl), encoded).toString() }.getOrNull() ?: continue
-            if (!url.startsWith("https://", ignoreCase = true)) continue
-            if (!seen.add(url)) continue
+        collectSheetLinks(doc, baseUrl) { label, path, url ->
             val score = scoreSheet(label, course, path, preferCbcs)
             if (score > 0) out.add(SheetCandidate(label, url, score))
         }
@@ -292,8 +309,8 @@ object ExamsRepository {
         if (l.isEmpty()) return 0
         val p = path.lowercase(Locale.US)
         val c = norm(course)
-        if (l.contains("sol") && !c.contains("sol")) return 0
-        if (l.contains("ncweb") && !c.contains("ncweb")) return 0
+        if (solWordRe.containsMatchIn(label) && !solWordRe.containsMatchIn(course)) return 0
+        if (ncwebWordRe.containsMatchIn(label) && !ncwebWordRe.containsMatchIn(course)) return 0
 
         var s = 0
         val isNep = p.contains("/nep/") || l.contains("nep")
@@ -349,14 +366,25 @@ object ExamsRepository {
         return s.coerceAtLeast(0)
     }
 
-    private fun encodePath(path: String): String =
-        path.split('/').joinToString("/") { seg ->
-            if (seg.startsWith("http", true) || seg.contains("://")) seg
+    private fun encodePath(path: String): String {
+        val qIdx = path.indexOf('?')
+        val pathOnly = if (qIdx >= 0) path.substring(0, qIdx) else path
+        val query = if (qIdx >= 0) path.substring(qIdx) else ""
+        val schemeIdx = pathOnly.indexOf("://")
+        val prefix = if (schemeIdx > 0) {
+            val hostEnd = pathOnly.indexOf('/', schemeIdx + 3)
+            if (hostEnd > 0) pathOnly.substring(0, hostEnd) else return path
+        } else ""
+        val rel = if (prefix.isNotEmpty()) pathOnly.substring(prefix.length) else pathOnly
+        val encodedRel = rel.split('/').joinToString("/") { seg ->
+            if (seg.isEmpty() || seg.contains("%")) seg
             else URLEncoder.encode(seg, "UTF-8").replace("+", "%20")
         }
+        return prefix + encodedRel + query
+    }
 
     private fun textOf(bytes: ByteArray): String {
-        PDDocument.load(ByteArrayInputStream(bytes)).use { doc ->
+        PDDocument.load(ByteArrayInputStream(bytes), MemoryUsageSetting.setupTempFileOnly()).use { doc ->
             val stripper = PDFTextStripper()
             stripper.sortByPosition = true
             return stripper.getText(doc)
@@ -418,8 +446,6 @@ object ExamsRepository {
         var docTime: String? = null
         var headerDate: String? = null
         var headerTime: String? = null
-        var rowDate: String? = null
-        var rowTime: String? = null
         var pendingDate: String? = null
         var pendingTime: String? = null
 
@@ -428,8 +454,8 @@ object ExamsRepository {
         // paper row: that is how one paper's date ended up on another paper.
         var announcedDate: String? = null
         for (line in lines) {
-            rowDate = null
-            rowTime = null
+            var rowDate: String? = null
+            var rowTime: String? = null
             if (docTime == null && line.contains("COMMENCEMENT", true)) {
                 timeRe.find(line)?.let { docTime = it.value.uppercase(Locale.US) }
             }
@@ -450,7 +476,7 @@ object ExamsRepository {
                 rowTime = "$pendingTime ${line.uppercase(Locale.US)}"
                 pendingTime = null
             } else {
-                bareTimeRe.find(line)?.let { pendingTime = it.value }
+                pendingTime = bareTimeRe.find(line)?.value
             }
             var ownDate = parseInlineDate(line)
             if (ownDate == null && pendingDate != null && yearRe.matches(line)) {
@@ -485,13 +511,13 @@ object ExamsRepository {
         var docTime: String? = null
         var headerDate: String? = null
         var headerTime: String? = null
-        var rowDate: String? = null
-        var rowTime: String? = null
         var announcedDate: String? = null
 
         for (i in lines.indices) {
             if (out.size >= maxRows) break
             val line = lines[i]
+            var rowDate: String? = null
+            var rowTime: String? = null
             if (docTime == null && line.contains("COMMENCEMENT", true)) {
                 timeRe.find(line)?.let { docTime = it.value.uppercase(Locale.US) }
             }
@@ -499,11 +525,9 @@ object ExamsRepository {
                 val rest = m.groupValues[1]
                 headerDate = parseInlineDate(rest)
                 headerTime = timeRe.find(rest)?.value?.uppercase(Locale.US)
-                rowDate = null
-                rowTime = null
+                announcedDate = null
             }
             timeRe.find(line)?.let { rowTime = it.value.uppercase(Locale.US) }
-            rowDate = null
             val codesOnLine = codeRe.findAll(line).map { it.value }.toList()
             val ownDate = parseInlineDate(line)
             if (ownDate != null) {
@@ -570,7 +594,10 @@ object ExamsRepository {
             if (!pm && h == 12) h = 0
             "${h.toString().padStart(2, '0')}:$m"
         } else "00:00"
-        val fmt = SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.US).apply { timeZone = ist }
+        val fmt = SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.US).apply {
+            timeZone = ist
+            isLenient = false
+        }
         return runCatching { fmt.parse("$dateText $hhmm")?.time ?: 0L }.getOrDefault(0L)
     }
 
@@ -627,7 +654,7 @@ object ExamsRepository {
         }
         o.put("allSheets", sheetsArr)
         val catArr = JSONArray()
-        r.catalog.take(300).forEach { e ->
+        r.catalog.take(450).forEach { e ->
             catArr.put(JSONObject().apply {
                 put("code", e.code)
                 put("name", e.paperName)
@@ -647,7 +674,7 @@ object ExamsRepository {
         val arr = o.optJSONArray("entries") ?: JSONArray()
         val entries = ArrayList<ExamEntry>()
         for (i in 0 until arr.length()) {
-            val e = arr.getJSONObject(i)
+            val e = arr.optJSONObject(i) ?: continue
             entries.add(
                 ExamEntry(
                     code = e.optString("code"),
@@ -661,15 +688,15 @@ object ExamsRepository {
             )
         }
         val missing = ArrayList<String>()
-        o.optJSONArray("missing")?.let { for (i in 0 until it.length()) missing.add(it.getString(i)) }
+        o.optJSONArray("missing")?.let { for (i in 0 until it.length()) it.optString(i).takeIf { v -> v.isNotBlank() }?.let(missing::add) }
         val sheets = ArrayList<String>()
-        o.optJSONArray("sheets")?.let { for (i in 0 until it.length()) sheets.add(it.getString(i)) }
+        o.optJSONArray("sheets")?.let { for (i in 0 until it.length()) it.optString(i).takeIf { v -> v.isNotBlank() }?.let(sheets::add) }
         val skipped = ArrayList<String>()
-        o.optJSONArray("skipped")?.let { for (i in 0 until it.length()) skipped.add(it.getString(i)) }
+        o.optJSONArray("skipped")?.let { for (i in 0 until it.length()) it.optString(i).takeIf { v -> v.isNotBlank() }?.let(skipped::add) }
         val allSheets = ArrayList<ExamSheetLink>()
         o.optJSONArray("allSheets")?.let { sa ->
             for (i in 0 until sa.length()) {
-                val obj = sa.getJSONObject(i)
+                val obj = sa.optJSONObject(i) ?: continue
                 val label = obj.optString("label")
                 val url = obj.optString("url")
                 if (label.isNotBlank() && url.isNotBlank()) allSheets.add(ExamSheetLink(label, url))
@@ -678,7 +705,7 @@ object ExamsRepository {
         val catalog = ArrayList<ExamEntry>()
         o.optJSONArray("catalog")?.let { ca ->
             for (i in 0 until ca.length()) {
-                val e = ca.getJSONObject(i)
+                val e = ca.optJSONObject(i) ?: continue
                 catalog.add(
                     ExamEntry(
                         code = e.optString("code"),

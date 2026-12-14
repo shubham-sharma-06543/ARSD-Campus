@@ -5,14 +5,15 @@ import android.content.Context
 /**
  * What each version of the app changed, read from the change list that ships with the app.
  *
- * The app only ever knew what was about to be installed, so there was nowhere to read what the
- * version he is running actually brought. This reads the app's own change list, which is the
- * app's history and not college data, and labels the entries in plain words: the version he is
- * running, the one before it, and the two before that.
+ * Reads the bundled changelog markdown, parses releases once and caches them in memory, and
+ * labels entries clearly for the running version and recent releases.
  */
 object ChangelogNotes {
 
     private const val ASSET = "changelog.md"
+
+    @Volatile
+    private var cachedSections: Pair<String, List<Pair<String, String>>>? = null
 
     data class Entry(val label: String, val lines: List<String>)
 
@@ -20,14 +21,25 @@ object ChangelogNotes {
         context.assets.open(ASSET).bufferedReader().use { it.readText() }
     }.getOrDefault("")
 
+    private fun parsedSections(context: Context): List<Pair<String, String>> {
+        val raw = readRaw(context)
+        if (raw.isBlank()) return emptyList()
+        cachedSections?.takeIf { it.first == raw }?.let { return it.second }
+        return parse(raw).also { cachedSections = raw to it }
+    }
+
+    private fun normalizeVer(v: String): String =
+        v.trim().removePrefix("v").removePrefix("V").substringBefore('-')
+
     /**
      * The change list for the running version and the ones before it, newest first. A version
      * with nothing readable in it is skipped rather than shown empty.
      */
     fun installed(context: Context, runningVersion: String, previous: Int = 3): List<Entry> {
-        val sections = parse(readRaw(context))
+        val sections = parsedSections(context)
         if (sections.isEmpty()) return emptyList()
-        val index = sections.indexOfFirst { it.first == runningVersion }
+        val target = normalizeVer(runningVersion)
+        val index = sections.indexOfFirst { normalizeVer(it.first) == target }
         val ordered = if (index >= 0) sections.drop(index) else sections
         val labels = listOf(
             "The version you are running",
@@ -47,8 +59,8 @@ object ChangelogNotes {
      * source the update screen uses, so the list is there whether or not the network answers.
      */
     fun notesFor(context: Context, versionName: String): List<String> {
-        val wanted = versionName.trim().removePrefix("v").removePrefix("V")
-        val body = parse(readRaw(context)).firstOrNull { it.first == wanted }?.second ?: return emptyList()
+        val wanted = normalizeVer(versionName)
+        val body = parsedSections(context).firstOrNull { normalizeVer(it.first) == wanted }?.second ?: return emptyList()
         return AppUpdater.plainNotes(body, "")
     }
 
