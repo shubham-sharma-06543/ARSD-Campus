@@ -47,15 +47,16 @@ fun splitUpcomingEvents(events: List<CampusEventItem>, nowMillis: Long): Upcomin
 }
 
 /**
- * What to say when the college's list arrived but nothing in it is still ahead. Null when there is
- * nothing to explain, so a section with events to show never carries this sentence.
+ * What to say when the college's list arrived but nothing in it is still ahead. Null whenever
+ * there is something to show, so a section with events never carries this sentence, and null for
+ * an empty list, which needs no explanation here.
  */
-fun nothingUpcomingSentence(passedCount: Int, undatedCount: Int): String? {
-    if (passedCount <= 0 || undatedCount > 0) return null
-    return if (passedCount == 1) {
+fun nothingUpcomingSentence(events: UpcomingEvents): String? {
+    if (events.hasUpcoming || events.passedCount <= 0) return null
+    return if (events.passedCount == 1) {
         "Nothing is coming up. The college's list has one event and it has already happened."
     } else {
-        "Nothing is coming up. The college's list has $passedCount events and all of them have already happened."
+        "Nothing is coming up. The college's list has ${events.passedCount} events and all of them have already happened."
     }
 }
 

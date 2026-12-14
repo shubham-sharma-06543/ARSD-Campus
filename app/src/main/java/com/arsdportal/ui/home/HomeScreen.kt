@@ -613,10 +613,7 @@ fun HomeScreen(
             state.events,
             System.currentTimeMillis()
         )
-        val nothingUpcoming = com.arsdportal.data.nothingUpcomingSentence(
-            eventsSplit.passedCount,
-            eventsSplit.undatedCount
-        )
+        val nothingUpcoming = com.arsdportal.data.nothingUpcomingSentence(eventsSplit)
         if (eventsNotice != null) {
             item {
                 Row(
