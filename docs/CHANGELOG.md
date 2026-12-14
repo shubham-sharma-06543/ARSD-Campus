@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.4.1] - 2026-12-14 (Accuracy, Policy & Sighted UX Fixes)
+
+### Fixed
+- **Partial attendance warnings now appear over populated records.** Attendance, Subject Detail, Marks, Papers, and Profile screens now show partial-sync warnings whenever any part of the fetch failed.
+- **Exam dates never borrow across paper names.** Removed heuristic name matching so only exact normalized paper-code digits map exam dates, and excluded URL/anchor fragment codes from paper codes.
+- **Attendance shortage switch only controls shortage & weekly summary alerts.** Exam reminders and background home-screen widget updates keep running even when shortage alerts are switched off.
+- **Off-main-thread home-screen widgets.** Attendance and Next Class widgets render an immediate placeholder on update and read encrypted storage asynchronously off the main thread.
+- **No bundled college numbers or fabricated rules.** Removed compiled-in help desk contacts, bundled scholarship list, written student guide, and the unofficial 6-mark attendance slab across UI and PDF export.
+- **Marks, teachers, updater notes, large PDFs & scan notices.** Preserved fractional IA marks, fixed coded-vs-uncoded teacher matching, capped release note length keeping newest items, marked Prospectus for external browser opening with clear size-limit errors, hid the fake text tab on scanned PDFs, and fixed bottom navigation tab wrapping/overlap with crisp single-tap cards.
+
 ## [2.4.0] - 2026-12-14 (Institutional Redesign, Updater Hardening & Reliability Audit)
 
 ### Added
