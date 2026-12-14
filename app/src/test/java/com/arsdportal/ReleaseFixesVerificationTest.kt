@@ -255,11 +255,16 @@ class ReleaseFixesVerificationTest {
         assertNull(publicLoadNotice(PublicSource.Societies, 12, PublicFetchOutcome.Refreshed))
         assertNull(publicLoadNotice(PublicSource.Societies, 12, PublicFetchOutcome.FromCache))
 
-        // The site answered and listed nothing. That is not the same fact as the site being down.
+        // The site answered but no list could be read from it. That is not the same fact as the
+        // site being down, and it is not a claim that the college listed nothing: an empty page
+        // and a page whose markup changed look identical from here.
         val none = publicLoadNotice(PublicSource.Societies, 0, PublicFetchOutcome.EmptyFromSite)
         assertNotNull(none)
         assertEquals(PublicLoadState.NothingFound, none!!.state)
-        assertEquals("No societies were listed on arsdcollege.ac.in just now.", none.message)
+        assertEquals(
+            "arsdcollege.ac.in answered, but the app could not read a list of societies from it just now.",
+            none.message
+        )
         assertEquals("Check again", none.actionLabel)
 
         // The site could not be reached and nothing is saved.
@@ -280,7 +285,8 @@ class ReleaseFixesVerificationTest {
 
         val staleAfterEmpty = publicLoadNotice(PublicSource.Societies, 4, PublicFetchOutcome.EmptyFromSite)
         assertEquals(PublicLoadState.ShowingSaved, staleAfterEmpty!!.state)
-        assertTrue(staleAfterEmpty.message.contains("listed none"))
+        assertTrue(staleAfterEmpty.message.contains("Showing saved societies"))
+        assertFalse(staleAfterEmpty.message.contains("listed none"))
         // Both are "showing saved", but the action follows the fact: the site being unreachable
         // is a retry, the site answering with nothing is a re-check.
         assertEquals("Try again", staleAfterFailure.actionLabel)
