@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.4.24] - 2026-12-14 (A Double Tap, Not a Missed Tap)
+
+### Fixed
+- **A quick second tap somewhere else is no longer ignored.** The guard that stops a double tap from opening the item next to the one you tapped measured time only, so tapping the Notices tab and then a notice straight away could drop the notice tap, with nothing on screen to say why. It now ignores a repeat only when the second tap lands where the first one did, within a finger's width and inside a third of a second, so a fast but deliberate tap anywhere else always works.
+
 ## [2.4.23] - 2026-12-14 (One Tap Opens One Thing)
 
 ### Fixed
