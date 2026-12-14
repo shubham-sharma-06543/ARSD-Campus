@@ -1831,6 +1831,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                                 upToDate = false,
                                 available = result.info,
                                 availableNotes = emptyList(),
+                                availableNotesPending = true,
                                 downloadedApkPath = if (sameRelease) cur.updateState.downloadedApkPath else null,
                                 needsInstallPermission = if (sameRelease) cur.updateState.needsInstallPermission else false,
                                 // A different release is a different file, so a mismatch recorded for
@@ -1845,14 +1846,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     // The prompt is already on screen at this point. The change list for the
                     // offered release is read next and dropped in when it arrives, so a slow
                     // network delays the notes rather than the prompt.
-                    val notes = AppUpdater.fetchNotesForVersion(result.info.versionName, limit = null)
-                    if (notes.isNotEmpty()) {
-                        _state.update { cur ->
-                            if (cur.updateState.available?.tagName != offeredTag) cur
-                            else cur.copy(
-                                updateState = cur.updateState.copy(availableNotes = notes)
+                    val notes = AppUpdater.fetchNotesForVersion(
+                        versionName = result.info.versionName,
+                        limit = null,
+                        tagName = offeredTag
+                    )
+                    _state.update { cur ->
+                        if (cur.updateState.available?.tagName != offeredTag) cur
+                        else cur.copy(
+                            updateState = cur.updateState.copy(
+                                availableNotes = notes,
+                                availableNotesPending = false
                             )
-                        }
+                        )
                     }
                 }
                 is UpdateCheckResult.UpToDate,
@@ -1865,6 +1871,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                                 checkedAtMillis = checkedAt,
                                 upToDate = true,
                                 available = null,
+                                availableNotes = emptyList(),
+                                availableNotesPending = false,
                                 downloadedApkPath = null,
                                 needsInstallPermission = false,
                                 error = null

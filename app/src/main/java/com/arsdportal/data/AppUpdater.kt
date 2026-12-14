@@ -102,6 +102,8 @@ data class AppUpdateUiState(
     val manualInstallReason: String? = null,
     /** What changed in the offered release, read for the prompt so it does not need a web page. */
     val availableNotes: List<String> = emptyList(),
+    /** True while that read is in flight, so the prompt can wait instead of saying it failed. */
+    val availableNotesPending: Boolean = false,
     val error: String? = null
 )
 
@@ -590,6 +592,11 @@ object AppUpdater {
      */
     const val MAX_PLAIN_NOTES = 10
 
+    /** The change list as it stood at one release tag. */
+    fun changelogRawUrlForTag(tagName: String): String =
+        "https://raw.githubusercontent.com/$GITHUB_OWNER/$GITHUB_REPO/" +
+            tagName.trim().trim('/') + "/docs/CHANGELOG.md"
+
     /** The change list the app itself ships, readable without the GitHub API. */
     const val CHANGELOG_RAW_URL =
         "https://raw.githubusercontent.com/$GITHUB_OWNER/$GITHUB_REPO/main/docs/CHANGELOG.md"
@@ -597,7 +604,8 @@ object AppUpdater {
     fun plainNotes(
         changelog: String,
         releaseTitle: String,
-        limit: Int? = MAX_PLAIN_NOTES
+        limit: Int? = MAX_PLAIN_NOTES,
+        maxLineLength: Int? = 200
     ): List<String> {
         val notes = changelog.lineSequence()
             .map { it.trim() }
@@ -618,7 +626,11 @@ object AppUpdater {
             .filterNot { it.startsWith("full changelog", ignoreCase = true) }
             .filterNot { it.startsWith("what's changed", ignoreCase = true) }
             .filterNot { it.matches(Regex("^v?\\d+\\.\\d+(\\.\\d+)?.*")) }
-            .map { if (it.length > 200) it.take(197).trimEnd() + "..." else it }
+            // A prompt that scrolls has no reason to cut a sentence short.
+            .map { line ->
+                if (maxLineLength == null || line.length <= maxLineLength) line
+                else line.take(maxLineLength - 3).trimEnd() + "..."
+            }
             .toList()
         val shown = if (limit == null) notes else notes.take(limit)
         return shown.ifEmpty {
@@ -631,10 +643,17 @@ object AppUpdater {
      * prompt can show what changed instead of pointing at a web page. Returns nothing when the
      * file cannot be read; the caller then says so rather than showing a link.
      */
-    suspend fun fetchNotesForVersion(versionName: String, limit: Int? = null): List<String> =
+    suspend fun fetchNotesForVersion(
+        versionName: String,
+        limit: Int? = null,
+        tagName: String = ""
+    ): List<String> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val conn = (URL(CHANGELOG_RAW_URL).openConnection() as HttpURLConnection).apply {
+                // Read the change list as it was at the release tag, so a later edit to a past
+                // entry cannot change what an older version's prompt shows.
+                val url = if (tagName.isBlank()) CHANGELOG_RAW_URL else changelogRawUrlForTag(tagName)
+                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                     connectTimeout = CONNECT_TIMEOUT_MS
                     readTimeout = READ_TIMEOUT_MS
                     requestMethod = "GET"
@@ -648,7 +667,7 @@ object AppUpdater {
                         .firstOrNull { normalizeVersionString(it.first) == wanted }
                         ?.second
                         ?: return@runCatching emptyList()
-                    plainNotes(body, "", limit = limit)
+                    plainNotes(body, "", limit = limit, maxLineLength = null)
                 } finally {
                     conn.disconnect()
                 }
