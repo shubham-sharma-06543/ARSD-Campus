@@ -205,6 +205,7 @@ class MainActivity : FragmentActivity() {
                                 onSetHighContrast = vm::setHighContrast,
                                 onSetBiometricLock = vm::setBiometricLock,
                                 onSetAlerts = vm::setAlertsEnabled,
+                                onSetExamReminders = vm::setExamRemindersEnabled,
                                 onSetTargetPercent = vm::setTargetAttendancePercent,
                                 onClearPublicCache = vm::clearPublicCaches,
                                 onExportPdf = vm::exportPdfRecord,

@@ -232,6 +232,7 @@ data class AppUiState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val highContrast: Boolean = false,
     val alertsEnabled: Boolean = true,
+    val examRemindersEnabled: Boolean = true,
     val targetAttendancePercent: Int = 67,
     val transientMessage: String? = null,
     val updateState: AppUpdateUiState = AppUpdateUiState(),
@@ -311,6 +312,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             themeMode = store.themeMode,
             highContrast = store.highContrast,
             alertsEnabled = store.shortageAlerts,
+            examRemindersEnabled = store.examReminders,
             targetAttendancePercent = store.targetAttendancePercent,
             whatsNew = ChangelogNotes.installed(app, BuildConfig.VERSION_NAME),
             updateState = restoredPendingUpdate
@@ -1073,6 +1075,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     themeMode = store.themeMode,
                     highContrast = store.highContrast,
                     alertsEnabled = store.shortageAlerts,
+                    examRemindersEnabled = store.examReminders,
                     targetAttendancePercent = store.targetAttendancePercent,
                     whatsNew = prev.whatsNew,
                     updateState = prev.updateState
@@ -1549,6 +1552,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
         refreshWidgetsAsync()
+    }
+
+    fun setExamRemindersEnabled(enabled: Boolean) {
+        store.examReminders = enabled
+        _state.update { it.copy(examRemindersEnabled = enabled) }
     }
 
     fun setAlertsEnabled(enabled: Boolean) {

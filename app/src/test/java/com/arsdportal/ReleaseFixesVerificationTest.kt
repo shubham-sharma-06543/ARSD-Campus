@@ -20,10 +20,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Calendar
 
+/**
+ * Unit tests for the logic behind the release fixes. These are JVM tests: they prove the helpers
+ * and the pure decisions, and they cannot prove that a screen calls a helper or that work happens
+ * off the main thread. Both of those need an instrumented test on a device, which cannot run here.
+ */
 class ReleaseFixesVerificationTest {
 
     @Test
-    fun partialWarningsRemainVisibleWhenAttendanceListIsPopulated() {
+    fun partialWarningHelperKeepsTheWarningForAnyPopulatedSnapshot() {
         val snap = Snapshot(
             attendance = listOf(
                 PaperAttendance("2322101101", "Political Theory", "TE", 20, 18, 20, 18, "Dr. Rao", emptyList())
@@ -40,11 +45,12 @@ class ReleaseFixesVerificationTest {
         assertFalse(ArsdSyncWorker.shouldRunForStoredRecord(hasStoredRecord = false))
         assertFalse(ArsdAlerts.shouldNotifyShortageOrDigest(shortageAlertsEnabled = false))
         assertTrue(ArsdAlerts.shouldNotifyShortageOrDigest(shortageAlertsEnabled = true))
-        assertTrue(ArsdAlerts.shouldNotifyUpcomingExams(shortageAlertsEnabled = false))
+        assertTrue(ArsdAlerts.shouldNotifyUpcomingExams(examRemindersEnabled = true))
+        assertFalse(ArsdAlerts.shouldNotifyUpcomingExams(examRemindersEnabled = false))
     }
 
     @Test
-    fun widgetsRenderPlaceholdersAndStateModelsOffMainThread() {
+    fun widgetPlaceholdersAndStateModelsAreBuiltWithoutAndroidUi() {
         val attPlaceholder = AttendanceWidget.loadingPlaceholder()
         assertEquals("...", attPlaceholder.percent)
         val nextPlaceholder = NextClassWidget.loadingPlaceholder()
