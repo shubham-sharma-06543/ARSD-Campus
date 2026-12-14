@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.4.18] - 2026-12-14 (Right Semester, and the App Comes Back)
+
+### Fixed
+- **A student in a later year gets their own semester.** The semester was read as a number only, so a portal that prints it as a roman numeral was read as the first year. That affected the timetable, the syllabus ranking and the paper lookup, which in turn could show a paper from another semester.
+- **The app opens itself again after an update.** Android closes the app when it replaces the package, which left you on the home screen looking for the icon. It now comes back on its own, and where the system refuses that, it leaves a notification saying the update is installed that opens the app when tapped.
+
 ## [2.4.17] - 2026-12-14 (The Department List, and Two Portal Fixes)
 
 ### Fixed
