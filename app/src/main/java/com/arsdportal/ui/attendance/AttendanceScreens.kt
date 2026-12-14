@@ -454,7 +454,6 @@ fun AttendanceListScreen(
 fun SubjectDetailScreen(
     paperId: String,
     state: AppUiState,
-    onChangeTarget: (Int) -> Unit,
     onOpenStudy: (String) -> Unit = {},
     onOpenSyllabus: () -> Unit = {}
 ) {
@@ -481,7 +480,6 @@ fun SubjectDetailScreen(
     val projectedHeld = paper.effectiveHeld + attendExtra + missExtra
     val projectedAttended = paper.effectiveAttended + attendExtra
 
-    var targetMenuOpen by remember { mutableStateOf(false) }
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -607,35 +605,13 @@ fun SubjectDetailScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 SectionHeader("What-if attendance planner")
-                Box {
-                    TextButton(
-                        onClick = { targetMenuOpen = true },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                    ) {
-                        Text("Target ${state.targetAttendancePercent}%")
-                        Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
-                    }
-                    DropdownMenu(
-                        expanded = targetMenuOpen,
-                        onDismissRequest = { targetMenuOpen = false }
-                    ) {
-                        listOf(67, 75, 85).forEach { pct ->
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = "$pct%",
-                                        fontWeight = if (state.targetAttendancePercent == pct) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (state.targetAttendancePercent == pct) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                    )
-                                },
-                                onClick = {
-                                    onChangeTarget(pct)
-                                    targetMenuOpen = false
-                                }
-                            )
-                        }
-                    }
-                }
+                // The target is set in Settings and nowhere else, so this is a readout, not a
+                // second control for the same setting.
+                Text(
+                    text = "Target ${state.targetAttendancePercent}%",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             CleanSurfaceCard {
                 Text(
