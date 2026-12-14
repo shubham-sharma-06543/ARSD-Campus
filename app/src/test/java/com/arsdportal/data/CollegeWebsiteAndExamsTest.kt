@@ -348,6 +348,31 @@ class CollegeWebsiteAndExamsTest {
         assertEquals(2, depts.size)
         assertEquals("Computer Science", depts[0].name)
         assertEquals("https://arsdcollege.ac.in/computer_science.aspx", depts[0].url)
+
+        // The live page as it actually is: no CSS classes, each department a link wrapping a
+        // heading, sitting below a nav menu of plain links that must not be read as departments.
+        val liveHtml = """
+            <html><body>
+              <nav><ul>
+                <li><a href="under_graduate_courses.aspx">Under-Graduate Courses</a></li>
+                <li><a href="department.aspx">Departments</a></li>
+                <li><a href="academic_calendar.aspx">Academic Calender</a></li>
+              </ul></nav>
+              <h1>Departments</h1>
+              <a href="hindi.aspx"><h3> Hindi</h3></a>
+              <a href="Sanskrit.aspx"><h3>Sanskrit</h3></a>
+              <a href="library.aspx"><h3>Library</h3></a>
+              <a href="mailto:principal@example.com">principal@example.com</a>
+            </body></html>
+        """.trimIndent()
+        val live = CollegeWebsiteClient.parseDepartments(
+            Jsoup.parse(liveHtml, "https://arsdcollege.ac.in/department.aspx")
+        )
+        assertEquals(3, live.size)
+        assertEquals(listOf("Hindi", "Library", "Sanskrit"), live.map { it.name })
+        assertEquals("https://arsdcollege.ac.in/Sanskrit.aspx", live.first { it.name == "Sanskrit" }.url)
+        assertTrue(live.none { it.url.contains("department.aspx") })
+        assertTrue(live.none { it.url.contains("academic_calendar") })
     }
 
     @Test
