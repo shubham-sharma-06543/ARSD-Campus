@@ -218,8 +218,11 @@ internal fun StudyAndPyqTab(
                         EmptyOrErrorState(
                             title = "No study notes loaded yet",
                             body = "Tap one of your subjects above or search a topic to open free PDF study units inside the app.",
-                            actionLabel = "Search notes",
-                            onAction = { onSearchNotes(query) }
+                            // A Search button with an empty box would do nothing when tapped.
+                            actionLabel = if (query.isBlank()) null else "Search notes",
+                            onAction = if (query.isBlank()) null else {
+                                { onSearchNotes(query) }
+                            }
                         )
                     }
                 } else {

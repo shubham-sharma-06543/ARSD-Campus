@@ -176,6 +176,32 @@ class ReleaseFixesVerificationTest {
     }
 
     @Test
+    fun aYearTabWithASectionLetterIsNotReadAsASemester() {
+        fun sheet(name: String) = com.arsdportal.data.XlsxSheetContent(
+            name = name,
+            subtitle = "",
+            daySchedules = emptyList(),
+            fallbackRows = emptyList()
+        )
+        // Year-based workbooks name their tabs by year and section, as I-A, III-B and II(H)A.
+        // The section letter must not be taken for a semester, and a third year student must
+        // land on the third year tab rather than the first.
+        val yearTabs = listOf(sheet("I-A"), sheet("II-A"), sheet("III-B"), sheet("I-B"), sheet("II-B"))
+        assertEquals("III-B", CourseTimetableEngine.pickBestSheet(yearTabs, 5, "B")?.name)
+        assertEquals("II-B", CourseTimetableEngine.pickBestSheet(yearTabs, 4, "B")?.name)
+        assertEquals("I-A", CourseTimetableEngine.pickBestSheet(yearTabs, 1, "A")?.name)
+
+        // The same rule for the (H) form, where the year sits in front of the programme marker.
+        val honoursTabs = listOf(sheet("I(H)A"), sheet("II(H)A"), sheet("III(H)A"))
+        assertEquals("II(H)A", CourseTimetableEngine.pickBestSheet(honoursTabs, 3, "A")?.name)
+        assertEquals("III(H)A", CourseTimetableEngine.pickBestSheet(honoursTabs, 6, "A")?.name)
+
+        // Semester tabs still work, including a roman semester with a section letter.
+        val semTabs = listOf(sheet("I-A"), sheet("III-B"), sheet("V-B"))
+        assertEquals("V-B", CourseTimetableEngine.pickBestSheet(semTabs, 5, "B")?.name)
+    }
+
+    @Test
     fun aSemesterBesideAYearStillReadsAsItself() {
         // "V (2026-27)" carries a digit, and a digits-first read would take the year or give up
         // and fall through to the part-derived semester.

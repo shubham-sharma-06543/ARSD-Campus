@@ -481,19 +481,28 @@ object CourseTimetableEngine {
             val toks = u.split(' ').filter { it.isNotBlank() }
             var score = 0
 
-            val exactSemHits = toks.any {
+            val semesterWord = Regex("\\b(?:SEM|SEMESTER)\\s*(?:$targetSem|$romanSem)\\b").containsMatchIn(u)
+            val bareSemesterToken = toks.any {
                 it == targetSem.toString() ||
                     it == romanSem ||
                     it == "${targetSem}ST" || it == "${targetSem}ND" || it == "${targetSem}RD" || it == "${targetSem}TH" ||
                     it == "${targetSem}SEM"
-            } || Regex("\\b(?:SEM|SEMESTER)\\s*(?:$targetSem|$romanSem)\\b").containsMatchIn(u)
+            }
+            val yearToken = toks.any { it == romanYear || it == yearNum.toString() }
 
             val subtitleNorm = sheet.subtitle.uppercase(Locale.US)
             val subtitleSemHit = Regex("\\b(?:$targetSem(?:ST|ND|RD|TH)?|$romanSem)\\s*SEM").containsMatchIn(subtitleNorm)
 
-            if (exactSemHits) score += 100
-            else if (subtitleSemHit) score += 85
-            else if (yearBasedWorkbook && (toks.any { it == romanYear || it == yearNum.toString() })) score += 75
+            if (yearBasedWorkbook) {
+                // This workbook names its tabs by year, as I-A, III-B or II(H)A, so a bare "III"
+                // is the third year and not the third semester. Reading it as a semester is how a
+                // second year student was handed the third year tab.
+                if (yearToken) score += 100
+                else if (semesterWord) score += 85
+            } else {
+                if (bareSemesterToken || semesterWord) score += 100
+                else if (subtitleSemHit) score += 85
+            }
 
             if (secUpper.isNotBlank()) {
                 val secMatch = toks.lastOrNull() == secUpper ||
@@ -518,10 +527,16 @@ object CourseTimetableEngine {
         valid.forEach { sheet ->
             val u = sheet.name.uppercase(Locale.US).replace(Regex("[^A-Z0-9]+"), " ").trim()
             val toks = u.split(' ').filter { it.isNotBlank() }
-            val semOk = toks.any {
-                it == targetSem.toString() || it == romanSem ||
-                    it == "${targetSem}ST" || it == "${targetSem}ND" || it == "${targetSem}RD" || it == "${targetSem}TH" ||
-                    (yearBased && (it == romanYear))
+            val yearNum = ((targetSem - 1) / 2 + 1).coerceIn(1, 4)
+            val semOk = if (yearBased) {
+                // Same rule as the sheet picker: a bare roman token is a year in these workbooks.
+                toks.any { it == romanYear || it == yearNum.toString() }
+            } else {
+                toks.any {
+                    it == targetSem.toString() || it == romanSem ||
+                        it == "${targetSem}ST" || it == "${targetSem}ND" ||
+                        it == "${targetSem}RD" || it == "${targetSem}TH"
+                }
             }
             if (semOk) {
                 val sec = toks.lastOrNull()?.takeIf { it.length == 1 && it[0] in 'A'..'F' }

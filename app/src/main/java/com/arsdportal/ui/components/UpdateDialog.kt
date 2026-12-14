@@ -129,9 +129,17 @@ fun UpdateDialog(
         PackageManager.PERMISSION_GRANTED
     val notificationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { onStartDownload() }
+    ) {
+        // Whatever the answer, the question is asked once per run of the app. Repeating it on
+        // every tap of Update is noise, and the system stops showing it after two refusals
+        // anyway.
+        NotificationAsk.settled = true
+        onStartDownload()
+    }
     val startDownload = {
-        if (!notificationsAllowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (!notificationsAllowed && !NotificationAsk.settled &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        ) {
             notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
             onStartDownload()
@@ -443,3 +451,8 @@ private fun copyToClipboard(context: android.content.Context, text: String): Boo
     clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Release address", text))
     true
 }.getOrDefault(false)
+
+/** Remembers, for this run of the app, that the notification question has been asked. */
+private object NotificationAsk {
+    var settled = false
+}
