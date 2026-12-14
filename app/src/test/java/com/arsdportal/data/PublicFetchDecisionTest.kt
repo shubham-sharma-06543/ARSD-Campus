@@ -36,14 +36,14 @@ class PublicFetchDecisionTest {
 
     @Test
     fun anAnswerWithNothingInItAndNothingSavedReportsNothingFound() {
-        val decision = publicFetchDecision(emptyList(), emptyList(), failed = false)
+        val decision = publicFetchDecision(emptyList<String>(), emptyList<String>(), failed = false)
         assertEquals(PublicFetchOutcome.EmptyFromSite, decision.outcome)
         assertEquals(emptyList<String>(), decision.items)
     }
 
     @Test
     fun aFailedFetchWithNothingSavedReportsTheFailure() {
-        val decision = publicFetchDecision(emptyList(), emptyList(), failed = true)
+        val decision = publicFetchDecision(emptyList<String>(), emptyList<String>(), failed = true)
         assertEquals(PublicFetchOutcome.Failed, decision.outcome)
         assertEquals(emptyList<String>(), decision.items)
     }
