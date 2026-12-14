@@ -199,6 +199,7 @@ class MainActivity : FragmentActivity() {
                                 onRefreshExams = { vm.loadExams(force = true) },
                                 onRefreshDeptTimetables = { vm.loadDepartmentTimetables(force = true) },
                                 onRefreshCalendar = { vm.loadCalendar(force = true) },
+                                onRefreshEvents = { vm.loadEvents(force = true) },
                                 onRefreshHelpDesk = { vm.loadHelpDesk(force = true) },
                                 onRefreshScholarships = { vm.loadScholarships(force = true) },
                                 onSetThemeMode = vm::setThemeMode,

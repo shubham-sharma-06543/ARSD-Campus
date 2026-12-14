@@ -93,6 +93,7 @@ fun MainAppScaffold(
     onRefreshExams: () -> Unit,
     onRefreshDeptTimetables: () -> Unit,
     onRefreshCalendar: () -> Unit,
+    onRefreshEvents: () -> Unit = {},
     onRefreshHelpDesk: () -> Unit,
     onRefreshScholarships: () -> Unit,
     onSetThemeMode: (com.arsdportal.data.ThemeMode) -> Unit,
@@ -276,7 +277,8 @@ fun MainAppScaffold(
                     onDownloadBytes = onDownloadDocumentBytes,
                     onOpenNotice = onOpenNotice,
                     onOpenUpdateDialog = onOpenUpdateDialog,
-                    onDismissUpdateBanner = onDismissUpdateBanner
+                    onDismissUpdateBanner = onDismissUpdateBanner,
+                    onRefreshEvents = onRefreshEvents
                 )
                 AppRoute.Attendance -> AttendanceListScreen(
                     state = state,
@@ -358,6 +360,7 @@ fun MainAppScaffold(
                     departments = state.departments,
                     departmentsFetched = state.departmentsFetched,
                     departmentsLoading = state.departmentsLoading,
+                    departmentsNotice = state.publicNotices[com.arsdportal.data.PublicSource.Departments],
                     onRefreshDepartments = onRefreshDepartments,
                     onOpenDocument = onOpenDocument,
                     onOpenWebPortal = onOpenWebPortal,
@@ -368,25 +371,29 @@ fun MainAppScaffold(
                     items = state.calendarItems,
                     loading = state.calendarLoading,
                     onRefresh = onRefreshCalendar,
-                    onOpenDocument = onOpenDocument
+                    onOpenDocument = onOpenDocument,
+                    notice = state.publicNotices[com.arsdportal.data.PublicSource.Calendar]
                 )
                 AppRoute.HelpDesk -> HelpDeskScreen(
                     liveContacts = state.helpDeskContacts,
                     loading = state.helpDeskLoading,
-                    onRefresh = onRefreshHelpDesk
+                    onRefresh = onRefreshHelpDesk,
+                    notice = state.publicNotices[com.arsdportal.data.PublicSource.HelpDesk]
                 )
                 AppRoute.Scholarships -> ScholarshipsScreen(
                     items = state.scholarships,
                     loading = state.scholarshipsLoading,
                     onRefresh = onRefreshScholarships,
                     studentCourse = state.snapshot?.profile?.let { it.courseName.ifBlank { it.courseCode } }.orEmpty(),
-                    onOpenWebPortal = onOpenWebPortal
+                    onOpenWebPortal = onOpenWebPortal,
+                    notice = state.publicNotices[com.arsdportal.data.PublicSource.Scholarships]
                 )
                 AppRoute.Societies -> SocietiesScreen(
                     items = state.societies,
                     loading = state.societiesLoading,
                     onRefresh = onRefreshSocieties,
-                    onOpenDocument = onOpenDocument
+                    onOpenDocument = onOpenDocument,
+                    notice = state.publicNotices[com.arsdportal.data.PublicSource.Societies]
                 )
                 AppRoute.About -> AboutScreen(
                     onOpenWebPortal = onOpenWebPortal,
