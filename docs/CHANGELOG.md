@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.4.23] - 2026-12-14 (One Tap Opens One Thing)
+
+### Fixed
+- **A quick double tap no longer opens the item next to the one you tapped.** The first tap opened the row and the screen changed straight away, so the second tap landed on whatever the new screen had put under your finger. A second tap that arrives within half a second of one the app acted on is now ignored, and it is ignored in one place, so it holds on every list in the app rather than on one screen.
+
 ## [2.4.22] - 2026-12-14 (An Updater That Says Where It Is)
 
 ### Changed
