@@ -281,6 +281,21 @@ fun AttendanceListScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isShort) sem.warning else sem.success
                     )
+                    val tightestSafe = remember(snap, target) {
+                        snap.attendance
+                            .filter { it.hasClasses }
+                            .map { it to AttendancePlanner.plan(it, target) }
+                            .filter { it.second.safe }
+                            .minByOrNull { it.second.canMiss }
+                    }
+                    if (tightestSafe != null) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "Weekly buffer: ${tightestSafe.first.paperName} (can miss ${tightestSafe.second.canMiss})",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
@@ -711,7 +726,7 @@ fun SubjectDetailScreen(
                 Spacer(Modifier.height(6.dp))
                 val reward = AttendancePlanner.rewardMarks(if (projectedHeld > 0) projectedPercent else paper.percentExact)
                 Text(
-                    text = "DU attendance marks slab: $reward / 6.0 marks (67%: 1.2, 70%: 2.4, 75%: 3.6, 80%: 4.8, 85%+: 6.0)",
+                    text = "Attendance marks slab used by this app: $reward / 6.0 (67%: 1.2, 70%: 2.4, 75%: 3.6, 80%: 4.8, 85%+: 6.0). Check your handbook for the official rule.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

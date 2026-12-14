@@ -65,18 +65,14 @@ import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import android.Manifest
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
-import androidx.core.content.ContextCompat
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -197,26 +193,26 @@ fun saveBytesToDownloads(
         }
         "Saved \"$safeName\" to Downloads/ARSD Campus."
     } else {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            throw SecurityException("Allow Storage permission to save to Downloads.")
+        // API 21-28: write into the phone's real Downloads folder when the storage
+        // permission is already granted. When it is not, the file goes into the app's
+        // own folder and the message says so, instead of claiming Downloads.
+        val publicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        val publicTarget = File(File(publicDir, "ARSD Campus"), safeName)
+        val canWrite = androidx.core.content.ContextCompat.checkSelfPermission(
+            context, android.Manifest.permission.WRITE_EXTERNAL_STORAGE
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val folderReady = publicTarget.parentFile?.let { it.exists() || it.mkdirs() } == true
+        if (canWrite && folderReady) {
+            publicTarget.writeBytes(bytes)
+            "Saved \"$safeName\" to Downloads/ARSD Campus."
+        } else {
+            val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                ?: File(context.filesDir, "downloads")
+            if (!dir.exists()) dir.mkdirs()
+            File(dir, safeName).writeBytes(bytes)
+            "Saved \"$safeName\" inside the app folder, because this Android version needs " +
+                "storage permission for the public Downloads folder."
         }
-        @Suppress("DEPRECATION")
-        val downloadsRoot = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-        val dir = File(downloadsRoot, "ARSD Campus")
-        if (!dir.exists() && !dir.mkdirs()) {
-            throw IllegalStateException("Could not create Downloads/ARSD Campus directory.")
-        }
-        val target = File(dir, safeName)
-        target.writeBytes(bytes)
-        MediaScannerConnection.scanFile(
-            context.applicationContext,
-            arrayOf(target.absolutePath),
-            arrayOf(mimeType),
-            null
-        )
-        "Saved \"$safeName\" to Downloads/ARSD Campus."
     }
 }
 

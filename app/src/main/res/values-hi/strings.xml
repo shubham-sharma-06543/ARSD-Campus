@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ARSD Campus</string>
+    <string name="attendance_alert_title">उपस्थिति पर ध्यान दें</string>
+    <string name="attendance_alert_body">%1$s प्रतिशत से कम: %2$s</string>
+    <string name="lock_title">ARSD Campus अनलॉक करें</string>
+    <string name="lock_subtitle">अपना रिकॉर्ड देखने के लिए पहचान सत्यापित करें</string>
     <string name="widget_attendance_label">उपस्थिति (Attendance)</string>
     <string name="widget_next_class_label">अगली कक्षा (Next Class)</string>
 

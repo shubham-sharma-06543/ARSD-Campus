@@ -1,7 +1,5 @@
 package com.arsdportal.ui.components
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -36,14 +34,15 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.arsdportal.BuildConfig
 import com.arsdportal.data.AppUpdateUiState
 import com.arsdportal.data.AppUpdater
+import com.arsdportal.data.ChangelogNotes
 import com.arsdportal.ui.theme.LocalSemanticColors
 import java.io.File
 
 /**
- * Non-intrusive Home card shown only when a newer GitHub release is available and not dismissed.
+ * The update prompt. Everything here is written for a student: an update, what changed, and
+ * two buttons. No service names, no file formats, no checksums, no version numbers to compare.
  */
 @Composable
 fun UpdateBannerCard(
@@ -67,38 +66,30 @@ fun UpdateBannerCard(
         ) {
             Column(Modifier.weight(1f).padding(end = 8.dp)) {
                 Text(
-                    text = "Update available · ${info.tagName}",
+                    text = "A new version is ready",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Spacer(Modifier.height(2.dp))
                 val sizeLabel = AppUpdater.formatSize(info.apkSizeBytes)
-                val meta = listOfNotNull(
-                    "New release on GitHub",
-                    sizeLabel.takeIf { it.isNotBlank() }
-                ).joinToString(" · ")
                 Text(
-                    text = meta,
+                    text = if (sizeLabel.isNotBlank()) "About $sizeLabel to download" else "Tap to see what changed",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onDismiss) {
-                    Text("Later")
-                }
-                Button(onClick = onOpenDialog) {
-                    Text(if (updateState.downloading) "Viewing..." else "Update")
-                }
+                TextButton(onClick = onDismiss) { Text("Later") }
+                Button(onClick = onOpenDialog) { Text("Update") }
             }
         }
     }
 }
 
 /**
- * Full-featured GitHub Release updater modal with release notes, live download progress bar,
- * SHA-256 verification status, permission guidance, and package installer launch.
+ * The update screen: what changed in ordinary words, a download with real progress, and one
+ * system confirmation at the end. Nothing leaves the app and nothing else sits in the path.
  */
 @Composable
 fun UpdateDialog(
@@ -109,45 +100,39 @@ fun UpdateDialog(
     onDismiss: () -> Unit
 ) {
     val info = updateState.available ?: return
-    val context = LocalContext.current
     val sem = LocalSemanticColors.current
-    val readyFile = updateState.downloadedApkPath?.let { File(it) }?.takeIf { it.exists() && it.length() > 0L }
+    val readyFile = updateState.downloadedApkPath
+        ?.let { File(it) }
+        ?.takeIf { it.exists() && it.length() > 0L }
+    val context = LocalContext.current
+    // The list ships inside the app, so it is there whether or not the network answers. What the
+    // release page says is only used if the shipped list has nothing for this version.
+    val shippedNotes = ChangelogNotes.notesFor(context, info.versionName)
+    val notes = shippedNotes.ifEmpty {
+        AppUpdater.plainNotes(info.changelog, "")
+    }.ifEmpty {
+        listOf("The change list for this version is not in the app yet.")
+    }
+    val sizeLabel = AppUpdater.formatSize(info.apkSizeBytes)
 
     AlertDialog(
-        onDismissRequest = {
-            if (!updateState.downloading) onDismiss()
-        },
+        onDismissRequest = { if (!updateState.downloading) onDismiss() },
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Surface(
-                    shape = MaterialTheme.shapes.extraSmall,
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Text(
-                        text = "GITHUB RELEASE · v${BuildConfig.VERSION_NAME} → ${info.tagName}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
                 Text(
-                    text = info.releaseTitle,
+                    text = "Update ARSD Campus",
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.semantics { heading() }
                 )
-                val metaParts = listOfNotNull(
-                    info.publishedDate.takeIf { it.isNotBlank() },
-                    AppUpdater.formatSize(info.apkSizeBytes).takeIf { it.isNotBlank() },
-                    if (!info.apkSha256.isNullOrBlank()) "SHA-256 verified" else null
+                Text(
+                    text = if (sizeLabel.isNotBlank()) {
+                        "Installs over your current app. Your data and sign-in stay as they are. About $sizeLabel."
+                    } else {
+                        "Installs over your current app. Your data and sign-in stay as they are."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (metaParts.isNotEmpty()) {
-                    Text(
-                        text = metaParts.joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
             }
         },
         text = {
@@ -158,56 +143,53 @@ fun UpdateDialog(
                 Surface(
                     shape = MaterialTheme.shapes.small,
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 220.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)
                 ) {
                     Column(
-                        modifier = Modifier
-                            .verticalScroll(rememberScrollState())
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        modifier = Modifier.verticalScroll(rememberScrollState()).padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "What's new",
+                            text = "What changed",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
-                        Text(
-                            text = info.changelog,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        notes.forEach { line ->
+                            Text(
+                                text = line,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 }
 
                 if (updateState.downloading) {
                     val total = updateState.totalBytes.coerceAtLeast(info.apkSizeBytes)
+                    val rawFraction = if (total > 0L) {
+                        (updateState.downloadedBytes.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                    } else 0f
+                    val animatedFraction by animateFloatAsState(
+                        targetValue = rawFraction,
+                        animationSpec = tween(durationMillis = 200),
+                        label = "update_download_progress"
+                    )
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (total > 0L) {
-                            val rawFraction = (updateState.downloadedBytes.toFloat() / total.toFloat()).coerceIn(0f, 1f)
-                            val animatedFraction by animateFloatAsState(
-                                targetValue = rawFraction,
-                                animationSpec = tween(durationMillis = 200),
-                                label = "apk_download_progress"
-                            )
                             LinearProgressIndicator(
                                 progress = { animatedFraction },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(8.dp)
-                                    .clip(MaterialTheme.shapes.extraSmall)
+                                modifier = Modifier.fillMaxWidth().height(8.dp).clip(MaterialTheme.shapes.extraSmall)
                             )
                             Text(
-                                text = "Downloading ${AppUpdater.formatSize(updateState.downloadedBytes)} / ${AppUpdater.formatSize(total)} (${(rawFraction * 100).toInt()}%)",
+                                text = "Downloading ${AppUpdater.formatSize(updateState.downloadedBytes)} of ${AppUpdater.formatSize(total)}, ${(rawFraction * 100).toInt()} percent",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         } else {
                             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                             Text(
-                                text = "Downloading APK (${AppUpdater.formatSize(updateState.downloadedBytes)})...",
+                                text = "Downloading ${AppUpdater.formatSize(updateState.downloadedBytes)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -221,9 +203,9 @@ fun UpdateDialog(
                     ) {
                         Text(
                             text = if (updateState.needsInstallPermission) {
-                                "APK downloaded & verified. Enable \"Allow from this source\" in Android Settings, then tap Install update."
+                                "Downloaded and checked. Allow installs from this app in Settings, then tap Install."
                             } else {
-                                "APK downloaded & verified (${info.apkFileName}). Ready to install!"
+                                "Downloaded and checked. Tap Install to finish."
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = sem.success,
@@ -239,51 +221,35 @@ fun UpdateDialog(
                         announceOnAppear = true
                     )
                 }
-
-                TextButton(
-                    onClick = {
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.htmlUrl)))
-                        }
-                    }
-                ) {
-                    Text("View release notes on GitHub")
-                }
             }
         },
         confirmButton = {
             when {
                 updateState.downloading -> {
                     Button(onClick = {}, enabled = false) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp
-                        )
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
                         Text("Downloading")
                     }
                 }
                 readyFile != null -> {
                     Button(onClick = onInstallReadyApk) {
-                        Text(if (updateState.needsInstallPermission) "Allow & Install" else "Install ${info.tagName}")
+                        Text(if (updateState.needsInstallPermission) "Allow and install" else "Install")
                     }
                 }
+                !updateState.error.isNullOrBlank() -> {
+                    Button(onClick = onStartDownload) { Text("Try again") }
+                }
                 else -> {
-                    Button(onClick = onStartDownload) {
-                        Text("Download & Install")
-                    }
+                    Button(onClick = onStartDownload) { Text("Update") }
                 }
             }
         },
         dismissButton = {
             if (updateState.downloading) {
-                OutlinedButton(onClick = onCancelDownload) {
-                    Text("Cancel")
-                }
+                OutlinedButton(onClick = onCancelDownload) { Text("Cancel") }
             } else {
-                TextButton(onClick = onDismiss) {
-                    Text("Later")
-                }
+                TextButton(onClick = onDismiss) { Text("Later") }
             }
         }
     )

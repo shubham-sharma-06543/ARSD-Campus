@@ -68,6 +68,33 @@ class SecureStore(context: Context) {
         get() = prefs.getLong("lastUpdateCheckAt", 0L)
         set(v) = prefs.edit().putLong("lastUpdateCheckAt", v).apply()
 
+    /** The college's staff list, cached as name and code lines so it survives a failed fetch. */
+    var teacherDirectory: String
+        get() = prefs.getString("teacherDirectory", "") ?: ""
+        set(v) = prefs.edit().putString("teacherDirectory", v).apply()
+
+    var teacherDirectoryAt: Long
+        get() = prefs.getLong("teacherDirectoryAt", 0L)
+        set(v) = prefs.edit().putLong("teacherDirectoryAt", v).apply()
+
+    /** Question papers already matched for this student, so a second visit is instant. */
+    var pyqCache: String
+        get() = prefs.getString("pyqCache", "") ?: ""
+        set(v) = prefs.edit().putString("pyqCache", v).apply()
+
+    var pyqCacheAt: Long
+        get() = prefs.getLong("pyqCacheAt", 0L)
+        set(v) = prefs.edit().putLong("pyqCacheAt", v).apply()
+
+    /** The change list of the version installed through the app, so Settings can show it. */
+    var notesForVersion: String
+        get() = prefs.getString("notesForVersion", "") ?: ""
+        set(v) = prefs.edit().putString("notesForVersion", v).apply()
+
+    var notesForVersionText: String
+        get() = prefs.getString("notesForVersionText", "") ?: ""
+        set(v) = prefs.edit().putString("notesForVersionText", v).apply()
+
     var dismissedUpdateTag: String
         get() = prefs.getString("dismissedUpdateTag", "") ?: ""
         set(v) = prefs.edit().putString("dismissedUpdateTag", v).apply()
@@ -104,8 +131,12 @@ class SecureStore(context: Context) {
 
     fun hasLogin(): Boolean = roll.isNotBlank() && password.isNotBlank()
 
-    /** True if user has active credentials OR a cached offline record (e.g. session expired offline). */
-    fun hasAccountRecord(): Boolean = roll.isNotBlank() && (password.isNotBlank() || prefs.contains("snapshot"))
+    /**
+     * True when this phone still holds a record for a student, even if the password is
+     * gone because the portal session expired. The saved attendance and marks stay
+     * readable in that state; only a refresh needs credentials.
+     */
+    fun hasStoredRecord(): Boolean = roll.isNotBlank() || loadSnapshot() != null
 
     // ---- App Preferences (non-PII) ----
 
@@ -135,6 +166,14 @@ class SecureStore(context: Context) {
     var lastShortageSignature: String
         get() = prefs.getString("lastShortageSignature", "") ?: ""
         set(v) = prefs.edit().putString("lastShortageSignature", v).apply()
+
+    var lastExamReminderSignature: String
+        get() = prefs.getString("lastExamReminderSignature", "") ?: ""
+        set(v) = prefs.edit().putString("lastExamReminderSignature", v).apply()
+
+    var lastWeeklyDigestAt: Long
+        get() = prefs.getLong("lastWeeklyDigestAt", 0L)
+        set(v) = prefs.edit().putLong("lastWeeklyDigestAt", v).apply()
 
     // ---- Account-Bound Data ----
 
@@ -492,6 +531,8 @@ class SecureStore(context: Context) {
             put("warnings", JSONArray(res.warnings))
             put("problem", res.problem)
             put("fetchedAt", res.fetchedAt)
+            put("sourceUpdatedAt", res.sourceUpdatedAt)
+            put("sourceSha256", res.sourceSha256)
             put("classes", JSONArray().apply {
                 res.classes.forEach { c ->
                     put(JSONObject().apply {
@@ -582,7 +623,9 @@ class SecureStore(context: Context) {
                 sourceSheets = strList("sourceSheets"),
                 warnings = strList("warnings"),
                 problem = o.optString("problem"),
-                fetchedAt = o.optLong("fetchedAt", 0L)
+                fetchedAt = o.optLong("fetchedAt", 0L),
+                sourceUpdatedAt = o.optString("sourceUpdatedAt"),
+                sourceSha256 = o.optString("sourceSha256")
             )
         }.getOrNull()
     }
@@ -613,6 +656,8 @@ class SecureStore(context: Context) {
             .remove("timetable")
             .remove("auto_timetable_cache")
             .remove("lastShortageSignature")
+            .remove("lastExamReminderSignature")
+            .remove("lastWeeklyDigestAt")
             .remove("biometricLock")
         if (!rememberIdentity) {
             edit.remove("lastRoll").remove("lastName")
@@ -711,6 +756,9 @@ object SnapshotJson {
                 })
             }
         })
+        // The one fact he asked not to lose across a restart.
+        o.put("iaConfirmStatus", s.iaConfirmStatus)
+        o.put("iaConfirmDate", s.iaConfirmDate)
         o.put("portalLinks", JSONArray().apply {
             s.portalLinks.forEach { l ->
                 put(JSONObject().apply {
@@ -866,7 +914,9 @@ object SnapshotJson {
             tentative = tent,
             classTest = ct,
             partialWarnings = warnings,
-            portalLinks = portalLinks
+            portalLinks = portalLinks,
+            iaConfirmStatus = o.optString("iaConfirmStatus"),
+            iaConfirmDate = o.optString("iaConfirmDate")
         )
     }
 

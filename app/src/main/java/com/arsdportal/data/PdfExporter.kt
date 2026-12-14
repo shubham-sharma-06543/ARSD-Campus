@@ -58,7 +58,7 @@ object PdfExporter {
                 val bonus = AttendancePlanner.rewardMarks(snapshot.overallPercentExact)
                 String.format(
                     Locale.US,
-                    "%d of %d lectures (%.1f%%) · DU IA Attendance Marks: %.1f/6",
+                    "%d of %d lectures (%.1f%%) · attendance marks by the app's slab: %.1f/6",
                     snapshot.overallAttended,
                     snapshot.overallHeld,
                     snapshot.overallPercentExact,

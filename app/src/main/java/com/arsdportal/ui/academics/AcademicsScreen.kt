@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
@@ -88,6 +89,8 @@ import com.arsdportal.data.InAppDocument
 import com.arsdportal.data.MarksRow
 import com.arsdportal.data.PortalClient
 import com.arsdportal.data.PortalParser
+import com.arsdportal.data.QBankMatcher
+import com.arsdportal.data.PyqSource
 import com.arsdportal.data.QuestionPaperItem
 import com.arsdportal.data.StudyNoteItem
 import com.arsdportal.data.TimetableCodec
@@ -99,6 +102,7 @@ import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.formatRelativeSyncTime
+import com.arsdportal.ui.components.rememberSpeechReader
 import com.arsdportal.ui.components.safeOpenExternalUri
 import com.arsdportal.ui.theme.LocalSemanticColors
 import java.text.SimpleDateFormat
@@ -128,18 +132,51 @@ fun AcademicsScreen(
     onLoadAutoTimetable: (Boolean, String, Int?, String) -> Unit = { _, _, _, _ -> },
     onImportAutoTimetable: () -> Unit = {}
 ) {
-    val tabs = AcademicsTab.entries
+    // Four things a student actually comes here for. The rest of the old seven tab row
+    // sits behind one overflow control, because a tab that holds two lines of text is
+    // not a destination, it is noise.
+    val tabs = listOf(
+        AcademicsTab.MARKS,
+        AcademicsTab.PAPERS,
+        AcademicsTab.TIMETABLE,
+        AcademicsTab.STUDY
+    )
+    val otherTabs = AcademicsTab.entries.filterNot { it in tabs }
+    var moreOpen by remember { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxSize()) {
-        ScrollableTabRow(
-            selectedTabIndex = tabs.indexOf(state.academicsTab),
-            edgePadding = 12.dp
-        ) {
-            tabs.forEach { tab ->
-                Tab(
-                    selected = state.academicsTab == tab,
-                    onClick = { onSelectSubTab(tab) },
-                    text = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ScrollableTabRow(
+                selectedTabIndex = tabs.indexOf(state.academicsTab).coerceAtLeast(0),
+                edgePadding = 12.dp,
+                modifier = Modifier.weight(1f)
+            ) {
+                tabs.forEach { tab ->
+                    Tab(
+                        selected = state.academicsTab == tab,
+                        onClick = { onSelectSubTab(tab) },
+                        text = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    )
+                }
+            }
+            Box {
+                IconButton(onClick = { moreOpen = true }) {
+                    Icon(
+                        Icons.Filled.MoreVert,
+                        contentDescription = "More in Academics",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                DropdownMenu(expanded = moreOpen, onDismissRequest = { moreOpen = false }) {
+                    otherTabs.forEach { tab ->
+                        DropdownMenuItem(
+                            text = { Text(tab.label) },
+                            onClick = {
+                                moreOpen = false
+                                onSelectSubTab(tab)
+                            }
+                        )
+                    }
+                }
             }
         }
         SubtleDivider()
@@ -180,6 +217,7 @@ fun AcademicsScreen(
                 onRefreshQBank = onRefreshDuQBank,
                 onOpenStudyNote = onOpenStudyNote,
                 onOpenQBankPaper = onOpenQBankPaper,
+                onOpenDocument = onOpenDocument,
                 onOpenWebPortal = onOpenWebPortal
             )
             AcademicsTab.EXAMS -> ExamsTab(state, onRefreshExams, onOpenDocument, onOpenWebPortal)
@@ -970,9 +1008,9 @@ private fun SlotEditorDialog(
                     }
                 }
 
-                error?.let { errMsg ->
+                error?.let { message ->
                     Text(
-                        text = errMsg,
+                        text = message,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -1018,9 +1056,24 @@ private fun MarksTab(state: AppUiState, onRefresh: () -> Unit) {
                     item { StatusBanner(message = "You are offline — showing saved marks", isError = false) }
                 }
                 item {
+                    // Three different situations, three different sentences. "Nothing has
+                    // been published" is a fact about the college; "it could not be read"
+                    // is a fact about the connection; "not on this phone yet" is a fact
+                    // about this install. Telling them apart stops a failed read looking
+                    // like an empty record.
+                    val neverRead = state.snapshot == null
+                    val failed = state.syncError != null || state.sessionExpired
                     EmptyOrErrorState(
-                        title = "No marks published yet",
-                        body = "Internal assessment, tutorial, and class test marks will appear here once uploaded by your department.",
+                        title = when {
+                            neverRead -> "Marks are not on this phone yet"
+                            failed -> "Marks could not be read just now"
+                            else -> "No marks published yet"
+                        },
+                        body = when {
+                            neverRead -> "Read your record from the college portal to see internal assessment, tutorial and class test marks."
+                            failed -> "The portal did not answer with your marks. The next read will try again, and nothing saved has been removed."
+                            else -> "Internal assessment, tutorial, and class test marks will appear here once uploaded by your department."
+                        },
                         actionLabel = "Refresh",
                         onAction = onRefresh
                     )
@@ -1126,6 +1179,30 @@ private fun MarksTab(state: AppUiState, onRefresh: () -> Unit) {
                     }
                 }
             }
+            val confirmStatus = state.snapshot?.iaConfirmStatus.orEmpty()
+            val confirmDate = state.snapshot?.iaConfirmDate.orEmpty()
+            if (confirmStatus.isNotBlank() || confirmDate.isNotBlank()) {
+                val confirmed = confirmStatus.isNotBlank() && !confirmStatus.equals("nil", ignoreCase = true)
+                item(key = "ia_confirm") {
+                    CleanSurfaceCard {
+                        Text(
+                            text = if (confirmed) {
+                                "Marks confirmed" + if (confirmDate.isNotBlank()) " on $confirmDate" else ""
+                            } else {
+                                "Marks not confirmed yet"
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (confirmed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "The portal says: $confirmStatus" + if (confirmDate.isNotBlank()) ", $confirmDate" else "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
             itemsIndexed(mergedRows, key = { idx, it -> "${idx}_${it.paperCode}|${it.paperName}" }) { _, m ->
                 CleanSurfaceCard {
                     Text(
@@ -1133,13 +1210,6 @@ private fun MarksTab(state: AppUiState, onRefresh: () -> Unit) {
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    if (m.paperCode.isNotBlank()) {
-                        Text(
-                            text = "Code ${m.paperCode}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
                     Spacer(Modifier.height(10.dp))
                     MarkMetricRow("Internal assessment", m.ia, m.maxIa)
                     SubtleDivider()
@@ -1285,7 +1355,9 @@ private fun PapersAndFacultyTab(
                 item {
                     CleanSurfaceCard {
                         Text(
-                            text = "No papers or faculty records were returned by the portal.",
+                            text = if (state.syncError != null || state.sessionExpired)
+                                "Your papers could not be read just now. The next read will try again."
+                            else "No papers or faculty records were returned by the portal.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1624,11 +1696,14 @@ private fun StudyAndPyqTab(
     onRefreshQBank: () -> Unit,
     onOpenStudyNote: (StudyNoteItem) -> Unit,
     onOpenQBankPaper: (QuestionPaperItem) -> Unit,
+    onOpenDocument: (InAppDocument) -> Unit,
     onOpenWebPortal: (String, String, Boolean) -> Unit
 ) {
     var query by rememberSaveable(state.studyQuery) { mutableStateOf(state.studyQuery) }
-    var pyqFilter by rememberSaveable { mutableStateOf("ALL") }
-    var pyqFilterMenuOpen by remember { mutableStateOf(false) }
+    // The question bank list is already narrowed to his papers by the view model, so
+    // the default view is his papers rather than the whole university's.
+    // Nothing here filters by a code any more: the view model has already matched papers
+    // from the library to this student's own papers, by printed name and semester.
     val snap = state.snapshot
     val paperNames = remember(snap) {
         if (snap == null) emptyList() else {
@@ -1638,29 +1713,6 @@ private fun StudyAndPyqTab(
                 .distinct()
                 .take(8)
         }
-    }
-    val upcPrefixes = remember(snap) {
-        snap?.papers?.mapNotNull { it.paperCode.filter { ch -> ch.isDigit() }.take(3).takeIf { p -> p.length == 3 } }?.toSet().orEmpty()
-    }
-    val paperKeywords = remember(paperNames) {
-        paperNames.flatMap { name ->
-            CollegeWebsiteClient.normalizeCourseText(name).split(' ').filter { it.length >= 5 }
-        }.distinct()
-    }
-    val qbankMatchUrls = remember(state.qbankItems, upcPrefixes, paperKeywords) {
-        state.qbankItems.filter { item ->
-            val upcHit = upcPrefixes.any { item.upc.startsWith(it) }
-            val titleNorm = CollegeWebsiteClient.normalizeCourseText(item.title)
-            val kwHit = paperKeywords.count { titleNorm.contains(it) } >= 2
-            upcHit || kwHit
-        }.map { it.detailUrl }.toSet()
-    }
-    val prioritizedQBank = remember(state.qbankItems, qbankMatchUrls, pyqFilter) {
-        val sorted = if (qbankMatchUrls.isEmpty()) state.qbankItems
-        else state.qbankItems.sortedByDescending { if (it.detailUrl in qbankMatchUrls) 1 else 0 }
-        if (pyqFilter == "MY" && qbankMatchUrls.isNotEmpty()) {
-            sorted.filter { it.detailUrl in qbankMatchUrls }
-        } else sorted
     }
 
     PullRefreshHost(
@@ -1754,34 +1806,6 @@ private fun StudyAndPyqTab(
                             }
                         }
                     }
-                    if (qbankMatchUrls.isNotEmpty()) {
-                        Box {
-                            OutlinedButton(
-                                onClick = { pyqFilterMenuOpen = true },
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                            ) {
-                                Text(if (pyqFilter == "MY") "Course PYQs" else "All PYQs")
-                                Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
-                            }
-                            DropdownMenu(
-                                expanded = pyqFilterMenuOpen,
-                                onDismissRequest = { pyqFilterMenuOpen = false }
-                            ) {
-                                listOf("ALL" to "All PYQs (${state.qbankItems.size})", "MY" to "Course matches (${qbankMatchUrls.size})").forEach { (key, label) ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                text = label,
-                                                fontWeight = if (pyqFilter == key) FontWeight.Bold else FontWeight.Normal,
-                                                color = if (pyqFilter == key) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                            )
-                                        },
-                                        onClick = { pyqFilter = key; pyqFilterMenuOpen = false }
-                                    )
-                                }
-                            }
-                        }
-                    }
                 }
                 Spacer(Modifier.height(6.dp))
             }
@@ -1798,48 +1822,47 @@ private fun StudyAndPyqTab(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                if (prioritizedQBank.isNotEmpty()) {
-                    item(key = "qbank_hdr") {
-                        SectionHeader("DU Question Bank PYQs (${prioritizedQBank.size})")
+                if (state.pyqPapers.isNotEmpty()) {
+                    item(key = "pyq_hdr") {
+                        SectionHeader("Past papers for your papers (${state.pyqPapers.size})")
                     }
-                    itemsIndexed(prioritizedQBank, key = { idx, it -> "qb_${idx}_${it.detailUrl}" }) { _, item ->
-                        val courseMatch = item.detailUrl in qbankMatchUrls
+                    itemsIndexed(state.pyqPapers, key = { idx, paper -> "pyq_${idx}_${paper.pdfUrl}" }) { _, paper ->
+                        // One sentence per row, and it says the paper is a scan, because the
+                        // text inside a scanned paper does not read cleanly.
                         CleanSurfaceCard(
-                            onClick = { onOpenQBankPaper(item) },
-                            borderColor = if (courseMatch) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = item.title,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f)
+                            onClick = {
+                                onOpenDocument(
+                                    InAppDocument(
+                                        title = paper.title,
+                                        url = paper.pdfUrl,
+                                        kind = DocumentKind.PDF
+                                    )
                                 )
-                                if (courseMatch) {
-                                    Surface(
-                                        shape = MaterialTheme.shapes.extraSmall,
-                                        color = MaterialTheme.colorScheme.primaryContainer
-                                    ) {
-                                        Text(
-                                            text = "Course Match",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
                             }
-                            Spacer(Modifier.height(2.dp))
+                        ) {
                             Text(
-                                text = if (item.upc.isNotBlank()) "DU Question Bank · UPC ${item.upc}" else "DU Question Bank PDF",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary
+                                text = PyqSource.sentence(paper),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
+                    }
+                }
+                if (state.pyqMessage != null) {
+                    item(key = "pyq_message") {
+                        EmptyOrErrorState(
+                            title = "Past papers",
+                            body = state.pyqMessage
+                        )
+                    }
+                }
+                if (state.pyqLoading && state.pyqPapers.isEmpty()) {
+                    item(key = "pyq_loading") {
+                        Text(
+                            text = "Looking for past papers for your course.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
 
@@ -1902,6 +1925,7 @@ private fun ExamsTab(
     val context = LocalContext.current
     val sem = LocalSemanticColors.current
     val exams = state.exams
+    val speech = rememberSpeechReader()
     val studentCourse = state.snapshot?.profile?.let { it.courseName.ifBlank { it.courseCode } }.orEmpty()
     var sheetFilter by rememberSaveable { mutableStateOf("") }
     var sheetType by rememberSaveable { mutableStateOf("ALL") }
@@ -1922,7 +1946,7 @@ private fun ExamsTab(
         val calIntent = Intent(Intent.ACTION_INSERT).apply {
             data = CalendarContract.Events.CONTENT_URI
             putExtra(CalendarContract.Events.TITLE, "${entry.paperName.ifBlank { entry.code }} Exam")
-            putExtra(CalendarContract.Events.DESCRIPTION, "ARSD / DU Exam · Code ${entry.code} (${entry.sheet})")
+            putExtra(CalendarContract.Events.DESCRIPTION, "ARSD / DU Exam")
             if (entry.whenMillis > 0L) {
                 putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, entry.whenMillis)
                 putExtra(CalendarContract.EXTRA_EVENT_END_TIME, entry.whenMillis + 3L * 60 * 60 * 1000L)
@@ -2054,7 +2078,75 @@ private fun ExamsTab(
                     val past = exams.entries.filter { it.whenMillis in 1 until now }
 
                     if (upcoming.isNotEmpty()) {
-                        item(key = "sec_upcoming") { SectionHeader("Upcoming exams") }
+                        item(key = "sec_upcoming") {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                SectionHeader("Upcoming exams")
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            if (speech.isSpeaking) {
+                                                speech.stop()
+                                            } else {
+                                                val summary = upcoming.joinToString(". ") { e ->
+                                                    "${e.paperName.ifBlank { "Exam paper" }} on ${e.dateText} ${e.timeText}"
+                                                }
+                                                speech.speak("Your upcoming exams: $summary")
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(if (speech.isSpeaking) "Stop audio" else "Listen schedule")
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            runCatching {
+                                                val exportDir = java.io.File(context.cacheDir, "exports").apply { mkdirs() }
+                                                val icsFile = java.io.File(exportDir, "arsd_upcoming_exams.ics")
+                                                val fmtUtc = SimpleDateFormat("yyyyMMdd'T'HHmmss'Z'", Locale.US).apply {
+                                                    timeZone = TimeZone.getTimeZone("UTC")
+                                                }
+                                                val ics = buildString {
+                                                    appendLine("BEGIN:VCALENDAR")
+                                                    appendLine("VERSION:2.0")
+                                                    appendLine("PRODID:-//ARSD Campus//Exam Schedule//EN")
+                                                    upcoming.forEach { e ->
+                                                        if (e.whenMillis > 0L) {
+                                                            appendLine("BEGIN:VEVENT")
+                                                            appendLine("UID:${e.code}-${e.whenMillis}@arsdcampus")
+                                                            appendLine("DTSTART:${fmtUtc.format(Date(e.whenMillis))}")
+                                                            appendLine("DTEND:${fmtUtc.format(Date(e.whenMillis + 3L * 3600_000L))}")
+                                                            appendLine("SUMMARY:${e.paperName.ifBlank { "Exam paper" }} Exam")
+                                                            appendLine("DESCRIPTION:ARSD / DU Exam")
+                                                            appendLine("END:VEVENT")
+                                                        }
+                                                    }
+                                                    appendLine("END:VCALENDAR")
+                                                }
+                                                icsFile.writeText(ics)
+                                                val uri = androidx.core.content.FileProvider.getUriForFile(
+                                                    context,
+                                                    "${context.packageName}.fileprovider",
+                                                    icsFile
+                                                )
+                                                val calView = Intent(Intent.ACTION_VIEW).apply {
+                                                    setDataAndType(uri, "text/calendar")
+                                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                }
+                                                context.startActivity(calView)
+                                            }.onFailure {
+                                                upcoming.firstOrNull()?.let { openExamCalendar(it) }
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text("Add all to calendar")
+                                    }
+                                }
+                            }
+                        }
                         itemsIndexed(upcoming, key = { idx, it -> "up_${idx}_${it.code}" }) { _, entry ->
                             ExamEntryCard(
                                 entry = entry,
@@ -2231,7 +2323,6 @@ private fun ExamsTab(
                         CleanSurfaceCard(modifier = Modifier.semantics(mergeDescendants = true) {}) {
                             Text(t.paperName, style = MaterialTheme.typography.titleSmall)
                             val meta = listOfNotNull(
-                                t.paperCode.takeIf { it.isNotBlank() },
                                 t.paperType.takeIf { it.isNotBlank() },
                                 t.preference.takeIf { it.isNotBlank() }?.let { "Pref: $it" },
                                 t.semester.takeIf { it.isNotBlank() }?.let { "Sem $it" }
@@ -2291,7 +2382,7 @@ private fun ExamEntryCard(
                     .semantics(mergeDescendants = true) {}
             ) {
                 Text(
-                    text = entry.paperName.ifBlank { "Paper ${entry.code}" },
+                    text = entry.paperName.ifBlank { "Exam paper" },
                     style = MaterialTheme.typography.titleSmall,
                     color = if (isPast) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
                 )
@@ -2300,11 +2391,6 @@ private fun ExamEntryCard(
                     text = listOf(dateLabel, entry.timeText, countdown).filter { it.isNotBlank() }.joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (isPast) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = "Code ${entry.code} · ${entry.sheet}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             if (onAddToCalendar != null) {
@@ -2790,6 +2876,16 @@ private fun AutoTimetableBetaTab(
                             ) {
                                 Text("Open source Excel sheet in app")
                             }
+                            if (res.sourceUpdatedAt.isNotBlank() || res.sourceSha256.isNotBlank()) {
+                                Text(
+                                    text = listOfNotNull(
+                                        res.sourceUpdatedAt.takeIf { it.isNotBlank() }?.let { "Workbook checked: $it" },
+                                        res.sourceSha256.takeIf { it.isNotBlank() }?.let { "SHA-256: $it" }
+                                    ).joinToString(" · "),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
@@ -2915,13 +3011,6 @@ private fun AutoElectiveCard(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                )
-            }
-            if (elec.paperCode.isNotBlank()) {
-                Text(
-                    text = "Code ${elec.paperCode}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

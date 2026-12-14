@@ -216,7 +216,7 @@ fun ProfileScreen(
                                 )
                                 val sub = listOfNotNull(
                                     p.collegeRoll.takeIf { it.isNotBlank() },
-                                    p.courseCode.takeIf { it.isNotBlank() } ?: p.courseName.takeIf { it.isNotBlank() },
+                                    p.courseName.takeIf { it.isNotBlank() },
                                     p.semester.takeIf { it.isNotBlank() }?.let { "Sem $it" }
                                 ).joinToString(" · ")
                                 if (sub.isNotBlank()) {
@@ -249,7 +249,9 @@ fun ProfileScreen(
                         listOf(
                             "College roll number" to p.collegeRoll,
                             "Exam roll number" to p.examRoll,
-                            "Course" to listOf(p.courseCode, p.courseName).filter { it.isNotBlank() }.joinToString(" — "),
+                            "Course" to p.courseName,
+                            "Date of birth" to p.dateOfBirth,
+                            "College email" to p.collegeEmail,
                             "Part & semester" to listOfNotNull(
                                 p.part.takeIf { it.isNotBlank() }?.let { "Part $it" },
                                 p.semester.takeIf { it.isNotBlank() }?.let { "Semester $it" }
@@ -396,11 +398,13 @@ fun ProfileScreen(
                 SubtleDivider()
                 val avail = state.updateState.available
                 CompactActionRow(
-                    title = if (avail != null) "App update available · ${avail.tagName}" else "Check for app updates",
+                    title = if (avail != null) "A new version is ready" else "Check for updates",
                     subtitle = when {
-                        state.updateState.checking -> "Checking GitHub Releases..."
-                        avail != null -> "Tap to download & install newer version (running v${BuildConfig.VERSION_NAME})"
-                        else -> "Running v${BuildConfig.VERSION_NAME} · Fetch latest release from GitHub"
+                        state.updateState.checking -> "Checking for a new version."
+                        avail != null -> "Tap to see what changed and install it."
+                        !state.updateState.error.isNullOrBlank() -> state.updateState.error
+                        state.updateState.upToDate -> "You are on the newest version."
+                        else -> "Ask whether a newer version is available."
                     },
                     icon = Icons.Filled.Refresh,
                     onClick = {
@@ -666,7 +670,29 @@ fun SettingsScreen(
             }
         }
 
-        SectionHeader("App updates & GitHub")
+        if (state.whatsNew.isNotEmpty()) {
+            SectionHeader("What's new")
+            state.whatsNew.forEach { entry ->
+                CleanSurfaceCard {
+                    Text(
+                        text = entry.label,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    entry.lines.forEach { line ->
+                        Text(
+                            text = line,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.height(6.dp))
+                    }
+                }
+            }
+        }
+        SectionHeader("App updates")
         CleanSurfaceCard {
             val u = state.updateState
             val sem = LocalSemanticColors.current
@@ -677,36 +703,25 @@ fun SettingsScreen(
             ) {
                 Column(Modifier.weight(1f).padding(end = 8.dp)) {
                     Text(
-                        text = "ARSD Campus v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                        text = "ARSD Campus",
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(Modifier.height(2.dp))
+                    // One short sentence, so the answer to "am I up to date" is heard at once.
+                    val updateSentence = when {
+                        u.checking -> "Checking for a new version."
+                        u.downloading -> "Downloading the new version."
+                        u.available != null -> "A new version is ready to install."
+                        !u.error.isNullOrBlank() -> u.error
+                        u.upToDate -> "You are on the newest version."
+                        else -> "Check for a new version any time."
+                    }
                     Text(
-                        text = when {
-                            u.checking -> "Checking GitHub Releases..."
-                            u.downloading -> "Downloading ${u.available?.tagName ?: "update"}..."
-                            u.available != null -> "New version ${u.available.tagName} is ready to install."
-                            u.upToDate -> "You are on the latest GitHub release."
-                            else -> "Updates are delivered directly via signed GitHub Releases."
-                        },
+                        text = updateSentence,
                         style = MaterialTheme.typography.bodySmall,
                         color = if (u.available != null) sem.success else MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
-                if (u.available != null) {
-                    Surface(
-                        shape = MaterialTheme.shapes.extraSmall,
-                        color = MaterialTheme.colorScheme.primaryContainer
-                    ) {
-                        Text(
-                            text = u.available.tagName,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
                 }
             }
             if (!u.error.isNullOrBlank()) {
@@ -732,20 +747,11 @@ fun SettingsScreen(
                     }
                     Text(
                         when {
-                            u.checking -> "Checking..."
-                            u.available != null -> "Install ${u.available.tagName}"
+                            u.checking -> "Checking"
+                            u.available != null -> "Update"
                             else -> "Check for updates"
                         }
                     )
-                }
-                OutlinedButton(
-                    onClick = {
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AppUpdater.RELEASES_URL)))
-                        }
-                    }
-                ) {
-                    Text("GitHub Releases")
                 }
             }
         }
@@ -825,6 +831,7 @@ fun CampusLinksScreen(
     portalLinks: List<PortalLink>,
     departments: List<DepartmentInfo> = emptyList(),
     departmentsLoading: Boolean = false,
+    departmentsFetched: Boolean = false,
     onRefreshDepartments: () -> Unit = {},
     onOpenDocument: (InAppDocument) -> Unit,
     onOpenWebPortal: (String, String, Boolean) -> Unit = { _, _, _ -> },
@@ -1012,12 +1019,21 @@ fun CampusLinksScreen(
             }
             if (departmentsLoading && departments.isEmpty()) {
                 item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            } else if (departments.isEmpty() && departmentsFetched) {
+                // The college's department page carries no directory at all, so this says so
+                // rather than offering a button that will never produce a list.
+                item {
+                    EmptyOrErrorState(
+                        title = "No department list published",
+                        body = "The college website has not published a department directory, so there is nothing to show here yet."
+                    )
+                }
             } else if (departments.isEmpty()) {
                 item {
                     CleanSurfaceCard {
                         CompactActionRow(
-                            title = "Load ARSD departments directory",
-                            subtitle = "Tap to fetch all departments from arsdcollege.ac.in",
+                            title = "Look for a department directory",
+                            subtitle = "Checks the college website for a published list",
                             painter = painterResource(R.drawable.ic_school),
                             onClick = onRefreshDepartments
                         )
@@ -1342,7 +1358,11 @@ fun HelpDeskScreen(
             }
             item {
                 Text(
-                    text = "Official ARSD College student help desk contacts synced from arsdcollege.ac.in.",
+                    text = if (liveContacts.isEmpty()) {
+                        "Contacts written into the app, because the college website could not be read just now. Check them before relying on one."
+                    } else {
+                        "Contacts read from arsdcollege.ac.in, with the college office added."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1567,6 +1587,13 @@ fun StudentGuideScreen() {
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxSize()
     ) {
+        item(key = "guide_provenance") {
+            Text(
+                text = "These notes are written into the app, not read from the college website, and they are not dated. Check the college notice board for the current rule.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         itemsIndexed(studentGuideItems, key = { idx, it -> "${idx}_${it.title}" }) { _, item ->
             CleanSurfaceCard {
                 Text(

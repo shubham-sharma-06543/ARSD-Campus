@@ -13,6 +13,7 @@ captures/
 *.aab
 *.ap_
 *.dex
+app/src/main/assets/changelog.md
 
 # Signing keys & credentials (NEVER commit secrets)
 *.jks

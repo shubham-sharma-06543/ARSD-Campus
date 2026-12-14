@@ -41,6 +41,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.arsdportal.data.InAppDocument
+import com.arsdportal.notifications.ArsdAlerts
 import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.UpdateDialog
 import com.arsdportal.ui.login.LoginScreen
@@ -49,6 +50,11 @@ import com.arsdportal.ui.onboarding.FirstLaunchOnboardingScreen
 import com.arsdportal.ui.theme.ArsdCampusTheme
 
 class MainActivity : FragmentActivity() {
+
+    companion object {
+        /** Set by the attendance notification so a tap lands on the right screen. */
+        const val EXTRA_OPEN_TAB = "com.arsdportal.OPEN_TAB"
+    }
 
     private val vm: AppViewModel by viewModels()
     private var ignoreNextStopLock = false
@@ -69,10 +75,14 @@ class MainActivity : FragmentActivity() {
                             ignoreNextStopLock = false
                             vm.refreshIfStale()
                             vm.refreshInstallPermissionFlagIfGranted()
+                            // Coming back to the app is a good moment to notice a new version.
+                            vm.checkForUpdates(manual = false)
                         }
+                        // Leaving the app re-arms the lock. It used to stay unlocked for
+                        // the life of the process, so a handed-over phone was open.
                         Lifecycle.Event.ON_STOP -> {
                             if (!isChangingConfigurations && !ignoreNextStopLock) {
-                                vm.lockIfEnabled()
+                                vm.lockNow()
                             }
                         }
                         else -> Unit
@@ -100,7 +110,7 @@ class MainActivity : FragmentActivity() {
                                 onExitApp = { finish() }
                             )
                         }
-                        !state.signedIn -> {
+                        state.needsReauth || !state.signedIn -> {
                             LoginScreen(
                                 busy = state.loginBusy,
                                 stage = state.loginStage,
@@ -224,12 +234,30 @@ class MainActivity : FragmentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // Keep the activity's intent in step with the latest one, so a second deep link
+        // is not lost when the activity is recreated.
         setIntent(intent)
         handleIncomingIntent(intent)
     }
 
     private fun handleIncomingIntent(intent: Intent?) {
-        val data: Uri = intent?.data ?: return
+        if (intent == null) return
+        if (intent.getStringExtra(EXTRA_OPEN_TAB).equals("attendance", ignoreCase = true)) {
+            vm.selectPrimaryTab(PrimaryTab.ATTENDANCE)
+            return
+        }
+        val tabName = intent.getStringExtra(ArsdAlerts.EXTRA_OPEN_TAB)
+        if (!tabName.isNullOrBlank()) {
+            val targetTab = runCatching { PrimaryTab.valueOf(tabName) }.getOrNull()
+            if (targetTab != null) {
+                vm.selectPrimaryTab(targetTab)
+                val subName = intent.getStringExtra(ArsdAlerts.EXTRA_ACADEMICS_SUBTAB)
+                if (targetTab == PrimaryTab.ACADEMICS && !subName.isNullOrBlank()) {
+                    runCatching { AcademicsTab.valueOf(subName) }.getOrNull()?.let { vm.selectAcademicsTab(it) }
+                }
+            }
+        }
+        val data: Uri = intent.data ?: return
         if (data.scheme == "arsdcampus" && data.host == "timetable") {
             val encoded = data.toString()
             if (vm.importTimetable(encoded)) {
@@ -276,8 +304,8 @@ class MainActivity : FragmentActivity() {
                 }
             )
             val info = BiometricPrompt.PromptInfo.Builder()
-                .setTitle(getString(R.string.biometric_prompt_title))
-                .setSubtitle(getString(R.string.biometric_prompt_subtitle))
+                .setTitle(getString(R.string.lock_title))
+                .setSubtitle(getString(R.string.lock_subtitle))
                 .setAllowedAuthenticators(authenticators)
                 .build()
             ignoreNextStopLock = true

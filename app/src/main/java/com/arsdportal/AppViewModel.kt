@@ -14,12 +14,16 @@ import android.os.Build
 import androidx.biometric.BiometricManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import android.app.PendingIntent
+import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
+import com.arsdportal.R
 import androidx.lifecycle.viewModelScope
 import com.arsdportal.core.LoginFailedException
 import com.arsdportal.core.NetworkClient
 import com.arsdportal.core.NetworkUnavailableException
 import com.arsdportal.core.PortalUnavailableException
+import com.arsdportal.core.RequestCancelledException
 import com.arsdportal.core.SessionExpiredException
 import com.arsdportal.data.AcademicCalendarItem
 import com.arsdportal.data.AppUpdateUiState
@@ -28,9 +32,11 @@ import com.arsdportal.data.ArticleDetail
 import com.arsdportal.data.AttendancePlanner
 import com.arsdportal.data.AutoTimetableResult
 import com.arsdportal.data.CampusEventItem
+import com.arsdportal.data.ChangelogNotes
 import com.arsdportal.data.ClassSlot
 import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.CollegeSocietyItem
+import com.arsdportal.data.CollegeWebsiteClient
 import com.arsdportal.data.CourseTimetableEngine
 import com.arsdportal.data.DataFreshness
 import com.arsdportal.data.DepartmentInfo
@@ -44,17 +50,22 @@ import com.arsdportal.data.LegalContent
 import com.arsdportal.data.NoticeCategory
 import com.arsdportal.data.PdfExporter
 import com.arsdportal.data.PortalRepository
+import com.arsdportal.data.PyqSource
 import com.arsdportal.data.QuestionPaperItem
 import com.arsdportal.data.ScholarshipInfo
 import com.arsdportal.data.SecureStore
+import com.arsdportal.data.ShortageNotifier
 import com.arsdportal.data.Snapshot
 import com.arsdportal.data.StudyNoteItem
 import com.arsdportal.data.SyllabusItem
 import com.arsdportal.data.ThemeMode
 import com.arsdportal.data.TimetableCodec
 import com.arsdportal.data.UpdateCheckResult
+import com.arsdportal.notifications.ArsdAlerts
 import com.arsdportal.widget.AttendanceWidget
+import com.arsdportal.widget.NextClassWidget
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -165,6 +176,8 @@ data class AppUiState(
     val savedName: String = "",
     val rememberIdentity: Boolean = true,
     val unlocked: Boolean = true,
+    /** The saved record is readable, but there are no credentials to refresh it. */
+    val needsReauth: Boolean = false,
     val biometricLock: Boolean = false,
     val biometricAvailable: Boolean = false,
     val lockMessage: String? = null,
@@ -176,7 +189,7 @@ data class AppUiState(
     val sessionExpired: Boolean = false,
     val isOffline: Boolean = false,
     val backStack: List<AppRoute> = listOf(AppRoute.Home),
-    val academicsTab: AcademicsTab = AcademicsTab.TIMETABLE,
+    val academicsTab: AcademicsTab = AcademicsTab.MARKS,
     val classes: List<ClassSlot> = emptyList(),
     val deptTimetables: List<DepartmentTimetableLink> = emptyList(),
     val deptTimetablesLoading: Boolean = false,
@@ -193,10 +206,17 @@ data class AppUiState(
     val societiesLoading: Boolean = false,
     val departments: List<DepartmentInfo> = emptyList(),
     val departmentsLoading: Boolean = false,
+    /** True once a department lookup has actually run, so an empty list can be explained. */
+    val departmentsFetched: Boolean = false,
     val studyNotes: List<StudyNoteItem> = emptyList(),
     val studyQuery: String = "",
     val studyNotesLoading: Boolean = false,
     val qbankItems: List<QuestionPaperItem> = emptyList(),
+    /** Previous year papers that belong to this student's own papers. */
+    val pyqPapers: List<PyqSource.Paper> = emptyList(),
+    val pyqLoading: Boolean = false,
+    val pyqMessage: String? = null,
+    val pyqCourseLabel: String = "",
     val qbankLoading: Boolean = false,
     val scholarships: List<ScholarshipInfo> = emptyList(),
     val scholarshipsLoading: Boolean = false,
@@ -221,7 +241,9 @@ data class AppUiState(
     val alertsEnabled: Boolean = true,
     val targetAttendancePercent: Int = 67,
     val transientMessage: String? = null,
-    val updateState: AppUpdateUiState = AppUpdateUiState()
+    val updateState: AppUpdateUiState = AppUpdateUiState(),
+    /** What the running version changed, and the few before it, from the app's own list. */
+    val whatsNew: List<ChangelogNotes.Entry> = emptyList()
 ) {
     val currentRoute: AppRoute get() = backStack.lastOrNull() ?: AppRoute.Home
     val isSecondaryRoute: Boolean
@@ -250,8 +272,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val biometricAvailable: Boolean = checkBiometricSupport(app)
     private val initialSnap = store.loadSnapshot()
     private val initialNotices = store.loadNotices()
-    private val initialSignedIn = store.hasAccountRecord()
-    private val initialSessionExpired = initialSignedIn && !store.hasLogin()
+    // A stored record is enough to open the app. When the portal session has expired the
+    // password is gone, and treating that as "not signed in" used to hide a perfectly
+    // good saved record behind the login screen.
+    private val initialSignedIn = store.hasLogin() || store.loadSnapshot() != null
     private val effectiveLock = store.biometricLock && biometricAvailable && initialSignedIn
 
     private val _state = MutableStateFlow(
@@ -262,9 +286,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             savedName = if (store.rememberIdentity) store.lastName else "",
             rememberIdentity = store.rememberIdentity,
             unlocked = !effectiveLock,
+            // Opening on a saved record is the point: the record stays on screen and the
+            // sign-in prompt appears only when the student asks to refresh.
+            needsReauth = false,
             biometricLock = effectiveLock,
             biometricAvailable = biometricAvailable,
-            sessionExpired = initialSessionExpired,
             snapshot = initialSnap,
             freshness = if (initialSnap != null && initialSnap.fetchedAt > 0L) DataFreshness.CACHED else DataFreshness.NEVER,
             isOffline = !NetworkClient.isOnline(app),
@@ -285,6 +311,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             highContrast = store.highContrast,
             alertsEnabled = store.shortageAlerts,
             targetAttendancePercent = store.targetAttendancePercent,
+            whatsNew = ChangelogNotes.installed(app, BuildConfig.VERSION_NAME),
             updateState = AppUpdateUiState(
                 checkedAtMillis = store.lastUpdateCheckAt,
                 dismissedBannerTag = store.dismissedUpdateTag
@@ -298,7 +325,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (store.biometricLock && !biometricAvailable) {
             store.biometricLock = false
         }
-        if (initialSignedIn && !initialSessionExpired) {
+        if (initialSignedIn) {
+            // The advertised daily check, scheduled once and kept across launches.
+            com.arsdportal.work.AttendanceCheckScheduler.schedule(app)
             refreshIfStale()
             loadExams(force = false)
             loadSyllabi(force = false)
@@ -307,14 +336,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 loadDuQBank()
                 searchStudyNotes(defaultStudyQuery())
             }
-        } else if (initialSignedIn && initialSnap != null && NetworkClient.isOnline(app)) {
-            loadExams(force = false)
-            loadSyllabi(force = false)
-            loadDepartmentTimetables(force = false)
         }
         loadNotices(force = false)
         loadEvents(force = false)
         checkForUpdates(manual = false)
+        // A light check while the app is in use, so a new version is noticed without a
+        // restart. It never blocks the screen and stops with the process.
+        viewModelScope.launch {
+            while (true) {
+                delay(20 * 60_000L)
+                checkForUpdates(manual = false)
+            }
+        }
         registerConnectivityObserver(app)
     }
 
@@ -394,7 +427,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun selectAcademicsTab(tab: AcademicsTab) {
-        val currentStack = _state.value.backStack.dropLastWhile { it is AppRoute.Academics } + AppRoute.Academics(tab)
+        // Switching tabs drops anything the previous tab had opened, so back from the new
+        // tab cannot walk into a sub-screen of the tab the student just left.
+        val prefix = _state.value.backStack.takeWhile { it !is AppRoute.Academics }
+        val currentStack = prefix + AppRoute.Academics(tab)
         _state.value = _state.value.copy(academicsTab = tab, backStack = currentStack)
         onEnterAcademics(tab)
     }
@@ -418,6 +454,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (_state.value.qbankItems.isEmpty() && !_state.value.qbankLoading) {
                     loadDuQBank()
                 }
+                if (_state.value.pyqPapers.isEmpty()) loadPyq()
             }
             AcademicsTab.EXAMS -> loadExams(force = false)
             else -> Unit
@@ -582,7 +619,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _state.value = _state.value.copy(departmentsLoading = true)
             try {
                 val items = repo.fetchDepartments(force = force)
-                _state.value = _state.value.copy(departments = items)
+                _state.value = _state.value.copy(departments = items, departmentsFetched = true)
             } finally {
                 _state.value = _state.value.copy(departmentsLoading = false)
             }
@@ -620,16 +657,121 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * Loads previous year papers for whoever is signed in: the course and paper names come
+     * from their own portal session, so nothing here is specific to one course. A cached list
+     * is shown immediately and never replaced by an empty screen when a fetch fails.
+     */
+    fun loadPyq(force: Boolean = false) {
+        if (_state.value.pyqLoading) return
+        val snap = _state.value.snapshot ?: return
+        val cached = PyqSource.decodeCache(store.pyqCache)
+        val cacheAge = System.currentTimeMillis() - store.pyqCacheAt
+        if (cached.isNotEmpty() && _state.value.pyqPapers.isEmpty()) {
+            _state.value = _state.value.copy(pyqPapers = cached)
+        }
+        // A fresh cache is used as it is. Walking the library on every visit was slow and
+        // pointless, since papers do not change between one visit and the next.
+        if (!force && cached.isNotEmpty() && cacheAge in 0 until PYQ_CACHE_TTL_MS) {
+            _state.value = _state.value.copy(pyqMessage = null)
+            return
+        }
+        viewModelScope.launch {
+            _state.value = _state.value.copy(pyqLoading = true)
+            val paperNames = (snap.papers.map { it.paperName } + snap.attendance.map { it.paperName })
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .distinct()
+            val semester = snap.profile.semester.filter { it.isDigit() }.toIntOrNull() ?: 0
+            val result = runCatching {
+                repo.fetchPyqPapers(snap.profile.courseName, paperNames, semester)
+            }.getOrElse {
+                CollegeWebsiteClient.PyqResult.Failed("Could not read the question paper library.")
+            }
+            when (result) {
+                is CollegeWebsiteClient.PyqResult.Papers -> {
+                    store.pyqCache = PyqSource.encodeCache(result.papers)
+                    store.pyqCacheAt = System.currentTimeMillis()
+                    _state.value = _state.value.copy(
+                        pyqLoading = false,
+                        pyqPapers = result.papers,
+                        pyqCourseLabel = result.courseLabel,
+                        pyqMessage = if (result.papers.isEmpty()) {
+                            "The library has nothing for your papers in this semester yet."
+                        } else null
+                    )
+                }
+                CollegeWebsiteClient.PyqResult.CourseNotCarried -> {
+                    _state.value = _state.value.copy(
+                        pyqLoading = false,
+                        pyqMessage = "The question paper library does not carry your course yet."
+                    )
+                }
+                is CollegeWebsiteClient.PyqResult.Failed -> {
+                    _state.value = _state.value.copy(
+                        pyqLoading = false,
+                        pyqMessage = result.message
+                    )
+                }
+            }
+        }
+    }
+
     fun loadDuQBank() {
         if (_state.value.qbankLoading) return
         viewModelScope.launch {
             _state.value = _state.value.copy(qbankLoading = true)
             try {
                 val items = runCatching { repo.fetchLatestDuQBank() }.getOrElse { emptyList() }
-                _state.value = _state.value.copy(qbankItems = items)
+                // The university question bank lists every paper it has ever set, for
+                // every course. Showing that whole list put other students' papers in
+                // front of him, so the list is cut down to the papers he is actually
+                // registered for: matched by paper code first, then by paper name.
+                // A paper that cannot be matched is left out rather than shown.
+                _state.value = _state.value.copy(qbankItems = papersThatAreHis(items))
             } finally {
                 _state.value = _state.value.copy(qbankLoading = false)
             }
+        }
+    }
+
+    /** Paper codes the portal has given us for this student. */
+    private fun myPaperCodes(): Set<String> {
+        val snap = _state.value.snapshot ?: return emptySet()
+        return (snap.papers.map { it.paperCode } +
+            snap.marks.map { it.paperCode } +
+            snap.attendance.map { it.paperCode })
+            .map { it.trim() }
+            .filter { it.length >= 4 }
+            .toSet()
+    }
+
+    /** Paper names as the portal writes them, normalised for comparison. */
+    private fun myPaperNames(): List<String> {
+        val snap = _state.value.snapshot ?: return emptyList()
+        return (snap.papers.map { it.paperName } + snap.attendance.map { it.paperName })
+            .map { CollegeWebsiteClient.normalizeCourseText(it) }
+            .filter { it.length >= 6 }
+            .distinct()
+    }
+
+    /**
+     * Keeps only question papers that belong to this student. Nothing is guessed: a
+     * paper is kept when its code matches one of his, or when its title carries one of
+     * his paper names in full. Everything else is dropped.
+     */
+    private fun papersThatAreHis(items: List<QuestionPaperItem>): List<QuestionPaperItem> {
+        val codes = myPaperCodes()
+        val names = myPaperNames()
+        if (codes.isEmpty() && names.isEmpty()) return emptyList()
+        return items.filter { item ->
+            val upc = item.upc.trim()
+            val codeHit = upc.isNotBlank() && codes.any { code ->
+                code == upc || code.endsWith(upc) || upc.endsWith(code)
+            }
+            val titleNorm = CollegeWebsiteClient.normalizeCourseText(item.title)
+            val nameHit = names.any { titleNorm.contains(it) }
+            codeHit || nameHit
         }
     }
 
@@ -714,6 +856,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     loginBusy = false,
                     loginStage = null,
                     signedIn = true,
+                    needsReauth = false,
                     sessionExpired = false,
                     savedRoll = if (store.rememberIdentity) cleanRoll else "",
                     savedName = if (store.rememberIdentity) cleanName else "",
@@ -724,6 +867,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     backStack = listOf(AppRoute.Home)
                 )
                 AttendanceWidget.refresh(getApplication())
+                NextClassWidget.refresh(getApplication())
                 loadNotices(force = false)
                 loadEvents(force = false)
                 loadDepartmentTimetables(force = false)
@@ -745,6 +889,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     loginStage = null,
                     loginError = e.message ?: "The college portal is temporarily unavailable."
                 )
+            } catch (e: RequestCancelledException) {
+                // The student cancelled. That is not a failure to report back to them.
+                _state.value = _state.value.copy(loginBusy = false, loginStage = null, loginError = null)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -758,9 +905,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun cancelSignIn() {
-        repo.cancelActiveAuth()
+        // Cancel the job and the socket. Cancelling only the job leaves the blocking HTTP
+        // call running until it times out, which is why Cancel looked like it did nothing.
+        runCatching { repo.cancelSignIn() }
         loginJob?.cancel()
-        loginJob = null
         _state.value = _state.value.copy(loginBusy = false, loginStage = null)
     }
 
@@ -811,6 +959,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 targetAttendancePercent = store.targetAttendancePercent
             )
             AttendanceWidget.refresh(getApplication())
+            NextClassWidget.refresh(getApplication())
         }
     }
 
@@ -822,6 +971,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refresh(force: Boolean = true, userInitiated: Boolean = true) {
         if (!_state.value.signedIn || syncJob?.isActive == true) return
+        if (!store.hasLogin()) {
+            // The record on screen is still readable, but refreshing it needs a sign-in.
+            // Asking to refresh is the student saying they want live data again.
+            if (store.loadSnapshot() != null) {
+                _state.value = _state.value.copy(needsReauth = true)
+            }
+            return
+        }
         syncJob = viewModelScope.launch {
             val previousSnap = _state.value.snapshot
             _state.value = _state.value.copy(syncing = true, syncStage = "Connecting to portal...", syncError = null)
@@ -853,6 +1010,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         autoTimetable = if (academicCycleChanged) null else _state.value.autoTimetable
                     )
                     AttendanceWidget.refresh(getApplication())
+                    NextClassWidget.refresh(getApplication())
                     notifyShortagesIfChanged(snap)
                     loadExams(force = academicCycleChanged)
                     if (academicCycleChanged) {
@@ -872,11 +1030,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         showTransient("Portal data updated.")
                     }
                 } else {
-                    _state.value = _state.value.copy(
-                        syncing = false,
-                        syncStage = null,
-                        sessionExpired = _state.value.sessionExpired || !store.hasLogin()
-                    )
+                    _state.value = _state.value.copy(syncing = false, syncStage = null)
                 }
             } catch (_: SessionExpiredException) {
                 repo.clearAuthOnly()
@@ -1004,7 +1158,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 ExamResult(problem = "Could not load date sheets from exam.du.ac.in right now.")
             }
             val hasUsefulData = result.entries.isNotEmpty() || result.catalog.isNotEmpty() || result.allSheets.isNotEmpty()
-            if (hasUsefulData) store.saveExams(result)
+            if (hasUsefulData) {
+                store.saveExams(result)
+                ArsdAlerts.notifyUpcomingExams(getApplication(), store, result)
+            }
             _state.value = _state.value.copy(
                 examBusy = false,
                 exams = if (hasUsefulData || cached == null) result else cached,
@@ -1062,12 +1219,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val updated = TimetableCodec.sortSlots(filtered + slot)
         store.timetableJson = TimetableCodec.encodeJson(updated)
         _state.value = _state.value.copy(classes = updated)
+        NextClassWidget.refresh(getApplication())
     }
 
     fun deleteClassSlot(id: String) {
         val updated = _state.value.classes.filterNot { it.id == id }
         store.timetableJson = TimetableCodec.encodeJson(updated)
         _state.value = _state.value.copy(classes = updated)
+        NextClassWidget.refresh(getApplication())
     }
 
     fun importTimetable(rawCodeOrLink: String): Boolean {
@@ -1075,6 +1234,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val normalized = TimetableCodec.sortSlots(decoded.map { it.copy(id = UUID.randomUUID().toString()) })
         store.timetableJson = TimetableCodec.encodeJson(normalized)
         _state.value = _state.value.copy(classes = normalized)
+        NextClassWidget.refresh(getApplication())
         showTransient("Imported ${normalized.size} timetable slots.")
         return true
     }
@@ -1164,6 +1324,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val merged = TimetableCodec.sortSlots(_state.value.classes + added)
         store.timetableJson = TimetableCodec.encodeJson(merged)
         _state.value = _state.value.copy(classes = merged)
+        NextClassWidget.refresh(getApplication())
         showTransient(
             if (added.isNotEmpty()) "Added ${added.size} classes to your Timetable."
             else "All ${candidateSlots.size} classes are already in your Timetable."
@@ -1172,10 +1333,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Preferences, Security & Export ----
 
-    fun lockIfEnabled() {
-        if (biometricAvailable && store.biometricLock && _state.value.signedIn && _state.value.unlocked) {
-            _state.value = _state.value.copy(unlocked = false, lockMessage = null)
+    /** Re-locks when the app leaves the foreground, so a handed-over phone is not open. */
+    fun lockNow() {
+        val s = _state.value
+        if (s.biometricLock && s.unlocked) {
+            _state.value = s.copy(unlocked = false, lockMessage = null)
         }
+    }
+
+    /** The student asked to sign in again after the session expired. */
+    fun requestSignIn() {
+        _state.value = _state.value.copy(needsReauth = true)
     }
 
     fun unlockApp() {
@@ -1208,6 +1376,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             lockMessage = null
         )
         AttendanceWidget.refresh(getApplication())
+        NextClassWidget.refresh(getApplication())
     }
 
     fun setAlertsEnabled(enabled: Boolean) {
@@ -1271,7 +1440,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         if (!NetworkClient.isOnline(app)) {
             if (manual) {
-                val msg = "You are offline. Connect to check GitHub for updates."
+                val msg = "You are offline. Connect to the internet to check for updates."
                 _state.value = _state.value.copy(
                     updateState = _state.value.updateState.copy(error = msg)
                 )
@@ -1280,7 +1449,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val now = System.currentTimeMillis()
-        if (!manual && (now - store.lastUpdateCheckAt) < 12 * 3600_000L && _state.value.updateState.available == null) {
+        // Automatic checks are cheap and quiet, so they run on launch, on coming back to the
+        // app and every twenty minutes while it is in use, without a twelve hour wait before
+        // a new version can be noticed.
+        val minGap = if (manual) 0L else 15 * 60_000L
+        if (!manual && (now - store.lastUpdateCheckAt) < minGap && _state.value.updateState.available == null) {
             return
         }
         updateCheckJob = viewModelScope.launch {
@@ -1292,13 +1465,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             store.lastUpdateCheckAt = checkedAt
             when (result) {
                 is UpdateCheckResult.Available -> {
+                    // A new version shows itself, without a pull to refresh and without a
+                    // restart, unless he already said Later for exactly this version.
+                    val silenced = store.dismissedUpdateTag == result.info.tagName
                     _state.value = _state.value.copy(
                         updateState = _state.value.updateState.copy(
                             checking = false,
                             checkedAtMillis = checkedAt,
                             upToDate = false,
                             available = result.info,
-                            showDialog = if (manual) true else _state.value.updateState.showDialog,
+                            showDialog = if (manual) true else !silenced,
                             error = null
                         )
                     )
@@ -1313,7 +1489,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             error = null
                         )
                     )
-                    if (manual) showTransient("ARSD Campus v${BuildConfig.VERSION_NAME} is up to date.")
+                    if (manual) showTransient("You are on the newest version.")
                 }
                 UpdateCheckResult.NoReleaseYet -> {
                     _state.value = _state.value.copy(
@@ -1325,14 +1501,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             error = null
                         )
                     )
-                    if (manual) showTransient("Running v${BuildConfig.VERSION_NAME}. No newer public release yet.")
+                    if (manual) showTransient("You are on the newest version.")
                 }
                 is UpdateCheckResult.Failed -> {
                     _state.value = _state.value.copy(
                         updateState = _state.value.updateState.copy(
                             checking = false,
                             checkedAtMillis = checkedAt,
-                            error = if (manual) result.message else _state.value.updateState.error
+                            // The failure is kept even for an automatic check, so Settings can
+                            // say the last check could not run instead of implying it did.
+                            error = result.message
                         )
                     )
                     if (manual) showTransient(result.message)
@@ -1353,8 +1531,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun dismissUpdateDialog() {
+        // Later means later for this version: the prompt does not come back on its own.
+        val tag = _state.value.updateState.available?.tagName
+        if (!tag.isNullOrBlank()) store.dismissedUpdateTag = tag
         _state.value = _state.value.copy(
-            updateState = _state.value.updateState.copy(showDialog = false, error = null)
+            updateState = _state.value.updateState.copy(
+                showDialog = false,
+                error = null,
+                dismissedBannerTag = tag ?: _state.value.updateState.dismissedBannerTag
+            )
         )
     }
 
@@ -1476,40 +1661,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun notifyShortagesIfChanged(snapshot: Snapshot) {
-        if (!store.shortageAlerts) return
-        val ctx = getApplication<Application>()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
-        val target = store.targetAttendancePercent.toDouble()
-        val short = AttendancePlanner.shortPapers(snapshot, target)
-        if (short.isEmpty()) {
-            store.lastShortageSignature = ""
-            return
-        }
-        val signature = short.joinToString("|") { "${it.paperId}:${it.attended}/${it.held}" }
-        if (signature == store.lastShortageSignature) return
-        store.lastShortageSignature = signature
+    private companion object {
+        /** How long a saved paper list is trusted before the library is read again. */
+        const val PYQ_CACHE_TTL_MS = 6 * 60 * 60 * 1000L
+    }
 
-        val manager = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(
-                NotificationChannel("attendance", "Attendance Alerts", NotificationManager.IMPORTANCE_DEFAULT)
-            )
-        }
-        val names = short.take(3).joinToString(", ") { it.paperName }
-        val extra = if (short.size > 3) " and ${short.size - 3} more" else ""
-        val text = "Below $target%: $names$extra"
-        val notification = NotificationCompat.Builder(ctx, "attendance")
-            .setSmallIcon(android.R.drawable.stat_notify_error)
-            .setContentTitle("Attendance needs attention")
-            .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setAutoCancel(true)
-            .build()
-        runCatching { manager.notify(1001, notification) }
+    private fun notifyShortagesIfChanged(snapshot: Snapshot) {
+        // One implementation, shared with the daily background check.
+        ShortageNotifier.notifyIfChanged(getApplication(), snapshot, store)
+        ArsdAlerts.notifyWeeklyDigestIfChanged(getApplication(), store, snapshot)
     }
 }

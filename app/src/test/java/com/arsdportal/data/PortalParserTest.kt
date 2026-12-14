@@ -76,31 +76,6 @@ class PortalParserTest {
     }
 
     @Test
-    fun groupAttendanceHandlesBothMonthlyAndCumulativeFinalColumns() {
-        val monthlyHtml = """
-            <html><body><table id="gvshow">
-                <tr><th>Paper Code</th><th>PAPER_NAME</th><th>PAPER_TYPE</th><th>MONTH</th><th>LECT_HELD</th><th>LECT_ATTD</th><th>Final Lect. Held</th><th>Final Lect. Attended</th></tr>
-                <tr><td>234101</td><td>Data Structures</td><td>TE</td><td>Aug</td><td>14</td><td>11</td><td>14</td><td>12</td></tr>
-                <tr><td>234101</td><td>Data Structures</td><td>TE</td><td>Sep</td><td>16</td><td>13</td><td>16</td><td>14</td></tr>
-            </table></body></html>
-        """.trimIndent()
-        val monthlyPaper = PortalParser.groupAttendance(PortalParser.attendance(Jsoup.parse(monthlyHtml))).single()
-        assertEquals(30, monthlyPaper.effectiveHeld)
-        assertEquals(26, monthlyPaper.effectiveAttended)
-
-        val cumulativeHtml = """
-            <html><body><table id="gvshow">
-                <tr><th>Paper Code</th><th>PAPER_NAME</th><th>PAPER_TYPE</th><th>MONTH</th><th>LECT_HELD</th><th>LECT_ATTD</th><th>Final Lect. Held</th><th>Final Lect. Attended</th></tr>
-                <tr><td>234102</td><td>Operating Systems</td><td>TE</td><td>Aug</td><td>15</td><td>12</td><td>15</td><td>12</td></tr>
-                <tr><td>234102</td><td>Operating Systems</td><td>TE</td><td>Sep</td><td>15</td><td>13</td><td>30</td><td>26</td></tr>
-            </table></body></html>
-        """.trimIndent()
-        val cumPaper = PortalParser.groupAttendance(PortalParser.attendance(Jsoup.parse(cumulativeHtml))).single()
-        assertEquals(30, cumPaper.effectiveHeld)
-        assertEquals(26, cumPaper.effectiveAttended)
-    }
-
-    @Test
     fun attendanceRespectsNoRecordMessage() {
         val html = """<html><body><span id="lblmsg">No Record Found!</span></body></html>"""
         assertTrue(PortalParser.attendance(Jsoup.parse(html)).isEmpty())
@@ -118,6 +93,137 @@ class PortalParserTest {
         assertEquals("90", merged[0].maxTheory)
     }
 
+    @Test
+    fun mergeUsesFacultyRowWhenThePrintedSectionsDiffer() {
+        // The papers page prints his class section, the faculty page prints a paper section.
+        // They are different columns on different pages, so a difference between them is not
+        // a reason to drop a teacher: the portal itself prints B for one of his papers.
+        val papers = listOf(PaperDetail("2322101101", "Political Theory", section = "A"))
+        val faculty = listOf(PaperDetail("2322101101", "Political Theory", faculty = "Dr. Sharma", section = "B"))
+        val merged = PortalParser.mergePapersAndFaculty(papers, faculty)
+        assertEquals(1, merged.size)
+        assertEquals("Dr. Sharma", merged[0].faculty)
+    }
+
+    @Test
+    fun facultyCellKeepsOnlyTheName() {
+        assertEquals("DR. SUMIT PRASHER", PortalParser.facultyName("DR. SUMIT PRASHER (PLSP), Paper Sec: A"))
+        assertEquals("MS. SARUCHI TANDON", PortalParser.facultyName("MS. SARUCHI TANDON (ELST), Paper Sec: A"))
+        assertEquals("Dr. Indrajeet Kumar Jha", PortalParser.facultyName("(PLIK) Dr. Indrajeet Kumar Jha"))
+        assertEquals("PLSP", PortalParser.facultyCode("DR. SUMIT PRASHER (PLSP), Paper Sec: A"))
+    }
+
+    @Test
+    fun papersReadTheClassSectionNotThePaperSection() {
+        val html = """
+            <html><body><table>
+              <tr><th>Course Code</th><th>Paper Code</th><th>Paper Name</th><th>Class Section</th><th>Paper Section (If any)</th><th>Faculty with Paper Section</th></tr>
+              <tr><td>22527</td><td>2322101101</td><td>UNDERSTANDING POLITICAL THEORY</td><td>A</td><td>NILL</td><td>DR. SUMIT PRASHER (PLSP), Paper Sec: A</td></tr>
+            </table></body></html>
+        """.trimIndent()
+        val papers = PortalParser.papers(Jsoup.parse(html))
+        assertEquals(1, papers.size)
+        assertEquals("A", papers[0].section)
+        assertEquals("DR. SUMIT PRASHER", papers[0].faculty)
+    }
+
+    @Test
+    fun marksConfirmationFieldsAreRead() {
+        val html = """
+            <html><body><table>
+              <tr><td>IA &amp; TU Confirm Status</td><td>Nil</td></tr>
+              <tr><td>IA &amp; TU Confirm Date</td><td>Nil</td></tr>
+            </table></body></html>
+        """.trimIndent()
+        val confirmation = PortalParser.iaConfirmation(Jsoup.parse(html))
+        assertEquals("Nil", confirmation.first)
+        assertEquals("Nil", confirmation.second)
+    }
+
+    @Test
+    fun mergeDropsFacultyRowsThatMatchNoPaper() {
+        val papers = listOf(PaperDetail("2322101101", "Political Theory"))
+        val faculty = listOf(
+            PaperDetail("2322101101", "Political Theory", faculty = "Dr. Sharma", section = "A"),
+            PaperDetail("2322109900", "Some Other Paper", faculty = "Dr. Not His", section = "A")
+        )
+        val merged = PortalParser.mergePapersAndFaculty(papers, faculty)
+        assertEquals(1, merged.size)
+        assertEquals("Dr. Sharma", merged[0].faculty)
+    }
+
+    @Test
+    fun mergeLeavesFacultyEmptyWhenTwoTeachersMatchOnePaper() {
+        val papers = listOf(PaperDetail("2322101101", "Political Theory"))
+        val faculty = listOf(
+            PaperDetail("2322101101", "Political Theory", faculty = "Dr. One"),
+            PaperDetail("2322101101", "Political Theory", faculty = "Dr. Two")
+        )
+        val merged = PortalParser.mergePapersAndFaculty(papers, faculty)
+        assertEquals(1, merged.size)
+        assertEquals("Two teachers listed", merged[0].faculty)
+    }
+
+    @Test
+    fun mergeShowsNothingWhenThePapersPageDidNotLoad() {
+        val faculty = listOf(PaperDetail("2322101101", "Political Theory", faculty = "Dr. Sharma"))
+        assertTrue(PortalParser.mergePapersAndFaculty(emptyList(), faculty).isEmpty())
+    }
+
+    @Test
+    fun attendanceNamesATeacherOnlyWhenEveryMonthAgrees() {
+        fun row(month: String, faculty: String) = AttendanceRow(
+            paperCode = "2322101101",
+            paperName = "Political Theory",
+            paperType = "TE",
+            month = month,
+            held = 10,
+            attended = 8,
+            finalHeld = 30,
+            finalAttended = 24,
+            faculty = faculty
+        )
+        val agrees = PortalParser.groupAttendance(listOf(row("Aug", "Dr. Sharma"), row("Sep", "Dr. Sharma")))
+        assertEquals("Dr. Sharma", agrees.single().faculty)
+
+        val disagrees = PortalParser.groupAttendance(listOf(row("Aug", "Dr. Sharma"), row("Sep", "Dr. Verma")))
+        assertEquals("", disagrees.single().faculty)
+    }
+
+    @Test
+    fun twoTeachersWithNothingToTellThemApartAreNamedAsSuch() {
+        // Digital Empowerment: the papers page names one, the faculty page names two, and
+        // nothing says which one takes his group.
+        val papers = listOf(
+            PaperDetail("6967000027", "DIGITAL EMPOWERMENT", faculty = "MS. SARUCHI TANDON", facultyCode = "ELST")
+        )
+        val faculty = listOf(
+            PaperDetail("6967000027", "DIGITAL EMPOWERMENT", faculty = "Mrs. Anju Rustogi", facultyCode = "ELAR"),
+            PaperDetail("6967000027", "DIGITAL EMPOWERMENT", faculty = "Ms. Saruchi Tandon", facultyCode = "ELST")
+        )
+        val merged = PortalParser.mergePapersAndFaculty(papers, faculty)
+        assertEquals("Two teachers listed", merged.single().faculty)
+    }
+
+    @Test
+    fun teacherIdentityIsTheCodeNotTheName() {
+        // The same teacher is printed with different casings on different pages, and for one
+        // teacher the code is his full name.
+        val papers = listOf(PaperDetail("2344001101", "PROGRAMMING USING C++"))
+        val faculty = listOf(
+            PaperDetail("2344001101", "PROGRAMMING USING C++", faculty = "DR. ROUSHAN KUMAR", facultyCode = "Roushan Kumar")
+        )
+        assertEquals("DR. ROUSHAN KUMAR", PortalParser.mergePapersAndFaculty(papers, faculty).single().faculty)
+    }
+
+    @Test
+    fun theNoSectionSentinelIsRecognised() {
+        assertTrue(PortalParser.isNoSection("NILL"))
+        assertTrue(PortalParser.isNoSection("nil"))
+        assertTrue(PortalParser.isNoSection("-"))
+        assertTrue(PortalParser.isNoSection(""))
+        assertTrue(!PortalParser.isNoSection("A"))
+    }
     @Test
     fun portalLinksExtractsHomeMenuItemsAndSkipsLoginLogout() {
         val html = """

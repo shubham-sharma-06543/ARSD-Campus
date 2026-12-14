@@ -1,5 +1,130 @@
 # Changelog
 
+## [2.3.14] - 2026-12-14 (A Scanned Paper Can Be Read Out)
+
+### Added
+- **The app can read a scanned paper itself.** Every past paper is a scan, and the text inside those files scrambles the reading order, so the text tab used to show nothing useful. A scanned paper now offers "Read the paper": the app renders each page and recognises the text on the phone, shows real page-by-page progress, and then shows what it found, which a screen reader can read and which can be searched. Nothing leaves the phone; the recognition model is part of the app.
+- If the app cannot read any text from a paper, it says so and offers the pages instead, rather than showing an empty box.
+
+## [2.3.13] - 2026-12-14 (The Change List Comes From The App, Not The Network)
+
+### Fixed
+- **The update screen now says what changed, always.** It used to read the change list from the release page, so when that page said nothing the screen showed a title and no list. The list now comes from the copy inside the app, which carries every release, so the version he is about to install shows its own changes whether or not the network answers. If a version somehow has no shipped list, the screen says so instead of showing a blank box.
+- **What's new in Settings uses the same shipped list**, so the running version and the ones before it read the same way.
+- **The app cannot silently lose this again.** Two tests check that the shipped list has notes for the running version and that every version in it reads as plain lines with no markup.
+
+## [2.3.12] - 2026-12-14 (The Paper List Is Reused, And Home Agrees With It)
+
+### Fixed
+- **The past paper list is reused instead of being fetched again on every visit.** A saved list is now trusted for six hours, so opening the tab is instant and the library is not walked again for the same answer. The saved list was already being written; nothing was reading its age.
+- **The number on Home matches the list it opens.** Home counted past papers from the old university bank while the section below showed the library, so the two could disagree. Home now counts the same list.
+
+## [2.3.11] - 2026-12-14 (Nothing Partial Looks Whole, And No Claim The App Cannot Back)
+
+### Fixed
+- **A partly read attendance record now says so.** When one paper type could not be read, the app kept the totals it had and said nothing, so an incomplete total looked complete. It now names the part that is missing.
+- **Warnings the app already produced are actually shown.** They were saved with the record but never appeared on a screen. They now appear on Home, where he lands first.
+- **The help desk screen no longer claims to be synced when it is not.** When the college website cannot be read, the contacts shown are written into the app, and the screen now says that and tells him to check them.
+- **The written student guide is labelled as written.** It is not fetched from the college website and it is not dated, so the screen now says that and points him at the notice board for the current rule.
+- **The attendance marks slab is no longer stated as a university rule.** It is the slab this app uses, and the attendance screen and the exported summary now say that and tell him to check his handbook for the official rule.
+
+### Build
+- Lint is now a gate: a release cannot ship past a real lint error, and CI runs the same check on every push.
+
+## [2.3.10] - 2026-12-14 (An Exam Date Is Never Borrowed)
+
+### Fixed
+- **A paper can no longer inherit another paper's exam date.** When a code appeared on a line of its own, the date sheet reader carried the date of the row above it forward, so a paper could show a date that belonged to a different paper. That date also went into the calendar entry. A date now belongs to the papers printed on its own line, or to the papers below a line that printed nothing but a date. If a paper has no date of its own, the app shows no date instead of a borrowed one.
+- **The marks confirmation survives a restart.** The portal's "IA and TU confirm status" and its date were read and shown but never saved, so they disappeared whenever the app restarted. They are kept with the rest of the saved record now.
+
+## [2.3.9] - 2026-12-14 (One Name For Each Teacher, And No Invented Departments)
+
+### Fixed
+- **A teacher is spelled the same way on every screen.** The college's own staff list, which lives inside the portal's timetable module and is the only complete list anywhere, is now read with each sync and kept on the phone. Every paper's teacher and the mentor are named through it, so the same person no longer appears under three different spellings, and a shortened name in one place resolves to the full one. A failed fetch keeps the list that was already saved.
+- **The Departments screen no longer offers something that does not exist.** The college's department page carries no directory at all, so the screen used to show a button that could never produce a list. It now says plainly that the college has not published one, and only offers a check when nothing has been looked up yet.
+
+## [2.3.8] - 2026-12-13 (Past Papers From A Source That Has Them, And An Update Screen You Can Read)
+
+### Added
+- **Past papers for your own papers, from a library that actually carries them.** The college's question paper page answers "no records" for every combination and the university's own repositories are gone, so the app now reads the Ramanujan College library instead. After you sign in it takes your own course, semester and paper names from your portal page, finds the matching course branch in the library, and matches papers by printed name and semester. Nothing about any one course is built in: a B.Com student gets B.Com papers by the same rule. Each row is one spoken sentence, and it says the paper is a scan, because the text inside a scanned paper does not read cleanly. The list is cached, so a second visit is instant, and a failed fetch leaves what was already there instead of emptying the screen.
+
+### Fixed
+- **The update screen carries the whole change list.** It used to offer a link to read what changed. Every change for the release is now written on the screen itself, one per line, in plain words, with nothing to look up.
+- **You can see what you just got.** After updating from inside the app, Settings keeps the change list for the version you are running.
+- **Check for updates answers in one sentence.** Settings has a plain action that says you are on the newest version, or that a new version is ready, or that it could not check. It no longer mentions any service, file format, checksum or build number.
+- **A paper with two teachers now says so.** Where the portal names two teachers for one paper and nothing on either page says which one takes your group, the row reads "Two teachers listed" instead of picking one. Teacher identity is compared by staff code, not by name, because the same name is printed in three different casings across the portal's pages.
+- **The NILL sentinel is no longer treated as a section.** The portal prints NILL to mean "this paper has no section of its own", and comparing against it rejected real teachers.
+- **A failed update check is reported instead of swallowed.** A rate limit, a blocked network, an HTML answer where data was expected, or a dropped connection all say the check could not run. None of them claim you are up to date.
+
+## [2.3.7] - 2026-12-13 (Papers, Faculty and Marks, Read Correctly)
+
+### Fixed
+- **Section was read from the wrong column.** The app printed the portal's paper section, which is NILL on every paper, instead of the class section, which is A. Every row used to say Section NILL.
+- **Faculty names no longer carry a code.** The portal packs a teacher into one string, for example "DR. SUMIT PRASHER (PLSP), Paper Sec: A", and the app printed all of it, so a screen reader read the code aloud. Only the name is shown now. The mentor name had the same problem with a code in front of it and is cleaned the same way.
+- **Marks confirmation is shown.** The marks page prints IA and TU confirm status and date, and the app threw them away. They now appear above the marks list, in the portal's own words, so he can see whether the college has confirmed the marks before he is asked to press anything.
+- **Two profile fields that were missing.** Date of birth and the college email are now read from the portal and shown on the Profile tab.
+- **Teachers are no longer dropped for a section mismatch.** The papers page prints his class section and the faculty page prints a paper section; the app compared the two and rejected real teachers. Only the paper identity is compared now.
+
+## [2.3.6] - 2026-12-13 (Update Flow)
+
+### Fixed
+- **Updating is now one system screen.** The app used to fire an open-with intent at the downloaded file, which on many phones opened a chooser or a file manager before the installer. The file now goes straight into an install session, so the only thing in the way is the single confirmation Android requires for any app that did not come from the store.
+- **The prompt appears on its own.** It is checked when the app opens, when you come back to it, and every twenty minutes while it is in use, so a new version does not need a restart or a pull to refresh to be noticed.
+- **Later means later for that version.** Saying Later no longer brings the same prompt back on its own; the next version still shows itself.
+- **Plain words only.** The update screen no longer mentions a repository, a release, a file format, a checksum or a version number to compare. It lists what changed in a few short lines, says how big the download is, shows real progress while it downloads, and offers one retry if a download fails. A failed download never touches the app you already have.
+- **A failed install says so.** If the installer reports a failure, the update screen shows it and offers the same single retry, instead of leaving you wondering whether the tap registered.
+
+## [2.3.5] - 2026-12-13 (Question Papers That Are Actually Yours)
+
+### Fixed
+- **Question papers were matched to the wrong papers.** The screen compared the first three digits of a paper code with the paper's own code, so every paper in the university that started with the same three digits counted as his, and the keyword fallback let a longer code that merely ended with his through. A paper now has to be the same paper: the code has to match in full, or, when the page prints no code, the name has to match in full after years and filler words are removed. Anything else is not his and is not shown under his papers.
+- **Each row now reads as one sentence.** "2023 question paper for Political Theory" is what a screen reader hears, with the whole row as the action that opens it. No code, no title with a code stuck in front of it, no second line to decode. Rows from the wider bank say they are from the bank and show a cleaned title underneath.
+- **An honest empty state.** When nothing in the bank carries one of his paper codes the screen says so, instead of quietly showing the whole university list as if it were his.
+- **The Home tile stopped claiming a count it did not have.** It showed the size of the whole university bank as "PYQs ready"; it now counts only papers that match his own.
+
+## [2.3.4] - 2026-12-13 (Papers and Faculty, Codes Off Screen, HTTPS Redirects)
+
+### Fixed
+- **A paper could show a teacher who never taught him.** The papers page and the faculty page do not describe the same rows: the faculty page can list a paper once per section or once per teacher. The merge took the first row with a matching code, so another section's teacher could land on his paper, and it appended every row it could not match as a paper of its own. A faculty row is now used only when it names the same paper and does not contradict the section the portal printed for him, and rows that cannot be matched are dropped instead of shown. If two different teachers match one paper, the field stays empty rather than naming one of them.
+- **Attendance could name the wrong teacher for a paper.** Month rows can disagree if a paper changed hands mid semester. The first non-empty name used to win; now a teacher is named only when every row for that paper agrees.
+- **The in-app browser checked only the first URL.** A server redirect never passes through the URL hook, so an https page could walk the WebView onto an unencrypted address. Every page that actually loads is now checked before it is left on screen, and an unencrypted one is stopped and reported.
+- **Paper codes appear only inside Papers.** They were also printed on Marks rows, tentative exam selections, exam date sheet rows, elective cards and the calendar entry written for an exam. All of those are gone.
+- **Course codes are off every screen.** The profile header and the profile field list showed the course code, and the list joined code and name with a dash. Both now show the course name only.
+
+## [2.3.3] - 2026-12-13 (Back Button)
+
+### Fixed
+- **Back no longer closes the app from a tab.** The handler was only active when there was a screen to pop, so on Attendance, Academics, Notices or Profile the system back gesture left the app entirely. The rule is now written once, in one place: a detail screen returns to whatever opened it, a tab other than Home returns to Home, and Home is the only screen where back leaves the app. The toolbar arrow uses the same rule, so the gesture and the arrow cannot disagree.
+- **Switching tabs in Academics no longer leaves the old tab's sub-screen in the back stack.** Back after switching tabs used to reopen a screen from the tab the student had just left. The new tab now starts from a clean level.
+
+## [2.3.2] - 2026-12-13 (Daily Attendance Check, Real Sign-In Cancel)
+
+### Added
+- **A daily attendance check that runs without the app open.** Until now an alert could only appear during a sync while the app was in front of you, which is when it is least useful. A WorkManager job now reads the portal about once a day, only when there is a network and only when credentials are saved, and raises the same alert the app does. The notification code moved into one shared `ShortageNotifier`, so the in-app sync and the background check can never disagree about whether an alert has already been sent. A signed-out phone does nothing.
+
+### Fixed
+- **Cancel now cancels the sign-in.** Cancel stopped the coroutine, but the login is a blocking `HttpURLConnection`, so the request carried on until its own timeout and the button looked dead. The client now carries a cancel flag checked before each request and again when the response headers arrive, and a cancel is treated as a cancel rather than a failure the student has to read about.
+
+## [2.3.1] - 2026-12-13 (Launcher Icon, Lock, Session Expiry, Attendance Totals, PYQ Filtering)
+
+### Fixed
+- **Launcher icon:** the manifest had no `android:icon` and there was no mipmap folder, so the app showed the default Android robot on the home screen. There is now an adaptive icon (a book whose spine forms an A) with raster fallbacks for Android 7 and 8.
+- **Dark mode launch flash:** `themes.xml` was Material.Light only, so launching in dark mode flashed white. Added `values-night` with a dark window background.
+- **App lock never re-armed:** it unlocked once per process, so a phone handed to someone else stayed open on the last screen. `ON_STOP` now locks again. The biometric prompt stays fail-closed: only an explicit success unlocks, and a thrown exception leaves the app locked.
+- **Saved record hidden after session expiry:** `clearAuthOnly()` removes the password and `hasLogin()` needs it, so the next launch showed the login screen and the cached record became unreachable. A stored record now opens the app with the expired-session notice, and the sign-in screen appears only when a refresh is asked for. The widget follows the same rule.
+- **Attendance double counting:** the portal repeats a paper-level running total on every month row, and the parser added those rows together, so a paper with 25 lectures held could read as 75. A paper total is now preferred when the page provides one, and only a page without that column falls back to adding the months up. Regression tests cover both shapes and a paper total lower than the months.
+- **Previous year papers showed other students' papers:** the DU question bank was listed for every course the university has ever set. The list is now cut to the student's registered paper codes and paper names, unmatched papers are dropped, and the list opens on his own papers.
+- **Downloads on Android 9 and older:** documents went into the app's private folder while the message said Downloads. They now go to the real Downloads folder when storage permission is granted, and the message says where the file went when it is not.
+- **Date sheet fallback folder** was hardcoded to the December 2026 session; it is now worked out from today's date.
+- **Smaller:** removed an unnecessary `!!` after a null check, `onNewIntent` now calls `setIntent`, and the attendance alert opens the Attendance tab instead of doing nothing when tapped.
+
+### Changed
+- **Academics is less crowded:** the seven tab row is now four destinations (Marks, Papers, Timetable, Notes and PYQs) with the rest behind one overflow control, and the section opens on Marks.
+- Attendance alert title moved into `strings.xml`, which is the start of moving user-facing strings out of code.
+
+### Note
+- `versionCode` 101, `versionName` 2.3.1, application id and signing unchanged, so this installs over 1.0 in place.
+
 ## [2.3.0] - 2026-12-13 (DU Date Sheets Fix, Connectivity Resilience, In-App Hub & Viewer Upgrades)
 
 ### Fixed

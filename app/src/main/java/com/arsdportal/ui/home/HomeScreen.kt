@@ -59,6 +59,7 @@ import com.arsdportal.data.DataFreshness
 import com.arsdportal.data.DocumentKind
 import com.arsdportal.data.ExamsRepository
 import com.arsdportal.data.InAppDocument
+import com.arsdportal.data.QBankMatcher
 import com.arsdportal.data.TimetableCodec
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.EmptyOrErrorState
@@ -103,6 +104,9 @@ fun HomeScreen(
     val upcomingExam = remember(state.exams) {
         state.exams?.entries?.let { ExamsRepository.upcomingExams(it).firstOrNull() }
     }
+    // The same list the past papers section shows, so the number on Home cannot disagree with
+    // what he finds when he opens it.
+    val myPyqCount = state.pyqPapers.size
     val mySyllabusCount = remember(state.syllabi, snap) {
         if (snap == null || state.syllabi.isEmpty()) 0 else {
             val course = snap.profile.courseName.ifBlank { snap.profile.courseCode }
@@ -112,6 +116,7 @@ fun HomeScreen(
         }
     }
 
+    val partialWarnings = snap?.partialWarnings.orEmpty()
     if (snap == null) {
         PullRefreshHost(
             isRefreshing = state.syncing,
@@ -173,7 +178,7 @@ fun HomeScreen(
         item {
             val meta = listOfNotNull(
                 snap.profile.collegeRoll.takeIf { it.isNotBlank() },
-                snap.profile.courseCode.takeIf { it.isNotBlank() } ?: snap.profile.courseName.takeIf { it.isNotBlank() },
+                snap.profile.courseName.takeIf { it.isNotBlank() },
                 snap.profile.semester.takeIf { it.isNotBlank() }?.let { "Sem $it" },
                 formatRelativeSyncTime(snap.fetchedAt)
             ).joinToString(" · ")
@@ -278,6 +283,17 @@ fun HomeScreen(
             item { StatusBanner(message = state.syncError, isError = false) }
         } else if (!state.syncError.isNullOrBlank()) {
             item { StatusBanner(message = state.syncError, isError = true, actionLabel = "Retry", onAction = onRefresh) }
+        }
+
+        // Warnings the sync produced were stored but never shown, so a partial record looked
+        // complete. They are spoken here, on the screen he lands on.
+        if (partialWarnings.isNotEmpty()) {
+            item {
+                StatusBanner(
+                    message = partialWarnings.joinToString(" "),
+                    isError = false
+                )
+            }
         }
 
         val updAvail = state.updateState.available
@@ -436,7 +452,7 @@ fun HomeScreen(
                 ) {
                     QuickTile(
                         title = "Notes & PYQs",
-                        subtitle = if (state.qbankItems.isNotEmpty()) "${state.qbankItems.size} PYQs ready" else "Course prep",
+                        subtitle = if (myPyqCount > 0) "$myPyqCount papers from past exams" else "Notes and past papers",
                         painter = painterResource(R.drawable.ic_menu_book),
                         modifier = Modifier.weight(1f)
                     ) {

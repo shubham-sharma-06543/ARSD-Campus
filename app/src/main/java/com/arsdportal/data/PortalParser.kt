@@ -56,6 +56,58 @@ object PortalParser {
 
     private fun cell(row: List<String>, i: Int): String = if (i in row.indices) row[i] else ""
 
+    /**
+     * The portal packs a teacher into one string: "DR. SUMIT PRASHER (PLSP), Paper Sec: A",
+     * and puts a mentor's code in front of the name: "(PLIK) Dr. Indrajeet Kumar Jha". Both
+     * used to be printed as they arrived, so a screen reader read the code aloud. Only the
+     * name survives here.
+     */
+    fun facultyName(raw: String): String {
+        var value = raw.trim()
+        if (value.isEmpty()) return ""
+        value = value.replace(Regex("(?i),\\s*paper\\s*sec[^,]*$"), "")
+        value = value.replace(Regex("^\\s*\\([A-Za-z0-9 .]{2,}\\)\\s*"), "")
+        value = value.replace(Regex("\\s*\\([A-Za-z0-9 .]{2,}\\)"), " ")
+        return value.replace(Regex("\\s+"), " ").trim().trimEnd(',', '-', ':').trim()
+    }
+
+    /**
+     * The portal prints NILL (and sometimes NIL, a dash, or nothing) to mean "this paper has no
+     * section of its own". It is a value, not a blank, so comparing against it rejects every
+     * legitimate teacher. Anything that means "no section" answers true here.
+     */
+    fun isNoSection(raw: String): Boolean {
+        val value = raw.trim().uppercase(Locale.US)
+        return value.isEmpty() || value == "NILL" || value == "NIL" || value == "-" || value == "NA" || value == "N/A"
+    }
+
+    /** The code the portal prints in brackets, kept separately so it is never spoken. */
+    fun facultyCode(raw: String): String =
+        Regex("\\(([A-Za-z0-9 .]{2,})\\)").find(raw)?.groupValues?.get(1)?.trim().orEmpty()
+
+    /**
+     * The marks page prints "IA & TU Confirm Status" and "IA & TU Confirm Date" in its header.
+     * He was told not to press Submit Confirmation until the marks are uploaded, so these two
+     * values are what tell him whether it is safe yet.
+     */
+    fun iaConfirmation(doc: Document): Pair<String, String> {
+        fun byLabel(vararg labels: String): String {
+            doc.select("tr").forEach { tr ->
+                val cells = tr.select("td")
+                if (cells.size >= 2) {
+                    val label = clean(cells[0].text()).trimEnd(':').trim()
+                    if (labels.any { label.equals(it, ignoreCase = true) }) {
+                        val value = clean(cells[1].text()).trimStart(':', '-').trim()
+                        if (value.isNotEmpty()) return value
+                    }
+                }
+            }
+            return ""
+        }
+        return byLabel("IA & TU Confirm Status", "Confirm Status", "IA Confirm Status") to
+            byLabel("IA & TU Confirm Date", "Confirm Date", "IA Confirm Date")
+    }
+
     fun profile(doc: Document): Profile {
         fun byId(id: String): String = clean(doc.selectFirst("#$id, [id$=_$id]")?.text())
         fun byLabel(vararg labels: String): String {
@@ -87,7 +139,9 @@ object PortalParser {
             category = pick("lblcategory", "Category"),
             mobile = pick("lblmobileno", "Mobile No."),
             email = pick("lblemail", "Email Id"),
-            address = pick("lbladdress_local", "Local Address", "Correspondence Address")
+            address = pick("lbladdress_local", "Local Address", "Correspondence Address"),
+            dateOfBirth = pick("lbldob", "Date of Birth", "DOB"),
+            collegeEmail = pick("lblemail_alt", "College Email", "Email Id (College)", "Alternate Email")
         )
     }
 
@@ -176,24 +230,28 @@ object PortalParser {
 
         return byPaperAndType.map { (_, list) ->
             val first = list.first()
-            val sumRawHeld = list.sumOf { it.held }
-            val sumFinalHeld = list.sumOf { it.finalHeld }
-            val maxRow = list.maxBy { it.finalHeld }
-            // Some ERP configurations report a running cumulative total in "Final Lect. Held/Attended"
-            // across months while LECT_HELD stays monthly. Detect and take the cumulative peak instead of double-counting.
-            val isCumulativeFinal = list.size >= 2 &&
-                sumRawHeld > 0 &&
-                sumFinalHeld > (sumRawHeld * 1.35) &&
-                maxRow.finalHeld <= (sumRawHeld + list.size * 2 + 5)
+            val monthHeld = list.sumOf { it.held }
+            val monthAttended = list.sumOf { it.attended }
+            // The portal prints a paper-level running total on every month row
+            // ("Final Lect. Held"). Adding those rows together counts the same lectures
+            // once per month, which is how a paper at 25 held could read as 75. A paper
+            // total is therefore taken as the total when the page gives one, and only a
+            // page without that column falls back to adding the months up.
+            val paperHeld = list.maxOfOrNull { it.finalHeld } ?: 0
+            val paperAttended = list.maxOfOrNull { it.finalAttended } ?: 0
+            val hasPaperTotal = paperHeld > 0 && paperHeld >= monthHeld
             PaperAttendance(
                 paperCode = first.paperCode,
                 paperName = first.paperName,
                 paperType = first.paperType.ifBlank { PaperCategory.fromCode(first.paperType).label },
-                held = sumRawHeld,
-                attended = list.sumOf { it.attended },
-                finalHeld = if (isCumulativeFinal) maxRow.finalHeld else sumFinalHeld,
-                finalAttended = if (isCumulativeFinal) maxRow.finalAttended else list.sumOf { it.finalAttended },
-                faculty = list.firstOrNull { it.faculty.isNotBlank() }?.faculty ?: "",
+                held = monthHeld,
+                attended = monthAttended,
+                finalHeld = if (hasPaperTotal) paperHeld else monthHeld,
+                finalAttended = if (hasPaperTotal) paperAttended else monthAttended,
+                // The month rows can disagree if the paper changed hands mid semester.
+                // One name is a fact; two names are a guess, so the field stays empty.
+                faculty = list.map { it.faculty.trim() }.filter { it.isNotEmpty() }.distinct()
+                    .singleOrNull().orEmpty(),
                 months = list
             )
         }.sortedWith(compareBy({ it.paperName }, { it.category.ordinal }))
@@ -294,8 +352,10 @@ object PortalParser {
             return ""
         }
         return Mentor(
-            name = clean(doc.selectFirst("#lblmentor_name, [id$=lblmentor_name]")?.text())
-                .ifBlank { byLabel("Mentor Name", "Mentor") },
+            name = facultyName(
+                clean(doc.selectFirst("#lblmentor_name, [id$=lblmentor_name]")?.text())
+                    .ifBlank { byLabel("Mentor Name", "Mentor") }
+            ),
             department = clean(doc.selectFirst("#lblmentor_department, [id$=lblmentor_department]")?.text())
                 .ifBlank { byLabel("Department") },
             email = clean(doc.selectFirst("#lblemail, [id$=lblemail]")?.text())
@@ -312,19 +372,23 @@ object PortalParser {
         val iType = indexOf(header, "Paper Type", "Pap Type")
         val iMaxTh = indexOf(header, "Max TH")
         val iMaxIa = indexOf(header, "MAX TH_IA", "Max IA")
-        val iFaculty = indexOf(header, "Faculty")
-        val iSection = indexOf(header, "Paper Section")
+        val iFaculty = indexOf(header, "Faculty with Paper Section", "Faculty")
+        // "Class Section" is his section. "Paper Section" is a different column and reads NILL
+        // on every paper, which is why every row used to say Section NILL.
+        val iSection = indexOf(header, "Class Section")
         return rows.mapNotNull { r ->
             val code = cell(r, iCode)
             val name = cell(r, iName)
             if (code.isBlank() || name.isBlank()) return@mapNotNull null
+            val rawFaculty = cell(r, iFaculty)
             PaperDetail(
                 paperCode = code,
                 paperName = name,
                 paperType = cell(r, iType),
                 maxTheory = cell(r, iMaxTh),
                 maxIa = cell(r, iMaxIa),
-                faculty = cell(r, iFaculty),
+                faculty = facultyName(rawFaculty),
+                facultyCode = facultyCode(rawFaculty),
                 section = cell(r, iSection)
             )
         }
@@ -344,37 +408,68 @@ object PortalParser {
             val code = cell(r, iCode)
             val name = cell(r, iName)
             if (code.isBlank() && name.isBlank()) return@mapNotNull null
+            val rawFaculty = cell(r, iFac)
             PaperDetail(
                 paperCode = code,
                 paperName = name,
-                faculty = cell(r, iFac),
-                facultyCode = cell(r, iFacCode),
+                faculty = facultyName(rawFaculty),
+                facultyCode = cell(r, iFacCode).ifBlank { facultyCode(rawFaculty) },
                 section = cell(r, iSection)
             )
         }
     }
 
+    /**
+     * Puts a paper's teacher on the paper, and only when the portal is unambiguous about it.
+     *
+     * The two pages do not describe the same set of rows. The faculty page can list a paper
+     * once per section or once per teacher, and the papers page can be the only one that
+     * loaded. The old version took the first row with a matching code, which can be another
+     * section's teacher, and appended every row it could not match as a paper of its own,
+     * which is how a paper could appear with a teacher who never taught him. Now a row is
+     * used only when it names the same paper and does not contradict the section the portal
+     * printed for him. Anything left over is dropped rather than shown, and if the papers
+     * page itself failed there is nothing to attach a teacher to, so nothing is invented.
+     */
     fun mergePapersAndFaculty(papers: List<PaperDetail>, facultyList: List<PaperDetail>): List<PaperDetail> {
         if (facultyList.isEmpty()) return papers
-        if (papers.isEmpty()) return facultyList
-        val usedFaculty = HashSet<Int>()
-        val merged = papers.map { p ->
-            val idx = facultyList.indexOfFirst { f ->
-                (p.paperCode.isNotBlank() && f.paperCode.equals(p.paperCode, ignoreCase = true)) ||
-                    (p.paperCode.isBlank() && f.paperName.equals(p.paperName, ignoreCase = true))
+        if (papers.isEmpty()) return emptyList()
+        return papers.map { p ->
+            val matches = facultyList.filter { f -> facultyDescribesPaper(p, f) }
+            // Teacher identity is the code, compared without case. The name has three casings
+            // across four pages, the code does not, except where the code is itself a name.
+            val codes = matches.map { teacherKey(it) }.filter { it.isNotEmpty() }.distinct()
+            if (codes.size > 1) {
+                // Two teachers for one paper and nothing on either page says which one takes
+                // his group. Naming one of them would be a guess, so the row says so instead.
+                return@map p.copy(faculty = "Two teachers listed", facultyCode = "")
             }
-            if (idx >= 0) {
-                usedFaculty.add(idx)
-                val f = facultyList[idx]
-                p.copy(
-                    faculty = p.faculty.ifBlank { f.faculty },
-                    facultyCode = f.facultyCode.ifBlank { p.facultyCode },
-                    section = p.section.ifBlank { f.section }
-                )
-            } else p
+            if (p.faculty.isNotBlank()) return@map p
+            val names = matches.map { it.faculty.trim() }.filter { it.isNotEmpty() }.distinct()
+            if (names.size != 1) return@map p
+            val chosen = matches.first { it.faculty.trim().equals(names.first(), ignoreCase = true) }
+            p.copy(
+                faculty = names.first(),
+                facultyCode = chosen.facultyCode.ifBlank { p.facultyCode },
+                section = p.section.ifBlank { chosen.section }
+            )
         }
-        val extra = facultyList.filterIndexed { i, _ -> i !in usedFaculty }
-        return merged + extra
+    }
+
+    /** The stable identity of a teacher: the code when there is one, the name otherwise. */
+    private fun teacherKey(row: PaperDetail): String =
+        row.facultyCode.trim().ifBlank { row.faculty.trim() }.uppercase(Locale.US)
+
+    /** True when a faculty row is about this paper and does not point at another section. */
+    private fun facultyDescribesPaper(paper: PaperDetail, row: PaperDetail): Boolean {
+        val sameCode = paper.paperCode.isNotBlank() && row.paperCode.isNotBlank() &&
+            row.paperCode.trim().equals(paper.paperCode.trim(), ignoreCase = true)
+        val sameName = paper.paperName.isNotBlank() && row.paperName.isNotBlank() &&
+            row.paperName.trim().equals(paper.paperName.trim(), ignoreCase = true)
+        // The two pages print different sections: the papers page prints his class section,
+        // the faculty page prints a paper section. Comparing them rejected real teachers, so
+        // only the paper identity is compared here.
+        return sameCode || sameName
     }
 
     /** Captures all student portal menu items shown on Home.aspx after sign-in. */
