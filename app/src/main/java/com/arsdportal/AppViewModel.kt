@@ -328,6 +328,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (initialSignedIn) {
             // The advertised daily check, scheduled once and kept across launches.
             com.arsdportal.work.AttendanceCheckScheduler.schedule(app)
+            // His twelve hour sync, which keeps the widgets and reminders fresh while the app is shut.
+            com.arsdportal.notifications.ArsdSyncWorker.schedule(app)
             refreshIfStale()
             loadExams(force = false)
             loadSyllabi(force = false)

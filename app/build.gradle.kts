@@ -28,7 +28,7 @@ android {
 
     defaultConfig {
         applicationId = "com.arsdportal"
-        minSdk = 21
+        minSdk = 23
         targetSdk = 35
         versionCode = 114
         versionName = "2.3.14"
@@ -107,9 +107,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.2")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.2")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
-    // On-device text recognition, so a scanned paper can be read aloud. Bundled model: no
-    // Play Services dependency, and nothing leaves the phone.
-    implementation("com.google.mlkit:text-recognition:16.0.0")
     implementation(platform("androidx.compose:compose-bom:2024.06.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
