@@ -39,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import com.arsdportal.data.PublicLoadNotice
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -704,3 +705,30 @@ fun PortalStatusBanners(
 
 fun formatPercent(value: Double): String =
     String.format(Locale.US, "%.1f%%", value)
+
+/**
+ * The sentence that says a saved list is being shown. Placed above the list so a screen reader
+ * reaches it before the items, rather than after a page of data the student has already trusted.
+ */
+@Composable
+fun SavedListNotice(notice: PublicLoadNotice, onRetry: () -> Unit) {
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { liveRegion = LiveRegionMode.Polite }
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = notice.message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+            TextButton(onClick = onRetry) { Text(notice.actionLabel) }
+        }
+    }
+}

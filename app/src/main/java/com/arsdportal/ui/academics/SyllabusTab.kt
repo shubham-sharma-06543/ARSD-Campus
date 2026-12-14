@@ -132,6 +132,7 @@ internal fun SyllabusTab(
             .orEmpty()
     }
 
+    val notice = state.publicNotices[com.arsdportal.data.PublicSource.Syllabi]
     PullRefreshHost(isRefreshing = state.syllabiLoading, onRefresh = onRefreshSyllabi, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             if (state.syllabiLoading) {
@@ -179,13 +180,28 @@ internal fun SyllabusTab(
             if (filtered.isEmpty() && !state.syllabiLoading) {
                 Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     EmptyOrErrorState(
-                        title = if (state.syllabi.isEmpty()) "No syllabus loaded" else "No matching syllabus",
+                        title = if (state.syllabi.isEmpty()) {
+                            notice?.let {
+                                when (it.state) {
+                                    com.arsdportal.data.PublicLoadState.NothingFound -> "Nothing listed"
+                                    com.arsdportal.data.PublicLoadState.CouldNotLoad -> "Could not load"
+                                    else -> "No syllabus loaded"
+                                }
+                            } ?: "No syllabus loaded"
+                        } else {
+                            "No matching syllabus"
+                        },
                         body = if (state.syllabi.isEmpty()) {
-                            "Pull down or tap Refresh to fetch official UG, PG, and UGCF-2022 course syllabus PDFs from arsdcollege.ac.in."
+                            notice?.message
+                                ?: "Pull down or tap Refresh to fetch official UG, PG, and UGCF-2022 course syllabus PDFs from arsdcollege.ac.in."
                         } else {
                             "Try switching Program or clearing your filter."
                         },
-                        actionLabel = if (state.syllabi.isEmpty()) "Load syllabus" else "Clear filter",
+                        actionLabel = if (state.syllabi.isEmpty()) {
+                            notice?.actionLabel ?: "Load syllabus"
+                        } else {
+                            "Clear filter"
+                        },
                         onAction = {
                             if (state.syllabi.isEmpty()) onRefreshSyllabi() else {
                                 query = ""
@@ -200,6 +216,11 @@ internal fun SyllabusTab(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
+                    if (notice != null) {
+                        item(key = "syllabus_notice") {
+                            com.arsdportal.ui.components.SavedListNotice(notice, onRefreshSyllabi)
+                        }
+                    }
                     if (recommendedItems.isNotEmpty()) {
                         item(key = "my_syllabus_hdr") {
                             SectionHeader("For your course & subjects (${recommendedItems.size})")

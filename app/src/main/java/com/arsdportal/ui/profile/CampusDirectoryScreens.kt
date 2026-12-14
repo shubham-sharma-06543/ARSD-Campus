@@ -25,6 +25,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,10 +36,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.arsdportal.data.AcademicCalendarItem
 import com.arsdportal.data.CollegeSocietyItem
+import com.arsdportal.data.PublicLoadNotice
+import com.arsdportal.ui.components.SavedListNotice
 import com.arsdportal.data.CollegeWebsiteClient
 import com.arsdportal.data.DocumentKind
 import com.arsdportal.data.HelpDeskContact
@@ -56,7 +61,8 @@ fun SocietiesScreen(
     items: List<CollegeSocietyItem>,
     loading: Boolean,
     onRefresh: () -> Unit,
-    onOpenDocument: (InAppDocument) -> Unit
+    onOpenDocument: (InAppDocument) -> Unit,
+    notice: PublicLoadNotice? = null
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var categoryFilter by rememberSaveable { mutableStateOf("ALL") }
@@ -117,13 +123,14 @@ fun SocietiesScreen(
             if (filtered.isEmpty() && !loading) {
                 Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     EmptyOrErrorState(
-                        title = if (items.isEmpty()) "No societies loaded" else "No matching societies",
+                        title = if (items.isEmpty()) emptyTitle(notice, "No societies loaded") else "No matching societies",
                         body = if (items.isEmpty()) {
-                            "Pull down or tap Refresh to fetch active student societies from arsdcollege.ac.in."
+                            notice?.message
+                                ?: "Pull down or tap Refresh to fetch active student societies from arsdcollege.ac.in."
                         } else {
                             "Try clearing your filter."
                         },
-                        actionLabel = if (items.isEmpty()) "Load societies" else "Clear filter",
+                        actionLabel = if (items.isEmpty()) notice?.actionLabel ?: "Load societies" else "Clear filter",
                         onAction = {
                             if (items.isEmpty()) onRefresh() else {
                                 query = ""
@@ -140,6 +147,9 @@ fun SocietiesScreen(
                 ) {
                     item(key = "soc_header") {
                         SectionHeader("Student societies & clubs (${filtered.size})")
+                    }
+                    if (notice != null && items.isNotEmpty()) {
+                        item(key = "soc_notice") { SavedListNotice(notice, onRefresh) }
                     }
                     items(filtered, key = { s -> "${s.name}|${s.url}" }) { soc ->
                         CleanSurfaceCard(
@@ -178,7 +188,8 @@ fun AcademicCalendarScreen(
     items: List<AcademicCalendarItem>,
     loading: Boolean,
     onRefresh: () -> Unit,
-    onOpenDocument: (InAppDocument) -> Unit
+    onOpenDocument: (InAppDocument) -> Unit,
+    notice: PublicLoadNotice? = null
 ) {
     PullRefreshHost(isRefreshing = loading, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -186,9 +197,10 @@ fun AcademicCalendarScreen(
             if (items.isEmpty() && !loading) {
                 Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     EmptyOrErrorState(
-                        title = "No calendar PDFs loaded",
-                        body = "Pull down or tap Refresh to fetch official academic calendars and holiday lists from arsdcollege.ac.in.",
-                        actionLabel = "Refresh",
+                        title = emptyTitle(notice, "No calendar PDFs loaded"),
+                        body = notice?.message
+                            ?: "Pull down or tap Refresh to fetch official academic calendars and holiday lists from arsdcollege.ac.in.",
+                        actionLabel = notice?.actionLabel ?: "Refresh",
                         onAction = onRefresh
                     )
                 }
@@ -213,6 +225,9 @@ fun AcademicCalendarScreen(
                                 Icon(Icons.Filled.Refresh, contentDescription = "Refresh calendar")
                             }
                         }
+                    }
+                    if (notice != null) {
+                        item(key = "cal_notice") { SavedListNotice(notice, onRefresh) }
                     }
                     items(items, key = { it.url }) { cal ->
                         CleanSurfaceCard(
@@ -264,7 +279,8 @@ fun AcademicCalendarScreen(
 fun HelpDeskScreen(
     liveContacts: List<HelpDeskContact>,
     loading: Boolean,
-    onRefresh: () -> Unit
+    onRefresh: () -> Unit,
+    notice: PublicLoadNotice? = null
 ) {
     val context = LocalContext.current
 
@@ -280,13 +296,17 @@ fun HelpDeskScreen(
             if (liveContacts.isEmpty() && !loading) {
                 item {
                     EmptyOrErrorState(
-                        title = "Help desk directory unavailable",
-                        body = "Live help desk contacts could not be fetched from arsdcollege.ac.in right now.",
-                        actionLabel = "Refresh",
+                        title = emptyTitle(notice, "Help desk directory unavailable"),
+                        body = notice?.message
+                            ?: "Live help desk contacts could not be fetched from arsdcollege.ac.in right now.",
+                        actionLabel = notice?.actionLabel ?: "Refresh",
                         onAction = onRefresh
                     )
                 }
             } else {
+                if (notice != null && liveContacts.isNotEmpty()) {
+                    item { SavedListNotice(notice, onRefresh) }
+                }
                 item {
                     Text(
                         text = "Live help desk contacts from arsdcollege.ac.in.",
@@ -357,7 +377,8 @@ fun ScholarshipsScreen(
     loading: Boolean,
     onRefresh: () -> Unit,
     studentCourse: String = "",
-    onOpenWebPortal: (String, String, Boolean) -> Unit = { _, _, _ -> }
+    onOpenWebPortal: (String, String, Boolean) -> Unit = { _, _, _ -> },
+    notice: PublicLoadNotice? = null
 ) {
     val courseTokens = remember(studentCourse) {
         CollegeWebsiteClient.normalizeCourseText(studentCourse)
@@ -398,12 +419,16 @@ fun ScholarshipsScreen(
                         }
                     }
                 }
+                if (notice != null && shown.isNotEmpty()) {
+                    item(key = "sch_notice") { SavedListNotice(notice, onRefresh) }
+                }
                 if (shown.isEmpty() && !loading) {
                     item {
                         EmptyOrErrorState(
-                            title = "College scholarships list unavailable",
-                            body = "Live scholarship details could not be loaded from arsdcollege.ac.in right now.",
-                            actionLabel = "Refresh",
+                            title = emptyTitle(notice, "College scholarships list unavailable"),
+                            body = notice?.message
+                                ?: "Live scholarship details could not be loaded from arsdcollege.ac.in right now.",
+                            actionLabel = notice?.actionLabel ?: "Refresh",
                             onAction = onRefresh
                         )
                     }
@@ -475,4 +500,11 @@ fun ScholarshipsScreen(
             }
         }
     }
+}
+
+/** Title for an empty list, taken from the fact rather than guessed. */
+private fun emptyTitle(notice: PublicLoadNotice?, fallback: String): String = when (notice?.state) {
+    com.arsdportal.data.PublicLoadState.NothingFound -> "Nothing listed"
+    com.arsdportal.data.PublicLoadState.CouldNotLoad -> "Could not load"
+    else -> fallback
 }

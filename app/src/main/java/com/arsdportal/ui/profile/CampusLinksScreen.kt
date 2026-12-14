@@ -35,7 +35,9 @@ import com.arsdportal.data.PortalLink
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.CompactActionRow
 import com.arsdportal.ui.components.CompactDropdownSelector
+import com.arsdportal.data.PublicLoadNotice
 import com.arsdportal.ui.components.EmptyOrErrorState
+import com.arsdportal.ui.components.SavedListNotice
 import com.arsdportal.ui.components.SearchBarField
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.openInCustomTabOrBrowser
@@ -105,7 +107,8 @@ fun CampusLinksScreen(
     onOpenDocument: (InAppDocument) -> Unit,
     onOpenWebPortal: (String, String, Boolean) -> Unit = { _, _, _ -> },
     studentCourse: String = "",
-    onMessage: (String) -> Unit = {}
+    onMessage: (String) -> Unit = {},
+    departmentsNotice: PublicLoadNotice? = null
 ) {
     val context = LocalContext.current
     val toolbarColor = MaterialTheme.colorScheme.surface.toArgb()
@@ -267,6 +270,15 @@ fun CampusLinksScreen(
             }
             if (departmentsLoading && departments.isEmpty()) {
                 item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            } else if (departmentsNotice != null && departments.isEmpty()) {
+                item {
+                    EmptyOrErrorState(
+                        title = "Could not load departments",
+                        body = departmentsNotice.message,
+                        actionLabel = departmentsNotice.actionLabel,
+                        onAction = onRefreshDepartments
+                    )
+                }
             } else if (departments.isEmpty() && departmentsFetched) {
                 item {
                     EmptyOrErrorState(
@@ -286,6 +298,9 @@ fun CampusLinksScreen(
                     }
                 }
             } else {
+                if (departmentsNotice != null) {
+                    item(key = "dept_notice") { SavedListNotice(departmentsNotice, onRefreshDepartments) }
+                }
                 items(filteredDepts, key = { d -> "dept_${d.url}|${d.name}" }) { dept ->
                     val isMine = courseTokens.isNotEmpty() && courseTokens.any {
                         CollegeWebsiteClient.normalizeCourseText(dept.name).contains(it)

@@ -97,7 +97,8 @@ fun HomeScreen(
     onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)? = null,
     onOpenNotice: ((CollegeNotice) -> Unit)? = null,
     onOpenUpdateDialog: () -> Unit = {},
-    onDismissUpdateBanner: () -> Unit = {}
+    onDismissUpdateBanner: () -> Unit = {},
+    onRefreshEvents: () -> Unit = {}
 ) {
     val snap = state.snapshot
     val sem = LocalSemanticColors.current
@@ -598,6 +599,26 @@ fun HomeScreen(
                             )
                         }
                     }
+                }
+            }
+        }
+
+        // A failed events fetch is said once, in the section's own place, with a retry.
+        val eventsNotice = state.publicNotices[com.arsdportal.data.PublicSource.Events]
+        if (state.events.isEmpty() && eventsNotice != null) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = eventsNotice.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = onRefreshEvents) { Text(eventsNotice.actionLabel) }
                 }
             }
         }
