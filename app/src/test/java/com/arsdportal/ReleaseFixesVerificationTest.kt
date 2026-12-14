@@ -175,6 +175,22 @@ class ReleaseFixesVerificationTest {
     }
 
     @Test
+    fun aStudentInTheThirdYearKeepsTheirOwnSemester() {
+        // The portal prints the semester as a roman numeral for later years. Reading only digits
+        // sent a fifth semester student back to semester one.
+        assertEquals(5, CourseTimetableEngine.resolveSemesterNumber("V", "", isOddTerm = true))
+        assertEquals(6, CourseTimetableEngine.resolveSemesterNumber("VI", "", isOddTerm = false))
+        assertEquals(7, CourseTimetableEngine.resolveSemesterNumber("VII", "", isOddTerm = true))
+        assertEquals(8, CourseTimetableEngine.resolveSemesterNumber("VIII", "", isOddTerm = false))
+        // Digits still work, and so does a part with no semester printed.
+        assertEquals(3, CourseTimetableEngine.resolveSemesterNumber("3", "", isOddTerm = true))
+        assertEquals(2, CourseTimetableEngine.resolveSemesterNumber("", "I", isOddTerm = false))
+        assertEquals(3, CourseTimetableEngine.resolveSemesterNumber("", "II", isOddTerm = true))
+        // An empty profile must not read as the third year; the first semester is the honest guess.
+        assertEquals(1, CourseTimetableEngine.resolveSemesterNumber("", "", isOddTerm = true))
+    }
+
+    @Test
     fun aPublicScreenSaysWhichOfTheThreeFactsIsTrue() {
         // Current data needs no sentence at all.
         assertNull(publicLoadNotice(PublicSource.Societies, 12, PublicFetchOutcome.Refreshed))
