@@ -8,9 +8,19 @@ plugins {
 // Signing details are never committed. Copy keystore.properties.example to
 // app/keystore.properties (or pass ARSD_KEYSTORE_* env vars) for release signing.
 val keystoreProps = Properties().apply {
-    val f = file("keystore.properties")
-    if (f.exists()) f.inputStream().use { load(it) }
+    val f = listOf(file("keystore.properties"), file("/downloads/android-build/keystore.properties"))
+        .firstOrNull { it.exists() }
+    f?.inputStream()?.use { load(it) }
 }
+
+// The app shows what each version changed, so the change list has to be inside the app.
+val copyChangelog by tasks.registering(Copy::class) {
+    from(rootProject.file("docs/CHANGELOG.md"))
+    into(layout.projectDirectory.dir("src/main/assets"))
+    rename { "changelog.md" }
+}
+
+tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(copyChangelog) }
 
 android {
     namespace = "com.arsdportal"
@@ -18,10 +28,11 @@ android {
 
     defaultConfig {
         applicationId = "com.arsdportal"
-        minSdk = 23
+        minSdk = 21
         targetSdk = 35
-        versionCode = 100
-        versionName = "1.0"
+        versionCode = 114
+        versionName = "2.3.14"
+        multiDexEnabled = true
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -63,6 +74,8 @@ android {
 
     lint {
         checkReleaseBuilds = true
+        // Lint is a gate now: a release cannot ship past a real lint error. CI runs the same
+        // check on every push, so a lint failure is caught before a release, not during one.
         abortOnError = true
     }
 
@@ -88,13 +101,16 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.2")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.2")
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
+    // On-device text recognition, so a scanned paper can be read aloud. Bundled model: no
+    // Play Services dependency, and nothing leaves the phone.
+    implementation("com.google.mlkit:text-recognition:16.0.0")
     implementation(platform("androidx.compose:compose-bom:2024.06.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("androidx.biometric:biometric:1.1.0")
-    implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("org.jsoup:jsoup:1.17.2")
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     implementation("com.google.zxing:core:3.5.3")

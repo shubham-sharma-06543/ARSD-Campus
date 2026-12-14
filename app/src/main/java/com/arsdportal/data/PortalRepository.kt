@@ -1,15 +1,12 @@
 package com.arsdportal.data
 
 import com.arsdportal.core.SessionExpiredException
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlin.coroutines.coroutineContext
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 
@@ -37,6 +34,9 @@ class PortalRepository(
         return nowMillis - snap.fetchedAt >= AUTO_SYNC_TTL_MS
     }
 
+    /** Stops a login stuck on the network. Safe to call when nothing is running. */
+    fun cancelSignIn() = portal.cancelLogin()
+
     suspend fun signIn(
         roll: String,
         name: String,
@@ -44,17 +44,13 @@ class PortalRepository(
         onStage: (String) -> Unit = {}
     ): Snapshot =
         withContext(Dispatchers.IO) {
-            val epoch = sessionEpoch.incrementAndGet()
             syncMutex.withLock {
-                if (sessionEpoch.get() != epoch) throw CancellationException("Sign in cancelled")
-                coroutineContext.ensureActive()
+                val epoch = sessionEpoch.get()
                 onStage("Signing in to ARSD portal...")
                 portal.login(roll, name, password)
-                coroutineContext.ensureActive()
-                if (sessionEpoch.get() != epoch) throw CancellationException("Sign in cancelled")
+                if (sessionEpoch.get() != epoch) throw SessionExpiredException()
                 val snap = fetchSnapshot(onStage)
-                coroutineContext.ensureActive()
-                if (sessionEpoch.get() != epoch) throw CancellationException("Sign in cancelled")
+                if (sessionEpoch.get() != epoch) throw SessionExpiredException()
                 store.roll = roll
                 store.studentName = name
                 if (store.rememberIdentity) {
@@ -99,6 +95,21 @@ class PortalRepository(
             }
         }
 
+    private fun attendanceTypeLabel(option: String): String = when {
+        option.contains("TE") && option.contains("TU") -> "theory and tutorial"
+        option.contains("TE") -> "theory"
+        option.contains("TU") -> "tutorial"
+        option.contains("PE") -> "practical"
+        else -> option.replace("'", "")
+    }
+
+    private fun cachedTeachers(): List<FacultyDirectory.Teacher> =
+        store.teacherDirectory.lineSequence().mapNotNull { line ->
+            val parts = line.split('\t')
+            if (parts.size < 2 || parts[0].isBlank()) null
+            else FacultyDirectory.Teacher(name = parts[0], code = parts[1])
+        }.toList()
+
     private fun fetchSnapshot(onStage: (String) -> Unit = {}): Snapshot {
         val warnings = ArrayList<String>()
         val previous = store.loadSnapshot()
@@ -116,6 +127,7 @@ class PortalRepository(
             listOf("'TE'", "'PE'", "'TU'")
         }
         var attSuccess = false
+        val failedTypes = ArrayList<String>()
         for (opt in optionTypes) {
             val res = runCatching {
                 val doc = try {
@@ -145,8 +157,16 @@ class PortalRepository(
                 attSuccess = true
                 attendanceRows.addAll(it)
             }
+            if (res.isFailure) failedTypes.add(attendanceTypeLabel(opt))
         }
         val attendance = if (attSuccess) {
+            // A partial read must never look whole: the totals below only cover the parts that
+            // were actually read, so the app says which part is missing.
+            if (failedTypes.isNotEmpty()) {
+                warnings.add(
+                    "Attendance for ${failedTypes.joinToString(", ")} could not be read, so the totals are incomplete."
+                )
+            }
             PortalParser.groupAttendance(attendanceRows)
         } else {
             warnings.add("Attendance page could not be refreshed.")
@@ -154,8 +174,14 @@ class PortalRepository(
         }
 
         onStage("Syncing IA & class test marks...")
+        var iaConfirmStatus = previous?.iaConfirmStatus.orEmpty()
+        var iaConfirmDate = previous?.iaConfirmDate.orEmpty()
         val marks = runCatching {
-            PortalParser.marks(portal.studentGet("Submit_Confirmation_Of_IA_Marks.aspx"))
+            val marksPage = portal.studentGet("Submit_Confirmation_Of_IA_Marks.aspx")
+            val confirmation = PortalParser.iaConfirmation(marksPage)
+            iaConfirmStatus = confirmation.first
+            iaConfirmDate = confirmation.second
+            PortalParser.marks(marksPage)
         }.getOrElse {
             if (it is SessionExpiredException) throw it
             warnings.add("Internal assessment marks could not be refreshed.")
@@ -183,7 +209,7 @@ class PortalRepository(
         if (facultyDocResult.exceptionOrNull() is SessionExpiredException) {
             throw facultyDocResult.exceptionOrNull()!!
         }
-        val papers = if (papersDocResult.isSuccess || facultyDocResult.isSuccess) {
+        var papers = if (papersDocResult.isSuccess || facultyDocResult.isSuccess) {
             PortalParser.mergePapersAndFaculty(
                 papersDocResult.getOrElse { emptyList() },
                 facultyDocResult.getOrElse { emptyList() }
@@ -193,11 +219,39 @@ class PortalRepository(
             previous?.papers ?: emptyList()
         }
 
+        // The timetable module carries the college's own staff list, and it is the only complete
+        // one: the public site has no faculty directory at all. It is used to give every screen
+        // the same spelling of a teacher's name. A failed fetch keeps the cached list.
+        val teachers = runCatching {
+            val directory = FacultyDirectory.parse(
+                portal.studentGet("TeacherWiseTimeTableReport1.aspx")
+            )
+            if (directory.isNotEmpty()) {
+                store.teacherDirectory = directory.joinToString("\n") { "${it.name}\t${it.code}" }
+                store.teacherDirectoryAt = System.currentTimeMillis()
+                directory
+            } else {
+                cachedTeachers()
+            }
+        }.getOrElse {
+            if (it is SessionExpiredException) throw it
+            cachedTeachers()
+        }
+        if (teachers.isNotEmpty()) {
+            papers = papers.map { paper ->
+                if (paper.faculty.isBlank() || paper.faculty.equals("Two teachers listed", true)) paper
+                else paper.copy(faculty = FacultyDirectory.canonicalName(paper.faculty, teachers))
+            }
+        }
+
         val mentor = runCatching {
             PortalParser.mentor(portal.studentGet("Mentor_Details.aspx"))
         }.getOrElse {
             if (it is SessionExpiredException) throw it
             previous?.mentor ?: Mentor()
+        }.let { resolved ->
+            if (resolved.name.isBlank() || teachers.isEmpty()) resolved
+            else resolved.copy(name = FacultyDirectory.canonicalName(resolved.name, teachers))
         }
 
         val tentative = runCatching {
@@ -224,7 +278,9 @@ class PortalRepository(
             tentative = tentative,
             classTest = classTest,
             partialWarnings = warnings,
-            portalLinks = portalLinks
+            portalLinks = portalLinks,
+            iaConfirmStatus = iaConfirmStatus,
+            iaConfirmDate = iaConfirmDate
         )
     }
 
@@ -351,6 +407,13 @@ class PortalRepository(
     suspend fun resolveStudyNotePdf(detailUrl: String): String? =
         website.resolveStudyNotePdf(detailUrl)
 
+    /** Question papers for this student from the library that actually carries them. */
+    suspend fun fetchPyqPapers(
+        courseName: String,
+        paperNames: List<String>,
+        semester: Int
+    ): CollegeWebsiteClient.PyqResult = website.fetchPyqPapers(courseName, paperNames, semester)
+
     suspend fun fetchLatestDuQBank(): List<QuestionPaperItem> =
         website.fetchLatestDuQBank()
 
@@ -377,11 +440,6 @@ class PortalRepository(
     }
 
     fun activeCookies(): String = store.cookies
-
-    fun cancelActiveAuth() {
-        sessionEpoch.incrementAndGet()
-        portal.clearSession()
-    }
 
     suspend fun clearAuthOnly() {
         sessionEpoch.incrementAndGet()

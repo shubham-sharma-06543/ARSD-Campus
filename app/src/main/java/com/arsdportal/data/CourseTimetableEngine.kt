@@ -6,7 +6,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
+import java.security.MessageDigest
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
@@ -264,6 +267,16 @@ object CourseTimetableEngine {
             "${it.day}|${it.start}|${it.subject.lowercase(Locale.US)}|${it.room.lowercase(Locale.US)}"
         }.sortedWith(compareBy({ it.day }, { TimetableCodec.minutes(it.start) }, { it.subject }))
 
+        val contentHash = runCatching {
+            MessageDigest.getInstance("SHA-256")
+                .digest(coreBytes)
+                .take(6)
+                .joinToString("") { "%02x".format(it) }
+        }.getOrDefault("")
+        val formattedFetchDate = SimpleDateFormat("d MMM yyyy", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("Asia/Kolkata")
+        }.format(Date(nowMillis))
+
         AutoTimetableResult(
             sessionLabel = "${session.academicYear} · ${session.termLabel}",
             courseLabel = desiredCourse,
@@ -278,7 +291,9 @@ object CourseTimetableEngine {
             sourceSheets = sourceSheets.distinct(),
             warnings = warnings.distinct(),
             problem = "",
-            fetchedAt = nowMillis
+            fetchedAt = nowMillis,
+            sourceUpdatedAt = formattedFetchDate,
+            sourceSha256 = contentHash
         )
     }
 
