@@ -38,12 +38,20 @@ enum class PublicLoadState { NothingFound, CouldNotLoad, ShowingSaved }
  */
 data class PublicLoadNotice(
     val state: PublicLoadState,
+    val outcome: PublicFetchOutcome,
     val message: String
 ) {
+    /**
+     * The action that matches the fact. It follows the outcome rather than the sentence, because
+     * a saved list can be on screen either because the site was unreachable, where retrying is the
+     * only thing to do, or because the site answered with nothing, where checking again is right.
+     */
     val actionLabel: String
-        get() = when (state) {
-            PublicLoadState.NothingFound -> "Check again"
-            PublicLoadState.CouldNotLoad, PublicLoadState.ShowingSaved -> "Try again"
+        get() = when (outcome) {
+            PublicFetchOutcome.Failed -> "Try again"
+            PublicFetchOutcome.EmptyFromSite -> "Check again"
+            // These two never produce a notice, so this branch is unreachable in practice.
+            PublicFetchOutcome.Refreshed, PublicFetchOutcome.FromCache -> "Try again"
         }
 }
 
@@ -60,23 +68,37 @@ fun publicLoadNotice(
     PublicFetchOutcome.EmptyFromSite -> if (itemCount > 0) {
         PublicLoadNotice(
             PublicLoadState.ShowingSaved,
+            PublicFetchOutcome.EmptyFromSite,
             "Showing saved ${source.plural}. arsdcollege.ac.in listed none when it was checked just now."
         )
     } else {
         PublicLoadNotice(
             PublicLoadState.NothingFound,
+            PublicFetchOutcome.EmptyFromSite,
             "No ${source.plural} were listed on arsdcollege.ac.in just now."
         )
     }
     PublicFetchOutcome.Failed -> if (itemCount > 0) {
         PublicLoadNotice(
             PublicLoadState.ShowingSaved,
+            PublicFetchOutcome.Failed,
             "Showing saved ${source.plural}. They could not be refreshed from arsdcollege.ac.in."
         )
     } else {
         PublicLoadNotice(
             PublicLoadState.CouldNotLoad,
+            PublicFetchOutcome.Failed,
             "Could not load ${source.plural} from arsdcollege.ac.in."
         )
     }
 }
+
+/** A public list together with what the fetch that produced it actually did. */
+data class PublicFetch<T>(val items: List<T>, val outcome: PublicFetchOutcome)
+
+/** Stores or clears the notice for one source. */
+fun Map<PublicSource, PublicLoadNotice>.withNotice(
+    source: PublicSource,
+    notice: PublicLoadNotice?
+): Map<PublicSource, PublicLoadNotice> =
+    if (notice == null) this - source else this + (source to notice)

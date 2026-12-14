@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -185,11 +186,22 @@ fun UpdateDialog(
                     }
                     if (copyFailed) {
                         StatusBanner(
-                            message = "Could not copy the address. Open the ARSD Campus " +
-                                "releases page in a browser on another device instead.",
+                            message = "Could not copy the address. The address is below. " +
+                                "Select it and copy it, or open the ARSD Campus releases page " +
+                                "in a browser on another device.",
                             isError = true,
                             announceOnAppear = true
                         )
+                        // Shown as selectable text so it can still be copied by hand when the
+                        // clipboard refuses the button.
+                        SelectionContainer {
+                            Text(
+                                text = info.htmlUrl,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        }
                     }
                 }
                 Column(
