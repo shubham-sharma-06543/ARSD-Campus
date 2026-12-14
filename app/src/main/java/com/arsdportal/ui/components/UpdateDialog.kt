@@ -50,6 +50,7 @@ import com.arsdportal.data.AppUpdater
 import com.arsdportal.data.ChangelogNotes
 import com.arsdportal.data.CrashLog
 import com.arsdportal.data.UpdatePrimaryAction
+import com.arsdportal.data.UpdateStage
 import com.arsdportal.data.manualInstallNotice
 import com.arsdportal.data.primaryUpdateAction
 import com.arsdportal.ui.theme.LocalSemanticColors
@@ -227,6 +228,13 @@ fun UpdateDialog(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (!updateState.downloading) {
+                        Text(
+                            text = AppUpdater.checksumSentence(updateState.checksumPublished),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 // Kept outside the scrolling body: at a large text setting the way out has to be
                 // the first thing in reach, not something below a long explanation.
@@ -331,7 +339,25 @@ fun UpdateDialog(
                                         .clip(MaterialTheme.shapes.extraSmall)
                                 )
                                 Text(
-                                    text = "Downloading ${AppUpdater.formatSize(updateState.downloadedBytes)} of ${AppUpdater.formatSize(total)}, ${(rawFraction * 100).toInt()} percent",
+                                    text = buildString {
+                                        append("Downloading ")
+                                        append(AppUpdater.formatSize(updateState.downloadedBytes))
+                                        append(" of ")
+                                        append(AppUpdater.formatSize(total))
+                                        append(", ")
+                                        append((rawFraction * 100).toInt())
+                                        append(" percent")
+                                        val speedLabel = AppUpdater.formatSpeed(updateState.speedBytesPerSecond)
+                                        if (speedLabel.isNotBlank()) {
+                                            append(", ")
+                                            append(speedLabel)
+                                        }
+                                        val etaLabel = AppUpdater.formatEta(updateState.etaSeconds)
+                                        if (etaLabel.isNotBlank()) {
+                                            append(", ")
+                                            append(etaLabel)
+                                        }
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -343,6 +369,21 @@ fun UpdateDialog(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                        }
+                    } else if (updateState.stage == UpdateStage.Verifying) {
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .semantics { liveRegion = LiveRegionMode.Polite }
+                        ) {
+                            Text(
+                                text = "Downloaded. Checking it against the release before installing.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(10.dp)
+                            )
                         }
                     } else if (updateState.installing) {
                         Surface(
@@ -394,6 +435,14 @@ fun UpdateDialog(
                     }
 
                     if (manualNotice == null && !updateState.error.isNullOrBlank()) {
+                        val stepLabel = updateState.failedStep
+                        if (!stepLabel.isNullOrBlank()) {
+                            Text(
+                                text = "Stopped at: $stepLabel",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         StatusBanner(
                             message = updateState.error,
                             isError = true,

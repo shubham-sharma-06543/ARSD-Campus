@@ -132,4 +132,31 @@ class AppUpdaterTest {
         val roundTrip = AppUpdateInfo.fromJsonString(parsed.toJsonString())
         assertEquals(parsed, roundTrip)
     }
+
+    @Test
+    fun readsTheTotalSizeFromAContentRangeHeader() {
+        assertEquals(9177519L, AppUpdater.parseContentRangeTotal("bytes 100-9177518/9177519"))
+        assertEquals(500L, AppUpdater.parseContentRangeTotal("bytes 0-99/500"))
+        assertNull(AppUpdater.parseContentRangeTotal("bytes 0-99/*"))
+        assertNull(AppUpdater.parseContentRangeTotal(null))
+        assertNull(AppUpdater.parseContentRangeTotal(""))
+        assertNull(AppUpdater.parseContentRangeTotal("nonsense"))
+    }
+
+    @Test
+    fun formatsSpeedAndTimeLeftForAReader() {
+        assertEquals("", AppUpdater.formatSpeed(0))
+        assertEquals("2 KB a second", AppUpdater.formatSpeed(2048))
+        assertEquals("1.5 MB a second", AppUpdater.formatSpeed(1572864))
+        assertEquals("", AppUpdater.formatEta(0))
+        assertEquals("a few seconds left", AppUpdater.formatEta(3))
+        assertEquals("about 12 seconds left", AppUpdater.formatEta(12))
+        assertEquals("about 3 minutes left", AppUpdater.formatEta(180))
+    }
+
+    @Test
+    fun saysWhenAReleasePublishedNoChecksum() {
+        assertTrue(AppUpdater.checksumSentence(true).contains("SHA-256"))
+        assertTrue(AppUpdater.checksumSentence(false).contains("no SHA-256"))
+    }
 }

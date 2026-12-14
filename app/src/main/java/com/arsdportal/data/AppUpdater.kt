@@ -104,8 +104,29 @@ data class AppUpdateUiState(
     val availableNotes: List<String> = emptyList(),
     /** True while that read is in flight, so the prompt can wait instead of saying it failed. */
     val availableNotesPending: Boolean = false,
-    val error: String? = null
+    val error: String? = null,
+    /** The step the update is on, so the prompt can name it instead of showing only a bar. */
+    val stage: UpdateStage = UpdateStage.Idle,
+    /** Bytes per second while downloading, or 0 when it cannot be measured yet. */
+    val speedBytesPerSecond: Long = 0L,
+    /** Seconds left at the current speed, or -1 when it cannot be estimated. */
+    val etaSeconds: Long = -1L,
+    /** The step that stopped, so a failure says where it stopped as well as why. */
+    val failedStep: String? = null,
+    /** False when the offered release published no SHA-256 for its file. */
+    val checksumPublished: Boolean = true
 )
+
+/** Every step an update goes through. The prompt names the step it is on. */
+enum class UpdateStage {
+    Idle,
+    Checking,
+    Downloading,
+    Verifying,
+    ReadyToInstall,
+    Installing,
+    Failed
+}
 
 /** What the update prompt's main button should do, decided from the update state alone. */
 enum class UpdatePrimaryAction {
@@ -242,13 +263,27 @@ object AppUpdater {
         cacheDir: File,
         info: AppUpdateInfo,
         onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit,
-        isCancelled: () -> Boolean = { false }
+        isCancelled: () -> Boolean = { false },
+        onStage: (UpdateStage) -> Unit = {}
     ): File = withContext(Dispatchers.IO) {
         val dir = File(cacheDir, "updates").apply { if (!exists()) mkdirs() }
         val safeName = info.apkFileName.replace(Regex("[^A-Za-z0-9._-]"), "_")
             .ifBlank { "arsd-campus-${info.versionName}.apk" }
         val finalFile = File(dir, safeName)
         val partFile = File(dir, "$safeName.part")
+        val metaFile = File(dir, "$safeName.part.meta")
+
+        // A download that cannot fit is stopped before it starts, with a number the student can
+        // act on, instead of failing halfway with a vague storage error.
+        val neededBytes = if (info.apkSizeBytes > 0L) info.apkSizeBytes + 4L * 1024L * 1024L else 0L
+        if (neededBytes > 0L && dir.usableSpace in 1 until neededBytes) {
+            throw IllegalStateException(
+                "Not enough free space to download this update. It needs about " +
+                    "${formatSize(neededBytes)} and this phone has ${formatSize(dir.usableSpace)} free. " +
+                    "Free some space, then tap Try again."
+            )
+        }
+        onStage(UpdateStage.Downloading)
 
         // Remove unrelated files from earlier releases while keeping this release's .part for resume.
         dir.listFiles()?.forEach { old ->
@@ -262,11 +297,15 @@ object AppUpdater {
 
         // Reuse already verified final APK if present and valid.
         if (finalFile.exists() && finalFile.length() > 0L) {
+            onStage(UpdateStage.Verifying)
             val reusedOk = runCatching {
                 verifyApkFile(context, finalFile, info)
                 true
             }.getOrDefault(false)
-            if (reusedOk) return@withContext finalFile
+            if (reusedOk) {
+                onStage(UpdateStage.ReadyToInstall)
+                return@withContext finalFile
+            }
             finalFile.delete()
         }
 
@@ -274,21 +313,26 @@ object AppUpdater {
         for (attempt in 0..2) {
             if (isCancelled()) throw InterruptedException("Download cancelled.")
             try {
-                downloadApkAttempt(info, partFile, onProgress, isCancelled)
+                downloadApkAttempt(info, partFile, metaFile, onProgress, isCancelled)
+                onStage(UpdateStage.Verifying)
                 verifyApkFile(context, partFile, info)
                 if (finalFile.exists()) finalFile.delete()
                 if (!partFile.renameTo(finalFile)) {
                     partFile.copyTo(finalFile, overwrite = true)
                     partFile.delete()
                 }
+                metaFile.delete()
+                onStage(UpdateStage.ReadyToInstall)
                 return@withContext finalFile
             } catch (e: CancellationException) {
                 throw e
             } catch (e: InterruptedException) {
                 partFile.delete()
+                metaFile.delete()
                 throw e
             } catch (e: SecurityException) {
                 partFile.delete()
+                metaFile.delete()
                 throw e
             } catch (t: Throwable) {
                 lastError = t
@@ -300,15 +344,23 @@ object AppUpdater {
         throw (lastError ?: IllegalStateException("Could not download update APK."))
     }
 
+    /**
+     * One attempt at the download. A half-downloaded file is kept together with the ETag of the
+     * file it came from, so a resumed request can prove the release has not changed underneath it
+     * and a changed file restarts from zero instead of being stitched together from two versions.
+     */
     private fun downloadApkAttempt(
         info: AppUpdateInfo,
         partFile: File,
+        metaFile: File,
         onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit,
         isCancelled: () -> Boolean
     ) {
         var existingBytes = if (partFile.exists()) partFile.length() else 0L
+        val storedEtag = readResumeEtag(metaFile)
         if (existingBytes > MAX_APK_BYTES || (info.apkSizeBytes > 0L && existingBytes > info.apkSizeBytes)) {
             partFile.delete()
+            metaFile.delete()
             existingBytes = 0L
         }
         var currentUrl = info.apkDownloadUrl
@@ -330,6 +382,9 @@ object AppUpdater {
                     setRequestProperty("User-Agent", "ARSD-Campus/${BuildConfig.VERSION_NAME}")
                     if (existingBytes > 0L) {
                         setRequestProperty("Range", "bytes=$existingBytes-")
+                        // If-Range makes the server send the whole file when it changed, which is
+                        // exactly what a resumed download needs to stay correct.
+                        if (!storedEtag.isNullOrBlank()) setRequestProperty("If-Range", storedEtag)
                     }
                 }
                 val code = conn.responseCode
@@ -343,30 +398,48 @@ object AppUpdater {
                     continue
                 }
                 if (code == 416 && existingBytes > 0L) {
-                    // Range not satisfiable: either file is complete or corrupted; verify/restart cleanly.
+                    // Range not satisfiable: either the file is complete or the part is stale.
                     if (info.apkSizeBytes > 0L && existingBytes == info.apkSizeBytes) {
                         onProgress(existingBytes, info.apkSizeBytes)
                         return
                     }
                     partFile.delete()
+                    metaFile.delete()
                     existingBytes = 0L
                     continue
+                }
+                if (code == 429 || code == 503) {
+                    val waitSeconds = conn.getHeaderField("Retry-After")?.trim()?.toLongOrNull()
+                    throw IllegalStateException(
+                        "GitHub is limiting downloads right now. Try again in " +
+                            (waitSeconds?.let { "$it seconds" } ?: "a minute") + "."
+                    )
                 }
                 if (code !in 200..299) {
                     throw IllegalStateException("Download failed with HTTP $code.")
                 }
 
+                // A 200 answer to a ranged request means the file changed on the server, so the
+                // old part is dropped and this attempt starts from the beginning.
+                if (code == 200 && existingBytes > 0L) {
+                    partFile.delete()
+                    existingBytes = 0L
+                }
                 val isResumed = code == 206 && existingBytes > 0L
                 val appendOffset = if (isResumed) existingBytes else 0L
                 val remainingLen = conn.getHeaderField("Content-Length")?.toLongOrNull()?.takeIf { it > 0L }
                 val expectedTotal = when {
-                    isResumed && remainingLen != null -> appendOffset + remainingLen
-                    !isResumed && remainingLen != null -> remainingLen
+                    isResumed -> parseContentRangeTotal(conn.getHeaderField("Content-Range"))
+                        ?: remainingLen?.plus(appendOffset)
+                        ?: info.apkSizeBytes
+                    remainingLen != null -> remainingLen
                     else -> info.apkSizeBytes
                 }
                 if (expectedTotal > MAX_APK_BYTES) {
                     throw IllegalStateException("Release APK size exceeds safe limit.")
                 }
+                val etag = conn.getHeaderField("ETag")?.trim()
+                if (!etag.isNullOrBlank()) writeResumeMeta(metaFile, etag)
 
                 var totalRead = appendOffset
                 onProgress(totalRead, expectedTotal)
@@ -392,7 +465,8 @@ object AppUpdater {
 
                 if (expectedTotal > 0L && totalRead != expectedTotal) {
                     throw IllegalStateException(
-                        "Download interrupted (${formatSize(totalRead)} of ${formatSize(expectedTotal)}). Tap Try again to resume."
+                        "The download stopped at ${formatSize(totalRead)} of " +
+                            "${formatSize(expectedTotal)}. Tap Try again to carry on from there."
                     )
                 }
                 return
@@ -400,6 +474,16 @@ object AppUpdater {
         } finally {
             conn?.disconnect()
         }
+    }
+
+    /** The ETag of the file a partial download came from, or null when there is none. */
+    private fun readResumeEtag(metaFile: File): String? = runCatching {
+        if (!metaFile.exists()) return@runCatching null
+        metaFile.readText().trim().takeIf { it.isNotBlank() }
+    }.getOrNull()
+
+    private fun writeResumeMeta(metaFile: File, etag: String) {
+        runCatching { metaFile.writeText(etag) }
     }
 
     private fun verifyApkFile(context: Context, apkFile: File, info: AppUpdateInfo) {
@@ -432,7 +516,10 @@ object AppUpdater {
             val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
             if (actualSha != expectedSha) {
                 apkFile.delete()
-                throw SecurityException("APK integrity checksum mismatch.")
+                throw SecurityException(
+                    "The downloaded file does not match the SHA-256 published for this release, " +
+                        "so it was deleted and nothing was installed. Try the download again."
+                )
             }
         }
 
@@ -828,5 +915,44 @@ object AppUpdater {
         } else {
             "${(bytes / 1024L).coerceAtLeast(1L)} KB"
         }
+    }
+
+    /**
+     * The total size from a Content-Range header such as "bytes 100-999/1000". A resumed download
+     * reads this so the progress bar shows the whole file rather than the rest of it.
+     */
+    internal fun parseContentRangeTotal(header: String?): Long? {
+        val raw = header?.trim().orEmpty()
+        if (raw.isEmpty()) return null
+        val afterSlash = raw.substringAfterLast('/', missingDelimiterValue = "").trim()
+        if (afterSlash.isEmpty() || afterSlash == "*") return null
+        return afterSlash.toLongOrNull()?.takeIf { it > 0L }
+    }
+
+    /** A download speed a reader can use, or nothing when there is nothing to measure yet. */
+    fun formatSpeed(bytesPerSecond: Long): String = when {
+        bytesPerSecond <= 0L -> ""
+        bytesPerSecond >= 1024L * 1024L ->
+            String.format(Locale.US, "%.1f MB a second", bytesPerSecond / (1024.0 * 1024.0))
+        bytesPerSecond >= 1024L -> "${bytesPerSecond / 1024L} KB a second"
+        else -> "$bytesPerSecond bytes a second"
+    }
+
+    /** How much longer a download needs, or nothing when it cannot be estimated. */
+    fun formatEta(seconds: Long): String = when {
+        seconds <= 0L -> ""
+        seconds < 5L -> "a few seconds left"
+        seconds < 60L -> "about $seconds seconds left"
+        seconds < 3600L -> "about ${seconds / 60L} minutes left"
+        else -> "about ${seconds / 3600L} hours left"
+    }
+
+    /** What the prompt says it checks before installing, worded for what the release published. */
+    fun checksumSentence(published: Boolean): String = if (published) {
+        "The finished download is checked against the SHA-256 published with this release, and " +
+            "its signing certificate is compared with the app already on this phone."
+    } else {
+        "This release published no SHA-256 for its file, so only the signing certificate and " +
+            "the package details are checked."
     }
 }
