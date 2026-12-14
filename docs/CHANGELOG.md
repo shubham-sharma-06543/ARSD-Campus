@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.4.12] - 2026-12-14 (The Copy Button Says When It Fails)
+
+### Fixed
+- **Copying the release address now says when it did not work.** If the phone refused the clipboard, the tap did nothing and said nothing. It now says the address could not be copied and points at the releases page to open on another device.
+- **The copy button sits at the top of the update prompt.** At a large text setting it could start below the release notes, so the way out of a mismatched update was the last thing in reach. It is now the first.
+
 ## [2.4.11] - 2026-12-14 (The Prompt Explains Itself)
 
 ### Fixed
