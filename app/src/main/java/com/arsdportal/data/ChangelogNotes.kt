@@ -15,7 +15,7 @@ object ChangelogNotes {
     @Volatile
     private var cachedSections: Pair<String, List<Pair<String, String>>>? = null
 
-    data class Entry(val label: String, val lines: List<String>)
+    data class Entry(val version: String, val label: String, val lines: List<String>)
 
     fun readRaw(context: Context): String = runCatching {
         context.assets.open(ASSET).bufferedReader().use { it.readText() }
@@ -47,10 +47,10 @@ object ChangelogNotes {
             "Two versions ago",
             "Three versions ago"
         )
-        return ordered.take(previous + 1).mapIndexedNotNull { position, (_, body) ->
+        return ordered.take(previous + 1).mapIndexedNotNull { position, (version, body) ->
             val lines = AppUpdater.plainNotes(body, "")
             if (lines.isEmpty()) null
-            else Entry(labels.getOrElse(position) { "An earlier version" }, lines)
+            else Entry(version, labels.getOrElse(position) { "An earlier version" }, lines)
         }
     }
 

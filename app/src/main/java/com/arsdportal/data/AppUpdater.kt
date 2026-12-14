@@ -100,6 +100,8 @@ data class AppUpdateUiState(
     val installing: Boolean = false,
     val manualInstallNeeded: Boolean = false,
     val manualInstallReason: String? = null,
+    /** What changed in the offered release, read for the prompt so it does not need a web page. */
+    val availableNotes: List<String> = emptyList(),
     val error: String? = null
 )
 
@@ -588,7 +590,15 @@ object AppUpdater {
      */
     const val MAX_PLAIN_NOTES = 10
 
-    fun plainNotes(changelog: String, releaseTitle: String): List<String> {
+    /** The change list the app itself ships, readable without the GitHub API. */
+    const val CHANGELOG_RAW_URL =
+        "https://raw.githubusercontent.com/$GITHUB_OWNER/$GITHUB_REPO/main/docs/CHANGELOG.md"
+
+    fun plainNotes(
+        changelog: String,
+        releaseTitle: String,
+        limit: Int? = MAX_PLAIN_NOTES
+    ): List<String> {
         val notes = changelog.lineSequence()
             .map { it.trim() }
             .filter { it.isNotEmpty() }
@@ -599,14 +609,48 @@ object AppUpdater {
             .map { it.replace(Regex("\\s+"), " ").trim() }
             .filter { it.length >= 8 }
             .filterNot { it.startsWith("changelog", ignoreCase = true) }
+            // A line that is only a link says nothing a reader can use here, and the update
+            // prompt used to show one as the whole change list.
+            .filterNot { it.matches(Regex("^https?://\\S+$")) }
+            .filterNot { it.startsWith("full changelog", ignoreCase = true) }
+            .filterNot { it.startsWith("what's changed", ignoreCase = true) }
             .filterNot { it.matches(Regex("^v?\\d+\\.\\d+(\\.\\d+)?.*")) }
             .map { if (it.length > 200) it.take(197).trimEnd() + "..." else it }
-            .take(MAX_PLAIN_NOTES)
             .toList()
-        return notes.ifEmpty {
+        val shown = if (limit == null) notes else notes.take(limit)
+        return shown.ifEmpty {
             listOf(releaseTitle.ifBlank { "A newer version of the app is ready to install." })
         }
     }
+
+    /**
+     * Reads the change list for one version from the copy the project publishes, so the update
+     * prompt can show what changed instead of pointing at a web page. Returns nothing when the
+     * file cannot be read; the caller then says so rather than showing a link.
+     */
+    suspend fun fetchNotesForVersion(versionName: String, limit: Int? = null): List<String> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val conn = (URL(CHANGELOG_RAW_URL).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = CONNECT_TIMEOUT_MS
+                    readTimeout = READ_TIMEOUT_MS
+                    requestMethod = "GET"
+                    setRequestProperty("User-Agent", "ARSD-Campus/${BuildConfig.VERSION_NAME}")
+                }
+                try {
+                    if (conn.responseCode !in 200..299) return@runCatching emptyList()
+                    val text = conn.inputStream.bufferedReader().use { it.readText() }
+                    val wanted = normalizeVersionString(versionName)
+                    val body = ChangelogNotes.parse(text)
+                        .firstOrNull { normalizeVersionString(it.first) == wanted }
+                        ?.second
+                        ?: return@runCatching emptyList()
+                    plainNotes(body, "", limit = limit)
+                } finally {
+                    conn.disconnect()
+                }
+            }.getOrDefault(emptyList())
+        }
 
     internal fun parseReleaseJson(jsonText: String): AppUpdateInfo? {
         val obj = runCatching { JSONObject(jsonText) }.getOrNull() ?: return null

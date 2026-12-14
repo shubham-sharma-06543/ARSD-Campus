@@ -45,4 +45,34 @@ class UpdateNotesTest {
         assertTrue(notes.first().contains("Change 01"))
         assertFalse(notes.any { it.contains("Change 25") })
     }
+
+    @Test
+    fun aReleaseBodyThatIsOnlyLinksNeverBecomesTheChangeList() {
+        // This is what the update prompt was showing on a real phone: the generated release body
+        // for a release with no pull requests is a compare link and nothing else.
+        val body = """
+            ## What's Changed
+
+            **Full Changelog**: https://github.com/example/repo/compare/v1.0...v1.1
+            https://github.com/example/repo/compare/v1.0...v1.1
+        """.trimIndent()
+        val notes = AppUpdater.plainNotes(body, "ARSD Campus v1.1", limit = null)
+        assertEquals(listOf("ARSD Campus v1.1"), notes)
+        notes.forEach { line ->
+            assertFalse(line.contains("http"))
+            assertFalse(line.contains("Full Changelog"))
+        }
+    }
+
+    @Test
+    fun theUpdatePromptCanAskForEveryLineInsteadOfTheFirstTen() {
+        val bullets = (1..25).joinToString("\n") { idx ->
+            val num = idx.toString().padStart(2, '0')
+            "- **Change $num.** Valid release note entry number $num."
+        }
+        val all = AppUpdater.plainNotes(bullets, "Release", limit = null)
+        assertEquals(25, all.size)
+        assertTrue(all.any { it.contains("Change 25") })
+        assertEquals(AppUpdater.MAX_PLAIN_NOTES, AppUpdater.plainNotes(bullets, "Release").size)
+    }
 }
