@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.4.26] - 2026-12-14 (What Is Still Coming Up)
+
+### Fixed
+- **The app no longer says the college listed no events when it listed only past ones.** The college's event list is stored exactly as it was read, and what is still ahead is decided when the screen is drawn. When nothing is ahead, the section says that in its own words, that the list has a number of events and all of them have already happened, instead of claiming the college listed none.
+- **An event with no readable date is kept,** rather than being dropped as if it had already passed.
+- **A public list that comes back empty no longer leaves the old copy on screen.** For scholarships, the academic calendar, events, help desk, syllabi and societies, a successful answer that lists nothing now clears the saved copy, so the screen says the site listed nothing instead of showing an older list under that sentence.
+
 ## [2.4.25] - 2026-12-14 (A Tab Tap Is a Tap)
 
 ### Fixed
