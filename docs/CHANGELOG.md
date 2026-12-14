@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.4.28] - 2026-12-14 (The Saved Copy Stays)
+
+### Fixed
+- **Every public list keeps its saved copy now, events included.** Events were the last list that could erase a student's saved events when the college page answered with nothing, and the section still said the college had listed none. All six lists now make the same decision in one place: a real answer replaces the saved list, an answer with nothing in it keeps it, and a failed fetch keeps it.
+- **The screen no longer claims the college listed nothing.** A page that is genuinely empty and a page whose markup changed look identical to the app, so the sentence now says the app could not read a list from the page just now, and the saved list stays on screen under it.
+- **The Diagnostics row says what a tap did.** Copy, Clear and the two detail toggles leave a line saying what happened, and that line is always present so the result is announced as a change rather than as something appearing. The update-steps result now sits under the update-steps row instead of inside the crash record.
+
 ## [2.4.27] - 2026-12-14 (Keep the Last Good Copy)
 
 ### Fixed
