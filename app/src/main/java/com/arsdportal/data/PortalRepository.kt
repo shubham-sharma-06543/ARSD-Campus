@@ -366,14 +366,9 @@ class PortalRepository(
                     store.markPublicCacheFetched("scholarships")
                     PublicFetch(latest, PublicFetchOutcome.Refreshed)
                 }
-                attempt.isSuccess -> {
-                    // The site answered and listed nothing. Saving that empty answer clears
-                    // the old copy, so the screen says the site listed nothing instead of
-                    // showing a saved list under that sentence. The cache is not marked
-                    // fresh, so the next load asks the site again.
-                    store.saveScholarships(emptyList())
-                    PublicFetch(emptyList(), PublicFetchOutcome.EmptyFromSite)
-                }
+                // A page that answered with nothing and a page the app failed to understand
+                // look identical from here, so the saved copy is kept. Deleting it would leave
+                // a student with nothing to read after a markup change on the college site.
                 else -> PublicFetch(cached, PublicFetchOutcome.Failed)
             }
         }
@@ -393,14 +388,9 @@ class PortalRepository(
                     store.markPublicCacheFetched("calendar")
                     PublicFetch(latest, PublicFetchOutcome.Refreshed)
                 }
-                attempt.isSuccess -> {
-                    // The site answered and listed nothing. Saving that empty answer clears
-                    // the old copy, so the screen says the site listed nothing instead of
-                    // showing a saved list under that sentence. The cache is not marked
-                    // fresh, so the next load asks the site again.
-                    store.saveCalendar(emptyList())
-                    PublicFetch(emptyList(), PublicFetchOutcome.EmptyFromSite)
-                }
+                // A page that answered with nothing and a page the app failed to understand
+                // look identical from here, so the saved copy is kept. Deleting it would leave
+                // a student with nothing to read after a markup change on the college site.
                 else -> PublicFetch(cached, PublicFetchOutcome.Failed)
             }
         }
@@ -447,14 +437,9 @@ class PortalRepository(
                     store.markPublicCacheFetched("help_desk")
                     PublicFetch(latest, PublicFetchOutcome.Refreshed)
                 }
-                attempt.isSuccess -> {
-                    // The site answered and listed nothing. Saving that empty answer clears
-                    // the old copy, so the screen says the site listed nothing instead of
-                    // showing a saved list under that sentence. The cache is not marked
-                    // fresh, so the next load asks the site again.
-                    store.saveHelpDesk(emptyList())
-                    PublicFetch(emptyList(), PublicFetchOutcome.EmptyFromSite)
-                }
+                // A page that answered with nothing and a page the app failed to understand
+                // look identical from here, so the saved copy is kept. Deleting it would leave
+                // a student with nothing to read after a markup change on the college site.
                 else -> PublicFetch(cached, PublicFetchOutcome.Failed)
             }
         }
@@ -474,14 +459,9 @@ class PortalRepository(
                     store.markPublicCacheFetched("syllabi")
                     PublicFetch(latest, PublicFetchOutcome.Refreshed)
                 }
-                attempt.isSuccess -> {
-                    // The site answered and listed nothing. Saving that empty answer clears
-                    // the old copy, so the screen says the site listed nothing instead of
-                    // showing a saved list under that sentence. The cache is not marked
-                    // fresh, so the next load asks the site again.
-                    store.saveSyllabi(emptyList())
-                    PublicFetch(emptyList(), PublicFetchOutcome.EmptyFromSite)
-                }
+                // A page that answered with nothing and a page the app failed to understand
+                // look identical from here, so the saved copy is kept. Deleting it would leave
+                // a student with nothing to read after a markup change on the college site.
                 else -> PublicFetch(cached, PublicFetchOutcome.Failed)
             }
         }
@@ -501,14 +481,9 @@ class PortalRepository(
                     store.markPublicCacheFetched("societies")
                     PublicFetch(latest, PublicFetchOutcome.Refreshed)
                 }
-                attempt.isSuccess -> {
-                    // The site answered and listed nothing. Saving that empty answer clears
-                    // the old copy, so the screen says the site listed nothing instead of
-                    // showing a saved list under that sentence. The cache is not marked
-                    // fresh, so the next load asks the site again.
-                    store.saveSocieties(emptyList())
-                    PublicFetch(emptyList(), PublicFetchOutcome.EmptyFromSite)
-                }
+                // A page that answered with nothing and a page the app failed to understand
+                // look identical from here, so the saved copy is kept. Deleting it would leave
+                // a student with nothing to read after a markup change on the college site.
                 else -> PublicFetch(cached, PublicFetchOutcome.Failed)
             }
         }
