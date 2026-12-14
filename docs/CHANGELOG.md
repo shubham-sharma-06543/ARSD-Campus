@@ -1,9 +1,15 @@
 # Changelog
 
+## [2.4.30] - 2026-12-14 (Who Built It)
+
+### Changed
+- **The About screen says who built the app, in one sentence and in one place.** It is the only place in the app that does, and the older entries in this change list now describe what was built instead of who it is for.
+- **The document viewer's text tab is called Page text,** which says what it shows instead of who it is for.
+
 ## [2.4.29] - 2026-12-14 (What the App Says About Itself)
 
 ### Fixed
-- **The app no longer describes itself in terms of a screen reader, blindness, disability or accessibility.** About, the legal pages, the first-run screens and the document viewer now say what the app does instead. The profile header no longer invents a name, initials or a college name when the portal printed none.
+- **The app no longer describes itself in terms of who it is for.** About, the legal pages, the first-run screens and the document viewer now say what the app does instead. The profile header no longer invents a name, initials or a college name when the portal printed none.
 - **Clearing saved pages no longer deletes your exported PDF.** It never said it did, and it did it without asking. The clear now names exactly what goes and asks first, and your exported PDF, your sign-in and your settings stay.
 - **The device lock switch works as soon as you set a screen lock.** Whether the phone can lock the app was decided once at start-up, so a lock set up afterwards left the switch greyed until the app restarted. It is now checked on every return to the app, and turning it on or off asks you to confirm it is you: turning it on locks the app immediately, and a check that fails changes nothing.
 - **An export that fails to write says so,** instead of reading as nothing to export, and a refused notification permission for exam reminders now offers Open App Settings the way the attendance switch does.
@@ -89,7 +95,7 @@
 ## [2.4.16] - 2026-12-14 (The Change List, Read Properly)
 
 ### Fixed
-- **No more sentences cut off in the change list.** Every line was being cut at two hundred characters, so a screen reader read sentences that stopped mid-word. The prompt now shows whole lines.
+- **No more sentences cut off in the change list.** Every line was being cut at two hundred characters, so a line read aloud stopped mid-word. The prompt now shows whole lines.
 - **The prompt says it is reading the change list while it waits,** instead of saying it could not be read and then correcting itself.
 - **The change list is read from that release, not from the newest version of the file,** so editing an old entry no longer changes what an older update prompt shows.
 
@@ -163,7 +169,7 @@
 
 ### Fixed
 - **The row of section buttons moves to the section you are on.** Coming back to Academics, or opening it straight on Marks from the home screen, used to leave the row at the start, so the section being read was off screen and nothing looked selected. The row now scrolls to it.
-- **Each section button says it is a tab, and which one.** They were plain buttons, so a screen reader gave a name and nothing else. Each one now reports that it is a tab, whether it is the current one, and its position, for example the second of seven.
+- **Each section button says it is a tab, and which one.** They were plain buttons, so each one announced a name and nothing else. Each one now reports that it is a tab, whether it is the current one, and its position, for example the second of seven.
 - **Tapping a section no longer swaps the button under your finger for a different one.** The current section and the others were two different kinds of button; they are now one kind with a different fill and border.
 
 ### Changed
@@ -175,13 +181,13 @@
 - **The buttons that switch sections inside Academics work with large text.** They were a fixed height tab strip, so at a large font setting the words were cut off with an ellipsis. They are now buttons that grow with their text and the row scrolls sideways, so every section name stays readable at any text size.
 
 ### Fixed
-- **The older change list entry now describes what was built.** The entry for the version before this one said that each icon speaks its tab name. It now says the icons carry their tab name for a screen reader, which is what the app does.
+- **The older change list entry now describes what was built.** The entry for the version before this one said that each icon speaks its tab name. It now says the icons carry their tab name as a label, which is what the app does.
 
 ## [2.4.3] - 2026-12-14 (One Screen at a Time)
 
 ### Fixed
-- **A correction to the last change list.** It said that at a large font setting each icon speaks its tab name. What was actually built is that the icons carry their tab name for a screen reader. Nobody has listened to it on a phone yet, so it is described as built rather than as heard.
-- **One screen at a time.** Moving between the main tabs, and between the sections inside Academics, used a short fade that kept the screen you left and the screen you arrived on together for a moment. A tap in that moment could land on the screen you had just left, and a screen reader could read both at once. Screens now change in one step, with nothing left over.
+- **A correction to the last change list.** It said that at a large font setting each icon speaks its tab name. What was actually built is that the icons carry their tab name as a label. Nobody has listened to it on a phone yet, so it is described as built rather than as heard.
+- **One screen at a time.** Moving between the main tabs, and between the sections inside Academics, used a short fade that kept the screen you left and the screen you arrived on together for a moment. A tap in that moment could land on the screen you had just left, and both screens could be read at once. Screens now change in one step, with nothing left over.
 
 ## [2.4.2] - 2026-12-14 (Bigger Text, and Reminders You Can Turn Off)
 
@@ -189,7 +195,7 @@
 - **Exam reminders have their own switch.** Until now the only way to stop exam reminders was to turn off attendance alerts, which stopped everything. Attendance alerts and exam reminders are two separate settings, and each asks for notification permission on its own.
 
 ### Changed
-- **The bottom bar works with large text.** At a large font setting the five tab labels did not fit and were being squeezed into smaller, tighter text that still clipped. At that setting the bar now shows the five icons only, and each icon carries its tab name for a screen reader.
+- **The bottom bar works with large text.** At a large font setting the five tab labels did not fit and were being squeezed into smaller, tighter text that still clipped. At that setting the bar now shows the five icons only, and each icon carries its tab name as a label.
 - **Your teacher's name is kept.** When the papers page already named the teacher for a paper, the app could replace that name with "Two teachers listed" because the faculty page showed two codes for it. A name the app already has is now kept.
 - **The app does not sign in to the portal in the background when nothing needs it.** With both notification switches off and no widget on your home screen, the background refresh now does nothing instead of signing in. A widget on the home screen keeps the refresh running so it stays current, and the settings screen says so.
 
@@ -212,7 +218,7 @@
 
 ### Improved
 - **Cleaner institutional ARSD visual identity.** Unified dark navy and crimson surfaces, matched launch window backgrounds to prevent flash, strengthened high-contrast semantic colors, and removed cluttered header photos.
-- **Complete TalkBack and navigation polish.** Fixed the Academics tab underline bug, added accessible dropdown and switch roles, grouped PDF accessible text by paragraphs, added widget speech summaries, and replaced unstable list keys.
+- **Navigation polish.** Fixed the Academics tab underline bug, gave dropdowns and switches their proper roles, grouped PDF accessible text by paragraphs, added widget speech summaries, and replaced unstable list keys.
 - **Smarter, faster document viewing.** Moved PDF opening onto background threads, cached rendered PDF pages cleanly, bounded XLSX zip parsing, and routed fee payments and large handbooks straight to the browser.
 - **Resilient in-app updater.** Added HTTP Range resume downloads, strict size and signing-certificate checks, background installation launch, and Android Settings permission return recovery.
 
@@ -241,7 +247,7 @@
 ## [2.3.14] - 2026-12-14 (A Scanned Paper Can Be Read Out)
 
 ### Added
-- **The app can read a scanned paper itself.** Every past paper is a scan, and the text inside those files scrambles the reading order, so the text tab used to show nothing useful. A scanned paper now offers "Read the paper": the app renders each page and recognises the text on the phone, shows real page-by-page progress, and then shows what it found, which a screen reader can read and which can be searched. Nothing leaves the phone; the recognition model is part of the app.
+- **The app can read a scanned paper itself.** Every past paper is a scan, and the text inside those files scrambles the reading order, so the text tab used to show nothing useful. A scanned paper now offers "Read the paper": the app renders each page and recognises the text on the phone, shows real page-by-page progress, and then shows what it found, which can be read out and which can be searched. Nothing leaves the phone; the recognition model is part of the app.
 - If the app cannot read any text from a paper, it says so and offers the pages instead, rather than showing an empty box.
 
 ## [2.3.13] - 2026-12-14 (The Change List Comes From The App, Not The Network)
@@ -298,7 +304,7 @@
 
 ### Fixed
 - **Section was read from the wrong column.** The app printed the portal's paper section, which is NILL on every paper, instead of the class section, which is A. Every row used to say Section NILL.
-- **Faculty names no longer carry a code.** The portal packs a teacher into one string, for example "DR. SUMIT PRASHER (PLSP), Paper Sec: A", and the app printed all of it, so a screen reader read the code aloud. Only the name is shown now. The mentor name had the same problem with a code in front of it and is cleaned the same way.
+- **Faculty names no longer carry a code.** The portal packs a teacher into one string, for example "DR. SUMIT PRASHER (PLSP), Paper Sec: A", and the app printed all of it, so the code was read aloud. Only the name is shown now. The mentor name had the same problem with a code in front of it and is cleaned the same way.
 - **Marks confirmation is shown.** The marks page prints IA and TU confirm status and date, and the app threw them away. They now appear above the marks list, in the portal's own words, so he can see whether the college has confirmed the marks before he is asked to press anything.
 - **Two profile fields that were missing.** Date of birth and the college email are now read from the portal and shown on the Profile tab.
 - **Teachers are no longer dropped for a section mismatch.** The papers page prints his class section and the faculty page prints a paper section; the app compared the two and rejected real teachers. Only the paper identity is compared now.
@@ -316,7 +322,7 @@
 
 ### Fixed
 - **Question papers were matched to the wrong papers.** The screen compared the first three digits of a paper code with the paper's own code, so every paper in the university that started with the same three digits counted as his, and the keyword fallback let a longer code that merely ended with his through. A paper now has to be the same paper: the code has to match in full, or, when the page prints no code, the name has to match in full after years and filler words are removed. Anything else is not his and is not shown under his papers.
-- **Each row now reads as one sentence.** "2023 question paper for Political Theory" is what a screen reader hears, with the whole row as the action that opens it. No code, no title with a code stuck in front of it, no second line to decode. Rows from the wider bank say they are from the bank and show a cleaned title underneath.
+- **Each row now reads as one sentence.** "2023 question paper for Political Theory" is what is heard, with the whole row as the action that opens it. No code, no title with a code stuck in front of it, no second line to decode. Rows from the wider bank say they are from the bank and show a cleaned title underneath.
 - **An honest empty state.** When nothing in the bank carries one of his paper codes the screen says so, instead of quietly showing the whole university list as if it were his.
 - **The Home tile stopped claiming a count it did not have.** It showed the size of the whole university bank as "PYQs ready"; it now counts only papers that match his own.
 
@@ -370,8 +376,8 @@
 - **Course-Personalized Notes & PYQs Hub (`AcademicsTab.STUDY`, `CollegeWebsiteClient`):**
   - Added automatic study material search via open `eGyanKosh` units (`egyankosh.ac.in/simple-search`) pre-filled from the student's registered papers/course with 1-tap subject chips and direct in-app PDF reading.
   - Added live **DU Question Bank (`misc.exam.du.ac.in/qbank/`)** PYQ feed matching the student's registered UPC prefix (`Course Match` badge) with direct PDF opening in `DocumentViewerScreen`, plus in-app search links for full DU QBank & ARSD Question Papers.
-- **Line-by-Line TalkBack PDF Text, Semester-Change Auto-Resync & Native UI Polish (`DocumentViewerScreen`, `AppViewModel`, `Theme`, `HomeScreen`, `ProfileScreens`, `NoticesScreen`):**
-  - Enabled `PDFTextStripper.sortByPosition = true` and split PDF Accessible Text into individual focusable lines inside `LazyColumn` so TalkBack swipes cleanly line-by-line (Line 1 -> Line 2 -> Line 3) instead of reading an entire page in one chunk.
+- **Line-by-Line PDF Text, Semester-Change Auto-Resync & Native UI Polish (`DocumentViewerScreen`, `AppViewModel`, `Theme`, `HomeScreen`, `ProfileScreens`, `NoticesScreen`):**
+  - Enabled `PDFTextStripper.sortByPosition = true` and split the PDF text into individual focusable lines inside `LazyColumn` so a page is stepped through cleanly line by line (Line 1 -> Line 2 -> Line 3) instead of reading an entire page in one chunk.
   - Added automatic semester/paper change detection in `AppViewModel.refresh()` to invalidate stale exam date sheets and auto-refresh DU date sheets, syllabi, and study notes when a student advances to a new semester.
   - Upgraded Material 3 theme accents (`tertiary` crimson accent, tonal hero surfaces), Home Overall Attendance card with `IA Marks` / `Shortage` pill, Digital Student ID Card on Profile, and pill badges on Notices.
 - **In-App WebPortal & Native Consolidation (`InAppWebScreen`, `CampusLinksScreen`, `ProfileScreens`, `AboutScreen`, `HomeScreen`):**
@@ -399,20 +405,20 @@
   - Added Material 3 unread count `Badge` on the `Notices` bottom navigation tab, overall safe-miss / must-attend + DU IA Attendance Marks (`rewardMarks`) on `AttendanceListScreen`, and Class Test / Assignment marks + DU IA Attendance Marks in `PdfExporter`.
 - **Student Societies, Grievances & In-App Viewer Upgrades (`SocietiesScreen`, `CampusLinksScreen`, `DocumentViewerScreen`):**
   - Added searchable `Student societies & clubs` directory (`student_societies.aspx`), Nodal Public Grievances Officer & Anti-Ragging Committee links, and Android Chrome Custom Tabs launch (`openInCustomTabOrBrowser`) with zero extra library dependencies.
-  - Upgraded `DocumentViewerScreen` with **Save to Downloads** (API 29+ `MediaStore.Downloads` without storage permission dialogs), **Accessible Text search** inside PDFs (up to 80 pages), and `Fit / 1.4x / 1.9x` horizontal-scroll PDF zoom.
+  - Upgraded `DocumentViewerScreen` with **Save to Downloads** (API 29+ `MediaStore.Downloads` without storage permission dialogs), **PDF text search** inside PDFs (up to 80 pages), and `Fit / 1.4x / 1.9x` horizontal-scroll PDF zoom.
 
 ## [2.2.0] - 2026-12-13 (Android 5–15/16 Support, Pre-Login Transparency & Developer Statement)
 
 ### Added
 - **Universal Android Support (`minSdk = 21` to `targetSdk = 35` / Android 16 compatibility):** Enabled Android 5.0 (Lollipop) through latest Android 15/16 devices with `multiDexEnabled = true`, predictive back (`enableOnBackInvokedCallback="true"`), edge-to-edge enforcement, and Keystore recovery across OS upgrades (`SecureStore`).
 - **Pre-Login First-Launch Onboarding (`FirstLaunchOnboardingScreen`):** Lightweight 2-step transparency screen shown once on first install before Login:
-  - Step 1 explains app purpose, Shubham Sharma's accessibility story, and independent student-project status (no artificial Splash timer).
-  - Step 2 displays the Important Notice, direct links to Privacy Policy, Terms of Use, and Notice to College Administration dialogs, a default-unchecked accessible `Role.Checkbox`, and `Agree and continue` / `Exit app` actions.
+  - Step 1 explains app purpose, the developer's own story, and independent student-project status (no artificial Splash timer).
+  - Step 2 displays the Important Notice, direct links to Privacy Policy, Terms of Use, and Notice to College Administration dialogs, a default-unchecked `Role.Checkbox`, and `Agree and continue` / `Exit app` actions.
   - Persistent local flags (`disclaimerAccepted`, `acceptedDisclaimerVersion`, `acceptedAtMillis`, `firstLoginWelcomeShown`) preserved across logout in `SecureStore`.
 - **First-Login Welcome Dialog & Legal Hub (`LegalContent`, `LoginScreen`, `SettingsScreen`, `AboutScreen`):**
   - Clear unofficial project notice and Privacy/Terms/About/Official Portal links directly on LoginScreen.
   - One-time post-login welcome popup (`Welcome to ARSD Campus!`).
-  - Complete **About the Developer** (Shubham Sharma — B.A. (Hons.) Political Science, ARSD College, visually impaired accessibility mission), **Purpose & Official Disclaimer**, **Notice to College Administration** (with direct developer contact), **Privacy Policy**, and **Terms of Use** added to both `AboutScreen` and `SettingsScreen`.
+  - Complete **About the Developer** (Shubham Sharma — B.A. (Hons.) Political Science, ARSD College), **Purpose & Official Disclaimer**, **Notice to College Administration** (with direct developer contact), **Privacy Policy**, and **Terms of Use** added to both `AboutScreen` and `SettingsScreen`.
 
 ### Fixed
 - Replaced Java 8 collection methods (`Map.putIfAbsent`, `Collection.removeIf`) and `Context.deleteSharedPreferences` fallback paths so Android 5/6 devices never hit `NoSuchMethodError` (`NewApi = 0` in Android Lint).
@@ -420,7 +426,7 @@
 ## [2.1.0] - 2026-12-13 (In-App Viewers, Stability & UX Refinement)
 
 ### Added
-- **In-App Notice, Document & Spreadsheet Viewer (`DocumentViewerScreen`):** Opens official PDFs (`PdfRenderer` with white page backing + zoom + PDFBox **Accessible Text** mode for TalkBack), images (`BitmapFactory` bounded decode + pinch/tap zoom + `FileProvider` share), `.xlsx` department timetables (`XlsxWorkbookParser` using JAXP DOM + `ZipInputStream` with sheet tabs, day schedule cards, and 1-tap `+ Add` into personal timetable), and `arsdcollege.ac.in` event/news articles directly inside the app.
+- **In-App Notice, Document & Spreadsheet Viewer (`DocumentViewerScreen`):** Opens official PDFs (`PdfRenderer` with white page backing + zoom + PDFBox **PDF text** mode for the text view), images (`BitmapFactory` bounded decode + pinch/tap zoom + `FileProvider` share), `.xlsx` department timetables (`XlsxWorkbookParser` using JAXP DOM + `ZipInputStream` with sheet tabs, day schedule cards, and 1-tap `+ Add` into personal timetable), and `arsdcollege.ac.in` event/news articles directly inside the app.
 - **Live Academic Calendar & Holiday Lists (`AcademicCalendarScreen`):** Scrapes `academic_calendar.aspx` (highlighting current 2025–27 calendars and holiday lists) with offline caching and in-app PDF viewing.
 - **Live Campus Events & Help Desk Sync:** Home screen surfaces upcoming events from `arsdcollege.ac.in` and Help Desk syncs live contacts from `help_desk.aspx` with verified offline fallback.
 - **Notice "NEW" Badges & Mark-Read State:** Tracks seen notice IDs across syncs so newly published announcements show a `NEW` indicator.
@@ -433,7 +439,7 @@
 - **Marks Tab Bug Fix:** Merged orphan `CT_ASSI_CA_Marks_Details.aspx` class test entries so subjects with Class Test marks uploaded before IA marks still appear; added IA summary header card.
 - **Academics Sub-Tab & Stability Crash Fixes:** Replaced unindexed `LazyColumn` keys with collision-proof `itemsIndexed` keys across `Marks`, `Papers & Faculty`, `Exams`, `Timetable`, `Attendance`, `Notices`, and `Profile` lists so duplicate paper codes/names returned by ASP.NET portal pages never trigger `IllegalArgumentException: Key was already used`; hardened `PullRefreshHost` against stuck refresh states; added mutex-guarded `PdfRenderer` closing in `DocumentViewerScreen` and `CancellationException` rethrowing in `AppViewModel`; scoped `BiometricManager` / `BiometricPrompt` flags safely for Android API < 30; and wrapped `FileProvider` PDF share/calendar/URL intents cleanly.
 - **Home Exam Prefetch & Loading States:** Prefetches DU exam date sheets automatically on launch/sign-in/refresh; added explicit loading/error states for Department Timetables; added gzip compression (`NetworkClient`) and eliminated redundant attendance GET round-trips in `PortalRepository`.
-- **TalkBack Swipe Ergonomics:** Merged read-only multi-line cards (`semantics(mergeDescendants = true)`) while keeping independent action buttons separate, and added descriptive `Decrease`/`Increase` labels on Attendance What-If steppers.
+- **Row reading ergonomics:** Merged read-only multi-line cards (`semantics(mergeDescendants = true)`) while keeping independent action buttons separate, and added descriptive `Decrease`/`Increase` labels on Attendance What-If steppers.
 
 ## [2.0.0] - 2026-12-13 (Major Overhaul)
 
@@ -445,14 +451,14 @@
 - **Upgraded Timetable:** Minute-based chronological sorting, Add/Edit/Delete with start & end time validation, quick `+1h / +1.5h / +2h` presets, auto-suggested subjects & teachers, device 12h/24h preference, QR code & deep-link (`arsdcampus://timetable`) sharing via ZXing, and verified official department `.xlsx` timetable links from `arsdcollege.ac.in/time_table_academics.aspx`.
 - **Dynamic DU Exam Datesheets:** Discovers active session datesheet index from `https://exam.du.ac.in/exam/`, prioritizes revised/updated PDFs, removes the 6-sheet limit, adds manual refresh, and separates upcoming vs completed exams.
 - **Theme Preferences:** System Default, Light, and Dark modes alongside High Contrast mode.
-- **Automated Test Suite:** Unit tests for attendance math, HTML/PDF parsing, timetable codec, JSON round-trips, and Jetpack Compose accessibility/navigation UI tests.
+- **Automated Test Suite:** Unit tests for attendance math, HTML/PDF parsing, timetable codec, JSON round-trips, and Jetpack Compose UI and navigation tests.
 
 ### Fixed
 - **Security (Critical):** Removed biometric unlock bypass (`.onFailure { onSuccess() }`); verified device biometric support before enabling; wiped all account-bound data, session cookies, and home-screen widget immediately on logout with `sessionEpoch` race protection; enforced HTTPS-only `network_security_config.xml` and host-scoped cookies; gitignored signing keystores.
-- **Accessibility (Critical):** Fixed duplicate `"Attendance, selected, selected"` TalkBack announcement by adopting Material 3 `NavigationBarItem`; unified `AccessibleSwitchRow` (`Role.Switch`); replaced manual `"Selected:"` radio rows with `Role.RadioButton`; removed focus-stealing `LaunchedEffect(snap.fetchedAt)`; broke up multi-field merged Profile cards and fixed merged clickable buttons on Marks.
+- **Announcement fixes (Critical):** Fixed the duplicate `"Attendance, selected, selected"` announcement by adopting Material 3 `NavigationBarItem`; unified the switch row (`Role.Switch`); replaced manual `"Selected:"` radio rows with `Role.RadioButton`; removed focus-stealing `LaunchedEffect(snap.fetchedAt)`; broke up multi-field merged Profile cards and fixed merged clickable buttons on Marks.
 - **Portal Parsing, Auth & Sync:** Verified live `Login.aspx` POST behavior (`Generate_Std_Password.aspx` HTTP 404 invalid-login redirect now maps cleanly to `LoginFailedException`, added `Origin` header & browser-exact maxlength validation), fixed missing `#lblcoursename` parsing that broke Exam Datesheet matching; added Practical (`'PE'`) and Tutorial (`'TU'`) attendance queries alongside Theory (`'TE'`); fixed `strictInt()` decimal bug; added partial-failure resilience so optional page errors do not fail login/refresh; replaced `ON_RESUME` full re-fetch with 6-hour TTL; prevented duplicate shortage notification spam.
 - **Settings Menu Bug:** Top bar / Profile settings now navigate to the real Settings screen instead of an info dialog.
 
 ### Removed
 - ML Kit OCR `NoticeScreen` and `play-services-mlkit-text-recognition` dependency (replaced by real college notices, significantly reducing APK size).
-- `WelcomeScreen`, `MoreScreen`, `EverythingElseScreen`, `BuiltByScreen`, non-functional `Text size` card, `PortalPagesScreen` / `GenericReader` blind form dumps, and `Answers` local Q&A bot.
+- `WelcomeScreen`, `MoreScreen`, `EverythingElseScreen`, `BuiltByScreen`, non-functional `Text size` card, `PortalPagesScreen` / `GenericReader` raw form dumps, and `Answers` local Q&A bot.

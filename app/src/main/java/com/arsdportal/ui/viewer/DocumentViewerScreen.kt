@@ -462,7 +462,7 @@ private fun PdfContentView(
                     FilterChip(
                         selected = textMode,
                         onClick = { textMode = true },
-                        label = { Text("Accessible text") }
+                        label = { Text("Page text") }
                     )
                 }
             }
@@ -528,7 +528,7 @@ private fun PdfContentView(
 
             if (state.pageCount > 80) {
                 StatusBanner(
-                    message = "Large document (${state.pageCount} pages) — accessible text extracts the first 80 pages. All pages are visible in Pages view.",
+                    message = "Large document (${state.pageCount} pages). The text view extracts the first 80 pages; every page is visible in the Pages view.",
                     isError = false,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
