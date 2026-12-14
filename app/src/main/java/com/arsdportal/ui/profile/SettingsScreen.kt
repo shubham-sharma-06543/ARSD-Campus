@@ -77,7 +77,8 @@ fun SettingsScreen(
     var stepText by remember { mutableStateOf<String?>(null) }
     var showCrashDetails by remember { mutableStateOf(false) }
     var showSteps by remember { mutableStateOf(false) }
-    var diagnosticsNote by remember { mutableStateOf<String?>(null) }
+    var crashNote by remember { mutableStateOf("") }
+    var stepsNote by remember { mutableStateOf("") }
     // Reading the crash record touches files, so it happens off the main thread, once, when the
     // screen opens rather than on every redraw.
     LaunchedEffect(Unit) {
@@ -356,7 +357,7 @@ fun SettingsScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(onClick = {
                         showCrashDetails = !showCrashDetails
-                        diagnosticsNote = if (showCrashDetails) {
+                        crashNote = if (showCrashDetails) {
                             "Crash details shown."
                         } else {
                             "Crash details hidden."
@@ -365,7 +366,7 @@ fun SettingsScreen(
                         Text(if (showCrashDetails) "Hide details" else "Show details")
                     }
                     TextButton(onClick = {
-                        diagnosticsNote = if (copyDiagnostics(context, crashText.orEmpty())) {
+                        crashNote = if (copyDiagnostics(context, crashText.orEmpty())) {
                             "Crash details copied."
                         } else {
                             "Could not copy the crash details."
@@ -380,7 +381,7 @@ fun SettingsScreen(
                         stepText = null
                         showCrashDetails = false
                         showSteps = false
-                        diagnosticsNote = "Crash record cleared."
+                        crashNote = "Crash record cleared."
                     }) {
                         Text("Clear")
                     }
@@ -396,17 +397,10 @@ fun SettingsScreen(
                     }
                 }
             }
-            if (!diagnosticsNote.isNullOrBlank()) {
-                Spacer(Modifier.height(4.dp))
-                // The result of Copy, Clear or a toggle is a change the reader has to hear: it is
-                // the only sign that the tap did anything.
-                Text(
-                    text = diagnosticsNote.orEmpty(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                )
-            }
+            // The result of Copy, Clear or a toggle is the only sign the tap did anything, so it
+            // is a live region. The node is always composed and only its text changes: a node that
+            // appears for the first time is announced far less reliably than a text change.
+            AnnouncementLine(crashNote)
             if (!stepText.isNullOrBlank()) {
                 Spacer(Modifier.height(8.dp))
                 SubtleDivider()
@@ -416,13 +410,14 @@ fun SettingsScreen(
                     trailingText = if (showSteps) "Hide" else "Show",
                     onClick = {
                         showSteps = !showSteps
-                        diagnosticsNote = if (showSteps) {
+                        stepsNote = if (showSteps) {
                             "Update steps shown."
                         } else {
                             "Update steps hidden."
                         }
                     }
                 )
+                AnnouncementLine(stepsNote)
                 if (showSteps) {
                     SelectionContainer {
                         Text(
@@ -454,3 +449,23 @@ private fun copyDiagnostics(context: android.content.Context, text: String): Boo
     )
     true
 }.getOrDefault(false)
+
+/**
+ * One line that reports what a tap just did, as a polite live region.
+ *
+ * The node is always composed, even with nothing to say, because a node that appears for the first
+ * time is announced far less reliably than a text change on a node that was already there. It
+ * takes no room while it is empty.
+ */
+@Composable
+private fun AnnouncementLine(text: String) {
+    val blank = text.isBlank()
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier
+            .then(if (blank) Modifier.height(0.dp) else Modifier.padding(top = 4.dp))
+            .semantics { liveRegion = LiveRegionMode.Polite }
+    )
+}
