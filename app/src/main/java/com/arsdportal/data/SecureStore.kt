@@ -183,6 +183,11 @@ class SecureStore(context: Context) {
         get() = prefs.getBoolean("shortageAlerts", true)
         set(v) = prefs.edit().putBoolean("shortageAlerts", v).apply()
 
+    /** Exam reminders are their own switch, so turning attendance alerts off does not stop them. */
+    var examReminders: Boolean
+        get() = prefs.getBoolean("examReminders", true)
+        set(v) = prefs.edit().putBoolean("examReminders", v).apply()
+
     var targetAttendancePercent: Int
         get() = prefs.getInt("targetAttendancePercent", 67).coerceIn(50, 95)
         set(v) = prefs.edit().putInt("targetAttendancePercent", v.coerceIn(50, 95)).apply()

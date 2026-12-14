@@ -91,7 +91,8 @@ object ArsdAlerts {
         shortageAlertsEnabled
 
     @Suppress("UNUSED_PARAMETER")
-    internal fun shouldNotifyUpcomingExams(shortageAlertsEnabled: Boolean): Boolean = true
+    /** Exam reminders answer to their own switch, not the attendance one. */
+    internal fun shouldNotifyUpcomingExams(examRemindersEnabled: Boolean): Boolean = examRemindersEnabled
 
     fun notifyShortagesIfChanged(
         context: Context,
@@ -206,7 +207,7 @@ object ArsdAlerts {
         exams: ExamResult?,
         nowMillis: Long = System.currentTimeMillis()
     ) {
-        if (!shouldNotifyUpcomingExams(store.shortageAlerts) || !canPostNotifications(context) || exams == null) return
+        if (!shouldNotifyUpcomingExams(store.examReminders) || !canPostNotifications(context) || exams == null) return
         val soonWindow = nowMillis + 36L * 60L * 60L * 1000L
         val soon = ExamsRepository.upcomingExams(exams.entries, nowMillis)
             .filter { it.whenMillis in (nowMillis + 1)..soonWindow }

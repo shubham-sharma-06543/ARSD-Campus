@@ -54,6 +54,7 @@ fun SettingsScreen(
     onSetHighContrast: (Boolean) -> Unit,
     onSetBiometricLock: (Boolean) -> Unit,
     onSetAlerts: (Boolean) -> Unit,
+    onSetExamReminders: (Boolean) -> Unit,
     onSetTargetPercent: (Int) -> Unit,
     onRefreshNow: () -> Unit,
     onClearPublicCache: () -> Unit,
@@ -63,11 +64,19 @@ fun SettingsScreen(
     var permissionDeniedNote by remember { mutableStateOf(false) }
     var themeMenuOpen by remember { mutableStateOf(false) }
     var targetMenuOpen by remember { mutableStateOf(false) }
+    var examPermissionDenied by remember { mutableStateOf(false) }
     val notificationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         onSetAlerts(granted)
         permissionDeniedNote = !granted
+    }
+    // Its own request, so granting from the exam row cannot flip the attendance switch.
+    val examNotificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        onSetExamReminders(granted)
+        examPermissionDenied = !granted
     }
 
     Column(
@@ -149,6 +158,33 @@ fun SettingsScreen(
                     }
                 }
             )
+            SubtleDivider()
+            AccessibleSwitchRow(
+                title = "Exam reminders",
+                subtitle = "A reminder a day and a half before an exam date the app found for your papers.",
+                checked = state.examRemindersEnabled,
+                onCheckedChange = { enable ->
+                    if (!enable) {
+                        examPermissionDenied = false
+                        onSetExamReminders(false)
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        examNotificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        examPermissionDenied = false
+                        onSetExamReminders(true)
+                    }
+                }
+            )
+            if (examPermissionDenied) {
+                Text(
+                    text = "Notification permission was denied, so exam reminders cannot be shown. Enable notifications in Android App Settings.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                )
+            }
             if (permissionDeniedNote) {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                     Text(
