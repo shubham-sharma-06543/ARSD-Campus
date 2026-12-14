@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.4.27] - 2026-12-14 (Keep the Last Good Copy)
+
+### Fixed
+- **An empty answer from the college site no longer deletes the saved list.** For scholarships, the academic calendar, help desk contacts, syllabi and societies, a page that answered with nothing and a page the app failed to understand look identical, so the saved copy is now kept and the screen says it could not be refreshed. A markup change on the site can no longer leave a student with nothing to read.
+
 ## [2.4.26] - 2026-12-14 (What Is Still Coming Up)
 
 ### Fixed
