@@ -34,6 +34,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -126,13 +129,18 @@ fun MainAppScaffold(
     onOpenUpdateDialog: () -> Unit = {},
     onDismissUpdateBanner: () -> Unit = {}
 ) {
-    // One tap is one screen change. A second tap that arrives just after the first lands on the
-    // screen that replaced the one it was aimed at, so a quick double tap opens the tapped row and
-    // then whatever the new screen has put under the same finger. Screens change here without an
+    // One tap is one screen change. A second tap on the same spot lands on the screen that
+    // replaced the one it was aimed at, so a quick double tap opens the tapped row and then
+    // whatever the new screen has put under the same finger. Screens change here without an
     // animation, so nothing else swallows that second tap; it is dropped once, here, for every
-    // row in the app rather than in each row separately. The first tap of a burst always goes
-    // through, so a tap that does nothing is not made worse.
-    val activation = remember { ActivationGuard() }
+    // row in the app rather than in each row separately.
+    //
+    // The guard is told where the finger went down, and refuses a repeat only inside a finger's
+    // width of the last one. A fast but deliberate tap somewhere else, such as the Notices tab
+    // and then a notice row, is always let through: refusing a tap the app cannot explain is the
+    // silent no-op this whole app has been getting rid of.
+    val tapSlopPx = with(LocalDensity.current) { 40.dp.toPx() }
+    val activation = remember(tapSlopPx) { ActivationGuard(slopPx = tapSlopPx) }
     val selectTabOnce: (PrimaryTab) -> Unit = { tab ->
         if (activation.allow()) onSelectPrimaryTab(tab)
     }
@@ -163,7 +171,7 @@ fun MainAppScaffold(
     val canPop = state.backStack.size > 1
     val backFromTabRoot = !canPop && route != AppRoute.Home
     BackHandler(enabled = canPop || backFromTabRoot) {
-        if (canPop) onNavigateBack() else selectTabOnce(PrimaryTab.HOME)
+        if (canPop) onNavigateBack() else onSelectPrimaryTab(PrimaryTab.HOME)
     }
     val activeTab = route.parentTab
     val showBack = state.isSecondaryRoute
@@ -281,6 +289,21 @@ fun MainAppScaffold(
             Modifier
                 .padding(innerPadding)
                 .semantics { paneTitle = route.title }
+                // Where the finger went down, so the activation guard can tell a double tap on one
+                // row from two quick taps on two different ones. The initial pass runs before a
+                // row consumes the tap, so nothing hides it from here.
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            event.changes.forEach { change ->
+                                if (change.changedToDown()) {
+                                    activation.notePointer(change.position.x, change.position.y)
+                                }
+                            }
+                        }
+                    }
+                }
         ) {
             // One screen is composed at a time: a fade would draw the outgoing and incoming screens
             // together, so a tap or a screen reader focus landing in that window would hit the screen
