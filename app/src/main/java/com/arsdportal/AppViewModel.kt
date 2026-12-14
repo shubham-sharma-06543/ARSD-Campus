@@ -58,6 +58,7 @@ import com.arsdportal.data.SyllabusItem
 import com.arsdportal.data.ThemeMode
 import com.arsdportal.data.TimetableCodec
 import com.arsdportal.data.UpdateCheckResult
+import com.arsdportal.data.UpdateStage
 import com.arsdportal.data.UpdateInstallState
 import com.arsdportal.data.UpdateInstallStatus
 import com.arsdportal.notifications.ArsdAlerts
@@ -400,7 +401,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     UpdateInstallStatus.Idle -> Unit
                     UpdateInstallStatus.PendingUserAction -> {
                         _state.update {
-                            it.copy(updateState = it.updateState.copy(installing = true, error = null))
+                            it.copy(
+                                updateState = it.updateState.copy(
+                                    installing = true,
+                                    error = null,
+                                    stage = UpdateStage.Installing,
+                                    failedStep = null
+                                )
+                            )
                         }
                     }
                     UpdateInstallStatus.Success -> {
@@ -414,7 +422,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                                     manualInstallNeeded = false,
                                     manualInstallReason = null,
                                     showDialog = false,
-                                    error = null
+                                    error = null,
+                                    stage = UpdateStage.Idle,
+                                    failedStep = null
                                 )
                             )
                         }
@@ -441,15 +451,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                                         needsInstallPermission = false,
                                         manualInstallNeeded = false,
                                         manualInstallReason = null,
-                                        error = st.message
+                                        error = st.message,
+                                        stage = UpdateStage.Failed,
+                                        failedStep = "Install"
                                     )
                                     st.manualInstall -> us.copy(
                                         installing = false,
                                         manualInstallNeeded = true,
                                         manualInstallReason = st.message,
-                                        error = null
+                                        error = null,
+                                        stage = UpdateStage.ReadyToInstall,
+                                        failedStep = null
                                     )
-                                    else -> us.copy(installing = false, error = st.message)
+                                    else -> us.copy(
+                                        installing = false,
+                                        error = st.message,
+                                        stage = UpdateStage.Failed,
+                                        failedStep = "Install"
+                                    )
                                 }
                             )
                         }
@@ -1960,32 +1979,59 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         needsInstallPermission = false,
                         manualInstallNeeded = false,
                         manualInstallReason = null,
-                        error = null
+                        error = null,
+                        stage = UpdateStage.Downloading,
+                        failedStep = null,
+                        speedBytesPerSecond = 0L,
+                        etaSeconds = -1L,
+                        checksumPublished = !info.apkSha256.isNullOrBlank()
                     )
                 )
             }
             var lastUiEmit = 0L
+            // Speed is measured over a window rather than per chunk, so the number a reader sees
+            // does not jump around on every 32 KB block.
+            var speedWindowStarted = 0L
+            var speedWindowBytes = 0L
+            var speed = 0L
             try {
                 val apkFile = AppUpdater.downloadApk(
                     context = app,
                     cacheDir = app.cacheDir,
                     info = info,
                     onProgress = { read, total ->
-                        val t = System.currentTimeMillis()
-                        if (t - lastUiEmit >= 120L || (total > 0L && read == total)) {
-                            lastUiEmit = t
+                        val now = System.currentTimeMillis()
+                        if (speedWindowStarted == 0L) {
+                            speedWindowStarted = now
+                            speedWindowBytes = read
+                        } else if (now - speedWindowStarted >= 600L) {
+                            val gained = read - speedWindowBytes
+                            if (gained > 0L) speed = gained * 1000L / (now - speedWindowStarted)
+                            speedWindowStarted = now
+                            speedWindowBytes = read
+                        }
+                        val eta = if (speed > 0L && total > read) (total - read) / speed else -1L
+                        if (now - lastUiEmit >= 120L || (total > 0L && read == total)) {
+                            lastUiEmit = now
                             _state.update { cur ->
                                 if (!cur.updateState.downloading) cur
                                 else cur.copy(
                                     updateState = cur.updateState.copy(
                                         downloadedBytes = read,
-                                        totalBytes = total
+                                        totalBytes = total,
+                                        speedBytesPerSecond = speed,
+                                        etaSeconds = eta
                                     )
                                 )
                             }
                         }
                     },
-                    isCancelled = { updateDownloadCancelled.get() }
+                    isCancelled = { updateDownloadCancelled.get() },
+                    onStage = { stage ->
+                        _state.update { cur ->
+                            cur.copy(updateState = cur.updateState.copy(stage = stage))
+                        }
+                    }
                 )
                 launchInstallerForFile(info, apkFile)
             } catch (_: CancellationException) {
@@ -1995,7 +2041,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             downloading = false,
                             installing = false,
                             downloadedBytes = 0L,
-                            error = null
+                            error = null,
+                            stage = UpdateStage.Idle,
+                            failedStep = null,
+                            speedBytesPerSecond = 0L,
+                            etaSeconds = -1L
                         )
                     )
                 }
@@ -2006,7 +2056,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             downloading = false,
                             installing = false,
                             downloadedBytes = 0L,
-                            error = null
+                            error = null,
+                            stage = UpdateStage.Idle,
+                            failedStep = null,
+                            speedBytesPerSecond = 0L,
+                            etaSeconds = -1L
                         )
                     )
                 }
@@ -2017,7 +2071,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         updateState = it.updateState.copy(
                             downloading = false,
                             installing = false,
-                            error = e.message?.takeIf { m -> m.isNotBlank() } ?: "Could not download update APK."
+                            error = e.message?.takeIf { m -> m.isNotBlank() } ?: "Could not download update APK.",
+                            stage = UpdateStage.Failed,
+                            failedStep = "Download",
+                            speedBytesPerSecond = 0L,
+                            etaSeconds = -1L
                         )
                     )
                 }
@@ -2032,7 +2090,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             downloading = false,
                             installing = false,
                             error = "The update stopped before it finished. Tap Try again. " +
-                                "What happened is on the Diagnostics row in Settings."
+                                "What happened is on the Diagnostics row in Settings.",
+                            stage = UpdateStage.Failed,
+                            failedStep = "Download"
                         )
                     )
                 }
@@ -2050,7 +2110,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     downloading = false,
                     installing = false,
                     downloadedBytes = 0L,
-                    error = null
+                    error = null,
+                    stage = UpdateStage.Idle,
+                    failedStep = null,
+                    speedBytesPerSecond = 0L,
+                    etaSeconds = -1L
                 )
             )
         }
@@ -2097,7 +2161,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     installing = true,
                     manualInstallNeeded = false,
                     manualInstallReason = null,
-                    error = null
+                    error = null,
+                    stage = UpdateStage.Installing,
+                    failedStep = null,
+                    speedBytesPerSecond = 0L,
+                    etaSeconds = -1L
                 )
             )
         }
@@ -2116,7 +2184,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         updateState = it.updateState.copy(
                             needsInstallPermission = false,
                             installing = true,
-                            error = null
+                            error = null,
+                            stage = UpdateStage.Installing,
+                            failedStep = null
                         )
                     )
                 }
@@ -2128,7 +2198,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         updateState = it.updateState.copy(
                             needsInstallPermission = true,
                             installing = false,
-                            error = null
+                            error = null,
+                            stage = UpdateStage.ReadyToInstall,
+                            failedStep = null
                         )
                     )
                 }
@@ -2140,7 +2212,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         updateState = it.updateState.copy(
                             needsInstallPermission = false,
                             installing = false,
-                            error = result.message
+                            error = result.message,
+                            stage = UpdateStage.Failed,
+                            failedStep = "Install"
                         )
                     )
                 }
