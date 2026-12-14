@@ -5,7 +5,11 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
@@ -38,6 +42,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.arsdportal.AcademicsTab
 import com.arsdportal.AppRoute
 import com.arsdportal.AppUiState
@@ -62,7 +67,6 @@ import com.arsdportal.ui.profile.ProfileScreen
 import com.arsdportal.ui.profile.ScholarshipsScreen
 import com.arsdportal.ui.profile.SettingsScreen
 import com.arsdportal.ui.profile.SocietiesScreen
-import com.arsdportal.ui.profile.StudentGuideScreen
 import com.arsdportal.ui.viewer.DocumentViewerScreen
 import com.arsdportal.ui.viewer.InAppWebScreen
 import java.io.File
@@ -222,11 +226,25 @@ fun MainAppScaffold(
                                 PrimaryTab.NOTICES -> R.string.tab_notices
                                 PrimaryTab.PROFILE -> R.string.tab_profile
                             }
-                            Text(
-                                text = stringResource(labelRes),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 2.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = stringResource(labelRes),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 10.5.sp,
+                                        lineHeight = 12.sp,
+                                        letterSpacing = (-0.2).sp
+                                    ),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
                         },
                         alwaysShowLabel = true
                     )
@@ -242,7 +260,7 @@ fun MainAppScaffold(
             val crossfadeKey = if (route is AppRoute.Academics) AppRoute.Academics(AcademicsTab.TIMETABLE) else route
             Crossfade(
                 targetState = crossfadeKey,
-                animationSpec = tween(durationMillis = 180),
+                animationSpec = tween(durationMillis = 120),
                 label = "route_crossfade"
             ) { activeRoute ->
             when (activeRoute) {
@@ -315,7 +333,6 @@ fun MainAppScaffold(
                     onOpenCalendar = { onNavigate(AppRoute.AcademicCalendar) },
                     onOpenHelpDesk = { onNavigate(AppRoute.HelpDesk) },
                     onOpenScholarships = { onNavigate(AppRoute.Scholarships) },
-                    onOpenStudentGuide = { onNavigate(AppRoute.StudentGuide) },
                     onOpenAbout = { onNavigate(AppRoute.About) },
                     onExportPdf = onExportPdf,
                     onSignOut = onSignOut,
@@ -366,7 +383,6 @@ fun MainAppScaffold(
                     studentCourse = state.snapshot?.profile?.let { it.courseName.ifBlank { it.courseCode } }.orEmpty(),
                     onOpenWebPortal = onOpenWebPortal
                 )
-                AppRoute.StudentGuide -> StudentGuideScreen()
                 AppRoute.Societies -> SocietiesScreen(
                     items = state.societies,
                     loading = state.societiesLoading,

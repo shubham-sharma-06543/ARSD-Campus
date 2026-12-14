@@ -118,17 +118,19 @@ internal fun MarksTab(
     }
 
     val iaScoredTotal = remember(mergedRows) {
-        var got = 0
-        var max = 0
+        var got = 0.0
+        var max = 0.0
+        var count = 0
         mergedRows.forEach { (_, r) ->
-            val v = PortalParser.strictInt(r.ia)
-            val m = PortalParser.strictInt(r.maxIa)
-            if (v != null && m != null && m > 0) {
+            val v = PortalParser.strictDecimal(r.ia)
+            val m = PortalParser.strictDecimal(r.maxIa)
+            if (v != null && m != null && m > 0.0) {
                 got += v
                 max += m
+                count++
             }
         }
-        if (max > 0) got to max else null
+        if (count > 0 && max > 0.0) PortalParser.formatMark(got) to PortalParser.formatMark(max) else null
     }
 
     PullRefreshHost(isRefreshing = state.syncing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
@@ -140,13 +142,14 @@ internal fun MarksTab(
             if (state.syncing) {
                 item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             }
-            if (state.sessionExpired || state.isOffline || state.freshness == DataFreshness.OFFLINE) {
+            if (state.sessionExpired || state.isOffline || state.freshness == DataFreshness.OFFLINE || !state.syncError.isNullOrBlank() || snap.partialWarnings.isNotEmpty()) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         PortalStatusBanners(
                             sessionExpired = state.sessionExpired,
                             isOffline = state.isOffline || state.freshness == DataFreshness.OFFLINE,
                             syncError = state.syncError,
+                            partialWarnings = snap.partialWarnings,
                             onRefresh = onRefresh,
                             onSignInAgain = onSignInAgain
                         )
@@ -252,10 +255,12 @@ private fun MarkMetricRow(label: String, value: String, max: String) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        val formattedVal = PortalParser.strictDecimal(value)?.let { PortalParser.formatMark(it) } ?: value.trim()
+        val formattedMax = PortalParser.strictDecimal(max)?.let { PortalParser.formatMark(it) } ?: max.trim()
         val shown = when {
             value.isBlank() -> "Not published"
-            max.isNotBlank() -> "$value / $max"
-            else -> value
+            formattedMax.isNotBlank() -> "$formattedVal / $formattedMax"
+            else -> formattedVal
         }
         Text(
             text = shown,

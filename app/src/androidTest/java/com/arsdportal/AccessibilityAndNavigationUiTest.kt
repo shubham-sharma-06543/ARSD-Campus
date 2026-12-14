@@ -136,6 +136,28 @@ class AccessibilityAndNavigationUiTest {
     }
 
     @Test
+    fun populatedAttendanceScreenShowsPartialWarningsBanner() {
+        val state = AppUiState(
+            signedIn = true,
+            snapshot = Snapshot(
+                profile = Profile(name = "Aarav", collegeRoll = "24/10001"),
+                attendance = listOf(PaperAttendance("2322101101", "Political Theory", "Theory", 20, 18, 20, 18, "Dr. Rao", emptyList())),
+                partialWarnings = listOf("Attendance for practical could not be read, so the totals are incomplete."),
+                fetchedAt = System.currentTimeMillis()
+            ),
+            backStack = listOf(AppRoute.Attendance)
+        )
+        rule.setContent {
+            ArsdCampusTheme {
+                ScaffoldHarness(state = state)
+            }
+        }
+
+        rule.onNodeWithText("Attendance for practical could not be read", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Political Theory", substring = true).assertIsDisplayed()
+    }
+
+    @Test
     fun academicsSubTabsSwitchCleanlyWithDuplicatePortalRows() {
         val dupSnap = Snapshot(
             profile = Profile(name = "Aarav", collegeRoll = "24/10001"),

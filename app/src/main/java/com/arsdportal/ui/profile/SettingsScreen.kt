@@ -132,8 +132,8 @@ fun SettingsScreen(
             )
             SubtleDivider()
             AccessibleSwitchRow(
-                title = "Attendance & exam alerts",
-                subtitle = "Notify when a subject falls below target or an exam approaches.",
+                title = "Attendance shortage & summary alerts",
+                subtitle = "Notify when attendance drops below target or send weekly summaries. Exam reminders and widgets stay active.",
                 checked = state.alertsEnabled,
                 onCheckedChange = { enable ->
                     if (!enable) {

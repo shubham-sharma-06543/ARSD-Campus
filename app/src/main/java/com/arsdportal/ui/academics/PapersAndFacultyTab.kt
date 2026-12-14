@@ -96,13 +96,14 @@ internal fun PapersAndFacultyTab(
             if (state.syncing) {
                 item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             }
-            if (state.sessionExpired || state.isOffline || state.freshness == DataFreshness.OFFLINE) {
+            if (state.sessionExpired || state.isOffline || state.freshness == DataFreshness.OFFLINE || !state.syncError.isNullOrBlank() || snap.partialWarnings.isNotEmpty()) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         PortalStatusBanners(
                             sessionExpired = state.sessionExpired,
                             isOffline = state.isOffline || state.freshness == DataFreshness.OFFLINE,
                             syncError = state.syncError,
+                            partialWarnings = snap.partialWarnings,
                             onRefresh = onRefresh,
                             onSignInAgain = onSignInAgain
                         )

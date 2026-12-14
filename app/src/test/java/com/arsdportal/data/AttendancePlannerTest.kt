@@ -59,14 +59,9 @@ class AttendancePlannerTest {
     }
 
     @Test
-    fun projectionAndRewardMarksAreAccurate() {
+    fun projectionIsAccurateWithoutBundledMarkSlab() {
         assertEquals(75.0, AttendancePlanner.project(10, 20, 20, 0), 0.01)
-        assertEquals(6.0, AttendancePlanner.rewardMarks(85.0), 0.01)
-        assertEquals(4.8, AttendancePlanner.rewardMarks(80.0), 0.01)
-        assertEquals(3.6, AttendancePlanner.rewardMarks(75.0), 0.01)
-        assertEquals(2.4, AttendancePlanner.rewardMarks(70.0), 0.01)
-        assertEquals(1.2, AttendancePlanner.rewardMarks(67.0), 0.01)
-        assertEquals(0.0, AttendancePlanner.rewardMarks(66.9), 0.01)
+        assertTrue(AttendancePlanner::class.java.methods.none { it.name == "rewardMarks" })
     }
 
     @Test

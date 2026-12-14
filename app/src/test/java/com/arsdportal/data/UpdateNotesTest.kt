@@ -33,4 +33,16 @@ class UpdateNotesTest {
     fun emptyChangelogFallsBackToTheReleaseTitle() {
         assertEquals(listOf("Update flow"), AppUpdater.plainNotes("", "Update flow"))
     }
+
+    @Test
+    fun longChangelogIsCappedAndKeepsNewestTopEntries() {
+        val bullets = (1..25).joinToString("\n") { idx ->
+            val num = idx.toString().padStart(2, '0')
+            "- **Change $num.** Valid release note entry number $num."
+        }
+        val notes = AppUpdater.plainNotes(bullets, "Release")
+        assertEquals(AppUpdater.MAX_PLAIN_NOTES, notes.size)
+        assertTrue(notes.first().contains("Change 01"))
+        assertFalse(notes.any { it.contains("Change 25") })
+    }
 }

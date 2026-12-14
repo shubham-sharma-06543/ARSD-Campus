@@ -73,7 +73,6 @@ fun ProfileScreen(
     onOpenCalendar: () -> Unit,
     onOpenHelpDesk: () -> Unit,
     onOpenScholarships: () -> Unit,
-    onOpenStudentGuide: () -> Unit,
     onOpenAbout: () -> Unit,
     onExportPdf: suspend () -> File?,
     onSignOut: () -> Unit,
@@ -106,13 +105,14 @@ fun ProfileScreen(
             if (state.syncing) {
                 item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             }
-            if (state.sessionExpired || state.isOffline || !state.syncError.isNullOrBlank()) {
+            if (state.sessionExpired || state.isOffline || !state.syncError.isNullOrBlank() || snap?.partialWarnings?.isNotEmpty() == true) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         PortalStatusBanners(
                             sessionExpired = state.sessionExpired,
                             isOffline = state.isOffline,
                             syncError = state.syncError,
+                            partialWarnings = snap?.partialWarnings.orEmpty(),
                             onRefresh = onRefresh,
                             onSignInAgain = onSignInAgain
                         )
@@ -295,13 +295,6 @@ fun ProfileScreen(
                         subtitle = "Directory of official ARSD societies",
                         painter = painterResource(R.drawable.ic_groups),
                         onClick = onOpenSocieties
-                    )
-                    SubtleDivider()
-                    CompactActionRow(
-                        title = "Student guide & DU rules",
-                        subtitle = "67% attendance, NEP electives, library, admit cards",
-                        painter = painterResource(R.drawable.ic_menu_book),
-                        onClick = onOpenStudentGuide
                     )
                 }
             }
