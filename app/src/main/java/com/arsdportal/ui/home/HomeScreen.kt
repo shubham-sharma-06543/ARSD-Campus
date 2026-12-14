@@ -453,16 +453,6 @@ fun HomeScreen(
                     ) {
                         onOpenAcademicsTab(AcademicsTab.STUDY)
                     }
-                    QuickTile(
-                        title = "Campus Hub",
-                        subtitle = "Depts & forms",
-                        painter = painterResource(R.drawable.ic_account_balance),
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                    ) {
-                        onOpenCampusLinks()
-                    }
                 }
             }
         }

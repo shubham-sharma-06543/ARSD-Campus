@@ -13,7 +13,7 @@
     <string name="tab_attendance">Attendance</string>
     <string name="tab_academics">Academics</string>
     <string name="tab_notices">Notices</string>
-    <string name="tab_profile">Profile</string>
+    <string name="tab_profile">You</string>
 
     <!-- App lock -->
     <string name="app_locked_title">ARSD Campus locked</string>
