@@ -607,6 +607,9 @@ object AppUpdater {
             .map { it.replace(Regex("\\*\\*|__|`"), "") }
             .map { it.replace(Regex("\\[([^\\]]*)\\]\\([^)]*\\)")) { m -> m.groupValues[1] } }
             .map { it.replace(Regex("\\s+"), " ").trim() }
+            // Emphasis that survived the stripping above, as in "**Full Changelog**: ..." where
+            // the bullet rule eats one star and leaves another.
+            .map { it.trim('*', '_', '`', '-', '\u2022', ' ') }
             .filter { it.length >= 8 }
             .filterNot { it.startsWith("changelog", ignoreCase = true) }
             // A line that is only a link says nothing a reader can use here, and the update
