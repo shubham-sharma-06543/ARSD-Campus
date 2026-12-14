@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.5.0] - 2026-12-14 (The You Tab)
+
+### Changed
+- **The fifth tab is called You and does one job: your record.** The card at the top shows your name, roll number, course and semester, and tapping it opens the full record in a dialog where every line copies itself. The attendance percentage is no longer pinned to it.
+- **Your studies, Campus and App sit under it in that order.** Export attendance and marks PDF and the academic calendar under Your studies; campus services, help desk, scholarships and societies in one Campus list; Settings, About and Log out under App. The Campus Hub tile on Home is gone, so the campus list has one door.
+- **Settings is one row, one place, five sections:** Appearance, Notifications, Attendance target, Privacy & security, and Sync & storage. A refused notification permission is now one line with one button instead of two. Privacy & security holds the device lock and Remember roll number & name. Sync & storage holds the last sync, Sync now, the single Check for updates row, and Clear saved college pages, whose confirmation names what goes and what stays.
+- **Each setting has one control.** The attendance target left the subject screen's planner, which now reads it instead of changing it. The settings gear in the top bar is gone, the version line is out of Settings, and the change list no longer fills Settings.
+- **About carries what belongs to the app itself:** the version, this version's changes, the terms, and Diagnostics behind its own row.
+- **The login screen has theme and high contrast,** because a student who is signed out cannot reach Settings at all.
+
 ## [2.4.30] - 2026-12-14 (Who Built It)
 
 ### Changed
