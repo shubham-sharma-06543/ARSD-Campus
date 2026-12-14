@@ -258,12 +258,10 @@ fun MainAppScaffold(
                 .padding(innerPadding)
                 .semantics { paneTitle = route.title }
         ) {
-            // One screen is composed at a time. A crossfade draws the outgoing and incoming screens
-            // together for the length of the animation, so a tap or a screen reader focus landing in
-            // that window hits the screen that is on its way out, and both screens read as one.
-            run {
-            val activeRoute = if (route is AppRoute.Academics) AppRoute.Academics(AcademicsTab.TIMETABLE) else route
-            when (activeRoute) {
+            // One screen is composed at a time: a fade would draw the outgoing and incoming screens
+            // together, so a tap or a screen reader focus landing in that window would hit the screen
+            // on its way out, and both screens would read as one.
+            when (route) {
                 AppRoute.Home -> HomeScreen(
                     state = state,
                     onRefresh = onRefreshPortal,
@@ -287,7 +285,7 @@ fun MainAppScaffold(
                     onSignInAgain = onSignInAgain
                 )
                 is AppRoute.SubjectDetail -> SubjectDetailScreen(
-                    paperId = activeRoute.paperId,
+                    paperId = route.paperId,
                     state = state,
                     onChangeTarget = onSetTargetPercent,
                     onOpenStudy = onOpenSubjectStudy,
@@ -396,7 +394,7 @@ fun MainAppScaffold(
                     isCheckingUpdate = state.updateState.checking
                 )
                 is AppRoute.DocumentViewer -> DocumentViewerScreen(
-                    document = activeRoute.document,
+                    document = route.document,
                     studentSemester = state.snapshot?.profile?.semester.orEmpty(),
                     onDownloadBytes = onDownloadDocumentBytes,
                     onLoadArticle = onLoadArticle,
@@ -407,14 +405,13 @@ fun MainAppScaffold(
                     onMessage = onMessage
                 )
                 is AppRoute.WebPortal -> InAppWebScreen(
-                    title = activeRoute.title,
-                    initialUrl = activeRoute.url,
+                    title = route.title,
+                    initialUrl = route.url,
                     portalCookies = portalCookies,
-                    authenticatedPortal = activeRoute.authenticatedPortal,
+                    authenticatedPortal = route.authenticatedPortal,
                     onOpenDocument = onOpenDocument,
                     onMessage = onMessage
                 )
-            }
             }
         }
     }

@@ -2,9 +2,15 @@ package com.arsdportal.ui.academics
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.material3.Tab
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,16 +47,27 @@ fun AcademicsScreen(
 ) {
     val allTabs = AcademicsTab.entries
     Column(modifier = Modifier.fillMaxSize()) {
-        ScrollableTabRow(
-            selectedTabIndex = allTabs.indexOf(state.academicsTab).coerceAtLeast(0),
-            edgePadding = 12.dp
+        // A row of buttons rather than a tab strip. A tab has a fixed height, so at a large font
+        // setting its label was cut off with an ellipsis. These grow with their text, wrap onto a
+        // second line when they must, and the row scrolls sideways, so no section name is lost.
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            allTabs.forEach { tab ->
-                Tab(
-                    selected = state.academicsTab == tab,
-                    onClick = { onSelectSubTab(tab) },
-                    text = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                )
+            items(allTabs, key = { it.name }) { tab ->
+                val isSelected = state.academicsTab == tab
+                val label: @Composable () -> Unit = {
+                    Text(text = tab.label, maxLines = 2, softWrap = true)
+                }
+                if (isSelected) {
+                    Button(
+                        onClick = { onSelectSubTab(tab) },
+                        modifier = Modifier.semantics { selected = true }
+                    ) { label() }
+                } else {
+                    OutlinedButton(onClick = { onSelectSubTab(tab) }) { label() }
+                }
             }
         }
         SubtleDivider()
