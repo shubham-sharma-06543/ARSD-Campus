@@ -42,6 +42,11 @@ import com.arsdportal.data.LegalContent
 import com.arsdportal.data.NoticeCategory
 import com.arsdportal.data.PdfExporter
 import com.arsdportal.data.PortalRepository
+import com.arsdportal.data.PublicFetchOutcome
+import com.arsdportal.data.PublicLoadNotice
+import com.arsdportal.data.PublicSource
+import com.arsdportal.data.publicLoadNotice
+import com.arsdportal.data.withNotice
 import com.arsdportal.data.PyqSource
 import com.arsdportal.data.QuestionPaperItem
 import com.arsdportal.data.ScholarshipInfo
@@ -219,6 +224,8 @@ data class AppUiState(
     val events: List<CampusEventItem> = emptyList(),
     val eventsLoading: Boolean = false,
     val helpDeskContacts: List<HelpDeskContact> = emptyList(),
+    /** One sentence per public screen when its list is not simply current. */
+    val publicNotices: Map<PublicSource, PublicLoadNotice> = emptyMap(),
     val helpDeskLoading: Boolean = false,
     val exams: ExamResult? = null,
     val examBusy: Boolean = false,
@@ -645,8 +652,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _state.update { it.copy(scholarshipsLoading = true) }
             try {
-                val items = repo.fetchScholarships(force = force)
-                _state.update { it.copy(scholarships = items) }
+                val fetched = repo.fetchScholarships(force = force)
+                _state.update {
+                    it.copy(
+                        scholarships = fetched.items,
+                        publicNotices = it.publicNotices.withNotice(
+                            PublicSource.Scholarships,
+                            publicLoadNotice(PublicSource.Scholarships, fetched.items.size, fetched.outcome)
+                        )
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.update {
+                    it.copy(
+                        publicNotices = it.publicNotices.withNotice(
+                            PublicSource.Scholarships,
+                            publicLoadNotice(PublicSource.Scholarships, it.scholarships.size, PublicFetchOutcome.Failed)
+                        )
+                    )
+                }
             } finally {
                 _state.update { it.copy(scholarshipsLoading = false) }
             }
@@ -658,8 +684,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _state.update { it.copy(calendarLoading = true) }
             try {
-                val items = repo.fetchCalendar(force = force)
-                _state.update { it.copy(calendarItems = items) }
+                val fetched = repo.fetchCalendar(force = force)
+                _state.update {
+                    it.copy(
+                        calendarItems = fetched.items,
+                        publicNotices = it.publicNotices.withNotice(
+                            PublicSource.Calendar,
+                            publicLoadNotice(PublicSource.Calendar, fetched.items.size, fetched.outcome)
+                        )
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.update {
+                    it.copy(
+                        publicNotices = it.publicNotices.withNotice(
+                            PublicSource.Calendar,
+                            publicLoadNotice(PublicSource.Calendar, it.calendarItems.size, PublicFetchOutcome.Failed)
+                        )
+                    )
+                }
             } finally {
                 _state.update { it.copy(calendarLoading = false) }
             }
@@ -671,8 +716,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _state.update { it.copy(eventsLoading = true) }
             try {
-                val items = repo.fetchEvents(force = force)
-                _state.update { it.copy(events = items) }
+                val fetched = repo.fetchEvents(force = force)
+                _state.update {
+                    it.copy(
+                        events = fetched.items,
+                        publicNotices = it.publicNotices.withNotice(
+                            PublicSource.Events,
+                            publicLoadNotice(PublicSource.Events, fetched.items.size, fetched.outcome)
+                        )
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.update {
+                    it.copy(
+                        publicNotices = it.publicNotices.withNotice(
+                            PublicSource.Events,
+                            publicLoadNotice(PublicSource.Events, it.events.size, PublicFetchOutcome.Failed)
+                        )
+                    )
+                }
             } finally {
                 _state.update { it.copy(eventsLoading = false) }
             }
@@ -684,8 +748,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _state.update { it.copy(helpDeskLoading = true) }
             try {
-                val items = repo.fetchHelpDesk(force = force)
-                _state.update { it.copy(helpDeskContacts = items) }
+                val fetched = repo.fetchHelpDesk(force = force)
+                _state.update {
+                    it.copy(
+                        helpDeskContacts = fetched.items,
+                        publicNotices = it.publicNotices.withNotice(
+                            PublicSource.HelpDesk,
+                            publicLoadNotice(PublicSource.HelpDesk, fetched.items.size, fetched.outcome)
+                        )
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.update {
+                    it.copy(
+                        publicNotices = it.publicNotices.withNotice(
+                            PublicSource.HelpDesk,
+                            publicLoadNotice(PublicSource.HelpDesk, it.helpDeskContacts.size, PublicFetchOutcome.Failed)
+                        )
+                    )
+                }
             } finally {
                 _state.update { it.copy(helpDeskLoading = false) }
             }
@@ -697,8 +780,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         syllabiJob = viewModelScope.launch {
             _state.update { it.copy(syllabiLoading = true) }
             try {
-                val items = repo.fetchSyllabi(force = force)
-                _state.update { it.copy(syllabi = items) }
+                val fetched = repo.fetchSyllabi(force = force)
+                _state.update {
+                    it.copy(
+                        syllabi = fetched.items,
+                        publicNotices = it.publicNotices.withNotice(
+                            PublicSource.Syllabi,
+                            publicLoadNotice(PublicSource.Syllabi, fetched.items.size, fetched.outcome)
+                        )
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.update {
+                    it.copy(
+                        publicNotices = it.publicNotices.withNotice(
+                            PublicSource.Syllabi,
+                            publicLoadNotice(PublicSource.Syllabi, it.syllabi.size, PublicFetchOutcome.Failed)
+                        )
+                    )
+                }
             } finally {
                 _state.update { it.copy(syllabiLoading = false) }
             }
@@ -710,8 +812,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _state.update { it.copy(societiesLoading = true) }
             try {
-                val items = repo.fetchSocieties(force = force)
-                _state.update { it.copy(societies = items) }
+                val fetched = repo.fetchSocieties(force = force)
+                _state.update {
+                    it.copy(
+                        societies = fetched.items,
+                        publicNotices = it.publicNotices.withNotice(
+                            PublicSource.Societies,
+                            publicLoadNotice(PublicSource.Societies, fetched.items.size, fetched.outcome)
+                        )
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.update {
+                    it.copy(
+                        publicNotices = it.publicNotices.withNotice(
+                            PublicSource.Societies,
+                            publicLoadNotice(PublicSource.Societies, it.societies.size, PublicFetchOutcome.Failed)
+                        )
+                    )
+                }
             } finally {
                 _state.update { it.copy(societiesLoading = false) }
             }
@@ -724,8 +845,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(departmentsLoading = true) }
             try {
                 val online = NetworkClient.isOnline(getApplication())
-                val items = repo.fetchDepartments(force = force)
-                _state.update { it.copy(departments = items, departmentsFetched = items.isNotEmpty() || online) }
+                val fetched = repo.fetchDepartments(force = force)
+                _state.update {
+                    it.copy(
+                        departments = fetched.items,
+                        departmentsFetched = fetched.items.isNotEmpty() || online,
+                        publicNotices = it.publicNotices.withNotice(
+                            PublicSource.Departments,
+                            publicLoadNotice(PublicSource.Departments, fetched.items.size, fetched.outcome)
+                        )
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.update {
+                    it.copy(
+                        publicNotices = it.publicNotices.withNotice(
+                            PublicSource.Departments,
+                            publicLoadNotice(PublicSource.Departments, it.departments.size, PublicFetchOutcome.Failed)
+                        )
+                    )
+                }
             } finally {
                 _state.update { it.copy(departmentsLoading = false) }
             }
@@ -1607,6 +1748,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _state.update {
             it.copy(
                 notices = emptyList(),
+                publicNotices = emptyMap(),
                 newNoticeIds = emptySet(),
                 noticesFetchedAt = 0L,
                 deptTimetables = emptyList(),
