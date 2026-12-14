@@ -808,11 +808,23 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
         fun parseDepartments(doc: Document): List<DepartmentInfo> {
             val seen = HashSet<String>()
             val out = ArrayList<DepartmentInfo>()
-            doc.select("a.dept-card[href], .dept-grid a[href]").forEach { a ->
+            // The live page lists each department as a link wrapping a heading, e.g.
+            // <a href="hindi.aspx"><h3>Hindi</h3></a>. Nav links carry no heading, so requiring
+            // one separates the directory from the menu without naming a CSS class that can move.
+            doc.select("a[href]:has(h3), a[href]:has(h4)").forEach { a ->
                 val href = a.attr("href").trim()
                 if (href.isBlank() || href.startsWith("#")) return@forEach
+                if (!href.substringBefore('?').endsWith(".aspx", ignoreCase = true)) return@forEach
                 val url = resolveSafeHttps(DEPARTMENTS_URL, href) ?: return@forEach
-                val name = clean(a.selectFirst("h3, h4")?.text()).ifBlank { clean(a.text()) }
+                if (url.substringBefore('?').equals(DEPARTMENTS_URL, ignoreCase = true)) return@forEach
+                // The heading is the name; the link's own text can start with an icon glyph.
+                // The live page prefixes names with an icon glyph from a private use area, which
+                // would otherwise sort and read as part of the department's name.
+                val name = clean(a.selectFirst("h3, h4")?.text())
+                    .replace(Regex("[\uE000-\uF8FF]"), "")
+                    .replace(Regex("\\s+"), " ")
+                    .trim()
+                    .ifBlank { clean(a.text()).replace(Regex("[\uE000-\uF8FF]"), "").trim() }
                 if (name.isBlank()) return@forEach
                 if (seen.add(url)) {
                     out.add(DepartmentInfo(name = name, url = url))
