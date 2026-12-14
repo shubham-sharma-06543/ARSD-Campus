@@ -606,6 +606,17 @@ fun HomeScreen(
         // A failed events fetch is said once, in the section's own place, with a retry.
         // Shown whether or not there are events: a saved list needs the same warning as an empty one.
         val eventsNotice = state.publicNotices[com.arsdportal.data.PublicSource.Events]
+        // What is still ahead is decided here, at display time, from the whole fetched list. The
+        // list itself is stored untouched, so a refresh that returns only past events is still a
+        // successful refresh with a real answer rather than an empty one.
+        val eventsSplit = com.arsdportal.data.splitUpcomingEvents(
+            state.events,
+            System.currentTimeMillis()
+        )
+        val nothingUpcoming = com.arsdportal.data.nothingUpcomingSentence(
+            eventsSplit.passedCount,
+            eventsSplit.undatedCount
+        )
         if (eventsNotice != null) {
             item {
                 Row(
@@ -625,11 +636,25 @@ fun HomeScreen(
         }
 
         // Campus news & events (live from arsdcollege.ac.in with photos)
-        if (state.events.isNotEmpty()) {
+        if (nothingUpcoming != null && eventsNotice == null) {
             item {
                 SectionHeader("Campus news & events")
                 CleanSurfaceCard {
-                    state.events.take(3).forEachIndexed { idx, ev ->
+                    Text(
+                        text = nothingUpcoming,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    TextButton(onClick = onRefreshEvents) { Text("Check again") }
+                }
+            }
+        }
+        if (eventsSplit.hasUpcoming) {
+            item {
+                SectionHeader("Campus news & events")
+                CleanSurfaceCard {
+                    eventsSplit.upcoming.take(3).forEachIndexed { idx, ev ->
                         if (idx > 0) SubtleDivider()
                         Row(
                             modifier = Modifier

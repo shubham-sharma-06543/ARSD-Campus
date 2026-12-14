@@ -366,7 +366,14 @@ class PortalRepository(
                     store.markPublicCacheFetched("scholarships")
                     PublicFetch(latest, PublicFetchOutcome.Refreshed)
                 }
-                attempt.isSuccess -> PublicFetch(cached, PublicFetchOutcome.EmptyFromSite)
+                attempt.isSuccess -> {
+                    // The site answered and listed nothing. Saving that empty answer clears
+                    // the old copy, so the screen says the site listed nothing instead of
+                    // showing a saved list under that sentence. The cache is not marked
+                    // fresh, so the next load asks the site again.
+                    store.saveScholarships(emptyList())
+                    PublicFetch(emptyList(), PublicFetchOutcome.EmptyFromSite)
+                }
                 else -> PublicFetch(cached, PublicFetchOutcome.Failed)
             }
         }
@@ -386,7 +393,14 @@ class PortalRepository(
                     store.markPublicCacheFetched("calendar")
                     PublicFetch(latest, PublicFetchOutcome.Refreshed)
                 }
-                attempt.isSuccess -> PublicFetch(cached, PublicFetchOutcome.EmptyFromSite)
+                attempt.isSuccess -> {
+                    // The site answered and listed nothing. Saving that empty answer clears
+                    // the old copy, so the screen says the site listed nothing instead of
+                    // showing a saved list under that sentence. The cache is not marked
+                    // fresh, so the next load asks the site again.
+                    store.saveCalendar(emptyList())
+                    PublicFetch(emptyList(), PublicFetchOutcome.EmptyFromSite)
+                }
                 else -> PublicFetch(cached, PublicFetchOutcome.Failed)
             }
         }
@@ -406,7 +420,14 @@ class PortalRepository(
                     store.markPublicCacheFetched("events")
                     PublicFetch(latest, PublicFetchOutcome.Refreshed)
                 }
-                attempt.isSuccess -> PublicFetch(cached, PublicFetchOutcome.EmptyFromSite)
+                attempt.isSuccess -> {
+                    // The site answered and listed nothing. Saving that empty answer clears
+                    // the old copy, so the screen says the site listed nothing instead of
+                    // showing a saved list under that sentence. The cache is not marked
+                    // fresh, so the next load asks the site again.
+                    store.saveEvents(emptyList())
+                    PublicFetch(emptyList(), PublicFetchOutcome.EmptyFromSite)
+                }
                 else -> PublicFetch(cached, PublicFetchOutcome.Failed)
             }
         }
@@ -426,7 +447,14 @@ class PortalRepository(
                     store.markPublicCacheFetched("help_desk")
                     PublicFetch(latest, PublicFetchOutcome.Refreshed)
                 }
-                attempt.isSuccess -> PublicFetch(cached, PublicFetchOutcome.EmptyFromSite)
+                attempt.isSuccess -> {
+                    // The site answered and listed nothing. Saving that empty answer clears
+                    // the old copy, so the screen says the site listed nothing instead of
+                    // showing a saved list under that sentence. The cache is not marked
+                    // fresh, so the next load asks the site again.
+                    store.saveHelpDesk(emptyList())
+                    PublicFetch(emptyList(), PublicFetchOutcome.EmptyFromSite)
+                }
                 else -> PublicFetch(cached, PublicFetchOutcome.Failed)
             }
         }
@@ -446,7 +474,14 @@ class PortalRepository(
                     store.markPublicCacheFetched("syllabi")
                     PublicFetch(latest, PublicFetchOutcome.Refreshed)
                 }
-                attempt.isSuccess -> PublicFetch(cached, PublicFetchOutcome.EmptyFromSite)
+                attempt.isSuccess -> {
+                    // The site answered and listed nothing. Saving that empty answer clears
+                    // the old copy, so the screen says the site listed nothing instead of
+                    // showing a saved list under that sentence. The cache is not marked
+                    // fresh, so the next load asks the site again.
+                    store.saveSyllabi(emptyList())
+                    PublicFetch(emptyList(), PublicFetchOutcome.EmptyFromSite)
+                }
                 else -> PublicFetch(cached, PublicFetchOutcome.Failed)
             }
         }
@@ -466,7 +501,14 @@ class PortalRepository(
                     store.markPublicCacheFetched("societies")
                     PublicFetch(latest, PublicFetchOutcome.Refreshed)
                 }
-                attempt.isSuccess -> PublicFetch(cached, PublicFetchOutcome.EmptyFromSite)
+                attempt.isSuccess -> {
+                    // The site answered and listed nothing. Saving that empty answer clears
+                    // the old copy, so the screen says the site listed nothing instead of
+                    // showing a saved list under that sentence. The cache is not marked
+                    // fresh, so the next load asks the site again.
+                    store.saveSocieties(emptyList())
+                    PublicFetch(emptyList(), PublicFetchOutcome.EmptyFromSite)
+                }
                 else -> PublicFetch(cached, PublicFetchOutcome.Failed)
             }
         }
