@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.4.15] - 2026-12-14 (What Changed, Right There in the Prompt)
+
+### Fixed
+- **The update prompt shows the change list itself.** It used to show a "Full Changelog" line with a web address, so finding out what changed meant leaving the app and opening a browser. The notes now appear in the prompt, with the version name above them, and every line is there to read by scrolling rather than cut off.
+- **A web address can no longer stand in for a change list.** If the notes for a release cannot be read, the prompt says so plainly instead of showing a link as if it were the notes.
+- **What's new in Settings names its versions.** Each card now starts with the version number, so "the version you are running" also says which version that is.
+
 ## [2.4.14] - 2026-12-14 (One Rule for Empty Lists)
 
 ### Fixed
