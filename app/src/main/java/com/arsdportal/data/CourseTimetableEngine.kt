@@ -357,13 +357,25 @@ object CourseTimetableEngine {
         // The portal prints the semester either as a digit or as a roman numeral, and a student
         // in the third year has "V" or "VI" there. Reading only digits sent those students back
         // to the first year, which is the one thing this must never do.
-        val explicit = Regex("\\d+").find(rawSem)?.value?.toIntOrNull()
-            ?: romanToNumber(rawSem)
-        if (explicit != null && explicit in 1..8) return explicit
+        val explicit = parseSemesterToken(rawSem)
+        if (explicit != null) return explicit
         val partNum = (Regex("\\d+").find(rawPart)?.value?.toIntOrNull()
             ?: romanToNumber(rawPart)
             ?: 1).coerceIn(1, 4)
         return ((partNum - 1) * 2 + if (isOddTerm) 1 else 2).coerceIn(1, 8)
+    }
+
+    /**
+     * The semester number in a portal string, whether it prints a digit, a roman numeral, or a
+     * year beside one. Digits and roman numerals are read independently: a field like
+     * "V (2026-27)" carries both and used to fall through to the part-derived semester.
+     */
+    internal fun parseSemesterToken(raw: String): Int? {
+        Regex("\\d+").find(raw)?.value?.toIntOrNull()?.let { if (it in 1..8) return it }
+        return Regex("\\b(VIII|VII|VI|IV|V|III|II|I)\\b", RegexOption.IGNORE_CASE)
+            .findAll(raw)
+            .mapNotNull { romanToNumber(it.value) }
+            .firstOrNull { it in 1..8 }
     }
 
     /** Roman numerals I to VIII, as the portal and the college sheets print them. */
