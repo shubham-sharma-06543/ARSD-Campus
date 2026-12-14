@@ -36,6 +36,16 @@ class ArsdSyncWorker(
         if (!shouldRunForStoredRecord(store.hasStoredRecord())) {
             return Result.success()
         }
+        // A background sign in to the portal reads his data, so it happens only when something
+        // asked for it: one of the two notification switches is on, or a widget is on the home
+        // screen. With both switches off and no widget placed, this run does nothing at all.
+        if (!shouldRefreshInBackground(
+                alertsOn = store.shortageAlerts || store.examReminders,
+                widgetPlaced = hasHomeScreenWidget(ctx)
+            )
+        ) {
+            return Result.success()
+        }
 
         ExamsRepository.init(ctx)
         val repo = PortalRepository(store)
@@ -70,6 +80,16 @@ class ArsdSyncWorker(
 
     companion object {
         private const val WORK_NAME = "arsd_background_sync_alerts"
+
+        /** Whether anything in the app still wants a background refresh. */
+        internal fun shouldRefreshInBackground(alertsOn: Boolean, widgetPlaced: Boolean): Boolean =
+            alertsOn || widgetPlaced
+
+        private fun hasHomeScreenWidget(context: Context): Boolean = runCatching {
+            val manager = android.appwidget.AppWidgetManager.getInstance(context)
+            manager.getAppWidgetIds(android.content.ComponentName(context, AttendanceWidget::class.java)).isNotEmpty() ||
+                manager.getAppWidgetIds(android.content.ComponentName(context, NextClassWidget::class.java)).isNotEmpty()
+        }.getOrDefault(false)
         private const val LEGACY_ATTENDANCE_WORK = "daily_attendance_check"
 
         internal fun shouldRunForStoredRecord(hasStoredRecord: Boolean): Boolean = hasStoredRecord

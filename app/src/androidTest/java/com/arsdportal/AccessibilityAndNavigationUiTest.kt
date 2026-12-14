@@ -77,6 +77,7 @@ class AccessibilityAndNavigationUiTest {
             onSetHighContrast = {},
             onSetBiometricLock = {},
             onSetAlerts = {},
+            onSetExamReminders = {},
             onSetTargetPercent = {},
             onClearPublicCache = {},
             onExportPdf = { null },

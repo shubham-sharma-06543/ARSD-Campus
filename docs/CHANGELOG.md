@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.4.2] - 2026-12-14 (Bigger Text, and Reminders You Can Turn Off)
+
+### Added
+- **Exam reminders have their own switch.** Until now the only way to stop exam reminders was to turn off attendance alerts, which stopped everything. Attendance alerts and exam reminders are two separate settings, and each asks for notification permission on its own.
+
+### Changed
+- **The bottom bar works with large text.** At a large font setting the five tab labels did not fit and were being squeezed into smaller, tighter text that still clipped. At that setting the bar now shows the five icons only, and each icon still speaks its tab name.
+- **Your teacher's name is kept.** When the papers page already named the teacher for a paper, the app could replace that name with "Two teachers listed" because the faculty page showed two codes for it. A name the app already has is now kept.
+- **The app does not sign in to the portal in the background when nothing needs it.** With both notification switches off and no widget on your home screen, the background refresh now does nothing instead of signing in. A widget on the home screen keeps the refresh running so it stays current, and the settings screen says so.
+
 ## [2.4.1] - 2026-12-14 (Accuracy, Policy & Sighted UX Fixes)
 
 ### Fixed
