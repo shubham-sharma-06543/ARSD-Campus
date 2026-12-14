@@ -533,6 +533,10 @@ object AppUpdater {
             }
         }
 
+    /**
+     * Ten lines is the most the update dialog shows. A long release cannot push the install button
+     * off the screen, and the full list is still in the app's own change list.
+     */
     const val MAX_PLAIN_NOTES = 10
 
     fun plainNotes(changelog: String, releaseTitle: String): List<String> {
