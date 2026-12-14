@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.4.17] - 2026-12-14 (The Department List, and Two Portal Fixes)
+
+### Fixed
+- **The department list is there now.** The college site publishes fifteen departments, each with its own page, and the app was reporting that no list was published. Tapping a department opens its page.
+- **A paper keeps its full name.** The portal shortens a paper's name on some month rows, and attendance labelled the whole paper with the shortened one.
+- **A dead portal link is no longer offered.** The student menu still lists an update page that answers not found, so the app was sending you to a page that does not exist.
+
 ## [2.4.16] - 2026-12-14 (The Change List, Read Properly)
 
 ### Fixed
