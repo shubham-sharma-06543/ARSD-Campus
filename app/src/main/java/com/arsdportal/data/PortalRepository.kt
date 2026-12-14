@@ -351,88 +351,144 @@ class PortalRepository(
             } else cached
         }
 
-    suspend fun fetchScholarships(force: Boolean = false): List<ScholarshipInfo> =
+    suspend fun fetchScholarships(force: Boolean = false): PublicFetch<ScholarshipInfo> =
         withContext(Dispatchers.IO) {
             val cached = store.loadScholarships()
-            if (!force && cached.isNotEmpty() && isPublicFresh("scholarships")) return@withContext cached
-            val latest = runCatching { website.fetchScholarships() }.getOrElse { emptyList() }
-            if (latest.isNotEmpty()) {
-                store.saveScholarships(latest)
-                store.markPublicCacheFetched("scholarships")
-                latest
-            } else cached
+            if (!force && cached.isNotEmpty() && isPublicFresh("scholarships")) {
+                return@withContext PublicFetch(cached, PublicFetchOutcome.FromCache)
+            }
+            val attempt = runCatching { website.fetchScholarships() }
+            attempt.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+            val latest = attempt.getOrNull().orEmpty()
+            when {
+                latest.isNotEmpty() -> {
+                    store.saveScholarships(latest)
+                    store.markPublicCacheFetched("scholarships")
+                    PublicFetch(latest, PublicFetchOutcome.Refreshed)
+                }
+                attempt.isSuccess -> PublicFetch(cached, PublicFetchOutcome.EmptyFromSite)
+                else -> PublicFetch(cached, PublicFetchOutcome.Failed)
+            }
         }
 
-    suspend fun fetchCalendar(force: Boolean = false): List<AcademicCalendarItem> =
+    suspend fun fetchCalendar(force: Boolean = false): PublicFetch<AcademicCalendarItem> =
         withContext(Dispatchers.IO) {
             val cached = store.loadCalendar()
-            if (!force && cached.isNotEmpty() && isPublicFresh("calendar")) return@withContext cached
-            val latest = runCatching { website.fetchCalendar() }.getOrElse { emptyList() }
-            if (latest.isNotEmpty()) {
-                store.saveCalendar(latest)
-                store.markPublicCacheFetched("calendar")
-                latest
-            } else cached
+            if (!force && cached.isNotEmpty() && isPublicFresh("calendar")) {
+                return@withContext PublicFetch(cached, PublicFetchOutcome.FromCache)
+            }
+            val attempt = runCatching { website.fetchCalendar() }
+            attempt.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+            val latest = attempt.getOrNull().orEmpty()
+            when {
+                latest.isNotEmpty() -> {
+                    store.saveCalendar(latest)
+                    store.markPublicCacheFetched("calendar")
+                    PublicFetch(latest, PublicFetchOutcome.Refreshed)
+                }
+                attempt.isSuccess -> PublicFetch(cached, PublicFetchOutcome.EmptyFromSite)
+                else -> PublicFetch(cached, PublicFetchOutcome.Failed)
+            }
         }
 
-    suspend fun fetchEvents(force: Boolean = false): List<CampusEventItem> =
+    suspend fun fetchEvents(force: Boolean = false): PublicFetch<CampusEventItem> =
         withContext(Dispatchers.IO) {
             val cached = store.loadEvents()
-            if (!force && cached.isNotEmpty() && isPublicFresh("events")) return@withContext cached
-            val latest = runCatching { website.fetchEvents() }.getOrElse { emptyList() }
-            if (latest.isNotEmpty()) {
-                store.saveEvents(latest)
-                store.markPublicCacheFetched("events")
-                latest
-            } else cached
+            if (!force && cached.isNotEmpty() && isPublicFresh("events")) {
+                return@withContext PublicFetch(cached, PublicFetchOutcome.FromCache)
+            }
+            val attempt = runCatching { website.fetchEvents() }
+            attempt.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+            val latest = attempt.getOrNull().orEmpty()
+            when {
+                latest.isNotEmpty() -> {
+                    store.saveEvents(latest)
+                    store.markPublicCacheFetched("events")
+                    PublicFetch(latest, PublicFetchOutcome.Refreshed)
+                }
+                attempt.isSuccess -> PublicFetch(cached, PublicFetchOutcome.EmptyFromSite)
+                else -> PublicFetch(cached, PublicFetchOutcome.Failed)
+            }
         }
 
-    suspend fun fetchHelpDesk(force: Boolean = false): List<HelpDeskContact> =
+    suspend fun fetchHelpDesk(force: Boolean = false): PublicFetch<HelpDeskContact> =
         withContext(Dispatchers.IO) {
             val cached = store.loadHelpDesk()
-            if (!force && cached.isNotEmpty() && isPublicFresh("help_desk")) return@withContext cached
-            val latest = runCatching { website.fetchHelpDesk() }.getOrElse { emptyList() }
-            if (latest.isNotEmpty()) {
-                store.saveHelpDesk(latest)
-                store.markPublicCacheFetched("help_desk")
-                latest
-            } else cached
+            if (!force && cached.isNotEmpty() && isPublicFresh("help_desk")) {
+                return@withContext PublicFetch(cached, PublicFetchOutcome.FromCache)
+            }
+            val attempt = runCatching { website.fetchHelpDesk() }
+            attempt.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+            val latest = attempt.getOrNull().orEmpty()
+            when {
+                latest.isNotEmpty() -> {
+                    store.saveHelpDesk(latest)
+                    store.markPublicCacheFetched("help_desk")
+                    PublicFetch(latest, PublicFetchOutcome.Refreshed)
+                }
+                attempt.isSuccess -> PublicFetch(cached, PublicFetchOutcome.EmptyFromSite)
+                else -> PublicFetch(cached, PublicFetchOutcome.Failed)
+            }
         }
 
-    suspend fun fetchSyllabi(force: Boolean = false): List<SyllabusItem> =
+    suspend fun fetchSyllabi(force: Boolean = false): PublicFetch<SyllabusItem> =
         withContext(Dispatchers.IO) {
             val cached = store.loadSyllabi()
-            if (!force && cached.isNotEmpty() && isPublicFresh("syllabi")) return@withContext cached
-            val latest = runCatching { website.fetchSyllabi() }.getOrElse { emptyList() }
-            if (latest.isNotEmpty()) {
-                store.saveSyllabi(latest)
-                store.markPublicCacheFetched("syllabi")
-                latest
-            } else cached
+            if (!force && cached.isNotEmpty() && isPublicFresh("syllabi")) {
+                return@withContext PublicFetch(cached, PublicFetchOutcome.FromCache)
+            }
+            val attempt = runCatching { website.fetchSyllabi() }
+            attempt.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+            val latest = attempt.getOrNull().orEmpty()
+            when {
+                latest.isNotEmpty() -> {
+                    store.saveSyllabi(latest)
+                    store.markPublicCacheFetched("syllabi")
+                    PublicFetch(latest, PublicFetchOutcome.Refreshed)
+                }
+                attempt.isSuccess -> PublicFetch(cached, PublicFetchOutcome.EmptyFromSite)
+                else -> PublicFetch(cached, PublicFetchOutcome.Failed)
+            }
         }
 
-    suspend fun fetchSocieties(force: Boolean = false): List<CollegeSocietyItem> =
+    suspend fun fetchSocieties(force: Boolean = false): PublicFetch<CollegeSocietyItem> =
         withContext(Dispatchers.IO) {
             val cached = store.loadSocieties()
-            if (!force && cached.isNotEmpty() && isPublicFresh("societies")) return@withContext cached
-            val latest = runCatching { website.fetchSocieties() }.getOrElse { emptyList() }
-            if (latest.isNotEmpty()) {
-                store.saveSocieties(latest)
-                store.markPublicCacheFetched("societies")
-                latest
-            } else cached
+            if (!force && cached.isNotEmpty() && isPublicFresh("societies")) {
+                return@withContext PublicFetch(cached, PublicFetchOutcome.FromCache)
+            }
+            val attempt = runCatching { website.fetchSocieties() }
+            attempt.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+            val latest = attempt.getOrNull().orEmpty()
+            when {
+                latest.isNotEmpty() -> {
+                    store.saveSocieties(latest)
+                    store.markPublicCacheFetched("societies")
+                    PublicFetch(latest, PublicFetchOutcome.Refreshed)
+                }
+                attempt.isSuccess -> PublicFetch(cached, PublicFetchOutcome.EmptyFromSite)
+                else -> PublicFetch(cached, PublicFetchOutcome.Failed)
+            }
         }
 
-    suspend fun fetchDepartments(force: Boolean = false): List<DepartmentInfo> =
+    suspend fun fetchDepartments(force: Boolean = false): PublicFetch<DepartmentInfo> =
         withContext(Dispatchers.IO) {
             val cached = store.loadDepartments()
-            if (!force && cached.isNotEmpty() && isPublicFresh("departments")) return@withContext cached
-            val latest = runCatching { website.fetchDepartments() }.getOrElse { emptyList() }
-            if (latest.isNotEmpty()) {
-                store.saveDepartments(latest)
-                store.markPublicCacheFetched("departments")
-                latest
-            } else cached
+            if (!force && cached.isNotEmpty() && isPublicFresh("departments")) {
+                return@withContext PublicFetch(cached, PublicFetchOutcome.FromCache)
+            }
+            val attempt = runCatching { website.fetchDepartments() }
+            attempt.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+            val latest = attempt.getOrNull().orEmpty()
+            when {
+                latest.isNotEmpty() -> {
+                    store.saveDepartments(latest)
+                    store.markPublicCacheFetched("departments")
+                    PublicFetch(latest, PublicFetchOutcome.Refreshed)
+                }
+                attempt.isSuccess -> PublicFetch(cached, PublicFetchOutcome.EmptyFromSite)
+                else -> PublicFetch(cached, PublicFetchOutcome.Failed)
+            }
         }
 
     suspend fun searchStudyNotes(query: String): List<StudyNoteItem> =

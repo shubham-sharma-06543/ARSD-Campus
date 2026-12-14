@@ -206,6 +206,10 @@ class ReleaseFixesVerificationTest {
         val staleAfterEmpty = publicLoadNotice(PublicSource.Societies, 4, PublicFetchOutcome.EmptyFromSite)
         assertEquals(PublicLoadState.ShowingSaved, staleAfterEmpty!!.state)
         assertTrue(staleAfterEmpty.message.contains("listed none"))
+        // Both are "showing saved", but the action follows the fact: the site being unreachable
+        // is a retry, the site answering with nothing is a re-check.
+        assertEquals("Try again", staleAfterFailure.actionLabel)
+        assertEquals("Check again", staleAfterEmpty.actionLabel)
 
         // The three facts never collapse into one sentence.
         assertNotEquals(none.message, down.message)
