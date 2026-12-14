@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.4.22] - 2026-12-14 (An Updater That Says Where It Is)
+
+### Changed
+- **The update prompt shows what it is doing.** While it downloads it shows how much is done, how fast it is going and roughly how long is left, then says it is checking the download, then that it is ready to install.
+- **A download that is picked up again is checked, not stitched together.** A half-finished download now remembers which file it came from, and if the release changed in the meantime it starts again rather than joining two versions of the file.
+- **It stops before it starts when there is no room.** The prompt says how much space the update needs and how much the phone has, instead of failing partway through.
+- **Every failure names the step it stopped at.** A download limited by GitHub, a checksum that does not match, a phone with no room, an installer that refuses: each has its own sentence and a way forward, and a checksum mismatch says the file was deleted and nothing was installed.
+- **The prompt says what it checks before installing,** and says so plainly when a release published no checksum at all.
+
 ## [2.4.21] - 2026-12-14 (The Update That Cannot Close the App)
 
 ### Fixed
