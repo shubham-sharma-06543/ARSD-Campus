@@ -115,18 +115,28 @@ fun UpdateDialog(
         ?.let { File(it) }
         ?.takeIf { it.exists() && it.length() > 0L }
     val context = LocalContext.current
-    val notes = remember(info.versionName, info.changelog, updateState.availableNotes) {
+    val notes = remember(
+        info.versionName,
+        info.changelog,
+        updateState.availableNotes,
+        updateState.availableNotesPending
+    ) {
         // Best source first: the change list read for this release, then the copy that ships in
         // the app, then the release notes text. A bare link is never shown as the change list.
-        updateState.availableNotes.ifEmpty {
-            ChangelogNotes.notesFor(context, info.versionName)
-        }.ifEmpty {
-            AppUpdater.plainNotes(info.changelog, "", limit = null)
-        }.ifEmpty {
-            listOf(
-                "The change list for this version could not be read here. " +
-                    "The release page has it."
-            )
+        val waiting = updateState.availableNotesPending && updateState.availableNotes.isEmpty()
+        if (waiting) {
+            listOf("Reading the change list for this version.")
+        } else {
+            updateState.availableNotes.ifEmpty {
+                ChangelogNotes.notesFor(context, info.versionName)
+            }.ifEmpty {
+                AppUpdater.plainNotes(info.changelog, "", limit = null, maxLineLength = null)
+            }.ifEmpty {
+                listOf(
+                    "The change list for this version could not be read here. " +
+                        "The release page has it."
+                )
+            }
         }
     }
     val sizeLabel = AppUpdater.formatSize(info.apkSizeBytes)

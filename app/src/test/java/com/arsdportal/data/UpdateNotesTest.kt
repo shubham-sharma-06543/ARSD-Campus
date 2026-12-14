@@ -75,4 +75,25 @@ class UpdateNotesTest {
         assertTrue(all.any { it.contains("Change 25") })
         assertEquals(AppUpdater.MAX_PLAIN_NOTES, AppUpdater.plainNotes(bullets, "Release").size)
     }
+
+    @Test
+    fun thePromptReadsTheChangeListAsItStoodAtTheReleaseTag() {
+        assertEquals(
+            "https://raw.githubusercontent.com/shubham-sharma-06543/ARSD-Campus/" +
+                "v2.4.15/docs/CHANGELOG.md",
+            AppUpdater.changelogRawUrlForTag("v2.4.15")
+        )
+    }
+
+    @Test
+    fun aScrollingPromptGetsWholeSentencesInsteadOfTwoHundredCharacterCuts() {
+        val longLine = "- **A long change.** " + "This sentence runs on and on. ".repeat(12)
+        val cut = AppUpdater.plainNotes(longLine, "Release", limit = null)
+        assertTrue(cut.first().endsWith("..."))
+
+        val whole = AppUpdater.plainNotes(longLine, "Release", limit = null, maxLineLength = null)
+        assertFalse(whole.first().endsWith("..."))
+        assertTrue(whole.first().length > 250)
+        assertTrue(whole.first().endsWith("This sentence runs on and on."))
+    }
 }
