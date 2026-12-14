@@ -377,7 +377,7 @@ class AccessibilityAndNavigationUiTest {
     }
 
     @Test
-    fun twoQuickTapsOpenOnlyTheFirstNotice() {
+    fun twoQuickTapsOnTheSameNoticeOpenItOnce() {
         val opened = mutableListOf<String>()
         rule.setContent {
             ArsdCampusTheme {
@@ -388,12 +388,32 @@ class AccessibilityAndNavigationUiTest {
             }
         }
 
-        // Two taps in quick succession, the second on the row below: the second tap must not
-        // open the neighbouring notice.
+        // A double tap on one row: the second tap is the same spot, so it must not activate again.
+        rule.onNodeWithText("Notice one about exams").performClick()
+        rule.onNodeWithText("Notice one about exams").performClick()
+        rule.waitForIdle()
+
+        assertEquals(listOf("Notice one about exams"), opened)
+    }
+
+    @Test
+    fun aQuickTapOnAnotherNoticeStillOpensIt() {
+        val opened = mutableListOf<String>()
+        rule.setContent {
+            ArsdCampusTheme {
+                ScaffoldHarness(
+                    state = homeStateWithTwoNotices(),
+                    onOpenNotice = { opened += it.title }
+                )
+            }
+        }
+
+        // Two taps in quick succession on two different rows: the second is a deliberate tap and
+        // must not be swallowed.
         rule.onNodeWithText("Notice one about exams").performClick()
         rule.onNodeWithText("Notice two about fees").performClick()
         rule.waitForIdle()
 
-        assertEquals(listOf("Notice one about exams"), opened)
+        assertEquals(listOf("Notice one about exams", "Notice two about fees"), opened)
     }
 }
