@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.4.9] - 2026-12-14 (A Way Out of a Failed Update)
+
+### Fixed
+- **A failed update now says what will actually help.** When Android refuses the file because the copy of the app on your phone came from a different source, the prompt used to offer the same install again, which failed the same way, and the only other button was Later. It now says that the app on the phone came from somewhere else, and offers one button that opens the release page, so this release can be installed once from a browser, or the old app uninstalled first.
+- **A full phone keeps the update it already downloaded.** When the install failed for want of space, the app threw the file away and asked for the download again. It keeps the file, says the phone is out of space, and offers Install again once space is cleared.
+- **A corrupted download is thrown away.** If the file itself cannot be installed, the prompt offers a fresh download instead of trying the same bad file again.
+
 ## [2.4.8] - 2026-12-14 (Even Tiles on Home)
 
 ### Fixed
