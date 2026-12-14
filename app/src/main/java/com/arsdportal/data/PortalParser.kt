@@ -390,7 +390,14 @@ object PortalParser {
             val hasPaperTotal = paperHeld > 0 && paperHeld >= monthHeld
             PaperAttendance(
                 paperCode = first.paperCode,
-                paperName = first.paperName,
+                // The portal shortens a paper name on some month rows: the same code prints
+                // "HINDI OPCHARIK LEKHAN - B" in October and "HINDI OPCHARIK LEKHAN - HINDI-B"
+                // in November. The longest name seen for the code is the complete one, so the
+                // group is labelled with that rather than with whichever row came first.
+                paperName = list.map { it.paperName.trim() }
+                    .filter { it.isNotBlank() }
+                    .maxByOrNull { it.length }
+                    ?: first.paperName,
                 paperType = first.paperType.ifBlank { PaperCategory.fromCode(first.paperType).label },
                 held = monthHeld,
                 attended = monthAttended,
@@ -644,6 +651,9 @@ object PortalParser {
             val pathNoQuery = normalized.substringBefore('?').substringBefore('#')
             if (!pathNoQuery.endsWith(".aspx", ignoreCase = true)) return@forEach
             if (normalized.contains("logout", ignoreCase = true) || normalized.contains("login", ignoreCase = true)) return@forEach
+            // The portal still lists this page but it answers 404, so offering it would be a
+            // dead link the student only discovers by tapping it.
+            if (pathNoQuery.equals("Update_Email_Id_Mobile_No.aspx", ignoreCase = true)) return@forEach
             val title = clean(a.text())
             if (title.length < 3 || title.startsWith("---") || title.contains("....")) return@forEach
             if (!out.containsKey(normalized)) out[normalized] = PortalLink(title, normalized)

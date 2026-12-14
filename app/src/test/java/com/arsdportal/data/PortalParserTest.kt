@@ -191,6 +191,46 @@ class PortalParserTest {
     }
 
     @Test
+    fun aPaperGroupedByCodeIsNamedWithTheLongestNameThePortalPrinted() {
+        // The portal prints HINDI OPCHARIK LEKHAN - B in October and ... - HINDI-B in November
+        // for the same code. The group used to take the first row's name, so the label was the
+        // shortened one.
+        fun row(month: String, name: String) = AttendanceRow(
+            paperCode = "2322101105",
+            paperName = name,
+            paperType = "TE",
+            month = month,
+            held = 10,
+            attended = 8,
+            finalHeld = 20,
+            finalAttended = 16,
+            faculty = ""
+        )
+        val grouped = PortalParser.groupAttendance(
+            listOf(
+                row("Oct", "HINDI OPCHARIK LEKHAN - B"),
+                row("Nov", "HINDI OPCHARIK LEKHAN - HINDI-B")
+            )
+        )
+        assertEquals(1, grouped.size)
+        assertEquals("HINDI OPCHARIK LEKHAN - HINDI-B", grouped.single().paperName)
+    }
+
+    @Test
+    fun aPortalMenuEntryThatAnswers404IsNotOffered() {
+        val html = """
+            <html><body>
+              <a href="Attendance_New.aspx">Attendance</a>
+              <a href="Update_Email_Id_Mobile_No.aspx">Update Email Id / Mobile No</a>
+              <a href="IA_Details.aspx">Internal Assessment</a>
+            </body></html>
+        """.trimIndent()
+        val links = PortalParser.portalLinks(Jsoup.parse(html, "https://arsdcollege.in/Internet/Student/Home.aspx"))
+        assertTrue(links.any { it.path.contains("Attendance_New.aspx") })
+        assertTrue(links.none { it.path.contains("Update_Email_Id_Mobile_No.aspx") })
+    }
+
+    @Test
     fun theTeacherNamedOnThePapersPageIsKeptEvenWhenTheFacultyPageListsTwo() {
         // Digital Empowerment: the papers page names his teacher with the code ELST, while the
         // faculty page lists the paper twice because it covers two groups. The papers page is his
