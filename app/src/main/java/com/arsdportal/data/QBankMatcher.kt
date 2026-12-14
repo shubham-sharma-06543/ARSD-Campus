@@ -52,6 +52,7 @@ object QBankMatcher {
             .trim()
 
     /** The row a screen reader should hear: no codes, no punctuation soup. */
+    @Suppress("UNUSED_PARAMETER")
     fun sentence(item: QuestionPaperItem, match: Match?): String {
         if (match == null) return "Question paper from the university question bank"
         return if (match.year.isNotBlank()) {

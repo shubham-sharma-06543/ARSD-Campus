@@ -15,9 +15,9 @@
 | **Academic Calendar** | `https://arsdcollege.ac.in/academic_calendar.aspx` | 200 OK | Static HTML listing DU/college academic calendar PDFs (`uploads/*.pdf`). |
 | **Scholarships & Awards** | `https://arsdcollege.ac.in/scholarships.aspx` | 200 OK | Static HTML table of ARSD college scholarships, memorial prizes, criteria, and courses parsed via Jsoup. |
 | **Help Desk & Contacts** | `https://arsdcollege.ac.in/help_desk.aspx` | 200 OK | Static HTML with verified dealing assistants (Arts, Commerce, Science) and Principal/office phone & email contacts (`principal@example.com`, `+91 11 24113436`). |
-| **Question Papers / Library / Societies / Grievance** | `https://arsdcollege.ac.in/questionpapers.aspx`, `library.aspx`, `student_societies.aspx`, `grievance_redressal.aspx` | 200 OK | Verified official external links. |
-| **Prospectus & Handbook** | `https://arsdcollege.ac.in/pdf/ARSDC%20Prospectus%202026-27-1.pdf`, `pdf/Student%20Handbook%202024-25.pdf` | 200 OK | Verified PDF links (Student Handbook is ~66 MB; open in external browser/viewer, never auto-download in app). |
-| **Fee Payment Portal** | `https://www.arsdcollege.in/OnlinePayment_ARSD/Student_Login.aspx` | 200 OK | External browser only (never handle payments inside app). |
+| **Question Papers / Library / Societies / Grievance** | `https://arsdcollege.ac.in/questionpapers.aspx`, `library.aspx`, `student_societies.aspx`, `grievance_redressal.aspx`, `faq.aspx`, `contact.aspx`, `internal_assessment_monitoring_committee.aspx` | 200 OK | Verified official external links & in-app article reader destinations. |
+| **Prospectus & Handbook** | `https://arsdcollege.ac.in/pdf/ARSDC%20Prospectus%202026-27-1.pdf`, `pdf/Student%20Handbook%202024-25.pdf` | 200 OK | Prospectus opens in-app; ~66 MB Student Handbook opens strictly in external browser/download manager. |
+| **Fee Payment Portal** | `https://www.arsdcollege.in/OnlinePayment_ARSD/Student_Login.aspx` | 200 OK | External Chrome Custom Tab / browser only so UPI & bank redirects work reliably outside WebView. |
 | **DU Examination Portal** | `https://exam.du.ac.in/exam/` | 200 OK | Links dynamically to active UG/NEP datesheet index pages (e.g., `https://misc.exam.du.ac.in/datesheetnd26/`). |
 | **DU Datesheet Index** | `https://misc.exam.du.ac.in/datesheetnd26/` | 200 OK | Lists NEP & CBCS `.pdf` datesheets (`assets\NEP\...` with backslashes normalized to `/`). |
 | **DU Samarth Portal** | `https://slc.uod.ac.in/` | 200 OK | External browser link for admit cards, exam forms, marksheets. |
