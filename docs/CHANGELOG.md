@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.4.21] - 2026-12-14 (The Update That Cannot Close the App)
+
+### Fixed
+- **Tapping Update no longer closes the app.** The prompt asked for the notification permission by registering a launcher the moment it appeared, on the tap that opened it. The question is now a plain request, asked once, and the download starts whether it is answered, refused or never shown at all.
+- **Every step of an update now fails to a message instead of a dead app.** Starting the download, reading the change list, cancelling, dismissing the prompt and starting the installer all report a failure in the prompt rather than closing the app.
+- **The app keeps the last crash on the phone.** A new Diagnostics row in Settings shows the last crash and what the update flow did, with copy and clear. Nothing is sent anywhere.
+
 ## [2.4.20] - 2026-12-14 (The Right Year's Timetable)
 
 ### Fixed
