@@ -204,16 +204,6 @@ fun MainAppScaffold(
                             }
                         }
                     },
-                    actions = {
-                        if (route == AppRoute.Profile) {
-                            IconButton(onClick = { navigateOnce(AppRoute.Settings) }) {
-                                Icon(
-                                    imageVector = Icons.Filled.Settings,
-                                    contentDescription = "Open settings"
-                                )
-                            }
-                        }
-                    }
                 )
                 SubtleDivider()
             }
@@ -391,9 +381,7 @@ fun MainAppScaffold(
                     onMessage = onMessage,
                     onOpenSocieties = { navigateOnce(AppRoute.Societies) },
                     onRefresh = onRefreshPortal,
-                    onSignInAgain = onSignInAgain,
-                    onCheckForUpdates = onCheckForUpdates,
-                    onOpenUpdateDialog = onOpenUpdateDialog
+                    onSignInAgain = onSignInAgain
                 )
                 AppRoute.Settings -> SettingsScreen(
                     state = state,

@@ -83,7 +83,7 @@ enum class PrimaryTab(val label: String) {
     ATTENDANCE("Attendance"),
     ACADEMICS("Academics"),
     NOTICES("Notices"),
-    PROFILE("Profile")
+    PROFILE("You")
 }
 
 enum class AcademicsTab(val label: String) {
@@ -122,7 +122,7 @@ sealed interface AppRoute {
     }
     data object Profile : AppRoute {
         override val parentTab = PrimaryTab.PROFILE
-        override val title = "Profile"
+        override val title = "You"
     }
     data object Settings : AppRoute {
         override val parentTab = PrimaryTab.PROFILE
