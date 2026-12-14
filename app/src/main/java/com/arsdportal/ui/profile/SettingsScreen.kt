@@ -278,10 +278,16 @@ fun SettingsScreen(
             state.whatsNew.forEach { entry ->
                 CleanSurfaceCard {
                     Text(
-                        text = entry.label,
+                        text = "Version ${entry.version}",
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.semantics { heading() }
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = entry.label,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(6.dp))
                     entry.lines.forEach { line ->

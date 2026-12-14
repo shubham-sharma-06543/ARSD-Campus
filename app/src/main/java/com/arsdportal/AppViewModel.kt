@@ -1817,6 +1817,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             when (result) {
                 is UpdateCheckResult.Available -> {
                     val silenced = store.dismissedUpdateTag == result.info.tagName
+                    val offeredTag = result.info.tagName
                     _state.update { cur ->
                         val prevInfo = cur.updateState.available
                         val sameRelease = prevInfo?.tagName == result.info.tagName
@@ -1829,6 +1830,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                                 checkedAtMillis = checkedAt,
                                 upToDate = false,
                                 available = result.info,
+                                availableNotes = emptyList(),
                                 downloadedApkPath = if (sameRelease) cur.updateState.downloadedApkPath else null,
                                 needsInstallPermission = if (sameRelease) cur.updateState.needsInstallPermission else false,
                                 // A different release is a different file, so a mismatch recorded for
@@ -1839,6 +1841,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                                 error = null
                             )
                         )
+                    }
+                    // The prompt is already on screen at this point. The change list for the
+                    // offered release is read next and dropped in when it arrives, so a slow
+                    // network delays the notes rather than the prompt.
+                    val notes = AppUpdater.fetchNotesForVersion(result.info.versionName, limit = null)
+                    if (notes.isNotEmpty()) {
+                        _state.update { cur ->
+                            if (cur.updateState.available?.tagName != offeredTag) cur
+                            else cur.copy(
+                                updateState = cur.updateState.copy(availableNotes = notes)
+                            )
+                        }
                     }
                 }
                 is UpdateCheckResult.UpToDate,
