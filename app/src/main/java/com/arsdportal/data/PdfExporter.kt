@@ -82,14 +82,12 @@ object PdfExporter {
                 canvas.drawText("Attendance", margin, y, bold)
                 y += 18f
                 val overallStr = if (snapshot.overallHeld > 0) {
-                    val bonus = AttendancePlanner.rewardMarks(snapshot.overallPercentExact)
                     String.format(
                         Locale.US,
-                        "%d of %d lectures (%.1f%%) · attendance marks by the app's slab: %.1f/6",
+                        "%d of %d lectures (%.1f%%)",
                         snapshot.overallAttended,
                         snapshot.overallHeld,
-                        snapshot.overallPercentExact,
-                        bonus
+                        snapshot.overallPercentExact
                     )
                 } else "No lectures recorded yet"
                 canvas.drawText(fitText(overallStr, ink, pageWidth - 2 * margin), margin, y, ink)

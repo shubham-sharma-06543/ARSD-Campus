@@ -102,16 +102,6 @@ object AttendancePlanner {
         return (nextAttended * 100.0) / nextHeld
     }
 
-    /** DU / ARSD internal assessment attendance reward slab (out of 6 marks). */
-    fun rewardMarks(percent: Double): Double = when {
-        percent >= 85.0 -> 6.0
-        percent >= 80.0 -> 4.8
-        percent >= 75.0 -> 3.6
-        percent >= 70.0 -> 2.4
-        percent >= 67.0 -> 1.2
-        else -> 0.0
-    }
-
     fun overallPlan(snapshot: Snapshot, targetPercent: Double = DEFAULT_TARGET): PaperPlan =
         calculatePlan(
             paperId = "OVERALL",

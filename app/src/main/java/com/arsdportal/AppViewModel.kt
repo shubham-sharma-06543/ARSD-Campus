@@ -132,10 +132,6 @@ sealed interface AppRoute {
         override val parentTab = PrimaryTab.PROFILE
         override val title = "Scholarships & awards"
     }
-    data object StudentGuide : AppRoute {
-        override val parentTab = PrimaryTab.PROFILE
-        override val title = "Student guide & FAQs"
-    }
     data object AcademicCalendar : AppRoute {
         override val parentTab = PrimaryTab.PROFILE
         override val title = "Academic calendar"
@@ -246,7 +242,7 @@ data class AppUiState(
     val isSecondaryRoute: Boolean
         get() = when (currentRoute) {
             is AppRoute.SubjectDetail, AppRoute.Settings, AppRoute.CampusLinks,
-            AppRoute.HelpDesk, AppRoute.Scholarships, AppRoute.StudentGuide,
+            AppRoute.HelpDesk, AppRoute.Scholarships,
             AppRoute.AcademicCalendar, AppRoute.Societies, AppRoute.About,
             is AppRoute.DocumentViewer, is AppRoute.WebPortal -> true
             else -> false
@@ -329,11 +325,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         observeInstallStatus()
         if (initialSignedIn) {
-            if (store.shortageAlerts) {
-                ArsdSyncWorker.schedule(app)
-            } else {
-                ArsdSyncWorker.cancel(app)
-            }
+            ArsdSyncWorker.schedule(app)
             refreshIfStale()
             loadExams(force = false)
             loadSyllabi(force = false)
@@ -985,7 +977,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
                 refreshWidgetsAsync()
-                if (store.shortageAlerts) ArsdSyncWorker.schedule(getApplication())
+                ArsdSyncWorker.schedule(getApplication())
                 loadNotices(force = false)
                 loadEvents(force = false)
                 loadDepartmentTimetables(force = false)
@@ -1562,10 +1554,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setAlertsEnabled(enabled: Boolean) {
         store.shortageAlerts = enabled
         _state.update { it.copy(alertsEnabled = enabled) }
-        if (enabled && _state.value.signedIn) {
+        // Only shortage + weekly summary notifications are gated by this switch;
+        // background worker continues running for exam reminders and widgets.
+        if (_state.value.signedIn) {
             ArsdSyncWorker.schedule(getApplication())
-        } else {
-            ArsdSyncWorker.cancel(getApplication())
         }
     }
 

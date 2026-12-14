@@ -35,6 +35,7 @@ class NetworkUnavailableException(message: String, cause: Throwable? = null) : E
  * requests and after the response headers arrive, and the request gives up there.
  */
 class RequestCancelledException : Exception("Request cancelled")
+class DocumentTooLargeException(val maxBytes: Int, message: String) : IOException(message)
 private class TransientGatewayException(val code: Int, val url: String) : IOException("Temporary HTTP $code")
 
 data class HttpResponse(
@@ -198,7 +199,7 @@ class NetworkClient(
             val bytes = result.getOrNull()
             if (bytes != null) return bytes
             val err = result.exceptionOrNull()
-            if (err is RequestCancelledException) throw err
+            if (err is RequestCancelledException || err is DocumentTooLargeException) throw err
             // Don't waste retries on permanent 404/403 HTTP client errors.
             if (err is PortalUnavailableException && err.httpCode in 400..499 && err.httpCode != 429) {
                 return null
@@ -241,6 +242,14 @@ class NetworkClient(
                 if (code !in 200..299) {
                     throw PortalUnavailableException("HTTP $code", code, currentUrl)
                 }
+                val contentLen = conn.getHeaderField("Content-Length")?.trim()?.toLongOrNull() ?: -1L
+                if (contentLen > maxBytes) {
+                    val mb = maxBytes / (1024 * 1024)
+                    throw DocumentTooLargeException(
+                        maxBytes,
+                        "This document is larger than the $mb MB in-app viewer limit."
+                    )
+                }
                 val rawStream = conn.inputStream
                 val stream = if (conn.contentEncoding?.contains("gzip", ignoreCase = true) == true) {
                     GZIPInputStream(rawStream)
@@ -253,7 +262,13 @@ class NetworkClient(
                         val n = input.read(buf)
                         if (n <= 0) break
                         out.write(buf, 0, n)
-                        if (out.size() > maxBytes) return null
+                        if (out.size() > maxBytes) {
+                            val mb = maxBytes / (1024 * 1024)
+                            throw DocumentTooLargeException(
+                                maxBytes,
+                                "This document is larger than the $mb MB in-app viewer limit."
+                            )
+                        }
                     }
                 }
                 return out.toByteArray()

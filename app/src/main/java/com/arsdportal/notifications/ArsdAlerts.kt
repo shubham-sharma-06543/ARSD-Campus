@@ -87,12 +87,18 @@ object ArsdAlerts {
         )
     }
 
+    internal fun shouldNotifyShortageOrDigest(shortageAlertsEnabled: Boolean): Boolean =
+        shortageAlertsEnabled
+
+    @Suppress("UNUSED_PARAMETER")
+    internal fun shouldNotifyUpcomingExams(shortageAlertsEnabled: Boolean): Boolean = true
+
     fun notifyShortagesIfChanged(
         context: Context,
         store: SecureStore,
         snapshot: Snapshot
     ) {
-        if (!store.shortageAlerts || !canPostNotifications(context)) return
+        if (!shouldNotifyShortageOrDigest(store.shortageAlerts) || !canPostNotifications(context)) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         ensureChannels(context, manager)
 
@@ -142,7 +148,7 @@ object ArsdAlerts {
         snapshot: Snapshot,
         nowMillis: Long = System.currentTimeMillis()
     ) {
-        if (!store.shortageAlerts || !canPostNotifications(context)) return
+        if (!shouldNotifyShortageOrDigest(store.shortageAlerts) || !canPostNotifications(context)) return
         val target = store.targetAttendancePercent.toDouble()
         val short = AttendancePlanner.shortPapers(snapshot, target)
         if (short.isNotEmpty()) return
@@ -200,7 +206,7 @@ object ArsdAlerts {
         exams: ExamResult?,
         nowMillis: Long = System.currentTimeMillis()
     ) {
-        if (!store.shortageAlerts || !canPostNotifications(context) || exams == null) return
+        if (!shouldNotifyUpcomingExams(store.shortageAlerts) || !canPostNotifications(context) || exams == null) return
         val soonWindow = nowMillis + 36L * 60L * 60L * 1000L
         val soon = ExamsRepository.upcomingExams(exams.entries, nowMillis)
             .filter { it.whenMillis in (nowMillis + 1)..soonWindow }

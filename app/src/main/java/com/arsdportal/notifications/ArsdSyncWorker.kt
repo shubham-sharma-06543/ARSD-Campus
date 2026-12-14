@@ -31,7 +31,9 @@ class ArsdSyncWorker(
     override suspend fun doWork(): Result {
         val ctx = applicationContext
         val store = runCatching { SecureStore(ctx) }.getOrNull() ?: return Result.success()
-        if (!store.hasStoredRecord() || !store.shortageAlerts) {
+        // Worker always runs for signed-in records to refresh widgets and post exam reminders;
+        // shortage and weekly digest notifications are gated inside ArsdAlerts.
+        if (!shouldRunForStoredRecord(store.hasStoredRecord())) {
             return Result.success()
         }
 
@@ -69,6 +71,8 @@ class ArsdSyncWorker(
     companion object {
         private const val WORK_NAME = "arsd_background_sync_alerts"
         private const val LEGACY_ATTENDANCE_WORK = "daily_attendance_check"
+
+        internal fun shouldRunForStoredRecord(hasStoredRecord: Boolean): Boolean = hasStoredRecord
 
         fun schedule(context: Context) {
             val wm = runCatching { WorkManager.getInstance(context.applicationContext) }.getOrNull() ?: return
