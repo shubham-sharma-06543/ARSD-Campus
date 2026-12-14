@@ -123,7 +123,9 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
     }
 
     suspend fun searchStudyNotes(query: String): List<StudyNoteItem> = withContext(Dispatchers.IO) {
-        val cleanQ = query.trim().ifBlank { "Political Science" }
+        // A blank query means the caller had nothing to search for. Substituting a course here
+        // would hand every student the same subject, so the search runs with what it was given.
+        val cleanQ = query.trim()
         val url = "$EGYANKOSH_SEARCH_URL?query=${URLEncoder.encode(cleanQ, "UTF-8")}"
         val res = http.get(url, retries = 1)
         parseStudyNotes(Jsoup.parse(res.body, EGYANKOSH_BASE))
