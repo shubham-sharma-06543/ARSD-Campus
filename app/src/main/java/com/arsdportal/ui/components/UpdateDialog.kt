@@ -44,6 +44,7 @@ import com.arsdportal.data.AppUpdateUiState
 import com.arsdportal.data.AppUpdater
 import com.arsdportal.data.ChangelogNotes
 import com.arsdportal.data.UpdatePrimaryAction
+import com.arsdportal.data.manualInstallNotice
 import com.arsdportal.data.primaryUpdateAction
 import com.arsdportal.ui.theme.LocalSemanticColors
 import java.io.File
@@ -124,6 +125,11 @@ fun UpdateDialog(
     val sizeLabel = AppUpdater.formatSize(info.apkSizeBytes)
     val isBusy = updateState.downloading || updateState.installing
     var releasePageFailed by remember(info.tagName) { mutableStateOf(false) }
+    var addressCopied by remember(info.tagName) { mutableStateOf(false) }
+    val manualNotice = manualInstallNotice(
+        manualInstallNeeded = updateState.manualInstallNeeded,
+        reason = updateState.manualInstallReason
+    )
 
     AlertDialog(
         onDismissRequest = { if (!isBusy) onDismiss() },
@@ -231,7 +237,10 @@ fun UpdateDialog(
                             modifier = Modifier.padding(10.dp)
                         )
                     }
-                } else if (readyFile != null && updateState.error.isNullOrBlank()) {
+                } else if (readyFile != null &&
+                    updateState.error.isNullOrBlank() &&
+                    !updateState.manualInstallNeeded
+                ) {
                     Surface(
                         shape = MaterialTheme.shapes.small,
                         color = sem.successContainer.copy(alpha = 0.7f),
@@ -252,7 +261,15 @@ fun UpdateDialog(
                     }
                 }
 
-                if (!updateState.error.isNullOrBlank()) {
+                if (manualNotice != null) {
+                    StatusBanner(
+                        message = manualNotice,
+                        isError = true,
+                        announceOnAppear = true
+                    )
+                }
+
+                if (manualNotice == null && !updateState.error.isNullOrBlank()) {
                     StatusBanner(
                         message = updateState.error,
                         isError = true,
@@ -262,10 +279,27 @@ fun UpdateDialog(
 
                 if (releasePageFailed) {
                     StatusBanner(
-                        message = "No browser opened on this phone. Open this address on a " +
-                            "phone or computer that has one, then install the update from there. " +
-                            info.htmlUrl,
+                        message = "No browser opened on this phone. Copy the release address, " +
+                            "then open it on a phone or computer that has one and install the " +
+                            "update from there.",
                         isError = true,
+                        announceOnAppear = true
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            val copied = copyToClipboard(context, info.htmlUrl)
+                            addressCopied = copied
+                        },
+                        modifier = Modifier.padding(top = 8.dp)
+                    ) {
+                        Text("Copy release address")
+                    }
+                }
+
+                if (addressCopied) {
+                    StatusBanner(
+                        message = "Release address copied. It is on the clipboard now.",
+                        isError = false,
                         announceOnAppear = true
                     )
                 }
@@ -325,3 +359,11 @@ fun UpdateDialog(
         }
     )
 }
+
+/** Puts text on the clipboard and reports whether the phone allowed it. */
+private fun copyToClipboard(context: android.content.Context, text: String): Boolean = runCatching {
+    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+        as android.content.ClipboardManager
+    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Release address", text))
+    true
+}.getOrDefault(false)

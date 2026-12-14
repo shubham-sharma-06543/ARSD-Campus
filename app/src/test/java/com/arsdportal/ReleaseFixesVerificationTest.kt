@@ -5,7 +5,9 @@ import com.arsdportal.data.ClassSlot
 import com.arsdportal.data.CourseTimetableEngine
 import com.arsdportal.data.PaperAttendance
 import com.arsdportal.data.UpdatePrimaryAction
+import com.arsdportal.data.MANUAL_INSTALL_FALLBACK_NOTICE
 import com.arsdportal.data.UpdateInstallStatus
+import com.arsdportal.data.manualInstallNotice
 import com.arsdportal.data.primaryUpdateAction
 import com.arsdportal.data.Snapshot
 import com.arsdportal.notifications.ArsdAlerts
@@ -165,6 +167,17 @@ class ReleaseFixesVerificationTest {
         // again cannot fix that, so neither Install nor Try again is offered.
         assertEquals(UpdatePrimaryAction.OpenReleasePage, action(manualInstallNeeded = true, hasError = true))
         assertEquals(UpdatePrimaryAction.OpenReleasePage, action(manualInstallNeeded = true, apkReady = true))
+    }
+
+    @Test
+    fun theReleasePageButtonAlwaysHasAReasonBesideIt() {
+        // Nothing to explain when the prompt is not in the manual-install state.
+        assertNull(manualInstallNotice(manualInstallNeeded = false, reason = "anything"))
+        // The recorded reason is used while it is there.
+        assertEquals("came from somewhere else", manualInstallNotice(true, "came from somewhere else"))
+        // A later update check clears the error text, so the notice must still appear then.
+        assertEquals(MANUAL_INSTALL_FALLBACK_NOTICE, manualInstallNotice(true, null))
+        assertEquals(MANUAL_INSTALL_FALLBACK_NOTICE, manualInstallNotice(true, "   "))
     }
 
     @Test

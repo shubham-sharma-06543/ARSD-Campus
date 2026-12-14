@@ -99,6 +99,7 @@ data class AppUpdateUiState(
     val needsInstallPermission: Boolean = false,
     val installing: Boolean = false,
     val manualInstallNeeded: Boolean = false,
+    val manualInstallReason: String? = null,
     val error: String? = null
 )
 
@@ -111,6 +112,20 @@ enum class UpdatePrimaryAction {
     OpenReleasePage,
     Update
 }
+
+/**
+ * The sentence that explains why the prompt offers the release page instead of an install.
+ * It is shown for as long as the flag is set, because a re-check of the same release clears any
+ * error text and would otherwise leave a button with no reason beside it.
+ */
+fun manualInstallNotice(manualInstallNeeded: Boolean, reason: String?): String? =
+    if (!manualInstallNeeded) null
+    else reason?.takeIf { it.isNotBlank() } ?: MANUAL_INSTALL_FALLBACK_NOTICE
+
+const val MANUAL_INSTALL_FALLBACK_NOTICE: String =
+    "This release cannot install over the app on this phone, because that copy came from " +
+        "somewhere else. Uninstall the existing app first, or install this release once from " +
+        "the release page in a browser."
 
 /**
  * Picks the main button for the update prompt. Kept separate from the screen so it can be tested
