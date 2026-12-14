@@ -43,7 +43,7 @@ class UpcomingEventsTest {
         assertEquals(listOf("future"), split.upcoming.map { it.title })
         assertEquals(1, split.passedCount)
         assertEquals(0, split.undatedCount)
-        assertNull(nothingUpcomingSentence(split.passedCount, split.undatedCount))
+        assertNull(nothingUpcomingSentence(split))
     }
 
     @Test
@@ -64,7 +64,7 @@ class UpcomingEventsTest {
         assertTrue(split.upcoming.isEmpty())
         assertEquals(3, split.passedCount)
 
-        val sentence = nothingUpcomingSentence(split.passedCount, split.undatedCount)
+        val sentence = nothingUpcomingSentence(split)
         assertTrue(sentence != null)
         val text = sentence.orEmpty()
         assertTrue(text.contains("Nothing is coming up"))
@@ -82,7 +82,7 @@ class UpcomingEventsTest {
         assertEquals(listOf("undated", "odd"), split.upcoming.map { it.title })
         assertEquals(2, split.undatedCount)
         // A list that still has an undated card on screen needs no "nothing is coming up" line.
-        assertNull(nothingUpcomingSentence(2, 2))
+        assertNull(nothingUpcomingSentence(split))
     }
 
     @Test
@@ -90,7 +90,7 @@ class UpcomingEventsTest {
         val split = splitUpcomingEvents(emptyList(), now)
         assertTrue(split.upcoming.isEmpty())
         assertEquals(0, split.passedCount)
-        assertNull(nothingUpcomingSentence(split.passedCount, split.undatedCount))
+        assertNull(nothingUpcomingSentence(split))
     }
 
     @Test
