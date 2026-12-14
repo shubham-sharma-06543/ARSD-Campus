@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.4.10] - 2026-12-14 (The Update Prompt Lets Go)
+
+### Fixed
+- **A later update can be downloaded again after a mismatch.** When one release could not install over the app on your phone, the prompt stayed on Open release page for every release after it, so nothing could be downloaded inside the app. A release with a new version now starts fresh.
+- **The prompt says when no browser opened.** On a phone with no browser, tapping Open release page did nothing and said nothing. It now says that no browser opened and shows the address to open on another device.
+
 ## [2.4.9] - 2026-12-14 (A Way Out of a Failed Update)
 
 ### Fixed
