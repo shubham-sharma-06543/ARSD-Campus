@@ -404,6 +404,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                                     downloadedApkPath = null,
                                     needsInstallPermission = false,
                                     manualInstallNeeded = false,
+                                    manualInstallReason = null,
                                     showDialog = false,
                                     error = null
                                 )
@@ -431,12 +432,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                                         totalBytes = 0L,
                                         needsInstallPermission = false,
                                         manualInstallNeeded = false,
+                                        manualInstallReason = null,
                                         error = st.message
                                     )
                                     st.manualInstall -> us.copy(
                                         installing = false,
                                         manualInstallNeeded = true,
-                                        error = st.message
+                                        manualInstallReason = st.message,
+                                        error = null
                                     )
                                     else -> us.copy(installing = false, error = st.message)
                                 }
@@ -1689,6 +1692,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                                 // A different release is a different file, so a mismatch recorded for
                                 // the old one must not keep this prompt on the release page.
                                 manualInstallNeeded = if (sameRelease) cur.updateState.manualInstallNeeded else false,
+                                manualInstallReason = if (sameRelease) cur.updateState.manualInstallReason else null,
                                 showDialog = if (manual) true else !silenced,
                                 error = null
                             )
@@ -1774,6 +1778,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         totalBytes = info.apkSizeBytes,
                         needsInstallPermission = false,
                         manualInstallNeeded = false,
+                        manualInstallReason = null,
                         error = null
                     )
                 )
@@ -1880,6 +1885,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     downloadedApkPath = apkFile.absolutePath,
                     installing = true,
                     manualInstallNeeded = false,
+                    manualInstallReason = null,
                     error = null
                 )
             )
