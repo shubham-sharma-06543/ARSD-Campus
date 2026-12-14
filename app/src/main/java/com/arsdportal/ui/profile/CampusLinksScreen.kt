@@ -38,6 +38,7 @@ import com.arsdportal.ui.components.CompactDropdownSelector
 import com.arsdportal.data.PublicLoadNotice
 import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.SavedListNotice
+import com.arsdportal.ui.components.publicEmptyTitle
 import com.arsdportal.ui.components.SearchBarField
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.openInCustomTabOrBrowser
@@ -273,7 +274,7 @@ fun CampusLinksScreen(
             } else if (departmentsNotice != null && departments.isEmpty()) {
                 item {
                     EmptyOrErrorState(
-                        title = "Could not load departments",
+                        title = publicEmptyTitle(departmentsNotice, "No department list published"),
                         body = departmentsNotice.message,
                         actionLabel = departmentsNotice.actionLabel,
                         onAction = onRefreshDepartments

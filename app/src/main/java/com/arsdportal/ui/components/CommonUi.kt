@@ -732,3 +732,13 @@ fun SavedListNotice(notice: PublicLoadNotice, onRetry: () -> Unit) {
         }
     }
 }
+
+/**
+ * Title for an empty list, taken from the fact the screen is facing rather than guessed.
+ * A site that answered with nothing and a site that could not be reached are not the same news.
+ */
+fun publicEmptyTitle(notice: PublicLoadNotice?, fallback: String): String = when (notice?.state) {
+    com.arsdportal.data.PublicLoadState.NothingFound -> "Nothing listed"
+    com.arsdportal.data.PublicLoadState.CouldNotLoad -> "Could not load"
+    else -> fallback
+}
