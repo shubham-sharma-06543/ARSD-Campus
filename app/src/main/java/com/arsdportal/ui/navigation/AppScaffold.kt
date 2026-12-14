@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -100,6 +101,7 @@ fun MainAppScaffold(
     onSetHighContrast: (Boolean) -> Unit,
     onSetBiometricLock: (Boolean) -> Unit,
     onSetAlerts: (Boolean) -> Unit,
+    onSetExamReminders: (Boolean) -> Unit,
     onSetTargetPercent: (Int) -> Unit,
     onClearPublicCache: () -> Unit,
     onExportPdf: suspend () -> File?,
@@ -196,6 +198,19 @@ fun MainAppScaffold(
                         PrimaryTab.PROFILE -> Icons.Filled.Person
                     }
                     val unreadCount = if (tab == PrimaryTab.NOTICES) state.newNoticeIds.size else 0
+                    val labelRes = when (tab) {
+                        PrimaryTab.HOME -> R.string.tab_home
+                        PrimaryTab.ATTENDANCE -> R.string.tab_attendance
+                        PrimaryTab.ACADEMICS -> R.string.tab_academics
+                        PrimaryTab.NOTICES -> R.string.tab_notices
+                        PrimaryTab.PROFILE -> R.string.tab_profile
+                    }
+                    val tabLabel = stringResource(labelRes)
+                    // Five labels cannot fit across a phone at a large font scale, so the bar shows
+                    // icons only there and every icon carries its tab name for a screen reader.
+                    // Shrinking the text and tightening the letter spacing is not a fix: it clips
+                    // anyway and makes the labels harder for the people who asked for them bigger.
+                    val iconOnly = LocalDensity.current.fontScale >= 1.3f
                     NavigationBarItem(
                         selected = activeTab == tab,
                         onClick = { onSelectPrimaryTab(tab) },
@@ -212,41 +227,29 @@ fun MainAppScaffold(
                                         }
                                     }
                                 ) {
-                                    Icon(icon, contentDescription = null)
+                                    Icon(icon, contentDescription = if (iconOnly) tabLabel else null)
                                 }
                             } else {
-                                Icon(icon, contentDescription = null)
+                                Icon(icon, contentDescription = if (iconOnly) tabLabel else null)
                             }
                         },
-                        label = {
-                            val labelRes = when (tab) {
-                                PrimaryTab.HOME -> R.string.tab_home
-                                PrimaryTab.ATTENDANCE -> R.string.tab_attendance
-                                PrimaryTab.ACADEMICS -> R.string.tab_academics
-                                PrimaryTab.NOTICES -> R.string.tab_notices
-                                PrimaryTab.PROFILE -> R.string.tab_profile
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 2.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
+                        label = if (iconOnly) {
+                            null
+                        } else {
+                            {
                                 Text(
-                                    text = stringResource(labelRes),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 10.5.sp,
-                                        lineHeight = 12.sp,
-                                        letterSpacing = (-0.2).sp
-                                    ),
+                                    text = tabLabel,
+                                    style = MaterialTheme.typography.labelSmall,
                                     maxLines = 1,
-                                    softWrap = false,
                                     overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 2.dp)
                                 )
                             }
                         },
-                        alwaysShowLabel = true
+                        alwaysShowLabel = !iconOnly
                     )
                 }
             }
@@ -349,6 +352,7 @@ fun MainAppScaffold(
                     onSetHighContrast = onSetHighContrast,
                     onSetBiometricLock = onSetBiometricLock,
                     onSetAlerts = onSetAlerts,
+                    onSetExamReminders = onSetExamReminders,
                     onSetTargetPercent = onSetTargetPercent,
                     onRefreshNow = onRefreshPortal,
                     onClearPublicCache = onClearPublicCache,
