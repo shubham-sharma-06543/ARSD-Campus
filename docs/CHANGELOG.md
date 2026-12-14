@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.3.15] - 2026-12-14 (A Next Class Widget, Alerts, and Two Buttons Gone)
+
+### Added
+- **A widget that shows your next class.** You can keep it on your home screen and see which class is coming without opening the app.
+- **Alerts that arrive on their own.** The app can warn you when a subject is running short, send a short weekly summary of where you stand, and remind you a day and a half before an exam. These arrive even when the app is closed.
+- **The app follows your phone's language, with Hindi included.** The labels on the screens now come from your phone's language setting instead of being fixed in English.
+- **The app locks itself when you leave it.** If you switch away and come back, it asks for your fingerprint again, so nobody else can read your marks.
+- **You stay signed in without a connection.** What the app last read from the portal is still there when the phone is offline, instead of a blank screen.
+- **A warning when a lecture was counted twice.** If the portal adds the same lecture twice, the app now says so instead of quietly showing a wrong percentage.
+- **Saving a notice or a paper works on older phones.** Downloads now work on Android 6 to 9, where they used to fail.
+
+### Removed
+- **Reading a paper aloud, and reading the text inside it, are gone.** You asked for both to be removed. A past paper still opens and shows its pages, and the screen still tells you plainly when a paper is a scan with no usable text inside it.
+
+### Fixed
+- **The app now says it needs Android 6 or newer.** That is what the new alerts and widget actually need, and it is now stated honestly instead of claiming support for older phones.
+- **The twelve hour background refresh now actually runs.** It was built but never started, so the widget and the reminders could go stale; it now runs while the app is shut.
+
 ## [2.3.14] - 2026-12-14 (A Scanned Paper Can Be Read Out)
 
 ### Added
