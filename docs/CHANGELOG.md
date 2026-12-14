@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.4.11] - 2026-12-14 (The Prompt Explains Itself)
+
+### Fixed
+- **The update prompt keeps its explanation on screen.** When a release cannot install over the app on your phone, the sentence saying why used to sit in the error line, which checking for updates clears. Checking again brought the button back with nothing beside it. The explanation now stays for as long as the button does.
+- **The release address can be copied instead of read out.** On a phone with no browser, the message used to say a full web address aloud. It now asks you to copy it, with a Copy release address button, and says when the address is on the clipboard.
+
 ## [2.4.10] - 2026-12-14 (The Update Prompt Lets Go)
 
 ### Fixed
