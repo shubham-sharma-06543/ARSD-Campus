@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.4.4] - 2026-12-14 (The Section Buttons Fit Any Text Size)
+
+### Changed
+- **The buttons that switch sections inside Academics work with large text.** They were a fixed height tab strip, so at a large font setting the words were cut off with an ellipsis. They are now buttons that grow with their text, wrap onto a second line when they need to, and scroll sideways, so every section name stays readable at any text size.
+
+### Fixed
+- **The older change list entry now describes what was built.** The entry for the version before this one said that each icon speaks its tab name. It now says the icons carry their tab name for a screen reader, which is what the app does.
+
 ## [2.4.3] - 2026-12-14 (One Screen at a Time)
 
 ### Fixed
@@ -12,7 +20,7 @@
 - **Exam reminders have their own switch.** Until now the only way to stop exam reminders was to turn off attendance alerts, which stopped everything. Attendance alerts and exam reminders are two separate settings, and each asks for notification permission on its own.
 
 ### Changed
-- **The bottom bar works with large text.** At a large font setting the five tab labels did not fit and were being squeezed into smaller, tighter text that still clipped. At that setting the bar now shows the five icons only, and each icon still speaks its tab name.
+- **The bottom bar works with large text.** At a large font setting the five tab labels did not fit and were being squeezed into smaller, tighter text that still clipped. At that setting the bar now shows the five icons only, and each icon carries its tab name for a screen reader.
 - **Your teacher's name is kept.** When the papers page already named the teacher for a paper, the app could replace that name with "Two teachers listed" because the faculty page showed two codes for it. A name the app already has is now kept.
 - **The app does not sign in to the portal in the background when nothing needs it.** With both notification switches off and no widget on your home screen, the background refresh now does nothing instead of signing in. A widget on the home screen keeps the refresh running so it stays current, and the settings screen says so.
 
