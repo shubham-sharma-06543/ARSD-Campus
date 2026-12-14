@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -262,6 +263,7 @@ fun UpdateDialog(
                 primaryUpdateAction(
                     downloading = updateState.downloading,
                     installing = updateState.installing,
+                    manualInstallNeeded = updateState.manualInstallNeeded,
                     apkReady = readyFile != null,
                     hasError = !updateState.error.isNullOrBlank()
                 )
@@ -287,6 +289,14 @@ fun UpdateDialog(
                 }
                 UpdatePrimaryAction.RetryDownload -> {
                     Button(onClick = onStartDownload) { Text("Try again") }
+                }
+                UpdatePrimaryAction.OpenReleasePage -> {
+                    val uriHandler = LocalUriHandler.current
+                    Button(onClick = {
+                        runCatching { uriHandler.openUri(info.htmlUrl) }
+                    }) {
+                        Text("Open release page")
+                    }
                 }
                 UpdatePrimaryAction.Update -> {
                     Button(onClick = onStartDownload) { Text("Update") }
