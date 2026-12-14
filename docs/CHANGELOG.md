@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.4.3] - 2026-12-14 (One Screen at a Time)
+
+### Fixed
+- **A correction to the last change list.** It said that at a large font setting each icon speaks its tab name. What was actually built is that the icons carry their tab name for a screen reader. Nobody has listened to it on a phone yet, so it is described as built rather than as heard.
+- **One screen at a time.** Moving between the main tabs, and between the sections inside Academics, used a short fade that kept the screen you left and the screen you arrived on together for a moment. A tap in that moment could land on the screen you had just left, and a screen reader could read both at once. Screens now change in one step, with nothing left over.
+
 ## [2.4.2] - 2026-12-14 (Bigger Text, and Reminders You Can Turn Off)
 
 ### Added

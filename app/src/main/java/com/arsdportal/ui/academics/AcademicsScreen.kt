@@ -1,7 +1,5 @@
 package com.arsdportal.ui.academics
 
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ScrollableTabRow
@@ -57,11 +55,11 @@ fun AcademicsScreen(
         }
         SubtleDivider()
 
-        Crossfade(
-            targetState = state.academicsTab,
-            animationSpec = tween(durationMillis = 160),
-            label = "academics_subtab_fade"
-        ) { activeSubTab ->
+        // One sub tab at a time, for the same reason as the main screens: a crossfade composes and
+        // draws the outgoing and incoming tab together, so a tap during the fade can land on the tab
+        // he just left and a screen reader can read both.
+        run {
+            val activeSubTab = state.academicsTab
             when (activeSubTab) {
                 AcademicsTab.TIMETABLE -> TimetableTab(
                     state = state,

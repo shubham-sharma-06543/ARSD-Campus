@@ -1,8 +1,6 @@
 package com.arsdportal.ui.navigation
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -260,12 +258,11 @@ fun MainAppScaffold(
                 .padding(innerPadding)
                 .semantics { paneTitle = route.title }
         ) {
-            val crossfadeKey = if (route is AppRoute.Academics) AppRoute.Academics(AcademicsTab.TIMETABLE) else route
-            Crossfade(
-                targetState = crossfadeKey,
-                animationSpec = tween(durationMillis = 120),
-                label = "route_crossfade"
-            ) { activeRoute ->
+            // One screen is composed at a time. A crossfade draws the outgoing and incoming screens
+            // together for the length of the animation, so a tap or a screen reader focus landing in
+            // that window hits the screen that is on its way out, and both screens read as one.
+            run {
+            val activeRoute = if (route is AppRoute.Academics) AppRoute.Academics(AcademicsTab.TIMETABLE) else route
             when (activeRoute) {
                 AppRoute.Home -> HomeScreen(
                     state = state,
