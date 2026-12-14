@@ -101,6 +101,28 @@ data class AppUpdateUiState(
     val error: String? = null
 )
 
+/** What the update prompt's main button should do, decided from the update state alone. */
+enum class UpdatePrimaryAction { Downloading, Installing, Install, RetryDownload, Update }
+
+/**
+ * Picks the main button for the update prompt. Kept separate from the screen so it can be tested
+ * without a device. An error with no usable downloaded file always offers a fresh download: the
+ * installer failure messages tell the student to try again, and Install over a file that cannot
+ * be installed would repeat the same failure.
+ */
+fun primaryUpdateAction(
+    downloading: Boolean,
+    installing: Boolean,
+    apkReady: Boolean,
+    hasError: Boolean
+): UpdatePrimaryAction = when {
+    downloading -> UpdatePrimaryAction.Downloading
+    installing -> UpdatePrimaryAction.Installing
+    apkReady -> UpdatePrimaryAction.Install
+    hasError -> UpdatePrimaryAction.RetryDownload
+    else -> UpdatePrimaryAction.Update
+}
+
 /**
  * Checks GitHub Releases directly over HTTPS, supports resumable downloads with retries,
  * validates SHA-256 & APK signing certificates, and installs via PackageInstaller sessions.

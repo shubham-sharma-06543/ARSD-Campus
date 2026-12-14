@@ -13,7 +13,12 @@ sealed interface UpdateInstallStatus {
     data object Idle : UpdateInstallStatus
     data object PendingUserAction : UpdateInstallStatus
     data object Success : UpdateInstallStatus
-    data class Failed(val message: String) : UpdateInstallStatus
+    /**
+     * [discardApk] is true when the downloaded file itself cannot be installed. Keeping it would
+     * leave the student with a prompt that only offers Install over and over, so it is thrown away
+     * and the prompt offers a fresh download instead.
+     */
+    data class Failed(val message: String, val discardApk: Boolean = false) : UpdateInstallStatus
 }
 
 /**
@@ -64,20 +69,23 @@ class InstallResultReceiver : BroadcastReceiver() {
 
             PackageInstaller.STATUS_FAILURE_CONFLICT -> {
                 UpdateInstallState.reportFailure(
-                    "Could not install over this build because the app signature or package does not match."
+                    "Could not install over this build because the app signature or package does not match.",
+                    discardApk = true
                 )
             }
 
             PackageInstaller.STATUS_FAILURE_STORAGE -> {
                 UpdateInstallState.reportFailure(
-                    "Not enough free storage space to install the update."
+                    "Not enough free storage space to install the update.",
+                    discardApk = true
                 )
             }
 
             PackageInstaller.STATUS_FAILURE_INVALID,
             PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> {
                 UpdateInstallState.reportFailure(
-                    "This update package is incompatible or corrupted. Try downloading it again."
+                    "This update package is incompatible or corrupted. Try downloading it again.",
+                    discardApk = true
                 )
             }
 
@@ -107,8 +115,8 @@ object UpdateInstallState {
         status.value = UpdateInstallStatus.Success
     }
 
-    fun reportFailure(message: String) {
-        status.value = UpdateInstallStatus.Failed(message)
+    fun reportFailure(message: String, discardApk: Boolean = false) {
+        status.value = UpdateInstallStatus.Failed(message, discardApk)
     }
 
     fun cleanPendingApk(context: Context) {

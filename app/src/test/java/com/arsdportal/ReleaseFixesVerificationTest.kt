@@ -4,6 +4,9 @@ import com.arsdportal.core.DocumentTooLargeException
 import com.arsdportal.data.ClassSlot
 import com.arsdportal.data.CourseTimetableEngine
 import com.arsdportal.data.PaperAttendance
+import com.arsdportal.data.UpdatePrimaryAction
+import com.arsdportal.data.UpdateInstallStatus
+import com.arsdportal.data.primaryUpdateAction
 import com.arsdportal.data.Snapshot
 import com.arsdportal.notifications.ArsdAlerts
 import com.arsdportal.notifications.ArsdSyncWorker
@@ -131,5 +134,44 @@ class ReleaseFixesVerificationTest {
 
         assertNotNull(DocumentViewerLogic.scannedPdfBannerOrNull(hasText = false))
         assertNull(DocumentViewerLogic.scannedPdfBannerOrNull(hasText = true))
+    }
+
+    @Test
+    fun updatePromptOffersAFreshDownloadWhenTheDownloadedFileCannotBeInstalled() {
+        // A file that is present and usable is installed.
+        assertEquals(
+            UpdatePrimaryAction.Install,
+            primaryUpdateAction(downloading = false, installing = false, apkReady = true, hasError = false)
+        )
+        // After a failure that discards the file there is nothing to install, so the button
+        // offers a download instead of repeating the same install.
+        assertEquals(
+            UpdatePrimaryAction.RetryDownload,
+            primaryUpdateAction(downloading = false, installing = false, apkReady = false, hasError = true)
+        )
+        // A failure that kept the file still offers Install, which is the retry for a cancelled
+        // installer.
+        assertEquals(
+            UpdatePrimaryAction.Install,
+            primaryUpdateAction(downloading = false, installing = false, apkReady = true, hasError = true)
+        )
+        assertEquals(
+            UpdatePrimaryAction.Downloading,
+            primaryUpdateAction(downloading = true, installing = false, apkReady = false, hasError = true)
+        )
+        assertEquals(
+            UpdatePrimaryAction.Installing,
+            primaryUpdateAction(downloading = false, installing = true, apkReady = true, hasError = false)
+        )
+        assertEquals(
+            UpdatePrimaryAction.Update,
+            primaryUpdateAction(downloading = false, installing = false, apkReady = false, hasError = false)
+        )
+    }
+
+    @Test
+    fun installerFailureKeepsTheDownloadedFileUnlessItIsMarkedUnusable() {
+        assertFalse(UpdateInstallStatus.Failed("Update installation was cancelled.").discardApk)
+        assertTrue(UpdateInstallStatus.Failed("corrupted", discardApk = true).discardApk)
     }
 }

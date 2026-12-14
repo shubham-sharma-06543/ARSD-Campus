@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import com.arsdportal.data.AppUpdateUiState
 import com.arsdportal.data.AppUpdater
 import com.arsdportal.data.ChangelogNotes
+import com.arsdportal.data.UpdatePrimaryAction
+import com.arsdportal.data.primaryUpdateAction
 import com.arsdportal.ui.theme.LocalSemanticColors
 import java.io.File
 
@@ -256,30 +258,37 @@ fun UpdateDialog(
             }
         },
         confirmButton = {
-            when {
-                updateState.downloading -> {
+            when (
+                primaryUpdateAction(
+                    downloading = updateState.downloading,
+                    installing = updateState.installing,
+                    apkReady = readyFile != null,
+                    hasError = !updateState.error.isNullOrBlank()
+                )
+            ) {
+                UpdatePrimaryAction.Downloading -> {
                     Button(onClick = {}, enabled = false) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
                         Text("Downloading")
                     }
                 }
-                updateState.installing -> {
+                UpdatePrimaryAction.Installing -> {
                     Button(onClick = {}, enabled = false) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
                         Text("Installing")
                     }
                 }
-                readyFile != null -> {
+                UpdatePrimaryAction.Install -> {
                     Button(onClick = onInstallReadyApk) {
                         Text(if (updateState.needsInstallPermission) "Allow and install" else "Install")
                     }
                 }
-                !updateState.error.isNullOrBlank() -> {
+                UpdatePrimaryAction.RetryDownload -> {
                     Button(onClick = onStartDownload) { Text("Try again") }
                 }
-                else -> {
+                UpdatePrimaryAction.Update -> {
                     Button(onClick = onStartDownload) { Text("Update") }
                 }
             }

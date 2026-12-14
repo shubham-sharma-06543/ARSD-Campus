@@ -410,12 +410,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         showTransient("ARSD Campus updated.")
                     }
                     is UpdateInstallStatus.Failed -> {
+                        if (st.discardApk) {
+                            // The file cannot be installed. Drop it and its saved record so the
+                            // prompt offers a fresh download instead of retrying the same file.
+                            UpdateInstallState.cleanPendingApk(getApplication())
+                        }
                         _state.update {
+                            val us = it.updateState
                             it.copy(
-                                updateState = it.updateState.copy(
-                                    installing = false,
-                                    error = st.message
-                                )
+                                updateState = if (st.discardApk) {
+                                    us.copy(
+                                        installing = false,
+                                        downloadedApkPath = null,
+                                        downloadedBytes = 0L,
+                                        totalBytes = 0L,
+                                        needsInstallPermission = false,
+                                        error = st.message
+                                    )
+                                } else {
+                                    us.copy(installing = false, error = st.message)
+                                }
                             )
                         }
                     }
