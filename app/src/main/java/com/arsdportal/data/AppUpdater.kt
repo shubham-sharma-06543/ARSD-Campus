@@ -1,15 +1,18 @@
 package com.arsdportal.data
 
-import android.content.Context
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.core.content.FileProvider
 import com.arsdportal.BuildConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.BufferedInputStream
@@ -33,13 +36,53 @@ data class AppUpdateInfo(
     val apkFileName: String,
     val apkSizeBytes: Long,
     val apkSha256: String? = null
-)
+) {
+    fun toJsonString(): String = JSONObject().apply {
+        put("tagName", tagName)
+        put("versionName", versionName)
+        put("releaseTitle", releaseTitle)
+        put("changelog", changelog)
+        put("publishedDate", publishedDate)
+        put("htmlUrl", htmlUrl)
+        put("apkDownloadUrl", apkDownloadUrl)
+        put("apkFileName", apkFileName)
+        put("apkSizeBytes", apkSizeBytes)
+        put("apkSha256", apkSha256 ?: "")
+    }.toString()
+
+    companion object {
+        fun fromJsonString(raw: String): AppUpdateInfo? = runCatching {
+            val o = JSONObject(raw)
+            val tag = o.optString("tagName").trim().ifBlank { return null }
+            val ver = o.optString("versionName").trim().ifBlank { return null }
+            val url = o.optString("apkDownloadUrl").trim().ifBlank { return null }
+            AppUpdateInfo(
+                tagName = tag,
+                versionName = ver,
+                releaseTitle = o.optString("releaseTitle"),
+                changelog = o.optString("changelog"),
+                publishedDate = o.optString("publishedDate"),
+                htmlUrl = o.optString("htmlUrl"),
+                apkDownloadUrl = url,
+                apkFileName = o.optString("apkFileName"),
+                apkSizeBytes = o.optLong("apkSizeBytes", 0L),
+                apkSha256 = o.optString("apkSha256").trim().ifBlank { null }
+            )
+        }.getOrNull()
+    }
+}
 
 sealed interface UpdateCheckResult {
     data class Available(val info: AppUpdateInfo) : UpdateCheckResult
     data class UpToDate(val latestTag: String) : UpdateCheckResult
     data object NoReleaseYet : UpdateCheckResult
     data class Failed(val message: String) : UpdateCheckResult
+}
+
+sealed interface InstallLaunchResult {
+    data object Launched : InstallLaunchResult
+    data object NeedsUnknownSourcesPermission : InstallLaunchResult
+    data class Failed(val message: String) : InstallLaunchResult
 }
 
 data class AppUpdateUiState(
@@ -54,12 +97,13 @@ data class AppUpdateUiState(
     val totalBytes: Long = 0L,
     val downloadedApkPath: String? = null,
     val needsInstallPermission: Boolean = false,
+    val installing: Boolean = false,
     val error: String? = null
 )
 
 /**
- * Checks GitHub Releases directly over HTTPS for signed APK updates and launches Android's
- * package installer cleanly via FileProvider. Zero intermediary servers are used.
+ * Checks GitHub Releases directly over HTTPS, supports resumable downloads with retries,
+ * validates SHA-256 & APK signing certificates, and installs via PackageInstaller sessions.
  */
 object AppUpdater {
     const val GITHUB_OWNER = "shubham-sharma-06543"
@@ -69,88 +113,157 @@ object AppUpdater {
     const val LATEST_RELEASE_API = "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/releases/latest"
 
     private const val CONNECT_TIMEOUT_MS = 12_000
-    private const val READ_TIMEOUT_MS = 20_000
+    private const val READ_TIMEOUT_MS = 25_000
     private const val MAX_APK_BYTES = 120L * 1024L * 1024L
 
     suspend fun checkForUpdate(
         currentVersion: String = BuildConfig.VERSION_NAME
     ): UpdateCheckResult = withContext(Dispatchers.IO) {
-        try {
-            val conn = (URL(LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {
-                connectTimeout = CONNECT_TIMEOUT_MS
-                readTimeout = READ_TIMEOUT_MS
-                requestMethod = "GET"
-                setRequestProperty("Accept", "application/vnd.github+json")
-                setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-                setRequestProperty("User-Agent", "ARSD-Campus/${BuildConfig.VERSION_NAME}")
-            }
+        var lastError: String? = null
+        for (attempt in 0..1) {
             try {
-                val code = conn.responseCode
-                if (code == 404) {
-                    return@withContext UpdateCheckResult.NoReleaseYet
+                val conn = (URL(LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = CONNECT_TIMEOUT_MS
+                    readTimeout = READ_TIMEOUT_MS
+                    requestMethod = "GET"
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+                    setRequestProperty("User-Agent", "ARSD-Campus/${BuildConfig.VERSION_NAME}")
                 }
-                // The check endpoint is rate limited and can be blocked on some networks. Both
-                // are reported as a check that could not run, never as being up to date.
-                if (code == 403 || code == 429) {
-                    return@withContext UpdateCheckResult.Failed(
-                        "Could not check for updates right now. Try again later."
-                    )
+                try {
+                    val code = conn.responseCode
+                    if (code == 404) return@withContext UpdateCheckResult.NoReleaseYet
+                    if (code == 403 || code == 429) {
+                        return@withContext UpdateCheckResult.Failed(
+                            "Could not check for updates right now. Try again later."
+                        )
+                    }
+                    if (code in 502..504 && attempt == 0) {
+                        delay(500L)
+                        continue
+                    }
+                    if (code !in 200..299) {
+                        return@withContext UpdateCheckResult.Failed("Could not check for updates. Try again later.")
+                    }
+                    val raw = conn.inputStream.use { stream ->
+                        BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).readText()
+                    }
+                    if (!raw.trimStart().startsWith("{")) {
+                        return@withContext UpdateCheckResult.Failed("Could not check for updates. Try again later.")
+                    }
+                    var info = parseReleaseJson(raw)
+                        ?: return@withContext UpdateCheckResult.Failed("The newest version has nothing to download yet.")
+                    if (info.apkSha256.isNullOrBlank()) {
+                        val shaUrl = findChecksumAssetUrl(raw)
+                        if (!shaUrl.isNullOrBlank()) {
+                            val fetchedSha = fetchSha256ForAsset(shaUrl, info.apkFileName)
+                            if (!fetchedSha.isNullOrBlank()) {
+                                info = info.copy(apkSha256 = fetchedSha)
+                            }
+                        }
+                    }
+                    return@withContext if (compareVersions(info.versionName, currentVersion) > 0) {
+                        UpdateCheckResult.Available(info)
+                    } else {
+                        UpdateCheckResult.UpToDate(info.tagName)
+                    }
+                } finally {
+                    conn.disconnect()
                 }
-                if (code !in 200..299) {
-                    return@withContext UpdateCheckResult.Failed("Could not check for updates. Try again later.")
-                }
-                val raw = conn.inputStream.use { stream ->
-                    BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).readText()
-                }
-                // A redirect to a login page or an HTML error page arrives here as a 200.
-                if (!raw.trimStart().startsWith("{")) {
-                    return@withContext UpdateCheckResult.Failed("Could not check for updates. Try again later.")
-                }
-                val info = parseReleaseJson(raw)
-                    ?: return@withContext UpdateCheckResult.Failed("The newest version has nothing to download yet.")
-                if (compareVersions(info.versionName, currentVersion) > 0) {
-                    UpdateCheckResult.Available(info)
-                } else {
-                    UpdateCheckResult.UpToDate(info.tagName)
-                }
-            } finally {
-                conn.disconnect()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                lastError = "Could not check for updates. Try again later."
+                if (attempt == 0) delay(500L)
             }
-        } catch (e: Exception) {
-            // A dropped connection, a DNS failure or a timeout all mean the same thing here.
-            UpdateCheckResult.Failed("Could not check for updates. Try again later.")
         }
+        UpdateCheckResult.Failed(lastError ?: "Could not check for updates. Try again later.")
     }
 
     /**
-     * Downloads the release APK cleanly into [cacheDir]/updates/ over HTTPS-only redirects,
-     * validates APK ZIP header & optional SHA-256 checksum, and returns the verified [File].
+     * Downloads the release APK into [cacheDir]/updates/ with HTTP Range resume support,
+     * automatic transient retry, strict EOF/SHA-256 verification, and Android APK/signing check.
      */
     suspend fun downloadApk(
+        context: Context,
         cacheDir: File,
         info: AppUpdateInfo,
         onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit,
         isCancelled: () -> Boolean = { false }
     ): File = withContext(Dispatchers.IO) {
         val dir = File(cacheDir, "updates").apply { if (!exists()) mkdirs() }
-        // Clean older cached APKs so cache stays compact.
-        dir.listFiles()?.forEach { old ->
-            if (old.isFile && !old.name.equals(info.apkFileName, ignoreCase = true)) {
-                old.delete()
-            }
-        }
         val safeName = info.apkFileName.replace(Regex("[^A-Za-z0-9._-]"), "_")
             .ifBlank { "arsd-campus-${info.versionName}.apk" }
         val finalFile = File(dir, safeName)
         val partFile = File(dir, "$safeName.part")
-        if (partFile.exists()) partFile.delete()
 
+        // Remove unrelated files from earlier releases while keeping this release's .part for resume.
+        dir.listFiles()?.forEach { old ->
+            if (old.isFile &&
+                !old.name.equals(safeName, ignoreCase = true) &&
+                !old.name.equals("$safeName.part", ignoreCase = true)
+            ) {
+                old.delete()
+            }
+        }
+
+        // Reuse already verified final APK if present and valid.
+        if (finalFile.exists() && finalFile.length() > 0L) {
+            val reusedOk = runCatching {
+                verifyApkFile(context, finalFile, info)
+                true
+            }.getOrDefault(false)
+            if (reusedOk) return@withContext finalFile
+            finalFile.delete()
+        }
+
+        var lastError: Throwable? = null
+        for (attempt in 0..2) {
+            if (isCancelled()) throw InterruptedException("Download cancelled.")
+            try {
+                downloadApkAttempt(info, partFile, onProgress, isCancelled)
+                verifyApkFile(context, partFile, info)
+                if (finalFile.exists()) finalFile.delete()
+                if (!partFile.renameTo(finalFile)) {
+                    partFile.copyTo(finalFile, overwrite = true)
+                    partFile.delete()
+                }
+                return@withContext finalFile
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: InterruptedException) {
+                partFile.delete()
+                throw e
+            } catch (e: SecurityException) {
+                partFile.delete()
+                throw e
+            } catch (t: Throwable) {
+                lastError = t
+                if (attempt < 2 && !isCancelled()) {
+                    delay(700L * (attempt + 1))
+                }
+            }
+        }
+        throw (lastError ?: IllegalStateException("Could not download update APK."))
+    }
+
+    private fun downloadApkAttempt(
+        info: AppUpdateInfo,
+        partFile: File,
+        onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit,
+        isCancelled: () -> Boolean
+    ) {
+        var existingBytes = if (partFile.exists()) partFile.length() else 0L
+        if (existingBytes > MAX_APK_BYTES || (info.apkSizeBytes > 0L && existingBytes > info.apkSizeBytes)) {
+            partFile.delete()
+            existingBytes = 0L
+        }
         var currentUrl = info.apkDownloadUrl
         var redirects = 0
         var conn: HttpURLConnection? = null
-        var downloadedResult: File? = null
         try {
-            while (downloadedResult == null) {
+            while (true) {
+                if (isCancelled()) throw InterruptedException("Download cancelled.")
                 require(currentUrl.startsWith("https://", ignoreCase = true)) {
                     "Blocked insecure download redirect."
                 }
@@ -162,8 +275,12 @@ object AppUpdater {
                     requestMethod = "GET"
                     setRequestProperty("Accept", "application/octet-stream")
                     setRequestProperty("User-Agent", "ARSD-Campus/${BuildConfig.VERSION_NAME}")
+                    if (existingBytes > 0L) {
+                        setRequestProperty("Range", "bytes=$existingBytes-")
+                    }
                 }
                 val code = conn.responseCode
+                if (isCancelled()) throw InterruptedException("Download cancelled.")
                 if (code in 300..399) {
                     val location = conn.getHeaderField("Location")?.trim().orEmpty()
                     if (location.isBlank() || ++redirects > 5) {
@@ -172,21 +289,37 @@ object AppUpdater {
                     currentUrl = URL(URL(currentUrl), location).toString()
                     continue
                 }
+                if (code == 416 && existingBytes > 0L) {
+                    // Range not satisfiable: either file is complete or corrupted; verify/restart cleanly.
+                    if (info.apkSizeBytes > 0L && existingBytes == info.apkSizeBytes) {
+                        onProgress(existingBytes, info.apkSizeBytes)
+                        return
+                    }
+                    partFile.delete()
+                    existingBytes = 0L
+                    continue
+                }
                 if (code !in 200..299) {
                     throw IllegalStateException("Download failed with HTTP $code.")
                 }
 
-                val expectedTotal = conn.getHeaderField("Content-Length")?.toLongOrNull()
-                    ?.takeIf { it > 0L } ?: info.apkSizeBytes
+                val isResumed = code == 206 && existingBytes > 0L
+                val appendOffset = if (isResumed) existingBytes else 0L
+                val remainingLen = conn.getHeaderField("Content-Length")?.toLongOrNull()?.takeIf { it > 0L }
+                val expectedTotal = when {
+                    isResumed && remainingLen != null -> appendOffset + remainingLen
+                    !isResumed && remainingLen != null -> remainingLen
+                    else -> info.apkSizeBytes
+                }
                 if (expectedTotal > MAX_APK_BYTES) {
                     throw IllegalStateException("Release APK size exceeds safe limit.")
                 }
 
-                val digest = MessageDigest.getInstance("SHA-256")
-                var totalRead = 0L
-                val buffer = ByteArray(16 * 1024)
+                var totalRead = appendOffset
+                onProgress(totalRead, expectedTotal)
+                val buffer = ByteArray(32 * 1024)
                 BufferedInputStream(conn.inputStream).use { input ->
-                    FileOutputStream(partFile).use { output ->
+                    FileOutputStream(partFile, isResumed).use { output ->
                         while (true) {
                             if (isCancelled()) {
                                 throw InterruptedException("Download cancelled.")
@@ -194,7 +327,6 @@ object AppUpdater {
                             val read = input.read(buffer)
                             if (read <= 0) break
                             output.write(buffer, 0, read)
-                            digest.update(buffer, 0, read)
                             totalRead += read
                             if (totalRead > MAX_APK_BYTES) {
                                 throw IllegalStateException("Downloaded APK exceeds safe limit.")
@@ -205,103 +337,202 @@ object AppUpdater {
                     }
                 }
 
-                // Sanity check ZIP/APK magic bytes ("PK\x03\x04").
-                val header = ByteArray(4)
-                val headerRead = partFile.inputStream().use { it.read(header) }
-                if (headerRead < 4 ||
-                    header[0] != 0x50.toByte() ||
-                    header[1] != 0x4B.toByte() ||
-                    header[2] != 0x03.toByte() ||
-                    header[3] != 0x04.toByte()
-                ) {
-                    partFile.delete()
-                    throw IllegalStateException("Downloaded file is not a valid Android APK archive.")
+                if (expectedTotal > 0L && totalRead != expectedTotal) {
+                    throw IllegalStateException(
+                        "Download interrupted (${formatSize(totalRead)} of ${formatSize(expectedTotal)}). Tap Try again to resume."
+                    )
                 }
-
-                // Optional SHA-256 verification when GitHub provides asset digest.
-                val expectedSha = info.apkSha256?.trim()?.lowercase(Locale.US)
-                if (!expectedSha.isNullOrBlank()) {
-                    val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
-                    if (actualSha != expectedSha) {
-                        partFile.delete()
-                        throw IllegalStateException("APK integrity checksum mismatch.")
-                    }
-                }
-
-                if (finalFile.exists()) finalFile.delete()
-                if (!partFile.renameTo(finalFile)) {
-                    partFile.copyTo(finalFile, overwrite = true)
-                    partFile.delete()
-                }
-                downloadedResult = finalFile
+                return
             }
-            downloadedResult
-        } catch (t: Throwable) {
-            partFile.delete()
-            throw t
         } finally {
             conn?.disconnect()
         }
     }
 
-    /**
-     * Hands [apkFile] straight to Android's package installer through a session.
-     *
-     * The old version fired an ACTION_VIEW intent at the file, which on many phones opens a
-     * chooser or a file manager before the installer, and that extra step is what he kept
-     * hitting. A session commits the file to the installer directly, so the only thing the
-     * student sees is the one system confirmation that a sideloaded app cannot avoid.
-     *
-     * Returns false only when the "install unknown apps" permission still has to be granted,
-     * which is the one settings screen Android requires.
-     */
-    fun launchApkInstaller(context: Context, apkFile: File): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            !context.packageManager.canRequestPackageInstalls()
-        ) {
-            val settingsIntent = Intent(
-                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                Uri.parse("package:${context.packageName}")
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(settingsIntent)
-            return false
+    private fun verifyApkFile(context: Context, apkFile: File, info: AppUpdateInfo) {
+        if (!apkFile.exists() || apkFile.length() < 4L) {
+            throw IllegalStateException("Downloaded file is missing or empty.")
         }
-        UpdateInstallState.report(null)
-        val started = runCatching {
+        val header = ByteArray(4)
+        val headerRead = apkFile.inputStream().use { it.read(header) }
+        if (headerRead < 4 ||
+            header[0] != 0x50.toByte() ||
+            header[1] != 0x4B.toByte() ||
+            header[2] != 0x03.toByte() ||
+            header[3] != 0x04.toByte()
+        ) {
+            apkFile.delete()
+            throw IllegalStateException("Downloaded file is not a valid Android APK archive.")
+        }
+
+        val expectedSha = info.apkSha256?.trim()?.lowercase(Locale.US)
+        if (!expectedSha.isNullOrBlank()) {
+            val digest = MessageDigest.getInstance("SHA-256")
+            val buf = ByteArray(32 * 1024)
+            apkFile.inputStream().use { input ->
+                while (true) {
+                    val n = input.read(buf)
+                    if (n <= 0) break
+                    digest.update(buf, 0, n)
+                }
+            }
+            val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
+            if (actualSha != expectedSha) {
+                apkFile.delete()
+                throw SecurityException("APK integrity checksum mismatch.")
+            }
+        }
+
+        // Verify Android package metadata & signing certificate compatibility when PackageManager parses the archive.
+        val pm = context.packageManager
+        val archiveInfo = readPackageArchiveInfo(pm, apkFile.absolutePath)
+            ?: throw IllegalStateException("Downloaded APK package metadata could not be read.")
+        val pkgName = archiveInfo.packageName
+        if (pkgName != "com.arsdportal" && pkgName != context.packageName) {
+            apkFile.delete()
+            throw SecurityException("Downloaded APK package ($pkgName) does not belong to ARSD Campus.")
+        }
+
+        val installedInfo = readInstalledPackageInfo(pm, context.packageName)
+        if (installedInfo != null && pkgName == context.packageName) {
+            val installedVer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                installedInfo.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                installedInfo.versionCode.toLong()
+            }
+            val archiveVer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                archiveInfo.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                archiveInfo.versionCode.toLong()
+            }
+            if (archiveVer < installedVer) {
+                throw IllegalStateException("Downloaded APK is older than the installed version.")
+            }
+            val installedCerts = extractSignerDigests(installedInfo)
+            val archiveCerts = extractSignerDigests(archiveInfo)
+            if (installedCerts.isNotEmpty() && archiveCerts.isNotEmpty() && installedCerts != archiveCerts) {
+                throw SecurityException(
+                    "Update signing certificate does not match the installed app. Install via GitHub Releases if switching build types."
+                )
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun readPackageArchiveInfo(pm: PackageManager, path: String): PackageInfo? {
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            PackageManager.GET_SIGNATURES
+        }
+        return runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageArchiveInfo(path, PackageManager.PackageInfoFlags.of(flags.toLong()))
+            } else {
+                pm.getPackageArchiveInfo(path, flags)
+            }
+        }.getOrNull()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun readInstalledPackageInfo(pm: PackageManager, pkg: String): PackageInfo? {
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            PackageManager.GET_SIGNATURES
+        }
+        return runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(flags.toLong()))
+            } else {
+                pm.getPackageInfo(pkg, flags)
+            }
+        }.getOrNull()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun extractSignerDigests(info: PackageInfo): Set<String> {
+        val sigs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.signingInfo?.apkContentsSigners
+        } else {
+            info.signatures
+        } ?: return emptySet()
+        return sigs.mapNotNull { sig ->
+            runCatching {
+                MessageDigest.getInstance("SHA-256")
+                    .digest(sig.toByteArray())
+                    .joinToString("") { "%02x".format(it) }
+            }.getOrNull()
+        }.toSet()
+    }
+
+    /**
+     * Streams [apkFile] into a PackageInstaller session on Dispatchers.IO, abandoning
+     * leaked sessions on error and distinguishing unknown-sources permission from errors.
+     */
+    suspend fun launchApkInstaller(context: Context, apkFile: File): InstallLaunchResult =
+        withContext(Dispatchers.IO) {
+            if (!apkFile.exists() || apkFile.length() <= 0L) {
+                return@withContext InstallLaunchResult.Failed("Downloaded APK is no longer available. Download again.")
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                !context.packageManager.canRequestPackageInstalls()
+            ) {
+                val settingsIntent = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${context.packageName}")
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(settingsIntent)
+                return@withContext InstallLaunchResult.NeedsUnknownSourcesPermission
+            }
+
+            UpdateInstallState.reset()
             val installer = context.packageManager.packageInstaller
-            val params = PackageInstaller.SessionParams(
-                PackageInstaller.SessionParams.MODE_FULL_INSTALL
-            ).apply { setAppPackageName(context.packageName) }
-            val sessionId = installer.createSession(params)
-            installer.openSession(sessionId).use { session ->
+            var session: PackageInstaller.Session? = null
+            var sessionId = -1
+            try {
+                val archivePkg = readPackageArchiveInfo(context.packageManager, apkFile.absolutePath)?.packageName
+                val params = PackageInstaller.SessionParams(
+                    PackageInstaller.SessionParams.MODE_FULL_INSTALL
+                ).apply {
+                    setSize(apkFile.length())
+                    if (archivePkg == context.packageName) {
+                        setAppPackageName(context.packageName)
+                    }
+                }
+                sessionId = installer.createSession(params)
+                val activeSession = installer.openSession(sessionId)
+                session = activeSession
                 apkFile.inputStream().use { input ->
-                    session.openWrite("arsd-campus.apk", 0, apkFile.length()).use { out ->
+                    activeSession.openWrite("arsd-campus.apk", 0, apkFile.length()).use { out ->
                         input.copyTo(out)
-                        session.fsync(out)
+                        activeSession.fsync(out)
                     }
                 }
                 val callback = Intent(context, InstallResultReceiver::class.java)
                 val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                     (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
                 val pending = PendingIntent.getBroadcast(context, sessionId, callback, flags)
-                session.commit(pending.intentSender)
+                UpdateInstallState.reportPending()
+                activeSession.commit(pending.intentSender)
+                activeSession.close()
+                session = null
+                InstallLaunchResult.Launched
+            } catch (e: CancellationException) {
+                runCatching { session?.abandon() }
+                if (sessionId != -1) runCatching { installer.abandonSession(sessionId) }
+                throw e
+            } catch (error: Exception) {
+                runCatching { session?.abandon() }
+                if (sessionId != -1) runCatching { installer.abandonSession(sessionId) }
+                val msg = error.message?.takeIf { it.isNotBlank() } ?: "The update could not be installed."
+                UpdateInstallState.reportFailure(msg)
+                InstallLaunchResult.Failed(msg)
             }
-            true
-        }.getOrElse { error ->
-            UpdateInstallState.report(
-                error.message?.takeIf { it.isNotBlank() } ?: "The update could not be installed."
-            )
-            false
         }
-        return started
-    }
 
-    /**
-     * Turns the published notes into the short lines the update screen shows.
-     *
-     * What he sees has to be ordinary words: no headings, no markdown, no bullets, no links
-     * and no hashes. Six lines at most, because a longer list is a wall nobody reads.
-     */
     fun plainNotes(changelog: String, releaseTitle: String): List<String> {
         val notes = changelog.lineSequence()
             .map { it.trim() }
@@ -315,7 +546,6 @@ object AppUpdater {
             .filterNot { it.startsWith("changelog", ignoreCase = true) }
             .filterNot { it.matches(Regex("^v?\\d+\\.\\d+(\\.\\d+)?.*")) }
             .map { if (it.length > 200) it.take(197).trimEnd() + "..." else it }
-            // The whole list, not a summary: the screen is where he reads what changed.
             .toList()
         return notes.ifEmpty {
             listOf(releaseTitle.ifBlank { "A newer version of the app is ready to install." })
@@ -330,6 +560,7 @@ object AppUpdater {
         if (normalizedVer.isBlank()) return null
 
         val assets = obj.optJSONArray("assets") ?: return null
+        var bestScore = -1
         var bestUrl = ""
         var bestName = ""
         var bestSize = 0L
@@ -344,9 +575,14 @@ object AppUpdater {
             ) {
                 continue
             }
-            val isPreferredRelease = name.contains("release", ignoreCase = true) ||
-                !name.contains("debug", ignoreCase = true)
-            if (bestUrl.isBlank() || isPreferredRelease) {
+            val score = when {
+                name.contains("unsigned", ignoreCase = true) -> 0
+                name.contains("debug", ignoreCase = true) -> 1
+                name.contains("release", ignoreCase = true) -> 3
+                else -> 2
+            }
+            if (score > bestScore) {
+                bestScore = score
                 bestUrl = url
                 bestName = name
                 bestSize = a.optLong("size", 0L).coerceAtLeast(0L)
@@ -356,7 +592,6 @@ object AppUpdater {
                     ?.substringAfter(':')
                     ?.trim()
                     ?.takeIf { it.length == 64 }
-                if (isPreferredRelease) break
             }
         }
         if (bestUrl.isBlank()) return null
@@ -379,6 +614,47 @@ object AppUpdater {
             apkSha256 = bestSha256
         )
     }
+
+    private fun findChecksumAssetUrl(jsonText: String): String? {
+        val obj = runCatching { JSONObject(jsonText) }.getOrNull() ?: return null
+        val assets = obj.optJSONArray("assets") ?: return null
+        for (i in 0 until assets.length()) {
+            val a = assets.optJSONObject(i) ?: continue
+            val name = a.optString("name").trim()
+            val url = a.optString("browser_download_url").trim()
+            if (name.equals("SHA256SUMS.txt", ignoreCase = true) &&
+                url.startsWith("https://", ignoreCase = true)
+            ) {
+                return url
+            }
+        }
+        return null
+    }
+
+    private fun fetchSha256ForAsset(url: String, apkFileName: String): String? = runCatching {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            requestMethod = "GET"
+            setRequestProperty("User-Agent", "ARSD-Campus/${BuildConfig.VERSION_NAME}")
+        }
+        try {
+            if (conn.responseCode !in 200..299) return@runCatching null
+            val text = conn.inputStream.use { BufferedReader(InputStreamReader(it, Charsets.UTF_8)).readText() }
+            text.lineSequence().mapNotNull { line ->
+                val parts = line.trim().split(Regex("\\s+"))
+                if (parts.size >= 2) {
+                    val hash = parts[0].trim().lowercase(Locale.US)
+                    val file = parts[1].trim().removePrefix("*")
+                    if (hash.matches(Regex("[0-9a-f]{64}")) &&
+                        (file.equals(apkFileName, ignoreCase = true) || file.endsWith(".apk", ignoreCase = true))
+                    ) hash else null
+                } else null
+            }.firstOrNull()
+        } finally {
+            conn.disconnect()
+        }
+    }.getOrNull()
 
     internal fun compareVersions(remote: String, current: String): Int {
         val rParts = parseVersionParts(remote)

@@ -5,7 +5,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,11 +27,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -41,9 +44,10 @@ import com.arsdportal.ui.theme.LocalSemanticColors
 import java.io.File
 
 /**
- * The update prompt. Everything here is written for a student: an update, what changed, and
- * two buttons. No service names, no file formats, no checksums, no version numbers to compare.
+ * Home-screen prompt when a newer app release is available.
+ * Avoids nested clickable card + button focus traps and wraps cleanly on scaled fonts.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun UpdateBannerCard(
     updateState: AppUpdateUiState,
@@ -54,17 +58,12 @@ fun UpdateBannerCard(
     if (info.tagName == updateState.dismissedBannerTag) return
 
     CleanSurfaceCard(
-        onClick = onOpenDialog,
         containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
         borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
         modifier = Modifier.animateContentSize()
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f).padding(end = 8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
                 Text(
                     text = "A new version is ready",
                     style = MaterialTheme.typography.labelMedium,
@@ -74,22 +73,26 @@ fun UpdateBannerCard(
                 Spacer(Modifier.height(2.dp))
                 val sizeLabel = AppUpdater.formatSize(info.apkSizeBytes)
                 Text(
-                    text = if (sizeLabel.isNotBlank()) "About $sizeLabel to download" else "Tap to see what changed",
+                    text = if (sizeLabel.isNotBlank()) "About $sizeLabel to download" else "Tap Update to see what changed",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onDismiss) { Text("Later") }
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 Button(onClick = onOpenDialog) { Text("Update") }
+                TextButton(onClick = onDismiss) { Text("Later") }
             }
         }
     }
 }
 
 /**
- * The update screen: what changed in ordinary words, a download with real progress, and one
- * system confirmation at the end. Nothing leaves the app and nothing else sits in the path.
+ * In-app release update dialog with changelog notes, resumable download progress,
+ * integrity checks, and clear installer failure/permission states.
  */
 @Composable
 fun UpdateDialog(
@@ -105,18 +108,19 @@ fun UpdateDialog(
         ?.let { File(it) }
         ?.takeIf { it.exists() && it.length() > 0L }
     val context = LocalContext.current
-    // The list ships inside the app, so it is there whether or not the network answers. What the
-    // release page says is only used if the shipped list has nothing for this version.
-    val shippedNotes = ChangelogNotes.notesFor(context, info.versionName)
-    val notes = shippedNotes.ifEmpty {
-        AppUpdater.plainNotes(info.changelog, "")
-    }.ifEmpty {
-        listOf("The change list for this version is not in the app yet.")
+    val notes = remember(info.versionName, info.changelog) {
+        val shippedNotes = ChangelogNotes.notesFor(context, info.versionName)
+        shippedNotes.ifEmpty {
+            AppUpdater.plainNotes(info.changelog, "")
+        }.ifEmpty {
+            listOf("The change list for this version is not in the app yet.")
+        }
     }
     val sizeLabel = AppUpdater.formatSize(info.apkSizeBytes)
+    val isBusy = updateState.downloading || updateState.installing
 
     AlertDialog(
-        onDismissRequest = { if (!updateState.downloading) onDismiss() },
+        onDismissRequest = { if (!isBusy) onDismiss() },
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
@@ -137,23 +141,31 @@ fun UpdateDialog(
         },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth().animateContentSize(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .animateContentSize(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Surface(
                     shape = MaterialTheme.shapes.small,
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 220.dp)
                 ) {
                     Column(
-                        modifier = Modifier.verticalScroll(rememberScrollState()).padding(12.dp),
+                        modifier = Modifier
+                            .verticalScroll(rememberScrollState())
+                            .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
                             text = "What changed",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.semantics { heading() }
                         )
                         notes.forEach { line ->
                             Text(
@@ -179,7 +191,10 @@ fun UpdateDialog(
                         if (total > 0L) {
                             LinearProgressIndicator(
                                 progress = { animatedFraction },
-                                modifier = Modifier.fillMaxWidth().height(8.dp).clip(MaterialTheme.shapes.extraSmall)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(MaterialTheme.shapes.extraSmall)
                             )
                             Text(
                                 text = "Downloading ${AppUpdater.formatSize(updateState.downloadedBytes)} of ${AppUpdater.formatSize(total)}, ${(rawFraction * 100).toInt()} percent",
@@ -195,17 +210,34 @@ fun UpdateDialog(
                             )
                         }
                     }
-                } else if (readyFile != null) {
+                } else if (updateState.installing) {
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics { liveRegion = LiveRegionMode.Polite }
+                    ) {
+                        Text(
+                            text = "Preparing Android installer confirmation...",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                } else if (readyFile != null && updateState.error.isNullOrBlank()) {
                     Surface(
                         shape = MaterialTheme.shapes.small,
                         color = sem.successContainer.copy(alpha = 0.7f),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics { liveRegion = LiveRegionMode.Polite }
                     ) {
                         Text(
                             text = if (updateState.needsInstallPermission) {
-                                "Downloaded and checked. Allow installs from this app in Settings, then tap Install."
+                                "Downloaded and verified. Allow installs from this app in Settings, then tap Install."
                             } else {
-                                "Downloaded and checked. Tap Install to finish."
+                                "Downloaded and verified. Tap Install to finish."
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = sem.success,
@@ -232,6 +264,13 @@ fun UpdateDialog(
                         Text("Downloading")
                     }
                 }
+                updateState.installing -> {
+                    Button(onClick = {}, enabled = false) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Installing")
+                    }
+                }
                 readyFile != null -> {
                     Button(onClick = onInstallReadyApk) {
                         Text(if (updateState.needsInstallPermission) "Allow and install" else "Install")
@@ -248,7 +287,7 @@ fun UpdateDialog(
         dismissButton = {
             if (updateState.downloading) {
                 OutlinedButton(onClick = onCancelDownload) { Text("Cancel") }
-            } else {
+            } else if (!updateState.installing) {
                 TextButton(onClick = onDismiss) { Text("Later") }
             }
         }

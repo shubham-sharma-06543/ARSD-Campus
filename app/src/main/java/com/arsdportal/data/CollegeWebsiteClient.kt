@@ -1,6 +1,8 @@
 package com.arsdportal.data
 
 import com.arsdportal.core.NetworkClient
+import com.arsdportal.core.RequestCancelledException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -57,7 +59,7 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
                         NoticeCategory.DU_EXAMS,
                         DU_STUDENT_NOTIF_URL
                     )
-                }
+                }.onFailure { if (it is CancellationException || it is RequestCancelledException) throw it }
             }
             val resultDef = async {
                 runCatching {
@@ -67,7 +69,7 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
                         NoticeCategory.DU_RESULTS,
                         DU_RESULT_NOTIF_URL
                     )
-                }
+                }.onFailure { if (it is CancellationException || it is RequestCancelledException) throw it }
             }
             val s = studentDef.await()
             val r = resultDef.await()
@@ -85,19 +87,19 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
                 runCatching {
                     val res = http.get(UG_COURSES_URL, retries = 1)
                     parseSyllabi(Jsoup.parse(res.body, UG_COURSES_URL), UG_COURSES_URL, "Undergraduate")
-                }
+                }.onFailure { if (it is CancellationException || it is RequestCancelledException) throw it }
             }
             val pgDef = async {
                 runCatching {
                     val res = http.get(PG_COURSES_URL, retries = 1)
                     parseSyllabi(Jsoup.parse(res.body, PG_COURSES_URL), PG_COURSES_URL, "Postgraduate")
-                }
+                }.onFailure { if (it is CancellationException || it is RequestCancelledException) throw it }
             }
             val ugcfDef = async {
                 runCatching {
                     val res = http.get(UGCF_URL, retries = 1)
                     parseSyllabi(Jsoup.parse(res.body, UGCF_URL), UGCF_URL, "UGCF 2022 Syllabus")
-                }
+                }.onFailure { if (it is CancellationException || it is RequestCancelledException) throw it }
             }
             val a = ugDef.await()
             val b = pgDef.await()
@@ -164,26 +166,37 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
         semester: Int,
         maxSessions: Int = 2
     ): PyqResult = withContext(Dispatchers.IO) {
-        val index = runCatching { http.get(PyqSource.INDEX_URL, retries = 1).body }.getOrElse {
-            return@withContext PyqResult.Failed("The question paper library could not be reached.")
-        }
+        val index = runCatching { http.get(PyqSource.INDEX_URL, retries = 1).body }
+            .onFailure { if (it is CancellationException || it is RequestCancelledException) throw it }
+            .getOrElse {
+                return@withContext PyqResult.Failed("The question paper library could not be reached.")
+            }
         // The page prints sessions oldest first, so the newest are at the end.
         val sessions = PyqSource.parseSessions(index).reversed()
         if (sessions.isEmpty()) {
             return@withContext PyqResult.Failed("The question paper library did not list any sessions.")
         }
         var matchedCourse: PyqSource.Course? = null
+        var hadMatchedCourseNetworkFailure = false
         val collected = LinkedHashMap<String, PyqSource.Paper>()
         val usedSessions = ArrayList<String>()
         for (session in sessions) {
             if (usedSessions.size >= maxSessions) break
-            val sessionPage = runCatching { http.get(session.url, retries = 1).body }.getOrNull() ?: continue
+            val sessionPage = runCatching { http.get(session.url, retries = 1).body }
+                .onFailure { if (it is CancellationException || it is RequestCancelledException) throw it }
+                .getOrNull() ?: continue
             val course = PyqSource.matchCourse(
                 PyqSource.parseCourses(sessionPage, session.url),
                 courseName
             ) ?: continue
+            val coursePage = runCatching { http.get(course.url, retries = 1).body }
+                .onFailure { if (it is CancellationException || it is RequestCancelledException) throw it }
+                .getOrNull()
+            if (coursePage == null) {
+                hadMatchedCourseNetworkFailure = true
+                continue
+            }
             if (matchedCourse == null) matchedCourse = course
-            val coursePage = runCatching { http.get(course.url, retries = 1).body }.getOrNull() ?: continue
             val papers = PyqSource.parsePapers(coursePage, course.url)
             PyqSource.matchStudent(papers, paperNames, semester)
                 .forEach { if (!collected.containsKey(it.pdfUrl)) collected[it.pdfUrl] = it }
@@ -191,8 +204,9 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
         }
         val course = matchedCourse
         when {
-            course == null -> PyqResult.CourseNotCarried
-            else -> PyqResult.Papers(collected.values.toList(), course.label, usedSessions)
+            course != null -> PyqResult.Papers(collected.values.toList(), course.label, usedSessions)
+            hadMatchedCourseNetworkFailure -> PyqResult.Failed("Found your course in the PYQ archive, but could not download its papers right now.")
+            else -> PyqResult.CourseNotCarried
         }
     }
 
@@ -229,6 +243,8 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
         const val IA_MONITORING_URL = "https://arsdcollege.ac.in/internal_assessment_monitoring_committee.aspx"
         const val INTERNSHIP_URL = "https://arsdcollege.ac.in/principal_arsd_internship_scheme.aspx"
         const val AWARDS_URL = "https://arsdcollege.ac.in/awards_and_scholarships.aspx"
+        const val FAQ_URL = "https://arsdcollege.ac.in/faq.aspx"
+        const val CONTACT_URL = "https://arsdcollege.ac.in/contact.aspx"
         const val QUESTION_PAPERS_URL = "https://arsdcollege.ac.in/questionpapers.aspx"
         const val DU_QBANK_URL = "https://misc.exam.du.ac.in/qbank/"
         const val DU_RESULTS_URL = "https://durslt.du.ac.in/AC_INTERNET_INDEX/Online_Fee_Payment/Std_Rslt_Index.aspx"
@@ -328,6 +344,14 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
         fun parseCalendar(doc: Document): List<AcademicCalendarItem> {
             val seen = HashSet<String>()
             val out = ArrayList<AcademicCalendarItem>()
+            val session = CourseTimetableEngine.currentAcademicSession()
+            val startYear = session.academicYear.substringBefore('-').toIntOrNull()
+                ?: java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+            val currentMarkers = listOf(
+                session.academicYear,
+                "$startYear-${startYear + 1}",
+                startYear.toString()
+            )
             doc.select("table tr").forEach { tr ->
                 val cells = tr.select("td")
                 if (cells.size < 2) return@forEach
@@ -337,7 +361,7 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
                 if (title.isBlank() || href.isBlank()) return@forEach
                 val url = resolveSafeHttps(ACADEMIC_CALENDAR_URL, href) ?: return@forEach
                 if (!seen.add(url)) return@forEach
-                val current = title.contains("2026") || title.contains("2025-26") || title.contains("2024-25")
+                val current = currentMarkers.any { marker -> title.contains(marker) }
                 out.add(AcademicCalendarItem(title = title, url = url, isCurrent = current))
             }
             return out
@@ -650,11 +674,20 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
                 .replace("b.com", "bcom")
                 .replace("b. sc.", "bsc")
                 .replace("b.sc.", "bsc")
+                .replace("b. sc", "bsc")
                 .replace("b.sc", "bsc")
                 .replace("b. a.", "ba")
                 .replace("b.a.", "ba")
+                .replace("b. a", "ba")
+                .replace("m. sc.", "msc")
+                .replace("m.sc.", "msc")
+                .replace("m. sc", "msc")
+                .replace("m.sc", "msc")
                 .replace("m. com", "mcom")
+                .replace("m.com", "mcom")
+                .replace("m. a.", "ma")
                 .replace("m.a.", "ma")
+                .replace("m. a", "ma")
                 .replace("hons.", "hons")
                 .replace("(h)", "hons")
                 .replace("prog.", "prog")
@@ -679,34 +712,40 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
             paperNames: List<String>
         ): SyllabusMatch? {
             val hay = normalizeCourseText("${item.course} ${item.department} ${item.semester} ${item.url}")
+            val hayWords = hay.split(' ').filter { it.isNotBlank() }.toSet()
             val normCourse = normalizeCourseText(studentCourse)
-            val courseTokens = normCourse.split(' ')
-                .filter { it.length >= 2 && it !in SYLLABUS_STOP_WORDS && it !in setOf("ba", "bsc", "bcom", "ma", "mcom") }
-            val degreeMatch = listOf("ba", "bsc", "bcom", "ma", "mcom").firstOrNull { it in normCourse.split(' ') }
+            val normCourseWords = normCourse.split(' ').filter { it.isNotBlank() }.toSet()
+            val degrees = setOf("ba", "bsc", "bcom", "ma", "msc", "mcom")
+            val courseTokens = normCourseWords
+                .filter { it.length >= 2 && it !in SYLLABUS_STOP_WORDS && it !in degrees }
+            val degreeMatch = degrees.firstOrNull { it in normCourseWords }
 
             var score = 0
             val reasons = ArrayList<String>(2)
 
             if (courseTokens.isNotEmpty()) {
-                val hits = courseTokens.count { tok -> hay.contains(tok) }
+                val hits = courseTokens.count { tok -> tok in hayWords }
                 if (hits == courseTokens.size) {
                     score += 80
-                    if (degreeMatch != null && hay.contains(degreeMatch)) score += 20
+                    if (degreeMatch != null && degreeMatch in hayWords) score += 20
                     reasons.add("My course")
-                } else if (hits > 0 && courseTokens.any { it.length >= 5 && hay.contains(it) }) {
+                } else if (hits > 0 && courseTokens.any { it.length >= 5 && it in hayWords }) {
                     score += hits * 22
-                    if (degreeMatch != null && !hay.contains(degreeMatch)) score -= 15
+                    if (degreeMatch != null && degreeMatch !in hayWords) score -= 15
                     if (score > 20) reasons.add("Related course")
                 }
             }
 
             // Check direct paper-name match (helpful for GE / SEC / VAC / AEC / DSE / single-subject PDFs)
-            val haySubject = normalizeCourseText("${item.course} ${item.semester} ${item.title}")
+            val haySubjectWords = normalizeCourseText("${item.course} ${item.semester} ${item.title}")
+                .split(' ')
+                .filter { it.isNotBlank() }
+                .toSet()
             for (paper in paperNames) {
                 val pTokens = normalizeCourseText(paper).split(' ')
                     .filter { it.length >= 4 && it !in SYLLABUS_STOP_WORDS }
                 if (pTokens.isEmpty()) continue
-                val pHits = pTokens.count { haySubject.contains(it) }
+                val pHits = pTokens.count { it in haySubjectWords }
                 if (pHits == pTokens.size || (pTokens.size >= 2 && pHits >= 2)) {
                     score += 55
                     reasons.add(paper.trim().take(24))
@@ -857,14 +896,27 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
             val fixed = href.replace('\\', '/').trim()
             if (fixed.isBlank() || fixed.startsWith("#") || fixed.startsWith("javascript:", true)) return null
             val qIdx = fixed.indexOf('?')
-            val pathPart = if (qIdx >= 0) fixed.substring(0, qIdx) else fixed
+            val rawPathPart = if (qIdx >= 0) fixed.substring(0, qIdx) else fixed
             val queryPart = if (qIdx >= 0) fixed.substring(qIdx) else ""
-            val encodedPath = pathPart.split('/').joinToString("/") { seg ->
-                if (seg.startsWith("http", true) || seg.isEmpty() || seg.contains("://")) seg
-                else URLEncoder.encode(seg, "UTF-8").replace("+", "%20")
-            }.replace("%3A", ":").replace("%25", "%")
+            val normalizedProto = if (rawPathPart.startsWith("//")) "https:$rawPathPart" else rawPathPart
+            val absPrefixMatch = Regex("^(https?://[^/]+)(/.*)?$", RegexOption.IGNORE_CASE).matchEntire(normalizedProto)
+            val encodedPath = if (absPrefixMatch != null) {
+                val schemeAndHost = absPrefixMatch.groupValues[1]
+                val tailPath = absPrefixMatch.groupValues[2]
+                schemeAndHost + encodePathSegments(tailPath)
+            } else {
+                encodePathSegments(normalizedProto)
+            }
             val resolved = runCatching { URL(URL(base), encodedPath + queryPart).toString() }.getOrNull() ?: return null
             return if (resolved.startsWith("https://", ignoreCase = true)) resolved else null
+        }
+
+        private fun encodePathSegments(path: String): String {
+            if (path.isEmpty()) return ""
+            return path.split('/').joinToString("/") { seg ->
+                if (seg.isEmpty() || seg == "." || seg == ".." || Regex("^[A-Za-z0-9\\-._~%]+$").matches(seg)) seg
+                else URLEncoder.encode(seg, "UTF-8").replace("+", "%20").replace("%25", "%")
+            }
         }
 
         private fun clean(s: String?): String =

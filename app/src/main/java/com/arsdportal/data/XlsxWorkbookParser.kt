@@ -39,24 +39,43 @@ object XlsxWorkbookParser {
 
     private data class MergeRange(val r1: Int, val c1: Int, val r2: Int, val c2: Int)
 
+    private const val MAX_ZIP_ENTRY_BYTES = 15_000_000
+    private const val MAX_TOTAL_ZIP_XML_BYTES = 40_000_000L
+
     fun parse(bytes: ByteArray): XlsxWorkbookData {
         val zipEntries = HashMap<String, ByteArray>()
+        var totalXmlBytes = 0L
         ZipInputStream(ByteArrayInputStream(bytes)).use { zis ->
+            val buf = ByteArray(8192)
+            val baos = java.io.ByteArrayOutputStream()
             while (true) {
                 val entry = zis.nextEntry ?: break
-                if (!entry.isDirectory) {
-                    zipEntries[entry.name.trimStart('/')] = zis.readBytes()
+                val name = entry.name.trimStart('/').replace('\\', '/').lowercase(Locale.US)
+                if (!entry.isDirectory && (name.endsWith(".xml") || name.endsWith(".rels"))) {
+                    baos.reset()
+                    var entryTotal = 0
+                    while (true) {
+                        val read = zis.read(buf)
+                        if (read <= 0) break
+                        entryTotal += read
+                        totalXmlBytes += read
+                        require(entryTotal <= MAX_ZIP_ENTRY_BYTES && totalXmlBytes <= MAX_TOTAL_ZIP_XML_BYTES) {
+                            "XLSX XML exceeds safe size limit"
+                        }
+                        baos.write(buf, 0, read)
+                    }
+                    zipEntries[name] = baos.toByteArray()
                 }
                 zis.closeEntry()
             }
         }
 
-        val sharedStrings = zipEntries["xl/sharedStrings.xml"]?.let { parseSharedStrings(it) }.orEmpty()
+        val sharedStrings = zipEntries["xl/sharedstrings.xml"]?.let { parseSharedStrings(it) }.orEmpty()
         val rels = zipEntries["xl/_rels/workbook.xml.rels"]?.let { parseRels(it) }.orEmpty()
         val sheetRefs = zipEntries["xl/workbook.xml"]?.let { parseSheetRefs(it, rels) }.orEmpty()
 
         val parsedSheets = sheetRefs.mapNotNull { (name, path) ->
-            val sheetBytes = zipEntries[path] ?: return@mapNotNull null
+            val sheetBytes = zipEntries[path.lowercase(Locale.US)] ?: return@mapNotNull null
             val (rowMap, merges) = parseSheetRowsAndMerges(sheetBytes, sharedStrings)
             buildSheetContent(name, rowMap, merges)
         }
@@ -98,9 +117,10 @@ object XlsxWorkbookParser {
         for (i in 0 until relNodes.length) {
             val el = relNodes.item(i) as? Element ?: continue
             val id = el.getAttribute("Id")
-            val target = el.getAttribute("Target").trimStart('/')
+            val target = el.getAttribute("Target").trimStart('/').replace('\\', '/')
             if (id.isNotBlank() && target.isNotBlank()) {
-                out[id] = if (target.startsWith("xl/")) target else "xl/$target"
+                val resolved = if (target.startsWith("xl/", ignoreCase = true)) target else "xl/$target"
+                out[id] = resolved.lowercase(Locale.US)
             }
         }
         return out
@@ -202,7 +222,7 @@ object XlsxWorkbookParser {
                 name = name,
                 subtitle = subtitle,
                 daySchedules = emptyList(),
-                fallbackRows = allRowsSorted.take(300).map { r -> r.filter { it.isNotBlank() } }.filter { it.isNotEmpty() }
+                fallbackRows = allRowsSorted.map { r -> r.filter { it.isNotBlank() } }.filter { it.isNotEmpty() }
             )
         }
 
@@ -274,8 +294,11 @@ object XlsxWorkbookParser {
                 cols.forEach { (col, text) ->
                     if (col >= 1 && text.isNotBlank()) {
                         val endCol = colMergeSpan[r to col] ?: col
-                        val suffix = if (endCol > col && timeCols[endCol]?.isNotBlank() == true) {
-                            " [until ${timeCols[endCol]?.substringAfter('-')?.trim()}]"
+                        val endTimeLabel = timeCols[endCol].orEmpty()
+                        val suffix = if (endCol > col && endTimeLabel.isNotBlank()) {
+                            val parts = endTimeLabel.split(Regex("[-–—]|\\bto\\b", RegexOption.IGNORE_CASE))
+                            val endPart = parts.lastOrNull()?.trim().orEmpty()
+                            if (endPart.isNotBlank()) " [until $endPart]" else ""
                         } else ""
                         bucket.getOrPut(col) { ArrayList() }.add(text + suffix)
                     }
@@ -310,7 +333,7 @@ object XlsxWorkbookParser {
             name = name,
             subtitle = combinedSubtitle,
             daySchedules = daySchedules,
-            fallbackRows = allRowsSorted.take(300).map { r -> r.filter { it.isNotBlank() } }.filter { it.isNotEmpty() }
+            fallbackRows = allRowsSorted.map { r -> r.filter { it.isNotBlank() } }.filter { it.isNotEmpty() }
         )
     }
 

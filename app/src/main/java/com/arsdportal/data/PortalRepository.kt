@@ -1,12 +1,15 @@
 package com.arsdportal.data
 
+import com.arsdportal.core.RequestCancelledException
 import com.arsdportal.core.SessionExpiredException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 
@@ -20,8 +23,8 @@ class PortalRepository(
     private val website: CollegeWebsiteClient = CollegeWebsiteClient()
 ) {
 
-    private val syncMutex = Mutex()
-    private val sessionEpoch = AtomicLong(1L)
+    private val syncMutex get() = sharedSyncMutex
+    private val sessionEpoch get() = sharedSessionEpoch
 
     init {
         val saved = store.cookies
@@ -31,7 +34,8 @@ class PortalRepository(
     fun isSyncNeeded(nowMillis: Long = System.currentTimeMillis()): Boolean {
         val snap = store.loadSnapshot() ?: return true
         if (snap.fetchedAt <= 0L) return true
-        return nowMillis - snap.fetchedAt >= AUTO_SYNC_TTL_MS
+        val age = nowMillis - snap.fetchedAt
+        return age < 0L || age >= AUTO_SYNC_TTL_MS
     }
 
     /** Stops a login stuck on the network. Safe to call when nothing is running. */
@@ -44,6 +48,7 @@ class PortalRepository(
         onStage: (String) -> Unit = {}
     ): Snapshot =
         withContext(Dispatchers.IO) {
+            portal.beginOperation()
             syncMutex.withLock {
                 val epoch = sessionEpoch.get()
                 onStage("Signing in to ARSD portal...")
@@ -73,6 +78,7 @@ class PortalRepository(
             if (!store.hasLogin()) return@withContext null
             if (!force && !isSyncNeeded()) return@withContext store.loadSnapshot()
 
+            portal.beginOperation()
             syncMutex.withLock {
                 val epoch = sessionEpoch.get()
                 if (!store.hasLogin()) return@withLock null
@@ -116,7 +122,11 @@ class PortalRepository(
 
         onStage("Syncing student profile...")
         val profileDoc = portal.studentGet("STD_Basic_Details.aspx")
-        val profile = PortalParser.profile(profileDoc)
+        val parsedProfile = PortalParser.profile(profileDoc)
+        val profile = if (parsedProfile.name.isBlank() && parsedProfile.collegeRoll.isBlank() && previous != null) {
+            warnings.add("Student profile page returned empty details; kept saved profile.")
+            previous.profile
+        } else parsedProfile
 
         onStage("Syncing attendance records...")
         val attendanceRows = ArrayList<AttendanceRow>()
@@ -140,7 +150,11 @@ class PortalRepository(
                     )
                 } catch (e: SessionExpiredException) {
                     throw e
-                } catch (_: Throwable) {
+                } catch (e: RequestCancelledException) {
+                    throw e
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
                     portal.studentPost(
                         "Attendance_Report_Monthly.aspx",
                         mapOf("ddlpapertype" to opt),
@@ -153,6 +167,8 @@ class PortalRepository(
             }
             val err = res.exceptionOrNull()
             if (err is SessionExpiredException) throw err
+            if (err is RequestCancelledException) throw err
+            if (err is CancellationException) throw err
             res.onSuccess {
                 attSuccess = true
                 attendanceRows.addAll(it)
@@ -287,7 +303,8 @@ class PortalRepository(
     suspend fun fetchNotices(force: Boolean = false): Pair<List<CollegeNotice>, Long> =
         withContext(Dispatchers.IO) {
             val (cached, fetchedAt) = store.loadNotices()
-            val fresh = cached.isNotEmpty() && System.currentTimeMillis() - fetchedAt < NOTICES_TTL_MS
+            val age = System.currentTimeMillis() - fetchedAt
+            val fresh = cached.isNotEmpty() && age in 0 until NOTICES_TTL_MS
             if (!force && fresh) return@withContext cached to fetchedAt
 
             coroutineScope {
@@ -312,14 +329,24 @@ class PortalRepository(
             }
         }
 
+    private fun isPublicFresh(key: String): Boolean {
+        val at = store.publicCacheFetchedAt(key)
+        if (at <= 0L) return false
+        val age = System.currentTimeMillis() - at
+        return age in 0 until PUBLIC_CACHE_TTL_MS
+    }
+
     suspend fun fetchDepartmentTimetables(force: Boolean = false): List<DepartmentTimetableLink> =
         withContext(Dispatchers.IO) {
             val cached = store.loadDepartmentTimetables()
             val hasStaleGenericTitles = cached.any { it.title.equals("VIEW", ignoreCase = true) }
-            if (!force && cached.isNotEmpty() && !hasStaleGenericTitles) return@withContext cached
+            if (!force && cached.isNotEmpty() && !hasStaleGenericTitles && isPublicFresh("dept_timetables")) {
+                return@withContext cached
+            }
             val latest = runCatching { website.fetchDepartmentTimetables() }.getOrElse { emptyList() }
             if (latest.isNotEmpty()) {
                 store.saveDepartmentTimetables(latest)
+                store.markPublicCacheFetched("dept_timetables")
                 latest
             } else cached
         }
@@ -327,10 +354,11 @@ class PortalRepository(
     suspend fun fetchScholarships(force: Boolean = false): List<ScholarshipInfo> =
         withContext(Dispatchers.IO) {
             val cached = store.loadScholarships()
-            if (!force && cached.isNotEmpty()) return@withContext cached
+            if (!force && cached.isNotEmpty() && isPublicFresh("scholarships")) return@withContext cached
             val latest = runCatching { website.fetchScholarships() }.getOrElse { emptyList() }
             if (latest.isNotEmpty()) {
                 store.saveScholarships(latest)
+                store.markPublicCacheFetched("scholarships")
                 latest
             } else cached
         }
@@ -338,10 +366,11 @@ class PortalRepository(
     suspend fun fetchCalendar(force: Boolean = false): List<AcademicCalendarItem> =
         withContext(Dispatchers.IO) {
             val cached = store.loadCalendar()
-            if (!force && cached.isNotEmpty()) return@withContext cached
+            if (!force && cached.isNotEmpty() && isPublicFresh("calendar")) return@withContext cached
             val latest = runCatching { website.fetchCalendar() }.getOrElse { emptyList() }
             if (latest.isNotEmpty()) {
                 store.saveCalendar(latest)
+                store.markPublicCacheFetched("calendar")
                 latest
             } else cached
         }
@@ -349,10 +378,11 @@ class PortalRepository(
     suspend fun fetchEvents(force: Boolean = false): List<CampusEventItem> =
         withContext(Dispatchers.IO) {
             val cached = store.loadEvents()
-            if (!force && cached.isNotEmpty()) return@withContext cached
+            if (!force && cached.isNotEmpty() && isPublicFresh("events")) return@withContext cached
             val latest = runCatching { website.fetchEvents() }.getOrElse { emptyList() }
             if (latest.isNotEmpty()) {
                 store.saveEvents(latest)
+                store.markPublicCacheFetched("events")
                 latest
             } else cached
         }
@@ -360,10 +390,11 @@ class PortalRepository(
     suspend fun fetchHelpDesk(force: Boolean = false): List<HelpDeskContact> =
         withContext(Dispatchers.IO) {
             val cached = store.loadHelpDesk()
-            if (!force && cached.isNotEmpty()) return@withContext cached
+            if (!force && cached.isNotEmpty() && isPublicFresh("help_desk")) return@withContext cached
             val latest = runCatching { website.fetchHelpDesk() }.getOrElse { emptyList() }
             if (latest.isNotEmpty()) {
                 store.saveHelpDesk(latest)
+                store.markPublicCacheFetched("help_desk")
                 latest
             } else cached
         }
@@ -371,10 +402,11 @@ class PortalRepository(
     suspend fun fetchSyllabi(force: Boolean = false): List<SyllabusItem> =
         withContext(Dispatchers.IO) {
             val cached = store.loadSyllabi()
-            if (!force && cached.isNotEmpty()) return@withContext cached
+            if (!force && cached.isNotEmpty() && isPublicFresh("syllabi")) return@withContext cached
             val latest = runCatching { website.fetchSyllabi() }.getOrElse { emptyList() }
             if (latest.isNotEmpty()) {
                 store.saveSyllabi(latest)
+                store.markPublicCacheFetched("syllabi")
                 latest
             } else cached
         }
@@ -382,10 +414,11 @@ class PortalRepository(
     suspend fun fetchSocieties(force: Boolean = false): List<CollegeSocietyItem> =
         withContext(Dispatchers.IO) {
             val cached = store.loadSocieties()
-            if (!force && cached.isNotEmpty()) return@withContext cached
+            if (!force && cached.isNotEmpty() && isPublicFresh("societies")) return@withContext cached
             val latest = runCatching { website.fetchSocieties() }.getOrElse { emptyList() }
             if (latest.isNotEmpty()) {
                 store.saveSocieties(latest)
+                store.markPublicCacheFetched("societies")
                 latest
             } else cached
         }
@@ -393,10 +426,11 @@ class PortalRepository(
     suspend fun fetchDepartments(force: Boolean = false): List<DepartmentInfo> =
         withContext(Dispatchers.IO) {
             val cached = store.loadDepartments()
-            if (!force && cached.isNotEmpty()) return@withContext cached
+            if (!force && cached.isNotEmpty() && isPublicFresh("departments")) return@withContext cached
             val latest = runCatching { website.fetchDepartments() }.getOrElse { emptyList() }
             if (latest.isNotEmpty()) {
                 store.saveDepartments(latest)
+                store.markPublicCacheFetched("departments")
                 latest
             } else cached
         }
@@ -450,20 +484,32 @@ class PortalRepository(
     }
 
     suspend fun signOut() {
-        // Bump epoch BEFORE clearing so any running refresh immediately aborts saving.
+        // Bump epoch and wipe local credentials FIRST so logout never blocks on a hanging network call.
         sessionEpoch.incrementAndGet()
+        portal.cancelLogin()
         withContext(Dispatchers.IO) {
-            portal.signOutBestEffort()
+            val savedCookies = store.cookies
             store.clearAccountData()
             runCatching {
                 android.webkit.CookieManager.getInstance().removeAllCookies(null)
                 android.webkit.CookieManager.getInstance().flush()
             }
+            if (savedCookies.isNotBlank()) {
+                withTimeoutOrNull(3_000L) {
+                    val tempPortal = PortalClient()
+                    tempPortal.restoreCookies(savedCookies)
+                    tempPortal.signOutBestEffort()
+                }
+            }
+            portal.clearSession()
         }
     }
 
     companion object {
         const val AUTO_SYNC_TTL_MS = 6 * 60 * 60 * 1000L
         const val NOTICES_TTL_MS = 60 * 60 * 1000L
+        const val PUBLIC_CACHE_TTL_MS = 6 * 60 * 60 * 1000L
+        private val sharedSyncMutex = Mutex()
+        private val sharedSessionEpoch = AtomicLong(1L)
     }
 }

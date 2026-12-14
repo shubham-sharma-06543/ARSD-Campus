@@ -34,6 +34,7 @@
     <!-- Alerts & notifications -->
     <string name="notif_channel_attendance">उपस्थिति अलर्ट</string>
     <string name="notif_channel_exams">परीक्षा अनुस्मारक</string>
+    <string name="notif_channel_updates">ऐप अपडेट</string>
     <string name="notif_attendance_short_title">उपस्थिति पर ध्यान दें</string>
     <string name="notif_attendance_digest_title">साप्ताहिक उपस्थिति सारांश</string>
     <string name="notif_exam_upcoming_title">आगामी DU परीक्षा रिमाइंडर</string>

@@ -12,7 +12,9 @@ import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLDecoder
 import java.net.URLEncoder
+import java.nio.charset.Charset
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
@@ -92,7 +94,9 @@ class NetworkClient(
     @Synchronized
     fun serializeCookies(): String {
         purgeExpired()
-        return cookieJar.values.joinToString(";") { "${it.name}=${it.value}|${it.domain}|${it.expiresAtMillis}" }
+        return cookieJar.values.joinToString(";") {
+            "${enc(it.name)}=${enc(it.value)}|${it.domain}|${it.expiresAtMillis}"
+        }
     }
 
     @Synchronized
@@ -104,8 +108,10 @@ class NetworkClient(
             val trimmed = part.trim()
             if (trimmed.isEmpty()) return@forEach
             val nv = trimmed.substringBefore('|')
-            val name = nv.substringBefore('=').trim()
-            val value = nv.substringAfter('=', "").trim()
+            val nameRaw = nv.substringBefore('=').trim()
+            val valueRaw = nv.substringAfter('=', "").trim()
+            val name = runCatching { URLDecoder.decode(nameRaw, "UTF-8") }.getOrDefault(nameRaw)
+            val value = runCatching { URLDecoder.decode(valueRaw, "UTF-8") }.getOrDefault(valueRaw)
             val meta = trimmed.substringAfter('|', "")
             val domain = meta.substringBefore('|', "arsdcollege.in").lowercase(Locale.US)
             val exp = meta.substringAfter('|', "0").toLongOrNull() ?: 0L
@@ -113,6 +119,17 @@ class NetworkClient(
                 cookieJar[cookieKey(domain, name)] = CookieEntry(name, value, domain, exp)
             }
         }
+    }
+
+    private fun sleepCancellable(totalMs: Long) {
+        var remaining = totalMs
+        while (remaining > 0L) {
+            ensureNotCancelled()
+            val slice = remaining.coerceAtMost(50L)
+            Thread.sleep(slice)
+            remaining -= slice
+        }
+        ensureNotCancelled()
     }
 
     fun get(url: String, referer: String? = null, retries: Int = 2): HttpResponse {
@@ -124,7 +141,7 @@ class NetworkClient(
             } catch (e: IOException) {
                 lastErr = e
                 if (attempt < retries) {
-                    Thread.sleep(400L * (attempt + 1))
+                    sleepCancellable(400L * (attempt + 1))
                 }
             }
         }
@@ -146,11 +163,20 @@ class NetworkClient(
         for (attempt in 0..retries) {
             try {
                 return executeRequest("POST", url, encoded, referer, forceClose = attempt > 0)
-            } catch (e: IOException) {
+            } catch (e: TransientGatewayException) {
                 lastErr = e
                 if (attempt < retries) {
-                    Thread.sleep(450L * (attempt + 1))
+                    sleepCancellable(450L * (attempt + 1))
                 }
+            } catch (e: java.net.ConnectException) {
+                lastErr = e
+                if (attempt < retries) {
+                    sleepCancellable(450L * (attempt + 1))
+                }
+            } catch (e: IOException) {
+                // Avoid re-submitting POST forms on read timeouts or mid-stream failures.
+                lastErr = e
+                break
             }
         }
         if (lastErr is TransientGatewayException) {
@@ -167,16 +193,18 @@ class NetworkClient(
     ): ByteArray? {
         requireHttps(url)
         for (attempt in 0..retries) {
+            ensureNotCancelled()
             val result = runCatching { downloadBytesAttempt(url, maxBytes, readTimeoutMs, forceClose = attempt > 0) }
             val bytes = result.getOrNull()
             if (bytes != null) return bytes
             val err = result.exceptionOrNull()
+            if (err is RequestCancelledException) throw err
             // Don't waste retries on permanent 404/403 HTTP client errors.
             if (err is PortalUnavailableException && err.httpCode in 400..499 && err.httpCode != 429) {
                 return null
             }
             if (attempt < retries) {
-                Thread.sleep(450L * (attempt + 1))
+                sleepCancellable(450L * (attempt + 1))
             }
         }
         return null
@@ -190,15 +218,18 @@ class NetworkClient(
     ): ByteArray? {
         var currentUrl = url
         for (hop in 0..4) {
+            ensureNotCancelled()
             val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15_000
                 readTimeout = readTimeoutMs
                 instanceFollowRedirects = false
                 setRequestProperty("User-Agent", USER_AGENT)
+                setRequestProperty("Accept-Encoding", "gzip")
                 if (forceClose) setRequestProperty("Connection", "close")
             }
             try {
                 val code = conn.responseCode
+                ensureNotCancelled()
                 if (code in 300..399) {
                     val loc = conn.getHeaderField("Location") ?: return null
                     currentUrl = resolveHttpsRedirect(currentUrl, loc) ?: return null
@@ -210,10 +241,15 @@ class NetworkClient(
                 if (code !in 200..299) {
                     throw PortalUnavailableException("HTTP $code", code, currentUrl)
                 }
+                val rawStream = conn.inputStream
+                val stream = if (conn.contentEncoding?.contains("gzip", ignoreCase = true) == true) {
+                    GZIPInputStream(rawStream)
+                } else rawStream
                 val out = ByteArrayOutputStream()
-                conn.inputStream.use { input ->
+                stream.use { input ->
                     val buf = ByteArray(64 * 1024)
                     while (true) {
+                        ensureNotCancelled()
                         val n = input.read(buf)
                         if (n <= 0) break
                         out.write(buf, 0, n)
@@ -238,6 +274,7 @@ class NetworkClient(
         var currentUrl = url
         var currentMethod = method
         var currentBody = formBody
+        val initialHost = runCatching { URL(url).host.lowercase(Locale.US) }.getOrDefault("")
 
         for (hop in 0..5) {
             ensureNotCancelled()
@@ -253,7 +290,7 @@ class NetworkClient(
                 setRequestProperty("Accept", "text/html,application/xhtml+xml")
                 setRequestProperty("Accept-Encoding", "gzip")
                 if (forceClose) setRequestProperty("Connection", "close")
-                if (referer != null) setRequestProperty("Referer", referer)
+                if (referer != null && host == initialHost) setRequestProperty("Referer", referer)
                 if (isApprovedHost(host)) {
                     val hdr = cookieHeaderFor(host)
                     if (hdr.isNotEmpty()) setRequestProperty("Cookie", hdr)
@@ -299,9 +336,8 @@ class NetworkClient(
                 } else {
                     rawStream
                 }
-                val body = decodedStream?.use {
-                    BufferedReader(InputStreamReader(it, Charsets.UTF_8)).readText()
-                } ?: ""
+                val charset = parseCharset(conn.contentType)
+                val body = decodedStream?.use { readBoundedText(it, charset, MAX_HTML_BYTES) } ?: ""
                 return HttpResponse(code, currentUrl, body)
             } finally {
                 conn.disconnect()
@@ -337,7 +373,12 @@ class NetworkClient(
                     when (k) {
                         "domain" -> if (v.isNotBlank()) domain = v.trimStart('.').lowercase(Locale.US)
                         "max-age" -> v.toLongOrNull()?.let { sec ->
-                            expires = if (sec <= 0) 1L else System.currentTimeMillis() + sec * 1000L
+                            val now = System.currentTimeMillis()
+                            expires = when {
+                                sec <= 0 -> 1L
+                                sec >= 315_360_000L -> 0L // 10+ years -> avoid overflow
+                                else -> now + sec * 1000L
+                            }
                         }
                         "expires" -> parseHttpDate(v)?.let { expires = it }
                     }
@@ -398,7 +439,28 @@ class NetworkClient(
         return null
     }
 
+    private fun parseCharset(contentType: String?): Charset {
+        if (contentType.isNullOrBlank()) return Charsets.UTF_8
+        val match = Regex("charset=([A-Za-z0-9._-]+)", RegexOption.IGNORE_CASE).find(contentType)
+        val raw = match?.groupValues?.get(1)?.trim() ?: return Charsets.UTF_8
+        return runCatching { Charset.forName(raw) }.getOrDefault(Charsets.UTF_8)
+    }
+
+    private fun readBoundedText(stream: InputStream, charset: Charset, maxBytes: Int): String {
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(16 * 1024)
+        while (out.size() < maxBytes) {
+            ensureNotCancelled()
+            val allowed = (maxBytes - out.size()).coerceAtMost(buf.size)
+            val n = stream.read(buf, 0, allowed)
+            if (n <= 0) break
+            out.write(buf, 0, n)
+        }
+        return String(out.toByteArray(), charset)
+    }
+
     companion object {
+        private const val MAX_HTML_BYTES = 4_000_000
         val DEFAULT_PORTAL_HOSTS = setOf("arsdcollege.in", "www.arsdcollege.in")
         private const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"

@@ -21,7 +21,7 @@ object FacultyDirectory {
 
     /** Reads the teacher dropdown. Placeholder options are skipped, not turned into teachers. */
     fun parse(doc: Document): List<Teacher> {
-        val options = doc.select("select[id$=ddlfaculty] option, select[id$=ddlFaculty] option")
+        val options = doc.select("select[id$=ddlfaculty] option, select[id$=ddlFaculty] option, select[id*=ddlfaculty i] option")
         if (options.isEmpty()) return emptyList()
         val out = LinkedHashMap<String, Teacher>()
         options.forEach { option ->
@@ -30,7 +30,7 @@ object FacultyDirectory {
             if (value.isBlank() || value == "0" || value == "-1") return@forEach
             if (label.contains("select", ignoreCase = true) || value.contains("select", ignoreCase = true)) return@forEach
             val code = Regex("\\(([^)]+)\\)").find(label)?.groupValues?.get(1)?.trim().orEmpty()
-            val name = value.ifBlank { stripCode(label) }
+            val name = if (value.isNotBlank() && !value.all { it.isDigit() }) value else stripCode(label)
             if (name.isBlank()) return@forEach
             val key = code.uppercase(Locale.US).ifBlank { name.uppercase(Locale.US) }
             if (!out.containsKey(key)) out[key] = Teacher(name = name, code = code)
@@ -53,11 +53,14 @@ object FacultyDirectory {
         }
         val wanted = normalize(cleaned)
         teachers.firstOrNull { normalize(it.name) == wanted }?.let { return it.name }
-        // A truncated label still has to resolve: "ROUSHAN KU" is the start of "ROUSHAN KUMAR".
-        teachers.firstOrNull { teacher ->
-            val full = normalize(teacher.name)
-            full.isNotBlank() && full.startsWith(wanted) && wanted.length >= 6
-        }?.let { return it.name }
+        // A truncated label still has to resolve when unambiguous: "ROUSHAN KU" -> "ROUSHAN KUMAR".
+        if (wanted.length >= 6) {
+            val prefixMatches = teachers.filter { teacher ->
+                val full = normalize(teacher.name)
+                full.isNotBlank() && full.startsWith(wanted)
+            }
+            if (prefixMatches.size == 1) return prefixMatches.first().name
+        }
         return cleaned
     }
 

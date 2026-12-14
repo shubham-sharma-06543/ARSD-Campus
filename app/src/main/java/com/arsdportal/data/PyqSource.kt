@@ -1,6 +1,7 @@
 package com.arsdportal.data
 
 import org.jsoup.Jsoup
+import java.net.URLDecoder
 import java.util.Locale
 
 /**
@@ -46,7 +47,7 @@ object PyqSource {
             if (href.isEmpty() || !href.contains("question-papers/")) return@forEach
             val label = a.selectFirst("h3")?.text()?.trim().orEmpty().ifBlank { a.text().trim() }
             if (label.isEmpty()) return@forEach
-            val url = absolute(href)
+            val url = absolute(href, INDEX_URL) ?: return@forEach
             if (!out.containsKey(url)) out[url] = Session(label, url)
         }
         return out.values.toList()
@@ -61,7 +62,7 @@ object PyqSource {
             val label = card.selectFirst("h3")?.text()?.trim().orEmpty()
             if (href.isEmpty() || label.isEmpty()) return@forEach
             if (!href.contains("question-paper")) return@forEach
-            val url = absolute(href)
+            val url = absolute(href, pageUrl) ?: return@forEach
             if (!out.containsKey(url)) out[url] = Course(label, url)
         }
         return out.values.toList()
@@ -76,7 +77,7 @@ object PyqSource {
             if (!href.lowercase(Locale.US).contains(".pdf")) return@forEach
             val fileName = href.substringAfterLast('/')
             val parsed = parseFileName(fileName) ?: return@forEach
-            val url = absolute(href)
+            val url = absolute(href, pageUrl) ?: return@forEach
             if (!out.containsKey(url)) out[url] = parsed.copy(pdfUrl = url)
         }
         return out.values.toList()
@@ -89,7 +90,7 @@ object PyqSource {
     fun parseFileName(fileName: String): Paper? {
         if (fileName.isBlank()) return null
         var text = fileName.substringBeforeLast('.').replace('_', ' ')
-        text = runCatching { java.net.URLDecoder.decode(text, "UTF-8") }.getOrDefault(text)
+        text = runCatching { URLDecoder.decode(text.replace("+", "%2B"), "UTF-8") }.getOrDefault(text)
         text = text.replace(Regex("\\s+"), " ").trim()
         val semester = semesterPattern.find(text)?.groupValues?.get(1)?.toIntOrNull()
         // Drop the course prefix the source prints before the paper name.
@@ -120,7 +121,11 @@ object PyqSource {
         // same semester still counts. Anything less than that is not his paper.
         return inSemester.filter { paper ->
             val tokens = tokensOf(paper.title)
-            wanted.any { want -> overlap(want.split(' '), tokens) >= 0.8 }
+            wanted.any { want ->
+                val wTokens = want.split(' ')
+                val pTokens = tokens.split(' ')
+                overlap(wTokens, pTokens) >= 0.8 && overlap(pTokens, wTokens) >= 0.75
+            }
         }.distinctBy { it.pdfUrl }
     }
 
@@ -189,10 +194,10 @@ object PyqSource {
             .replace(Regex("\\s+"), " ")
             .trim()
 
-    private fun overlap(a: List<String>, b: String): Double {
+    private fun overlap(a: List<String>, b: List<String>): Double {
         val left = a.filter { it.length > 2 }.toSet()
         if (left.isEmpty()) return 0.0
-        val right = b.split(' ').filter { it.length > 2 }.toSet()
+        val right = b.filter { it.length > 2 }.toSet()
         if (right.isEmpty()) return 0.0
         return left.count { it in right }.toDouble() / left.size.toDouble()
     }
@@ -218,7 +223,6 @@ object PyqSource {
         }.toList()
     }
 
-    private fun absolute(href: String): String =
-        if (href.startsWith("http", ignoreCase = true)) href
-        else BASE_URL + (if (href.startsWith("/")) href else "/$href")
+    private fun absolute(href: String, baseUrl: String): String? =
+        CollegeWebsiteClient.resolveSafeHttps(baseUrl, href)
 }

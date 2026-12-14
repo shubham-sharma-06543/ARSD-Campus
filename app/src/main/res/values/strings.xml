@@ -34,6 +34,7 @@
     <!-- Alerts & notifications -->
     <string name="notif_channel_attendance">Attendance Alerts</string>
     <string name="notif_channel_exams">Exam Reminders</string>
+    <string name="notif_channel_updates">App Updates</string>
     <string name="notif_attendance_short_title">Attendance needs attention</string>
     <string name="notif_attendance_digest_title">Weekly attendance summary</string>
     <string name="notif_exam_upcoming_title">Upcoming DU exam reminder</string>

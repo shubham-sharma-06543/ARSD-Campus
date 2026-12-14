@@ -16,8 +16,7 @@ class PortalClient(private val http: NetworkClient = NetworkClient()) {
 
     fun clearSession() = http.clearCookies()
 
-    /** A fresh user initiated attempt: clears any cancel left from a previous one. */
-    fun beginLogin() = http.beginOperation()
+    fun beginOperation() = http.beginOperation()
 
     /** Stops the blocking login request at its next check point. */
     fun cancelLogin() = http.cancelOperation()
@@ -38,11 +37,13 @@ class PortalClient(private val http: NetworkClient = NetworkClient()) {
             ?: throw PortalUnavailableException("The college portal login page did not load correctly.")
 
         val action = resolve(form.attr("action").ifBlank { LOGIN_URL }, page.finalUrl)
-        val fields = collectFields(doc)
-        val rollField = doc.selectFirst("#txtrollno")?.attr("name") ?: "txtrollno"
-        val nameField = doc.selectFirst("#txtname")?.attr("name") ?: "txtname"
-        val passField = doc.selectFirst("#txtpassword")?.attr("name") ?: "txtpassword"
-        val button = doc.selectFirst("#btnsearch")?.attr("name") ?: "btnsearch"
+        val fields = collectFields(form)
+        val rollField = doc.selectFirst("#txtrollno")?.attr("name")?.takeIf { it.isNotBlank() } ?: "txtrollno"
+        val nameField = doc.selectFirst("#txtname")?.attr("name")?.takeIf { it.isNotBlank() } ?: "txtname"
+        val passField = doc.selectFirst("#txtpassword")?.attr("name")?.takeIf { it.isNotBlank() } ?: "txtpassword"
+        val btnEl = doc.selectFirst("#btnsearch")
+        val button = btnEl?.attr("name")?.takeIf { it.isNotBlank() } ?: "btnsearch"
+        val buttonVal = btnEl?.attr("value")?.takeIf { it.isNotBlank() } ?: "Submit & Login"
 
         val params = fields
             .filterNot { it.first == rollField || it.first == nameField || it.first == passField }
@@ -50,12 +51,12 @@ class PortalClient(private val http: NetworkClient = NetworkClient()) {
         params.add(rollField to roll.trim())
         params.add(nameField to name.trim().uppercase(Locale.US))
         params.add(passField to password)
-        params.add(button to "Submit & Login")
+        params.add(button to buttonVal)
 
         val result = try {
             http.postForm(action, params, page.finalUrl)
         } catch (e: PortalUnavailableException) {
-            if (e.finalUrl.contains("Generate_Std_Password", ignoreCase = true) || e.httpCode == 404) {
+            if (e.finalUrl.contains("Generate_Std_Password", ignoreCase = true)) {
                 throw LoginFailedException(
                     "Invalid roll number, student name, or password. Check your details or use Generate / reset password."
                 )
@@ -66,7 +67,6 @@ class PortalClient(private val http: NetworkClient = NetworkClient()) {
         val finalUrl = result.finalUrl.lowercase(Locale.US)
 
         val loggedIn = html.contains("StudentHeader1_btnlogout", ignoreCase = true) ||
-            html.contains("Logout", ignoreCase = true) ||
             finalUrl.contains("home.aspx") ||
             finalUrl.contains("update_mandatory_basic_details.aspx")
 
@@ -106,7 +106,7 @@ class PortalClient(private val http: NetworkClient = NetworkClient()) {
             resolve(form.attr("action"), url)
         } else url
 
-        val params = collectFields(doc).toMutableList()
+        val params = collectFields(form ?: doc).toMutableList()
         values.forEach { (k, v) ->
             params.removeAll { it.first == k }
             params.add(k to v)
@@ -136,10 +136,10 @@ class PortalClient(private val http: NetworkClient = NetworkClient()) {
             !html.contains("StudentHeader1_btnlogout", ignoreCase = true)
     }
 
-    private fun collectFields(doc: Document): List<Pair<String, String>> {
+    private fun collectFields(scope: org.jsoup.nodes.Element): List<Pair<String, String>> {
         val out = ArrayList<Pair<String, String>>()
-        doc.select("input").forEach { el ->
-            val name = el.attr("name")
+        scope.select("input").forEach { el ->
+            val name = el.attr("name").trim()
             if (name.isBlank()) return@forEach
             val type = el.attr("type").lowercase(Locale.US)
             when {
@@ -149,11 +149,18 @@ class PortalClient(private val http: NetworkClient = NetworkClient()) {
                 else -> out.add(name to el.attr("value"))
             }
         }
-        doc.select("select").forEach { sel ->
-            val name = sel.attr("name")
+        scope.select("textarea").forEach { ta ->
+            val name = ta.attr("name").trim()
+            if (name.isNotBlank()) out.add(name to ta.text())
+        }
+        scope.select("select").forEach { sel ->
+            val name = sel.attr("name").trim()
             if (name.isBlank()) return@forEach
             val chosen = sel.selectFirst("option[selected]") ?: sel.selectFirst("option")
-            if (chosen != null) out.add(name to chosen.attr("value"))
+            if (chosen != null) {
+                val value = if (chosen.hasAttr("value")) chosen.attr("value") else chosen.text()
+                out.add(name to value)
+            }
         }
         return out
     }

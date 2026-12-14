@@ -41,7 +41,7 @@ object TimetableCodec {
             val arr = JSONArray(text)
             val list = ArrayList<ClassSlot>(arr.length())
             for (i in 0 until arr.length()) {
-                val o = arr.getJSONObject(i)
+                val o = arr.optJSONObject(i) ?: continue
                 val start = o.optString("start").trim()
                 val startMin = minutes(start)
                 if (startMin < 0) continue
@@ -147,19 +147,22 @@ object TimetableCodec {
         return runCatching {
             val compressed = base64UrlDecode(token) ?: return null
             val inflater = Inflater()
-            inflater.setInput(compressed)
-            val out = ByteArrayOutputStream()
-            val buf = ByteArray(1024)
-            while (!inflater.finished()) {
-                val count = inflater.inflate(buf)
-                if (count == 0 && inflater.needsInput()) break
-                out.write(buf, 0, count)
-                if (out.size() > 256 * 1024) return null
+            try {
+                inflater.setInput(compressed)
+                val out = ByteArrayOutputStream()
+                val buf = ByteArray(1024)
+                while (!inflater.finished()) {
+                    val count = inflater.inflate(buf)
+                    if (count == 0 && (inflater.needsInput() || inflater.needsDictionary())) break
+                    out.write(buf, 0, count)
+                    if (out.size() > 256 * 1024) return null
+                }
+                val json = String(out.toByteArray(), Charsets.UTF_8)
+                val parsed = decodeJson(json)
+                if (parsed.isEmpty()) null else parsed
+            } finally {
+                inflater.end()
             }
-            inflater.end()
-            val json = String(out.toByteArray(), Charsets.UTF_8)
-            val parsed = decodeJson(json)
-            if (parsed.isEmpty()) null else parsed
         }.getOrNull()
     }
 

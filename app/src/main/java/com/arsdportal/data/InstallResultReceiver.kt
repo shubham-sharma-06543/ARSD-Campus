@@ -4,43 +4,120 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.os.Build
+import com.arsdportal.notifications.ArsdAlerts
 import kotlinx.coroutines.flow.MutableStateFlow
+import java.io.File
+
+sealed interface UpdateInstallStatus {
+    data object Idle : UpdateInstallStatus
+    data object PendingUserAction : UpdateInstallStatus
+    data object Success : UpdateInstallStatus
+    data class Failed(val message: String) : UpdateInstallStatus
+}
 
 /**
- * The tail end of an update install.
- *
- * The installer hands control back here twice: once to ask the student to confirm, which is
- * the single system screen an update is allowed to show, and once when the install finishes.
- * A failure is kept here so the update screen can say what happened and offer one retry,
- * rather than the student being left wondering whether the tap registered.
+ * Receives PackageInstaller session callbacks for in-app updates, handles Android 14/15
+ * background activity launch restrictions with a notification fallback, and cleans up
+ * cached APK files once installation completes.
  */
 class InstallResultReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                @Suppress("DEPRECATION")
-                val confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT) as? Intent ?: return
+                val confirm: Intent? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableExtra(Intent.EXTRA_INTENT) as? Intent
+                }
+                if (confirm == null) {
+                    UpdateInstallState.reportFailure("The Android installer prompt was unavailable. Tap Install again.")
+                    return
+                }
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                runCatching { context.startActivity(confirm) }
-                    .onFailure { UpdateInstallState.report("The installer could not open. Try again.") }
+                UpdateInstallState.reportPending()
+                val opened = runCatching {
+                    context.startActivity(confirm)
+                    true
+                }.getOrDefault(false)
+                if (!opened) {
+                    ArsdAlerts.notifyUpdateActionRequired(
+                        context = context,
+                        title = "Confirm ARSD Campus update",
+                        body = "Tap to finish installing the downloaded update.",
+                        confirmIntent = confirm
+                    )
+                }
             }
-            PackageInstaller.STATUS_SUCCESS -> UpdateInstallState.report(null)
+
+            PackageInstaller.STATUS_SUCCESS -> {
+                UpdateInstallState.cleanPendingApk(context)
+                UpdateInstallState.reportSuccess()
+            }
+
+            PackageInstaller.STATUS_FAILURE_ABORTED -> {
+                UpdateInstallState.reportFailure("Update installation was cancelled. Tap Install when ready.")
+            }
+
+            PackageInstaller.STATUS_FAILURE_CONFLICT -> {
+                UpdateInstallState.reportFailure(
+                    "Could not install over this build because the app signature or package does not match."
+                )
+            }
+
+            PackageInstaller.STATUS_FAILURE_STORAGE -> {
+                UpdateInstallState.reportFailure(
+                    "Not enough free storage space to install the update."
+                )
+            }
+
+            PackageInstaller.STATUS_FAILURE_INVALID,
+            PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> {
+                UpdateInstallState.reportFailure(
+                    "This update package is incompatible or corrupted. Try downloading it again."
+                )
+            }
+
             else -> {
-                val detail = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
-                UpdateInstallState.report(
-                    detail.ifBlank { "The update could not be installed." }
+                val detail = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty().trim()
+                UpdateInstallState.reportFailure(
+                    detail.ifBlank { "The update could not be installed. Try again." }
                 )
             }
         }
     }
 }
 
-/** Holds the last install failure so the update screen can show it and offer a retry. */
+/** Shared observable status for PackageInstaller sessions. */
 object UpdateInstallState {
-    val failure = MutableStateFlow<String?>(null)
+    val status = MutableStateFlow<UpdateInstallStatus>(UpdateInstallStatus.Idle)
 
-    fun report(message: String?) {
-        failure.value = message
+    fun reset() {
+        status.value = UpdateInstallStatus.Idle
+    }
+
+    fun reportPending() {
+        status.value = UpdateInstallStatus.PendingUserAction
+    }
+
+    fun reportSuccess() {
+        status.value = UpdateInstallStatus.Success
+    }
+
+    fun reportFailure(message: String) {
+        status.value = UpdateInstallStatus.Failed(message)
+    }
+
+    fun cleanPendingApk(context: Context) {
+        runCatching {
+            val dir = File(context.applicationContext.cacheDir, "updates")
+            dir.listFiles()?.forEach { it.delete() }
+        }
+        runCatching {
+            SecureStore(context.applicationContext).pendingUpdateJson = ""
+        }
     }
 }

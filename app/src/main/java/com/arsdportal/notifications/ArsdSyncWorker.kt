@@ -8,6 +8,10 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.arsdportal.core.LoginFailedException
+import com.arsdportal.core.NetworkUnavailableException
+import com.arsdportal.core.PortalUnavailableException
+import com.arsdportal.core.SessionExpiredException
 import com.arsdportal.data.ExamsRepository
 import com.arsdportal.data.PortalRepository
 import com.arsdportal.data.SecureStore
@@ -16,7 +20,7 @@ import com.arsdportal.widget.NextClassWidget
 import java.util.concurrent.TimeUnit
 
 /**
- * Periodic background worker (every 12 hours when online) that keeps attendance alerts,
+ * Single periodic background worker (every 12 hours when online) that keeps attendance alerts,
  * weekly attendance digest, exam reminders, and home-screen widgets fresh even while closed.
  */
 class ArsdSyncWorker(
@@ -34,7 +38,21 @@ class ArsdSyncWorker(
         ExamsRepository.init(ctx)
         val repo = PortalRepository(store)
         val snapshot = if (store.hasLogin() && repo.isSyncNeeded()) {
-            runCatching { repo.refresh(force = false) }.getOrNull() ?: store.loadSnapshot()
+            try {
+                repo.refresh(force = false)
+            } catch (_: SessionExpiredException) {
+                repo.clearAuthOnly()
+                store.loadSnapshot()
+            } catch (_: LoginFailedException) {
+                repo.clearAuthOnly()
+                store.loadSnapshot()
+            } catch (_: NetworkUnavailableException) {
+                return Result.retry()
+            } catch (_: PortalUnavailableException) {
+                return Result.retry()
+            } catch (_: Exception) {
+                store.loadSnapshot()
+            }
         } else {
             store.loadSnapshot()
         }
@@ -50,8 +68,12 @@ class ArsdSyncWorker(
 
     companion object {
         private const val WORK_NAME = "arsd_background_sync_alerts"
+        private const val LEGACY_ATTENDANCE_WORK = "daily_attendance_check"
 
         fun schedule(context: Context) {
+            val wm = runCatching { WorkManager.getInstance(context.applicationContext) }.getOrNull() ?: return
+            // Cancel any legacy duplicate worker from earlier releases.
+            runCatching { wm.cancelUniqueWork(LEGACY_ATTENDANCE_WORK) }
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build()
@@ -59,18 +81,18 @@ class ArsdSyncWorker(
                 .setConstraints(constraints)
                 .build()
             runCatching {
-                WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
+                wm.enqueueUniquePeriodicWork(
                     WORK_NAME,
-                    ExistingPeriodicWorkPolicy.KEEP,
+                    ExistingPeriodicWorkPolicy.UPDATE,
                     req
                 )
             }
         }
 
         fun cancel(context: Context) {
-            runCatching {
-                WorkManager.getInstance(context.applicationContext).cancelUniqueWork(WORK_NAME)
-            }
+            val wm = runCatching { WorkManager.getInstance(context.applicationContext) }.getOrNull() ?: return
+            runCatching { wm.cancelUniqueWork(WORK_NAME) }
+            runCatching { wm.cancelUniqueWork(LEGACY_ATTENDANCE_WORK) }
         }
     }
 }

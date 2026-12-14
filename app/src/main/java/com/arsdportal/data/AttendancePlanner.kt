@@ -40,7 +40,7 @@ object AttendancePlanner {
         held: Int,
         targetPercent: Double = DEFAULT_TARGET
     ): PaperPlan {
-        val clampedTarget = targetPercent.coerceIn(50.0, 95.0)
+        val clampedTarget = if (targetPercent.isNaN()) DEFAULT_TARGET else targetPercent.coerceIn(50.0, 95.0)
         if (held <= 0) {
             return PaperPlan(
                 paperId = paperId,
@@ -96,9 +96,9 @@ object AttendancePlanner {
     }
 
     fun project(attended: Int, held: Int, attendExtra: Int, missExtra: Int): Double {
-        val nextHeld = held + attendExtra.coerceAtLeast(0) + missExtra.coerceAtLeast(0)
+        val nextHeld = held.coerceAtLeast(0) + attendExtra.coerceAtLeast(0) + missExtra.coerceAtLeast(0)
         if (nextHeld <= 0) return 0.0
-        val nextAttended = attended + attendExtra.coerceAtLeast(0)
+        val nextAttended = (attended.coerceIn(0, held.coerceAtLeast(0)) + attendExtra.coerceAtLeast(0)).coerceAtMost(nextHeld)
         return (nextAttended * 100.0) / nextHeld
     }
 

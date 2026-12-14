@@ -14,7 +14,7 @@ object PortalParser {
 
     /** Strict integer parser: extracts an exact integer token or null (never turns "12.5" into 125). */
     fun strictInt(raw: String?): Int? {
-        val c = clean(raw)
+        val c = clean(raw).replace(",", "")
         if (c.isEmpty() || c == "-" || c.equals("N/A", ignoreCase = true)) return null
         c.toIntOrNull()?.let { return it }
         c.toDoubleOrNull()?.let { return it.toInt() }
@@ -22,12 +22,35 @@ object PortalParser {
         return m.value.toIntOrNull()
     }
 
+    private fun directRows(table: org.jsoup.nodes.Element): List<org.jsoup.nodes.Element> {
+        val out = ArrayList<org.jsoup.nodes.Element>()
+        table.children().forEach { child ->
+            when (child.tagName().lowercase(Locale.US)) {
+                "tr" -> out.add(child)
+                "thead", "tbody", "tfoot" -> {
+                    child.children().forEach { tr ->
+                        if (tr.tagName().equals("tr", ignoreCase = true)) out.add(tr)
+                    }
+                }
+            }
+        }
+        return out
+    }
+
     private fun findDataTable(doc: Document, mustHave: String): org.jsoup.nodes.Element? {
         val candidates = doc.select("table").filter { t ->
-            clean(t.select("th").joinToString(" ") { it.text() }).contains(mustHave, ignoreCase = true)
+            val rows = directRows(t)
+            val thText = clean(
+                rows.flatMap { tr ->
+                    tr.children().asSequence().filter { it.tagName().equals("th", ignoreCase = true) }.toList()
+                }.joinToString(" ") { it.text() }
+            )
+            thText.contains(mustHave, ignoreCase = true)
         }
-        val withBody = candidates.filter { t -> t.select("tr").any { it.select("td").isNotEmpty() } }
-        return (withBody.ifEmpty { candidates }).minByOrNull { it.select("tr").size }
+        val withBody = candidates.filter { t ->
+            directRows(t).any { tr -> tr.children().any { it.tagName().equals("td", ignoreCase = true) } }
+        }
+        return (withBody.ifEmpty { candidates }).minByOrNull { directRows(it).size }
     }
 
     private class RawCell(val text: String, val colspan: Int, val rowspan: Int)
@@ -44,15 +67,17 @@ object PortalParser {
      */
     private fun expandTable(table: org.jsoup.nodes.Element): List<GridRow> {
         val rawRows = ArrayList<RawRow>()
-        table.select("tr").forEach { tr ->
-            val cells = tr.children().toList().filter { it.tagName() == "td" || it.tagName() == "th" }
+        directRows(table).forEach { tr ->
+            val cells = tr.children().toList().filter {
+                it.tagName().equals("td", ignoreCase = true) || it.tagName().equals("th", ignoreCase = true)
+            }
             if (cells.isEmpty()) return@forEach
             val parsed = cells.map { c ->
                 val span = c.attr("colspan").toIntOrNull()?.coerceIn(1, 20) ?: 1
                 val down = c.attr("rowspan").toIntOrNull()?.coerceIn(1, 100) ?: 1
                 RawCell(clean(c.text()), span, down)
             }
-            rawRows.add(RawRow(parsed, cells.all { it.tagName() == "th" }))
+            rawRows.add(RawRow(parsed, cells.all { it.tagName().equals("th", ignoreCase = true) }))
         }
         val width = rawRows.maxOfOrNull { r -> r.cells.sumOf { it.colspan } } ?: return emptyList()
         if (width == 0) return emptyList()
@@ -77,12 +102,21 @@ object PortalParser {
                 }
                 val c = r.cells[next]
                 next++
-                val start = col
-                repeat(c.colspan) {
-                    if (col < width) row[col++] = c.text
-                }
-                if (c.rowspan > 1) {
-                    for (k in start until col) carry[k] = c.text to (c.rowspan - 1)
+                var placed = 0
+                while (col < width && placed < c.colspan) {
+                    val heldHere = held[col]
+                    if (heldHere != null) {
+                        row[col] = heldHere.first
+                        if (heldHere.second > 1) carry[col] = heldHere.first to (heldHere.second - 1)
+                        col++
+                        continue
+                    }
+                    row[col] = c.text
+                    if (c.rowspan > 1) {
+                        carry[col] = c.text to (c.rowspan - 1)
+                    }
+                    col++
+                    placed++
                 }
             }
             held.clear()
@@ -92,23 +126,40 @@ object PortalParser {
         return out
     }
 
+    private fun mergeHeaderRows(headerRows: List<GridRow>): List<String> {
+        if (headerRows.isEmpty()) return emptyList()
+        if (headerRows.size == 1) return headerRows.first().cells
+        val width = headerRows.maxOf { it.cells.size }
+        return (0 until width).map { col ->
+            val distinctParts = headerRows.mapNotNull { r ->
+                r.cells.getOrNull(col)?.takeIf { it.isNotBlank() }
+            }.distinct()
+            distinctParts.lastOrNull().orEmpty()
+        }
+    }
+
     /** A table read into header cells and body rows, with spans expanded. Public so a test can prove it. */
     fun tableGrid(html: String): Pair<List<String>, List<List<String>>> {
         val table = org.jsoup.Jsoup.parse(html).select("table").firstOrNull() ?: return emptyList<String>() to emptyList()
         val rows = expandTable(table)
-        val header = rows.firstOrNull { it.isHeader }?.cells ?: emptyList()
+        val header = mergeHeaderRows(rows.filter { it.isHeader })
         val body = rows.filter { !it.isHeader }.map { it.cells }
         return header to body
     }
 
-    private fun headerOf(doc: Document, mustHave: String): List<String> {
-        val table = findDataTable(doc, mustHave) ?: return emptyList()
-        return expandTable(table).firstOrNull { it.isHeader }?.cells ?: emptyList()
+    private fun tableData(doc: Document, mustHave: String): Pair<List<String>, List<List<String>>> {
+        val table = findDataTable(doc, mustHave) ?: return emptyList<String>() to emptyList()
+        val rows = expandTable(table)
+        val header = mergeHeaderRows(rows.filter { it.isHeader })
+        val body = rows.filter { !it.isHeader }.map { it.cells }
+        return header to body
     }
 
-    private fun rowsOf(doc: Document, mustHave: String): List<List<String>> {
-        val table = findDataTable(doc, mustHave) ?: return emptyList()
-        return expandTable(table).filter { !it.isHeader }.map { it.cells }
+    private fun isSummaryRow(vararg fields: String): Boolean {
+        return fields.any { f ->
+            val c = clean(f).lowercase(Locale.US)
+            c == "total" || c == "grand total" || c == "sub total" || c == "subtotal"
+        }
     }
 
     private fun indexOf(header: List<String>, vararg names: String): Int {
@@ -230,10 +281,9 @@ object PortalParser {
 
     fun attendance(doc: Document, fallbackType: String = ""): List<AttendanceRow> {
         if (hasNoAttendanceRecordMessage(doc)) return emptyList()
-        val header = headerOf(doc, "LECT_HELD").ifEmpty { headerOf(doc, "Lecture Delivered") }
+        val primary = tableData(doc, "LECT_HELD")
+        val (header, rows) = if (primary.first.isNotEmpty()) primary else tableData(doc, "Lecture Delivered")
         if (header.isEmpty()) return emptyList()
-        val mustHave = if (header.any { it.contains("LECT_HELD", true) }) "LECT_HELD" else "Lecture Delivered"
-        val rows = rowsOf(doc, mustHave)
         val iCode = indexOf(header, "Paper Code", "PAPER_ID", "Course Code")
         val iName = indexOf(header, "PAPER_NAME", "Paper Name")
         val iType = indexOf(header, "PAPER_TYPE", "Paper Type")
@@ -252,11 +302,13 @@ object PortalParser {
         return rows.mapNotNull { r ->
             val code = cell(r, iCode)
             val name = cell(r, iName)
-            if (code.isBlank() && name.isBlank()) return@mapNotNull null
+            if ((code.isBlank() && name.isBlank()) || isSummaryRow(code, name)) return@mapNotNull null
             val rawHeld = strictInt(cell(r, iHeld)) ?: 0
             val rawAttended = strictInt(cell(r, iAttd)) ?: 0
-            val finalHeld = strictInt(cell(r, iFinalHeld)) ?: rawHeld
-            val finalAttended = strictInt(cell(r, iFinalAttd)) ?: rawAttended
+            val parsedFinalHeld = strictInt(cell(r, iFinalHeld))
+            val parsedFinalAttd = strictInt(cell(r, iFinalAttd))
+            val finalHeld = parsedFinalHeld ?: rawHeld
+            val finalAttended = if (parsedFinalHeld != null && parsedFinalAttd != null) parsedFinalAttd else rawAttended
             val type = cell(r, iType).ifBlank { fallbackType }
             AttendanceRow(
                 paperCode = code,
@@ -327,9 +379,8 @@ object PortalParser {
     }
 
     fun marks(doc: Document): List<MarksRow> {
-        val header = headerOf(doc, "PAPER_ID")
+        val (header, rows) = tableData(doc, "PAPER_ID")
         if (header.isEmpty()) return emptyList()
-        val rows = rowsOf(doc, "PAPER_ID")
         val iCode = indexOf(header, "PAPER_ID", "Paper Code")
         val iName = indexOf(header, "PAPER_NAME", "Paper Name")
         val iMaxIa = indexOf(header, "Max IA")
@@ -338,9 +389,10 @@ object PortalParser {
         val iTu = indexOf(header, "TU Marks")
         return rows.mapNotNull { r ->
             val name = cell(r, iName)
-            if (name.isBlank()) return@mapNotNull null
+            val code = cell(r, iCode)
+            if (name.isBlank() || isSummaryRow(code, name)) return@mapNotNull null
             MarksRow(
-                paperCode = cell(r, iCode),
+                paperCode = code,
                 paperName = name,
                 maxIa = cell(r, iMaxIa),
                 ia = cell(r, iIa),
@@ -352,25 +404,25 @@ object PortalParser {
 
     /** Class test, assignment and continuous assessment parsed by column headers. */
     fun classTest(doc: Document): List<MarksRow> {
-        val header = headerOf(doc, "PAPER_NAME")
+        val (header, rows) = tableData(doc, "PAPER_NAME")
         if (header.isEmpty()) return emptyList()
-        val rows = rowsOf(doc, "PAPER_NAME")
         val iName = indexOf(header, "PAPER_NAME", "Paper Name")
         val iCode = indexOf(header, "PAPER_ID", "PAPER_CODE", "Paper Code")
         val iMaxCt = indexOf(header, "Max CT", "Max Test", "Max Class Test", "Max CA")
         val iCt = indexOf(header, "CT Marks", "Class Test", "Test Marks", "CA Marks", "CT")
         val iMaxAss = indexOf(header, "Max Ass", "Max Assignment")
-        val iAss = indexOf(header, "Assignment", "Assi Marks", "Ass Marks", "ASSI")
+        val iAss = indexOf(header, "Assignment Marks", "Assi Marks", "Ass Marks", "Assignment", "ASSI")
         if (iName < 0) return emptyList()
 
         return rows.mapNotNull { r ->
             val name = cell(r, iName)
-            if (name.isBlank()) return@mapNotNull null
+            val code = cell(r, iCode)
+            if (name.isBlank() || isSummaryRow(code, name)) return@mapNotNull null
             val fallbackCols = if (iCt < 0 && iAss < 0) {
                 r.filterIndexed { idx, v -> idx > iName && v.isNotBlank() }
             } else emptyList()
             MarksRow(
-                paperCode = cell(r, iCode),
+                paperCode = code,
                 paperName = name,
                 maxClassTest = if (iMaxCt >= 0) cell(r, iMaxCt) else fallbackCols.getOrNull(0) ?: "",
                 classTest = if (iCt >= 0) cell(r, iCt) else fallbackCols.getOrNull(1) ?: "",
@@ -381,9 +433,8 @@ object PortalParser {
     }
 
     fun tentative(doc: Document): List<TentativeChoice> {
-        val header = headerOf(doc, "Preference")
+        val (header, rows) = tableData(doc, "Preference")
         if (header.isEmpty()) return emptyList()
-        val rows = rowsOf(doc, "Preference")
         val iCode = indexOf(header, "Paper Code")
         val iName = indexOf(header, "Paper Name")
         val iType = indexOf(header, "Pap Type")
@@ -393,9 +444,10 @@ object PortalParser {
         val iSem = indexOf(header, "Sem")
         return rows.mapNotNull { r ->
             val name = cell(r, iName)
-            if (name.isBlank()) return@mapNotNull null
+            val code = cell(r, iCode)
+            if (name.isBlank() || isSummaryRow(code, name)) return@mapNotNull null
             TentativeChoice(
-                paperCode = cell(r, iCode),
+                paperCode = code,
                 paperName = name,
                 paperType = cell(r, iType),
                 preference = cell(r, iPref),
@@ -411,8 +463,8 @@ object PortalParser {
             doc.select("tr").forEach { tr ->
                 val cells = tr.select("td")
                 if (cells.size >= 2) {
-                    val label = clean(cells[0].text()).trimEnd(':')
-                    if (labels.any { label.equals(it, ignoreCase = true) || label.contains(it, ignoreCase = true) }) {
+                    val label = clean(cells[0].text()).trimEnd(':').trim()
+                    if (labels.any { label.equals(it, ignoreCase = true) }) {
                         val value = clean(cells[1].text()).trimStart(':', '-').trim()
                         if (value.isNotEmpty()) return value
                     }
@@ -426,16 +478,15 @@ object PortalParser {
                     .ifBlank { byLabel("Mentor Name", "Mentor") }
             ),
             department = clean(doc.selectFirst("#lblmentor_department, [id$=lblmentor_department]")?.text())
-                .ifBlank { byLabel("Department") },
+                .ifBlank { byLabel("Department", "Mentor Department") },
             email = clean(doc.selectFirst("#lblemail, [id$=lblemail]")?.text())
-                .ifBlank { byLabel("Email", "Email Id") }
+                .ifBlank { byLabel("Email", "Email Id", "Mentor Email") }
         )
     }
 
     fun papers(doc: Document): List<PaperDetail> {
-        val header = headerOf(doc, "Course Code")
+        val (header, rows) = tableData(doc, "Course Code")
         if (header.isEmpty()) return emptyList()
-        val rows = rowsOf(doc, "Course Code")
         val iCode = indexOf(header, "Course Code", "Paper Code")
         val iName = indexOf(header, "Course Name", "Paper Name")
         val iType = indexOf(header, "Paper Type", "Pap Type")
@@ -448,7 +499,7 @@ object PortalParser {
         return rows.mapNotNull { r ->
             val code = cell(r, iCode)
             val name = cell(r, iName)
-            if (code.isBlank() || name.isBlank()) return@mapNotNull null
+            if (code.isBlank() || name.isBlank() || isSummaryRow(code, name)) return@mapNotNull null
             val rawFaculty = cell(r, iFaculty)
             PaperDetail(
                 paperCode = code,
@@ -464,10 +515,9 @@ object PortalParser {
     }
 
     fun facultyDetails(doc: Document): List<PaperDetail> {
-        val header = headerOf(doc, "FAC_NAME").ifEmpty { headerOf(doc, "PAPER_NAME") }
+        val primary = tableData(doc, "FAC_NAME")
+        val (header, rows) = if (primary.first.isNotEmpty()) primary else tableData(doc, "PAPER_NAME")
         if (header.isEmpty()) return emptyList()
-        val mustHave = if (header.any { it.contains("FAC_NAME", true) }) "FAC_NAME" else "PAPER_NAME"
-        val rows = rowsOf(doc, mustHave)
         val iCode = indexOf(header, "Paper Code", "PAPER_ID", "Course Code")
         val iName = indexOf(header, "PAPER_NAME", "Paper Name", "Subject")
         val iFac = indexOf(header, "FAC_NAME", "Faculty Name", "Faculty")
@@ -476,7 +526,7 @@ object PortalParser {
         return rows.mapNotNull { r ->
             val code = cell(r, iCode)
             val name = cell(r, iName)
-            if (code.isBlank() && name.isBlank()) return@mapNotNull null
+            if ((code.isBlank() && name.isBlank()) || isSummaryRow(code, name)) return@mapNotNull null
             val rawFaculty = cell(r, iFac)
             PaperDetail(
                 paperCode = code,
@@ -545,13 +595,22 @@ object PortalParser {
     fun portalLinks(doc: Document): List<PortalLink> {
         val out = LinkedHashMap<String, PortalLink>()
         doc.select("a[href]").forEach { a ->
-            val href = a.attr("href").trim()
-            if (!href.endsWith(".aspx", ignoreCase = true)) return@forEach
-            if (href.startsWith("http", ignoreCase = true)) return@forEach
-            if (href.contains("logout", ignoreCase = true) || href.contains("login", ignoreCase = true)) return@forEach
+            val rawHref = a.attr("href").trim()
+            if (rawHref.isEmpty() || rawHref.startsWith("javascript:", ignoreCase = true)) return@forEach
+            val normalized = when {
+                rawHref.startsWith("https://arsdcollege.in/Internet/Student/", ignoreCase = true) ->
+                    rawHref.substringAfter("/Internet/Student/", "")
+                rawHref.startsWith("https://www.arsdcollege.in/Internet/Student/", ignoreCase = true) ->
+                    rawHref.substringAfter("/Internet/Student/", "")
+                rawHref.startsWith("http", ignoreCase = true) -> return@forEach
+                else -> rawHref
+            }.trim()
+            val pathNoQuery = normalized.substringBefore('?').substringBefore('#')
+            if (!pathNoQuery.endsWith(".aspx", ignoreCase = true)) return@forEach
+            if (normalized.contains("logout", ignoreCase = true) || normalized.contains("login", ignoreCase = true)) return@forEach
             val title = clean(a.text())
             if (title.length < 3 || title.startsWith("---") || title.contains("....")) return@forEach
-            if (!out.containsKey(href)) out[href] = PortalLink(title, href)
+            if (!out.containsKey(normalized)) out[normalized] = PortalLink(title, normalized)
         }
         return out.values.toList()
     }
