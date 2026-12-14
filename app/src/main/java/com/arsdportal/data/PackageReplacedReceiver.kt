@@ -1,0 +1,44 @@
+package com.arsdportal.data
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import com.arsdportal.MainActivity
+import com.arsdportal.notifications.ArsdAlerts
+
+/**
+ * Android stops the app when its package is replaced, so an update ends with the student back
+ * on the home screen with nothing open. This receiver is delivered once after the new version is
+ * in place: it opens the app again, and where the system refuses that, it leaves a notification
+ * that opens the app when tapped, so there is always a clear next step.
+ *
+ * The relaunch itself is a background activity start, which newer Android versions can refuse.
+ * That is why the notification path exists rather than being a fallback nobody expects.
+ */
+class PackageReplacedReceiver : BroadcastReceiver() {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        val versionName = installedVersionName(context)
+        val opened = runCatching {
+            context.startActivity(
+                Intent(context, MainActivity::class.java).apply {
+                    addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    )
+                }
+            )
+            true
+        }.getOrDefault(false)
+        if (!opened) {
+            ArsdAlerts.notifyUpdateFinished(context, versionName)
+        }
+    }
+
+    /** The version that is installed now, or an empty string when the system will not say. */
+    internal fun installedVersionName(context: Context): String = runCatching {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+    }.getOrDefault("")
+}

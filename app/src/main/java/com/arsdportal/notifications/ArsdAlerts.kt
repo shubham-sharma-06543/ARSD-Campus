@@ -284,4 +284,40 @@ object ArsdAlerts {
             .build()
         runCatching { manager.notify(1004, notif) }
     }
+
+    /**
+     * Says the update finished, for the case where Android refused to reopen the app after the
+     * package was replaced. Tapping it opens the app.
+     */
+    fun notifyUpdateFinished(context: Context, versionName: String) {
+        if (!canPostNotifications(context)) return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        ensureChannels(context, manager)
+        val body = if (versionName.isBlank()) {
+            "The update is installed. Tap to open the app."
+        } else {
+            "Version $versionName is installed. Tap to open the app."
+        }
+        val openApp = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val notif = NotificationCompat.Builder(context, CHANNEL_UPDATES)
+            .setSmallIcon(R.drawable.ic_school)
+            .setContentTitle("ARSD Campus updated")
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    context,
+                    1005,
+                    openApp,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            )
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .build()
+        runCatching { manager.notify(1005, notif) }
+    }
 }
