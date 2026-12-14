@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.DateRange
@@ -289,7 +290,7 @@ fun ProfileScreen(
                     CompactActionRow(
                         title = "Log out",
                         subtitle = "Clears your saved sign-in and everything synced on this phone",
-                        icon = Icons.Filled.Settings,
+                        icon = Icons.AutoMirrored.Filled.ExitToApp,
                         onClick = { confirmLogout = true }
                     )
                 }

@@ -60,9 +60,12 @@ import androidx.compose.ui.unit.dp
 import com.arsdportal.R
 import com.arsdportal.data.LegalContent
 import com.arsdportal.data.PortalClient
+import com.arsdportal.data.ThemeMode
 import com.arsdportal.ui.components.AccessibleSwitchRow
 import com.arsdportal.ui.components.CleanSurfaceCard
+import com.arsdportal.ui.components.CompactDropdownSelector
 import com.arsdportal.ui.components.StatusBanner
+import com.arsdportal.ui.components.SubtleDivider
 
 @Composable
 fun LoginScreen(
@@ -73,6 +76,10 @@ fun LoginScreen(
     savedName: String = "",
     rememberIdentity: Boolean = true,
     onSetRememberIdentity: (Boolean) -> Unit = {},
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    highContrast: Boolean = false,
+    onSetThemeMode: (ThemeMode) -> Unit = {},
+    onSetHighContrast: (Boolean) -> Unit = {},
     canReturnToSavedRecord: Boolean = false,
     onBackToSavedRecord: () -> Unit = {},
     onSignIn: (String, String, String) -> Unit,
@@ -91,6 +98,7 @@ fun LoginScreen(
     var rollError by rememberSaveable { mutableStateOf<String?>(null) }
     var nameError by rememberSaveable { mutableStateOf<String?>(null) }
     var passError by rememberSaveable { mutableStateOf<String?>(null) }
+    var themeMenuOpen by rememberSaveable { mutableStateOf(false) }
 
     fun attemptSignIn() {
         if (busy) return
@@ -296,6 +304,45 @@ fun LoginScreen(
                             Text("Cancel")
                         }
                     }
+
+                    // Appearance is here as well as in Settings because a student who is signed
+                    // out, or whose session ended, cannot reach Settings at all.
+                    Spacer(Modifier.height(4.dp))
+                    SubtleDivider()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                            Text(
+                                text = "Theme",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Light, dark, or follow the phone",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        CompactDropdownSelector(
+                            activeLabel = themeMode.label,
+                            options = ThemeMode.entries.map { it to it.label },
+                            selectedKey = themeMode,
+                            onSelect = onSetThemeMode,
+                            accessibilityLabel = "Theme",
+                            expanded = themeMenuOpen,
+                            onExpandedChange = { themeMenuOpen = it },
+                            modifier = Modifier.width(136.dp)
+                        )
+                    }
+                    AccessibleSwitchRow(
+                        title = "High contrast",
+                        subtitle = "Stronger text contrast and border outlines.",
+                        checked = highContrast,
+                        onCheckedChange = onSetHighContrast
+                    )
                 }
             }
 

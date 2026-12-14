@@ -15,11 +15,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -27,7 +25,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,15 +32,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.arsdportal.AppUiState
 import com.arsdportal.BuildConfig
-import com.arsdportal.data.CrashLog
 import com.arsdportal.data.ThemeMode
 import com.arsdportal.ui.components.AccessibleSwitchRow
 import com.arsdportal.ui.components.CleanSurfaceCard
@@ -53,9 +45,13 @@ import com.arsdportal.ui.components.PortalStatusBanners
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.formatRelativeSyncTime
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
+/**
+ * Settings, and the only way in: one row on the You tab.
+ *
+ * Five sections, each with a job. A setting lives in exactly one of them, and the same control
+ * never appears a second time on another screen.
+ */
 @Composable
 fun SettingsScreen(
     state: AppUiState,
@@ -65,45 +61,49 @@ fun SettingsScreen(
     onSetAlerts: (Boolean) -> Unit,
     onSetExamReminders: (Boolean) -> Unit,
     onSetTargetPercent: (Int) -> Unit,
+    onSetRememberIdentity: (Boolean) -> Unit,
     onRefreshNow: () -> Unit,
     onClearPublicCache: () -> Unit,
+    onCheckForUpdates: () -> Unit,
+    onOpenUpdateDialog: () -> Unit,
     onSignInAgain: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    var permissionDeniedNote by remember { mutableStateOf(false) }
     var themeMenuOpen by remember { mutableStateOf(false) }
     var targetMenuOpen by remember { mutableStateOf(false) }
-    var examPermissionDenied by remember { mutableStateOf(false) }
+    // One line for a refused notification permission, whichever switch asked for it.
+    var permissionDenied by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
-    var crashText by remember { mutableStateOf<String?>(null) }
-    var crashSummary by remember { mutableStateOf<String?>(null) }
-    var stepText by remember { mutableStateOf<String?>(null) }
-    var showCrashDetails by remember { mutableStateOf(false) }
-    var showSteps by remember { mutableStateOf(false) }
-    var crashNote by remember { mutableStateOf("") }
-    var stepsNote by remember { mutableStateOf("") }
-    // Reading the crash record touches files, so it happens off the main thread, once, when the
-    // screen opens rather than on every redraw.
-    LaunchedEffect(Unit) {
-        val loaded = withContext(Dispatchers.IO) {
-            Triple(CrashLog.read(context), CrashLog.lastCrashSummary(context), CrashLog.readSteps(context))
-        }
-        crashText = loaded.first
-        crashSummary = loaded.second
-        stepText = loaded.third
-    }
+
+    val notificationsGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+
     val notificationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         onSetAlerts(granted)
-        permissionDeniedNote = !granted
+        permissionDenied = !granted
     }
     // Its own request, so granting from the exam row cannot flip the attendance switch.
     val examNotificationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         onSetExamReminders(granted)
-        examPermissionDenied = !granted
+        permissionDenied = !granted
+    }
+
+    fun openAppSettings() {
+        runCatching {
+            context.startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:${context.packageName}")
+                )
+            )
+        }
     }
 
     Column(
@@ -127,7 +127,7 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Light, Dark, or follow system",
+                        text = "Light, dark, or follow the phone",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -153,34 +153,20 @@ fun SettingsScreen(
             )
         }
 
-        SectionHeader("Security & notifications")
+        SectionHeader("Notifications")
         CleanSurfaceCard {
             AccessibleSwitchRow(
-                title = "Biometric / device lock",
-                subtitle = if (state.biometricAvailable) {
-                    "Require fingerprint or device PIN before showing academic records."
-                } else {
-                    "Set up screen lock or fingerprint in Android Settings to enable."
-                },
-                checked = state.biometricLock,
-                enabled = state.biometricAvailable,
-                onCheckedChange = onSetBiometricLock
-            )
-            SubtleDivider()
-            AccessibleSwitchRow(
                 title = "Attendance shortage & summary alerts",
-                subtitle = "Notify when attendance drops below target or send weekly summaries. Exam reminders and widgets stay active.",
+                subtitle = "A warning when a subject drops below your target, and a weekly summary.",
                 checked = state.alertsEnabled,
                 onCheckedChange = { enable ->
                     if (!enable) {
-                        permissionDeniedNote = false
+                        permissionDenied = false
                         onSetAlerts(false)
-                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                    ) {
+                    } else if (!notificationsGranted) {
                         notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     } else {
-                        permissionDeniedNote = false
+                        permissionDenied = false
                         onSetAlerts(true)
                     }
                 }
@@ -188,76 +174,41 @@ fun SettingsScreen(
             SubtleDivider()
             AccessibleSwitchRow(
                 title = "Exam reminders",
-                subtitle = "A reminder a day and a half before an exam date the app found for your papers.",
+                subtitle = "A reminder a day and a half before an exam the app found for your papers.",
                 checked = state.examRemindersEnabled,
                 onCheckedChange = { enable ->
                     if (!enable) {
-                        examPermissionDenied = false
+                        permissionDenied = false
                         onSetExamReminders(false)
-                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                    ) {
+                    } else if (!notificationsGranted) {
                         examNotificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     } else {
-                        examPermissionDenied = false
+                        permissionDenied = false
                         onSetExamReminders(true)
                     }
                 }
             )
-            if (examPermissionDenied) {
+            if (permissionDenied) {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                     Text(
-                        text = "Notification permission was denied, so exam reminders cannot be shown. Enable notifications in Android App Settings.",
+                        text = "Android did not allow notifications, so these switches cannot send anything. You can allow them in the phone's app settings.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
-                    TextButton(onClick = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(
-                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                    Uri.parse("package:${context.packageName}")
-                                )
-                            )
-                        }
-                    }) {
-                        Text("Open App Settings")
+                    TextButton(onClick = { openAppSettings() }) {
+                        Text("Open app settings")
                     }
                 }
             }
             Text(
-                text = "With both switches off and no widget on your home screen, the app does not sign in to the portal in the background. A widget on the home screen keeps the refresh running so the widget stays current.",
+                text = "With both switches off and no widget on your home screen, the app does not sign in to the portal in the background. A widget keeps the refresh running so it stays current.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
             )
-            if (permissionDeniedNote) {
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-                    Text(
-                        text = "Notification permission was denied. Enable notifications in Android App Settings.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                    TextButton(onClick = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
-                            )
-                        }
-                    }) {
-                        Text("Open App Settings")
-                    }
-                }
-            }
-            SubtleDivider()
-            CompactActionRow(
-                title = "Clear saved college pages & downloads",
-                subtitle = "Removes saved notices, syllabi, societies, departments, calendar, events, help desk and scholarship pages, and downloaded documents. Your exported PDF and your sign-in stay.",
-                onClick = { confirmClear = true }
-            )
         }
 
-        SectionHeader("Attendance planner")
+        SectionHeader("Attendance target")
         CleanSurfaceCard {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -271,7 +222,7 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Threshold used for warnings & what-if calculations",
+                        text = "Used for shortage warnings and the what-if sums",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -289,226 +240,102 @@ fun SettingsScreen(
             }
         }
 
-        SectionHeader("Synchronization")
+        SectionHeader("Privacy & security")
+        CleanSurfaceCard {
+            AccessibleSwitchRow(
+                title = "Device lock",
+                subtitle = if (state.biometricAvailable) {
+                    "Ask for your fingerprint or phone PIN before showing your record."
+                } else {
+                    "Set up a screen lock or fingerprint in the phone's settings to turn this on."
+                },
+                checked = state.biometricLock,
+                enabled = state.biometricAvailable,
+                onCheckedChange = onSetBiometricLock
+            )
+            SubtleDivider()
+            AccessibleSwitchRow(
+                title = "Remember roll number & name",
+                subtitle = "Fills them in on the sign-in screen. Your password is never kept.",
+                checked = state.rememberIdentity,
+                onCheckedChange = onSetRememberIdentity
+            )
+        }
+
+        SectionHeader("Sync & storage")
         CleanSurfaceCard {
             val syncTime = state.snapshot?.fetchedAt ?: 0L
             Text(
                 text = formatRelativeSyncTime(syncTime),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             )
             if (state.sessionExpired || state.isOffline || !state.syncError.isNullOrBlank()) {
                 Spacer(Modifier.height(8.dp))
-                PortalStatusBanners(
-                    sessionExpired = state.sessionExpired,
-                    isOffline = state.isOffline,
-                    syncError = state.syncError,
-                    onRefresh = onRefreshNow,
-                    onSignInAgain = onSignInAgain
-                )
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    PortalStatusBanners(
+                        sessionExpired = state.sessionExpired,
+                        isOffline = state.isOffline,
+                        syncError = state.syncError,
+                        onRefresh = onRefreshNow,
+                        onSignInAgain = onSignInAgain
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = onRefreshNow,
+                enabled = !state.syncing && !state.sessionExpired,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            ) {
+                Text(if (state.syncing) "Syncing..." else "Sync now")
             }
             Spacer(Modifier.height(10.dp))
-            Button(onClick = onRefreshNow, enabled = !state.syncing && !state.sessionExpired) {
-                Text(if (state.syncing) "Syncing..." else "Sync portal now")
-            }
-        }
-
-        if (state.whatsNew.isNotEmpty()) {
-            SectionHeader("What's new")
-            state.whatsNew.forEach { entry ->
-                CleanSurfaceCard {
-                    Text(
-                        text = "Version ${entry.version}",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = entry.label,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    entry.lines.forEach { line ->
-                        Text(
-                            text = line,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(Modifier.height(6.dp))
-                    }
-                }
-            }
-        }
-
-        SectionHeader("Diagnostics")
-        CleanSurfaceCard {
-            Text(
-                text = "If the app closes by itself",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "The app keeps the last crash on this phone and sends it nowhere. " +
-                    "If it closes again, this is what to read out or send.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(10.dp))
-            if (crashSummary.isNullOrBlank()) {
-                Text(
-                    text = "No crash recorded since this version was installed.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            } else {
-                Text(
-                    text = crashSummary.orEmpty(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = {
-                        showCrashDetails = !showCrashDetails
-                        crashNote = if (showCrashDetails) {
-                            "Crash details shown."
-                        } else {
-                            "Crash details hidden."
-                        }
-                    }) {
-                        Text(if (showCrashDetails) "Hide details" else "Show details")
-                    }
-                    TextButton(onClick = {
-                        crashNote = if (copyDiagnostics(context, crashText.orEmpty())) {
-                            "Crash details copied."
-                        } else {
-                            "Could not copy the crash details."
-                        }
-                    }) {
-                        Text("Copy")
-                    }
-                    TextButton(onClick = {
-                        CrashLog.clear(context)
-                        crashText = null
-                        crashSummary = null
-                        stepText = null
-                        showCrashDetails = false
-                        showSteps = false
-                        crashNote = "Crash record cleared."
-                    }) {
-                        Text("Clear")
-                    }
-                }
-                if (showCrashDetails && !crashText.isNullOrBlank()) {
-                    SelectionContainer {
-                        Text(
-                            text = crashText.orEmpty(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(vertical = 6.dp)
-                        )
-                    }
-                }
-            }
-            // The result of Copy, Clear or a toggle is the only sign the tap did anything, so it
-            // is a live region. The node is always composed and only its text changes: a node that
-            // appears for the first time is announced far less reliably than a text change.
-            AnnouncementLine(crashNote)
-            if (!stepText.isNullOrBlank()) {
-                Spacer(Modifier.height(8.dp))
-                SubtleDivider()
-                CompactActionRow(
-                    title = "Recent update steps",
-                    subtitle = "What the update flow did the last few times it ran",
-                    trailingText = if (showSteps) "Hide" else "Show",
-                    onClick = {
-                        showSteps = !showSteps
-                        stepsNote = if (showSteps) {
-                            "Update steps shown."
-                        } else {
-                            "Update steps hidden."
-                        }
-                    }
-                )
-                AnnouncementLine(stepsNote)
-                if (showSteps) {
-                    SelectionContainer {
-                        Text(
-                            text = stepText.orEmpty(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 6.dp)
-                        )
-                    }
-                }
-            }
-        }
-
-        if (confirmClear) {
-            AlertDialog(
-                onDismissRequest = { confirmClear = false },
-                title = { Text("Clear saved college pages?") },
-                text = {
-                    Text(
-                        "This removes the saved notices, syllabi, societies, departments, academic " +
-                            "calendar, events, help desk and scholarship pages, and any downloaded " +
-                            "documents. Your exported PDF, your sign-in and your settings stay."
-                    )
+            SubtleDivider()
+            val available = state.updateState.available
+            CompactActionRow(
+                title = if (available != null) "Update ready (${available.tagName})" else "Check for updates",
+                subtitle = when {
+                    state.updateState.checking -> "Checking for a newer version..."
+                    available != null -> "Tap to read the notes and install it"
+                    !state.updateState.error.isNullOrBlank() -> state.updateState.error
+                    state.updateState.upToDate -> "You are on the latest version (${BuildConfig.VERSION_NAME})"
+                    else -> "Ask GitHub Releases for a newer version"
                 },
-                confirmButton = {
-                    TextButton(onClick = {
-                        confirmClear = false
-                        onClearPublicCache()
-                    }) { Text("Clear") }
-                },
-                dismissButton = {
-                    TextButton(onClick = { confirmClear = false }) { Text("Cancel") }
+                onClick = {
+                    if (available != null) onOpenUpdateDialog() else onCheckForUpdates()
                 }
             )
+            SubtleDivider()
+            CompactActionRow(
+                title = "Clear saved college pages & downloads",
+                subtitle = "Removes saved notices, syllabi, societies, departments, calendar, events, help desk and scholarship pages, and downloaded documents. Your exported PDF, your sign-in and your settings stay.",
+                onClick = { confirmClear = true }
+            )
         }
+    }
 
-        Text(
-            text = "ARSD Campus v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) · Independent Student Project",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp)
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("Clear saved college pages?") },
+            text = {
+                Text(
+                    "This removes the saved notices, syllabi, societies, departments, academic " +
+                        "calendar, events, help desk and scholarship pages, and any downloaded " +
+                        "documents. Your exported PDF, your sign-in and your settings stay."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmClear = false
+                    onClearPublicCache()
+                }) { Text("Clear") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClear = false }) { Text("Cancel") }
+            }
         )
     }
-}
-
-/** Puts the crash record on the clipboard and reports whether the phone allowed it. */
-private fun copyDiagnostics(context: android.content.Context, text: String): Boolean = runCatching {
-    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
-        as android.content.ClipboardManager
-    clipboard.setPrimaryClip(
-        android.content.ClipData.newPlainText("ARSD Campus crash record", text)
-    )
-    true
-}.getOrDefault(false)
-
-/**
- * One line that reports what a tap just did, as a polite live region.
- *
- * The node is always composed, even with nothing to say, because a node that appears for the first
- * time is announced far less reliably than a text change on a node that was already there. It
- * takes no room while it is empty.
- */
-@Composable
-private fun AnnouncementLine(text: String) {
-    // The line keeps its height whether or not it has something to say. A node squeezed to zero
-    // height is one the accessibility layer may drop, and a node it has dropped cannot announce
-    // the result that arrives a moment later.
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 20.dp)
-            .padding(top = 4.dp)
-            .semantics { liveRegion = LiveRegionMode.Polite }
-    )
 }
