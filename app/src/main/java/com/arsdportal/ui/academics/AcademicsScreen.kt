@@ -102,7 +102,6 @@ import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.formatRelativeSyncTime
-import com.arsdportal.ui.components.rememberSpeechReader
 import com.arsdportal.ui.components.safeOpenExternalUri
 import com.arsdportal.ui.theme.LocalSemanticColors
 import java.text.SimpleDateFormat
@@ -1925,7 +1924,6 @@ private fun ExamsTab(
     val context = LocalContext.current
     val sem = LocalSemanticColors.current
     val exams = state.exams
-    val speech = rememberSpeechReader()
     val studentCourse = state.snapshot?.profile?.let { it.courseName.ifBlank { it.courseCode } }.orEmpty()
     var sheetFilter by rememberSaveable { mutableStateOf("") }
     var sheetType by rememberSaveable { mutableStateOf("ALL") }
@@ -2085,21 +2083,6 @@ private fun ExamsTab(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    OutlinedButton(
-                                        onClick = {
-                                            if (speech.isSpeaking) {
-                                                speech.stop()
-                                            } else {
-                                                val summary = upcoming.joinToString(". ") { e ->
-                                                    "${e.paperName.ifBlank { "Exam paper" }} on ${e.dateText} ${e.timeText}"
-                                                }
-                                                speech.speak("Your upcoming exams: $summary")
-                                            }
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text(if (speech.isSpeaking) "Stop audio" else "Listen schedule")
-                                    }
                                     OutlinedButton(
                                         onClick = {
                                             runCatching {
