@@ -44,7 +44,7 @@ import com.arsdportal.data.TentativeChoice
 import com.arsdportal.ui.components.AccessibleSwitchRow
 import com.arsdportal.ui.login.LoginScreen
 import com.arsdportal.ui.navigation.MainAppScaffold
-import com.arsdportal.ui.profile.SettingsScreen
+import com.arsdportal.ui.profile.DiagnosticsSection
 import com.arsdportal.ui.onboarding.FirstLaunchOnboardingScreen
 import com.arsdportal.ui.theme.ArsdCampusTheme
 import org.junit.Assert.assertEquals
@@ -429,19 +429,10 @@ class AccessibilityAndNavigationUiTest {
     fun theDiagnosticsLineIsALiveRegionBeforeAnythingIsTapped() {
         // No crash record is written and nothing is put on the clipboard: this test only reads
         // the screen, so running the suite on a phone leaves the app's own state alone.
+        // The crash record lives on the About page now, behind its own row.
         rule.setContent {
             ArsdCampusTheme {
-                SettingsScreen(
-                    state = AppUiState(signedIn = true),
-                    onSetThemeMode = {},
-                    onSetHighContrast = {},
-                    onSetBiometricLock = {},
-                    onSetAlerts = {},
-                    onSetExamReminders = {},
-                    onSetTargetPercent = {},
-                    onRefreshNow = {},
-                    onClearPublicCache = {}
-                )
+                DiagnosticsSection()
             }
         }
         rule.waitForIdle()
