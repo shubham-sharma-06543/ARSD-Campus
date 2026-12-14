@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.4.13] - 2026-12-14 (Lists Say What Happened)
+
+### Fixed
+- **A list that is not current now says why.** Societies, academic calendar, help desk, scholarships, departments and syllabi used to show either a bare empty screen or an old list with no sign it was old. Each now tells three cases apart: the college site could not be reached, the site answered but listed nothing, or a saved copy is being shown.
+- **The action matches the reason.** Try again when the site was the problem, Check again when it answered but listed nothing, so the button no longer invites the same failure again.
+- **A saved copy is labelled above the list,** so it is the first thing read rather than something found after the list.
+- **Campus news and events says when it could not be loaded** on Home, instead of the section quietly disappearing and reading as no events today.
+
 ## [2.4.12] - 2026-12-14 (The Copy Button Says When It Fails)
 
 ### Fixed
