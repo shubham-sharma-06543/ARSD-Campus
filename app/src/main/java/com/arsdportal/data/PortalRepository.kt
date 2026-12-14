@@ -360,17 +360,12 @@ class PortalRepository(
             val attempt = runCatching { website.fetchScholarships() }
             attempt.exceptionOrNull()?.let { if (it is CancellationException) throw it }
             val latest = attempt.getOrNull().orEmpty()
-            when {
-                latest.isNotEmpty() -> {
-                    store.saveScholarships(latest)
-                    store.markPublicCacheFetched("scholarships")
-                    PublicFetch(latest, PublicFetchOutcome.Refreshed)
-                }
-                // A page that answered with nothing and a page the app failed to understand
-                // look identical from here, so the saved copy is kept. Deleting it would leave
-                // a student with nothing to read after a markup change on the college site.
-                else -> PublicFetch(cached, PublicFetchOutcome.Failed)
+            val decision = publicFetchDecision(latest, cached, attempt.isFailure)
+            if (decision.outcome == PublicFetchOutcome.Refreshed) {
+                store.saveScholarships(decision.items)
+                store.markPublicCacheFetched("scholarships")
             }
+            decision
         }
 
     suspend fun fetchCalendar(force: Boolean = false): PublicFetch<AcademicCalendarItem> =
@@ -382,17 +377,12 @@ class PortalRepository(
             val attempt = runCatching { website.fetchCalendar() }
             attempt.exceptionOrNull()?.let { if (it is CancellationException) throw it }
             val latest = attempt.getOrNull().orEmpty()
-            when {
-                latest.isNotEmpty() -> {
-                    store.saveCalendar(latest)
-                    store.markPublicCacheFetched("calendar")
-                    PublicFetch(latest, PublicFetchOutcome.Refreshed)
-                }
-                // A page that answered with nothing and a page the app failed to understand
-                // look identical from here, so the saved copy is kept. Deleting it would leave
-                // a student with nothing to read after a markup change on the college site.
-                else -> PublicFetch(cached, PublicFetchOutcome.Failed)
+            val decision = publicFetchDecision(latest, cached, attempt.isFailure)
+            if (decision.outcome == PublicFetchOutcome.Refreshed) {
+                store.saveCalendar(decision.items)
+                store.markPublicCacheFetched("calendar")
             }
+            decision
         }
 
     suspend fun fetchEvents(force: Boolean = false): PublicFetch<CampusEventItem> =
@@ -404,22 +394,12 @@ class PortalRepository(
             val attempt = runCatching { website.fetchEvents() }
             attempt.exceptionOrNull()?.let { if (it is CancellationException) throw it }
             val latest = attempt.getOrNull().orEmpty()
-            when {
-                latest.isNotEmpty() -> {
-                    store.saveEvents(latest)
-                    store.markPublicCacheFetched("events")
-                    PublicFetch(latest, PublicFetchOutcome.Refreshed)
-                }
-                attempt.isSuccess -> {
-                    // The site answered and listed nothing. Saving that empty answer clears
-                    // the old copy, so the screen says the site listed nothing instead of
-                    // showing a saved list under that sentence. The cache is not marked
-                    // fresh, so the next load asks the site again.
-                    store.saveEvents(emptyList())
-                    PublicFetch(emptyList(), PublicFetchOutcome.EmptyFromSite)
-                }
-                else -> PublicFetch(cached, PublicFetchOutcome.Failed)
+            val decision = publicFetchDecision(latest, cached, attempt.isFailure)
+            if (decision.outcome == PublicFetchOutcome.Refreshed) {
+                store.saveEvents(decision.items)
+                store.markPublicCacheFetched("events")
             }
+            decision
         }
 
     suspend fun fetchHelpDesk(force: Boolean = false): PublicFetch<HelpDeskContact> =
@@ -431,17 +411,12 @@ class PortalRepository(
             val attempt = runCatching { website.fetchHelpDesk() }
             attempt.exceptionOrNull()?.let { if (it is CancellationException) throw it }
             val latest = attempt.getOrNull().orEmpty()
-            when {
-                latest.isNotEmpty() -> {
-                    store.saveHelpDesk(latest)
-                    store.markPublicCacheFetched("help_desk")
-                    PublicFetch(latest, PublicFetchOutcome.Refreshed)
-                }
-                // A page that answered with nothing and a page the app failed to understand
-                // look identical from here, so the saved copy is kept. Deleting it would leave
-                // a student with nothing to read after a markup change on the college site.
-                else -> PublicFetch(cached, PublicFetchOutcome.Failed)
+            val decision = publicFetchDecision(latest, cached, attempt.isFailure)
+            if (decision.outcome == PublicFetchOutcome.Refreshed) {
+                store.saveHelpDesk(decision.items)
+                store.markPublicCacheFetched("help_desk")
             }
+            decision
         }
 
     suspend fun fetchSyllabi(force: Boolean = false): PublicFetch<SyllabusItem> =
@@ -453,17 +428,12 @@ class PortalRepository(
             val attempt = runCatching { website.fetchSyllabi() }
             attempt.exceptionOrNull()?.let { if (it is CancellationException) throw it }
             val latest = attempt.getOrNull().orEmpty()
-            when {
-                latest.isNotEmpty() -> {
-                    store.saveSyllabi(latest)
-                    store.markPublicCacheFetched("syllabi")
-                    PublicFetch(latest, PublicFetchOutcome.Refreshed)
-                }
-                // A page that answered with nothing and a page the app failed to understand
-                // look identical from here, so the saved copy is kept. Deleting it would leave
-                // a student with nothing to read after a markup change on the college site.
-                else -> PublicFetch(cached, PublicFetchOutcome.Failed)
+            val decision = publicFetchDecision(latest, cached, attempt.isFailure)
+            if (decision.outcome == PublicFetchOutcome.Refreshed) {
+                store.saveSyllabi(decision.items)
+                store.markPublicCacheFetched("syllabi")
             }
+            decision
         }
 
     suspend fun fetchSocieties(force: Boolean = false): PublicFetch<CollegeSocietyItem> =
@@ -475,17 +445,12 @@ class PortalRepository(
             val attempt = runCatching { website.fetchSocieties() }
             attempt.exceptionOrNull()?.let { if (it is CancellationException) throw it }
             val latest = attempt.getOrNull().orEmpty()
-            when {
-                latest.isNotEmpty() -> {
-                    store.saveSocieties(latest)
-                    store.markPublicCacheFetched("societies")
-                    PublicFetch(latest, PublicFetchOutcome.Refreshed)
-                }
-                // A page that answered with nothing and a page the app failed to understand
-                // look identical from here, so the saved copy is kept. Deleting it would leave
-                // a student with nothing to read after a markup change on the college site.
-                else -> PublicFetch(cached, PublicFetchOutcome.Failed)
+            val decision = publicFetchDecision(latest, cached, attempt.isFailure)
+            if (decision.outcome == PublicFetchOutcome.Refreshed) {
+                store.saveSocieties(decision.items)
+                store.markPublicCacheFetched("societies")
             }
+            decision
         }
 
     suspend fun fetchDepartments(force: Boolean = false): PublicFetch<DepartmentInfo> =
