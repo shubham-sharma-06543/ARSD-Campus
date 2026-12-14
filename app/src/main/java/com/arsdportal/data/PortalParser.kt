@@ -652,7 +652,9 @@ object PortalParser {
             if (!pathNoQuery.endsWith(".aspx", ignoreCase = true)) return@forEach
             if (normalized.contains("logout", ignoreCase = true) || normalized.contains("login", ignoreCase = true)) return@forEach
             // The portal still lists this page but it answers 404, so offering it would be a
-            // dead link the student only discovers by tapping it.
+            // dead link the student only discovers by tapping it. This is decided by name
+            // because the alternative is requesting every menu row on every sign-in. If the
+            // college revives the page, remove this line; it is one line on purpose.
             if (pathNoQuery.equals("Update_Email_Id_Mobile_No.aspx", ignoreCase = true)) return@forEach
             val title = clean(a.text())
             if (title.length < 3 || title.startsWith("---") || title.contains("....")) return@forEach

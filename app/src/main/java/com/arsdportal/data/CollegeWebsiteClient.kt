@@ -814,7 +814,8 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
             doc.select("a[href]:has(h3), a[href]:has(h4)").forEach { a ->
                 val href = a.attr("href").trim()
                 if (href.isBlank() || href.startsWith("#")) return@forEach
-                if (!href.substringBefore('?').endsWith(".aspx", ignoreCase = true)) return@forEach
+                // Structure, not the file extension: a link that wraps a heading and points at
+                // this site is a department, whatever the page is called now or later.
                 val url = resolveSafeHttps(DEPARTMENTS_URL, href) ?: return@forEach
                 if (url.substringBefore('?').equals(DEPARTMENTS_URL, ignoreCase = true)) return@forEach
                 // The heading is the name; the link's own text can start with an icon glyph.

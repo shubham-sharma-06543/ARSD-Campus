@@ -486,7 +486,9 @@ class PortalRepository(
                     store.markPublicCacheFetched("departments")
                     PublicFetch(latest, PublicFetchOutcome.Refreshed)
                 }
-                attempt.isSuccess -> PublicFetch(cached, PublicFetchOutcome.EmptyFromSite)
+                // This page lists departments in its own HTML, so a fetch that succeeds and finds
+                // none means the page was not understood, not that the college has no departments.
+                // Saying "nothing listed" here would be a claim the app cannot back.
                 else -> PublicFetch(cached, PublicFetchOutcome.Failed)
             }
         }
