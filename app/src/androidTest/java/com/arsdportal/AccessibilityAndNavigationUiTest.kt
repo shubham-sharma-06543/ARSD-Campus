@@ -22,11 +22,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performClick
 import com.arsdportal.data.ArticleDetail
+import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.ExamEntry
 import com.arsdportal.data.ExamResult
 import com.arsdportal.data.ExamSheetLink
 import com.arsdportal.data.MarksRow
 import com.arsdportal.data.PaperAttendance
+import com.arsdportal.data.NoticeCategory
 import com.arsdportal.data.PaperDetail
 import com.arsdportal.data.Profile
 import com.arsdportal.data.Snapshot
@@ -37,6 +39,7 @@ import com.arsdportal.ui.login.LoginScreen
 import com.arsdportal.ui.navigation.MainAppScaffold
 import com.arsdportal.ui.onboarding.FirstLaunchOnboardingScreen
 import com.arsdportal.ui.theme.ArsdCampusTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -51,7 +54,8 @@ class AccessibilityAndNavigationUiTest {
     private fun ScaffoldHarness(
         state: AppUiState,
         onNavigateBack: () -> Unit = {},
-        onSelectAcademicsTab: (AcademicsTab) -> Unit = {}
+        onSelectAcademicsTab: (AcademicsTab) -> Unit = {},
+        onOpenNotice: (CollegeNotice) -> Unit = {}
     ) {
         MainAppScaffold(
             state = state,
@@ -63,7 +67,7 @@ class AccessibilityAndNavigationUiTest {
             onRefreshNotices = {},
             onNoticeQuery = {},
             onNoticeCategory = {},
-            onOpenNotice = {},
+            onOpenNotice = onOpenNotice,
             onMarkAllNoticesRead = {},
             onOpenDocument = {},
             onLoadArticle = { ArticleDetail(title = "") },
@@ -326,5 +330,70 @@ class AccessibilityAndNavigationUiTest {
         ).assertIsDisplayed()
         rule.onNodeWithText("Agree and continue").assertIsEnabled().performClick()
         assertTrue(agreed)
+    }
+
+    private fun homeStateWithTwoNotices(): AppUiState = AppUiState(
+        signedIn = true,
+        snapshot = Snapshot(
+            profile = Profile(name = "Aarav", collegeRoll = "24/10001"),
+            fetchedAt = System.currentTimeMillis()
+        ),
+        notices = listOf(
+            CollegeNotice(
+                id = "n1",
+                title = "Notice one about exams",
+                dateText = "12 Dec 2026",
+                url = "https://example.org/1",
+                category = NoticeCategory.EXAMS,
+                attachmentType = "PDF"
+            ),
+            CollegeNotice(
+                id = "n2",
+                title = "Notice two about fees",
+                dateText = "11 Dec 2026",
+                url = "https://example.org/2",
+                category = NoticeCategory.GENERAL,
+                attachmentType = "PDF"
+            )
+        )
+    )
+
+    @Test
+    fun oneTapOnANoticeOpensThatNotice() {
+        val opened = mutableListOf<String>()
+        rule.setContent {
+            ArsdCampusTheme {
+                ScaffoldHarness(
+                    state = homeStateWithTwoNotices(),
+                    onOpenNotice = { opened += it.title }
+                )
+            }
+        }
+
+        rule.onNodeWithText("Notice one about exams").performClick()
+        rule.waitForIdle()
+
+        assertEquals(listOf("Notice one about exams"), opened)
+    }
+
+    @Test
+    fun twoQuickTapsOpenOnlyTheFirstNotice() {
+        val opened = mutableListOf<String>()
+        rule.setContent {
+            ArsdCampusTheme {
+                ScaffoldHarness(
+                    state = homeStateWithTwoNotices(),
+                    onOpenNotice = { opened += it.title }
+                )
+            }
+        }
+
+        // Two taps in quick succession, the second on the row below: the second tap must not
+        // open the neighbouring notice.
+        rule.onNodeWithText("Notice one about exams").performClick()
+        rule.onNodeWithText("Notice two about fees").performClick()
+        rule.waitForIdle()
+
+        assertEquals(listOf("Notice one about exams"), opened)
     }
 }

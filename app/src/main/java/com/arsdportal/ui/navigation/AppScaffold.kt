@@ -47,6 +47,7 @@ import com.arsdportal.AppRoute
 import com.arsdportal.AppUiState
 import com.arsdportal.PrimaryTab
 import com.arsdportal.R
+import com.arsdportal.data.ActivationGuard
 import com.arsdportal.data.ArticleDetail
 import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.InAppDocument
@@ -125,6 +126,28 @@ fun MainAppScaffold(
     onOpenUpdateDialog: () -> Unit = {},
     onDismissUpdateBanner: () -> Unit = {}
 ) {
+    // One tap is one screen change. A second tap that arrives just after the first lands on the
+    // screen that replaced the one it was aimed at, so a quick double tap opens the tapped row and
+    // then whatever the new screen has put under the same finger. Screens change here without an
+    // animation, so nothing else swallows that second tap; it is dropped once, here, for every
+    // row in the app rather than in each row separately. The first tap of a burst always goes
+    // through, so a tap that does nothing is not made worse.
+    val activation = remember { ActivationGuard() }
+    val selectTabOnce: (PrimaryTab) -> Unit = { tab ->
+        if (activation.allow()) onSelectPrimaryTab(tab)
+    }
+    val selectAcademicsTabOnce: (AcademicsTab) -> Unit = { tab ->
+        if (activation.allow()) onSelectAcademicsTab(tab)
+    }
+    val navigateOnce: (AppRoute) -> Unit = { target ->
+        if (activation.allow()) onNavigate(target)
+    }
+    val openNoticeOnce: (CollegeNotice) -> Unit = { notice ->
+        if (activation.allow()) onOpenNotice(notice)
+    }
+    val openDocumentOnce: (InAppDocument) -> Unit = { document ->
+        if (activation.allow()) onOpenDocument(document)
+    }
     val snackbarHost = remember { SnackbarHostState() }
     LaunchedEffect(state.transientMessage) {
         val msg = state.transientMessage ?: return@LaunchedEffect
@@ -140,7 +163,7 @@ fun MainAppScaffold(
     val canPop = state.backStack.size > 1
     val backFromTabRoot = !canPop && route != AppRoute.Home
     BackHandler(enabled = canPop || backFromTabRoot) {
-        if (canPop) onNavigateBack() else onSelectPrimaryTab(PrimaryTab.HOME)
+        if (canPop) onNavigateBack() else selectTabOnce(PrimaryTab.HOME)
     }
     val activeTab = route.parentTab
     val showBack = state.isSecondaryRoute
@@ -174,7 +197,7 @@ fun MainAppScaffold(
                     },
                     actions = {
                         if (route == AppRoute.Profile) {
-                            IconButton(onClick = { onNavigate(AppRoute.Settings) }) {
+                            IconButton(onClick = { navigateOnce(AppRoute.Settings) }) {
                                 Icon(
                                     imageVector = Icons.Filled.Settings,
                                     contentDescription = "Open settings"
@@ -212,7 +235,7 @@ fun MainAppScaffold(
                     val iconOnly = LocalDensity.current.fontScale >= 1.3f
                     NavigationBarItem(
                         selected = activeTab == tab,
-                        onClick = { onSelectPrimaryTab(tab) },
+                        onClick = { selectTabOnce(tab) },
                         icon = {
                             if (unreadCount > 0) {
                                 BadgedBox(
@@ -266,16 +289,19 @@ fun MainAppScaffold(
                 AppRoute.Home -> HomeScreen(
                     state = state,
                     onRefresh = onRefreshPortal,
-                    onSelectTab = onSelectPrimaryTab,
+                    onSelectTab = selectTabOnce,
                     onOpenAcademicsTab = { tab ->
-                        onSelectPrimaryTab(PrimaryTab.ACADEMICS)
-                        onSelectAcademicsTab(tab)
+                        // One tap that moves tab and sub-tab is one screen change, not two.
+                        if (activation.allow()) {
+                            onSelectPrimaryTab(PrimaryTab.ACADEMICS)
+                            onSelectAcademicsTab(tab)
+                        }
                     },
-                    onOpenDocument = onOpenDocument,
+                    onOpenDocument = openDocumentOnce,
                     onSignInAgain = onSignInAgain,
                     onOpenCampusLinks = onOpenCampusLinks,
                     onDownloadBytes = onDownloadDocumentBytes,
-                    onOpenNotice = onOpenNotice,
+                    onOpenNotice = openNoticeOnce,
                     onOpenUpdateDialog = onOpenUpdateDialog,
                     onDismissUpdateBanner = onDismissUpdateBanner,
                     onRefreshEvents = onRefreshEvents
@@ -283,7 +309,7 @@ fun MainAppScaffold(
                 AppRoute.Attendance -> AttendanceListScreen(
                     state = state,
                     onRefresh = onRefreshPortal,
-                    onSelectPaper = { paper -> onNavigate(AppRoute.SubjectDetail(paper.id)) },
+                    onSelectPaper = { paper -> navigateOnce(AppRoute.SubjectDetail(paper.id)) },
                     onSignInAgain = onSignInAgain
                 )
                 is AppRoute.SubjectDetail -> SubjectDetailScreen(
@@ -292,20 +318,22 @@ fun MainAppScaffold(
                     onChangeTarget = onSetTargetPercent,
                     onOpenStudy = onOpenSubjectStudy,
                     onOpenSyllabus = {
-                        onSelectPrimaryTab(PrimaryTab.ACADEMICS)
-                        onSelectAcademicsTab(AcademicsTab.SYLLABI)
+                        if (activation.allow()) {
+                            onSelectPrimaryTab(PrimaryTab.ACADEMICS)
+                            onSelectAcademicsTab(AcademicsTab.SYLLABI)
+                        }
                     }
                 )
                 is AppRoute.Academics -> AcademicsScreen(
                     state = state,
-                    onSelectSubTab = onSelectAcademicsTab,
+                    onSelectSubTab = selectAcademicsTabOnce,
                     onUpsertSlot = onUpsertSlot,
                     onDeleteSlot = onDeleteSlot,
                     onImportTimetable = onImportTimetable,
                     onRefreshPortal = onRefreshPortal,
                     onRefreshExams = onRefreshExams,
                     onRefreshDeptTimetables = onRefreshDeptTimetables,
-                    onOpenDocument = onOpenDocument,
+                    onOpenDocument = openDocumentOnce,
                     onMessage = onMessage,
                     onRefreshSyllabi = onRefreshSyllabi,
                     onOpenWebPortal = onOpenWebPortal,
@@ -323,21 +351,21 @@ fun MainAppScaffold(
                     onRefresh = onRefreshNotices,
                     onQueryChange = onNoticeQuery,
                     onCategoryChange = onNoticeCategory,
-                    onOpenNotice = onOpenNotice,
+                    onOpenNotice = openNoticeOnce,
                     onMarkAllRead = onMarkAllNoticesRead
                 )
                 AppRoute.Profile -> ProfileScreen(
                     state = state,
-                    onOpenSettings = { onNavigate(AppRoute.Settings) },
-                    onOpenCampusLinks = { onNavigate(AppRoute.CampusLinks) },
-                    onOpenCalendar = { onNavigate(AppRoute.AcademicCalendar) },
-                    onOpenHelpDesk = { onNavigate(AppRoute.HelpDesk) },
-                    onOpenScholarships = { onNavigate(AppRoute.Scholarships) },
-                    onOpenAbout = { onNavigate(AppRoute.About) },
+                    onOpenSettings = { navigateOnce(AppRoute.Settings) },
+                    onOpenCampusLinks = { navigateOnce(AppRoute.CampusLinks) },
+                    onOpenCalendar = { navigateOnce(AppRoute.AcademicCalendar) },
+                    onOpenHelpDesk = { navigateOnce(AppRoute.HelpDesk) },
+                    onOpenScholarships = { navigateOnce(AppRoute.Scholarships) },
+                    onOpenAbout = { navigateOnce(AppRoute.About) },
                     onExportPdf = onExportPdf,
                     onSignOut = onSignOut,
                     onMessage = onMessage,
-                    onOpenSocieties = { onNavigate(AppRoute.Societies) },
+                    onOpenSocieties = { navigateOnce(AppRoute.Societies) },
                     onRefresh = onRefreshPortal,
                     onSignInAgain = onSignInAgain,
                     onCheckForUpdates = onCheckForUpdates,
@@ -362,7 +390,7 @@ fun MainAppScaffold(
                     departmentsLoading = state.departmentsLoading,
                     departmentsNotice = state.publicNotices[com.arsdportal.data.PublicSource.Departments],
                     onRefreshDepartments = onRefreshDepartments,
-                    onOpenDocument = onOpenDocument,
+                    onOpenDocument = openDocumentOnce,
                     onOpenWebPortal = onOpenWebPortal,
                     studentCourse = state.snapshot?.profile?.let { it.courseName.ifBlank { it.courseCode } }.orEmpty(),
                     onMessage = onMessage
@@ -371,7 +399,7 @@ fun MainAppScaffold(
                     items = state.calendarItems,
                     loading = state.calendarLoading,
                     onRefresh = onRefreshCalendar,
-                    onOpenDocument = onOpenDocument,
+                    onOpenDocument = openDocumentOnce,
                     notice = state.publicNotices[com.arsdportal.data.PublicSource.Calendar]
                 )
                 AppRoute.HelpDesk -> HelpDeskScreen(
@@ -392,7 +420,7 @@ fun MainAppScaffold(
                     items = state.societies,
                     loading = state.societiesLoading,
                     onRefresh = onRefreshSocieties,
-                    onOpenDocument = onOpenDocument,
+                    onOpenDocument = openDocumentOnce,
                     notice = state.publicNotices[com.arsdportal.data.PublicSource.Societies]
                 )
                 AppRoute.About -> AboutScreen(
@@ -405,7 +433,7 @@ fun MainAppScaffold(
                     studentSemester = state.snapshot?.profile?.semester.orEmpty(),
                     onDownloadBytes = onDownloadDocumentBytes,
                     onLoadArticle = onLoadArticle,
-                    onOpenNestedDocument = onOpenDocument,
+                    onOpenNestedDocument = openDocumentOnce,
                     onImportSlot = { day, start, end, subject, teacher, room, type ->
                         onUpsertSlot(null, day, start, end, subject, teacher, room, type)
                     },
@@ -416,7 +444,7 @@ fun MainAppScaffold(
                     initialUrl = route.url,
                     portalCookies = portalCookies,
                     authenticatedPortal = route.authenticatedPortal,
-                    onOpenDocument = onOpenDocument,
+                    onOpenDocument = openDocumentOnce,
                     onMessage = onMessage
                 )
             }
