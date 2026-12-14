@@ -47,6 +47,10 @@ class ReleaseFixesVerificationTest {
         assertTrue(ArsdAlerts.shouldNotifyShortageOrDigest(shortageAlertsEnabled = true))
         assertTrue(ArsdAlerts.shouldNotifyUpcomingExams(examRemindersEnabled = true))
         assertFalse(ArsdAlerts.shouldNotifyUpcomingExams(examRemindersEnabled = false))
+        // No switch on and no widget placed means no background sign in at all.
+        assertFalse(ArsdSyncWorker.shouldRefreshInBackground(alertsOn = false, widgetPlaced = false))
+        assertTrue(ArsdSyncWorker.shouldRefreshInBackground(alertsOn = true, widgetPlaced = false))
+        assertTrue(ArsdSyncWorker.shouldRefreshInBackground(alertsOn = false, widgetPlaced = true))
     }
 
     @Test

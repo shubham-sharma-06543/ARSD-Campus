@@ -185,6 +185,12 @@ fun SettingsScreen(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                 )
             }
+            Text(
+                text = "With both switches off and no widget on your home screen, the app does not sign in to the portal in the background. A widget on the home screen keeps the refresh running so the widget stays current.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+            )
             if (permissionDeniedNote) {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                     Text(
