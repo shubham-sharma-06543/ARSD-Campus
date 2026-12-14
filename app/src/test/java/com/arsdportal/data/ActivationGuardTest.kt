@@ -66,4 +66,27 @@ class ActivationGuardTest {
         guard.notePointer(500f, 800f)
         assertTrue(guard.allow(nowMillis = 1_020L))
     }
+
+    @Test
+    fun aTapOnTheTabBarIsNotComparedWithTheLastContentTap() {
+        val guard = guard()
+        // A row in the content area, where the pointer listener lives.
+        guard.notePointer(500f, 800f)
+        assertTrue(guard.allow(nowMillis = 1_000L))
+        // The tab bar sits outside that listener, so this activation brings no position of its
+        // own. It must be let through, not read as a repeat of the content tap.
+        assertTrue(guard.allow(nowMillis = 1_050L))
+        // And a row tap straight after the tab tap is a real one too.
+        guard.notePointer(500f, 300f)
+        assertTrue(guard.allow(nowMillis = 1_100L))
+    }
+
+    @Test
+    fun aFingerDownIsUsedByOneActivationOnly() {
+        val guard = guard()
+        guard.notePointer(500f, 800f)
+        assertTrue(guard.allow(nowMillis = 1_000L))
+        // Same position, but no new finger-down: position unknown, so it is allowed.
+        assertTrue(guard.allow(nowMillis = 1_050L))
+    }
 }
