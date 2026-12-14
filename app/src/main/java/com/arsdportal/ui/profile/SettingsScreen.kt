@@ -18,12 +18,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.arsdportal.AppUiState
 import com.arsdportal.BuildConfig
+import com.arsdportal.data.CrashLog
 import com.arsdportal.data.ThemeMode
 import com.arsdportal.ui.components.AccessibleSwitchRow
 import com.arsdportal.ui.components.CleanSurfaceCard
@@ -46,6 +49,8 @@ import com.arsdportal.ui.components.PortalStatusBanners
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.formatRelativeSyncTime
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun SettingsScreen(
@@ -65,6 +70,22 @@ fun SettingsScreen(
     var themeMenuOpen by remember { mutableStateOf(false) }
     var targetMenuOpen by remember { mutableStateOf(false) }
     var examPermissionDenied by remember { mutableStateOf(false) }
+    var crashText by remember { mutableStateOf<String?>(null) }
+    var crashSummary by remember { mutableStateOf<String?>(null) }
+    var stepText by remember { mutableStateOf<String?>(null) }
+    var showCrashDetails by remember { mutableStateOf(false) }
+    var showSteps by remember { mutableStateOf(false) }
+    var copiedNote by remember { mutableStateOf<String?>(null) }
+    // Reading the crash record touches files, so it happens off the main thread, once, when the
+    // screen opens rather than on every redraw.
+    LaunchedEffect(Unit) {
+        val loaded = withContext(Dispatchers.IO) {
+            Triple(CrashLog.read(context), CrashLog.lastCrashSummary(context), CrashLog.readSteps(context))
+        }
+        crashText = loaded.first
+        crashSummary = loaded.second
+        stepText = loaded.third
+    }
     val notificationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -302,6 +323,100 @@ fun SettingsScreen(
             }
         }
 
+        SectionHeader("Diagnostics")
+        CleanSurfaceCard {
+            Text(
+                text = "If the app closes by itself",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "The app keeps the last crash on this phone and sends it nowhere. " +
+                    "If it closes again, this is what to read out or send.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(10.dp))
+            if (crashSummary.isNullOrBlank()) {
+                Text(
+                    text = "No crash recorded since this version was installed.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            } else {
+                Text(
+                    text = crashSummary.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { showCrashDetails = !showCrashDetails }) {
+                        Text(if (showCrashDetails) "Hide details" else "Show details")
+                    }
+                    TextButton(onClick = {
+                        copiedNote = if (copyDiagnostics(context, crashText.orEmpty())) {
+                            "Crash details copied."
+                        } else {
+                            "Could not copy the crash details."
+                        }
+                    }) {
+                        Text("Copy")
+                    }
+                    TextButton(onClick = {
+                        CrashLog.clear(context)
+                        crashText = null
+                        crashSummary = null
+                        stepText = null
+                        showCrashDetails = false
+                        showSteps = false
+                        copiedNote = "Crash record cleared."
+                    }) {
+                        Text("Clear")
+                    }
+                }
+                if (showCrashDetails && !crashText.isNullOrBlank()) {
+                    SelectionContainer {
+                        Text(
+                            text = crashText.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+            if (!copiedNote.isNullOrBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = copiedNote.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            if (!stepText.isNullOrBlank()) {
+                Spacer(Modifier.height(8.dp))
+                SubtleDivider()
+                CompactActionRow(
+                    title = "Recent update steps",
+                    subtitle = "What the update flow did the last few times it ran",
+                    trailingText = if (showSteps) "Hide" else "Show",
+                    onClick = { showSteps = !showSteps }
+                )
+                if (showSteps) {
+                    SelectionContainer {
+                        Text(
+                            text = stepText.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
+
         Text(
             text = "ARSD Campus v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) · Independent Student Project",
             style = MaterialTheme.typography.bodySmall,
@@ -310,3 +425,13 @@ fun SettingsScreen(
         )
     }
 }
+
+/** Puts the crash record on the clipboard and reports whether the phone allowed it. */
+private fun copyDiagnostics(context: android.content.Context, text: String): Boolean = runCatching {
+    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+        as android.content.ClipboardManager
+    clipboard.setPrimaryClip(
+        android.content.ClipData.newPlainText("ARSD Campus crash record", text)
+    )
+    true
+}.getOrDefault(false)

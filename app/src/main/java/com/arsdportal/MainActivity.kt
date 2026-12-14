@@ -1,5 +1,6 @@
 package com.arsdportal
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -36,10 +37,12 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.arsdportal.data.CrashLog
 import com.arsdportal.data.InAppDocument
 import com.arsdportal.notifications.ArsdAlerts
 import com.arsdportal.ui.components.StatusBanner
@@ -54,6 +57,9 @@ class MainActivity : FragmentActivity() {
     companion object {
         /** Set by the attendance notification so a tap lands on the right screen. */
         const val EXTRA_OPEN_TAB = "com.arsdportal.OPEN_TAB"
+
+        /** Request code for the one notification question the update prompt asks. */
+        private const val NOTIFICATION_REQUEST_CODE = 4101
     }
 
     private val vm: AppViewModel by viewModels()
@@ -250,6 +256,7 @@ class MainActivity : FragmentActivity() {
                                     onStartDownload = vm::downloadAndInstallUpdate,
                                     onCancelDownload = vm::cancelUpdateDownload,
                                     onInstallReadyApk = vm::installReadyUpdateApk,
+                                    onRequestNotificationPermission = { askForNotificationsOnce() },
                                     onDismiss = vm::dismissUpdateDialog
                                 )
                             }
@@ -266,6 +273,28 @@ class MainActivity : FragmentActivity() {
         // is not lost when the activity is recreated.
         setIntent(intent)
         handleIncomingIntent(intent)
+    }
+
+    /**
+     * Asks for the notification permission with a plain request. The update prompt calls this when
+     * a download starts: the download never waits for the answer, and a phone that refuses still
+     * gets the update. A request that cannot be made at all is written to the Diagnostics row
+     * rather than closing the app.
+     */
+    private fun askForNotificationsOnce() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (granted) return
+        runCatching {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                NOTIFICATION_REQUEST_CODE
+            )
+        }.onFailure { CrashLog.recordStep(this, "permission-request", it.toString()) }
     }
 
     private fun handleIncomingIntent(intent: Intent?) {
@@ -299,8 +328,7 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    private fun promptAuthentication() {
-        val manager = BiometricManager.from(this)
+    private fun promptAuthentication() {        val manager = BiometricManager.from(this)
         val authenticators = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             BiometricManager.Authenticators.BIOMETRIC_STRONG or
                 BiometricManager.Authenticators.BIOMETRIC_WEAK or

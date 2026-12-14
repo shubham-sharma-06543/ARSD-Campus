@@ -11,6 +11,7 @@
         android:maxSdkVersion="28" />
 
     <application
+        android:name=".ArsdApp"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
