@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.4.20] - 2026-12-14 (The Right Year's Timetable)
+
+### Fixed
+- **A second year student is no longer shown the third year timetable.** Some timetable sheets name their tabs by year rather than by semester, as I-A or III-B, and the app was reading that number as a semester. A student in the second year could be given the third year's classes.
+- **The notification question is asked once,** instead of every time you tap Update or Try again.
+- **The study screen no longer offers a Search button that does nothing** when the search box is empty.
+
 ## [2.4.19] - 2026-12-14 (Updates That Say What They Will Do)
 
 ### Fixed
