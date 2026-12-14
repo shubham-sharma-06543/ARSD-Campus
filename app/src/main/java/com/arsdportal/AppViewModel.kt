@@ -24,6 +24,7 @@ import com.arsdportal.data.ArticleDetail
 import com.arsdportal.data.AutoTimetableResult
 import com.arsdportal.data.CampusEventItem
 import com.arsdportal.data.ChangelogNotes
+import com.arsdportal.data.CrashLog
 import com.arsdportal.data.ClassSlot
 import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.CollegeSocietyItem
@@ -1941,10 +1942,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun downloadAndInstallUpdate() {
         val info = _state.value.updateState.available ?: return
-        if (updateDownloadJob?.isActive == true) return
+        // A second tap while a download or an install is already running must not start another
+        // one. The dialog disables its button, but the tap can still arrive before that lands.
+        if (updateDownloadJob?.isActive == true || _state.value.updateState.installing) return
         val app = getApplication<Application>()
         updateDownloadCancelled.set(false)
         UpdateInstallState.reset()
+        CrashLog.recordStep(app, "download-start", "v${info.versionName} ${info.apkFileName}")
         updateDownloadJob = viewModelScope.launch {
             _state.update {
                 it.copy(
@@ -2007,12 +2011,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             } catch (e: Exception) {
+                CrashLog.recordStep(app, "download-failed", e.toString())
                 _state.update {
                     it.copy(
                         updateState = it.updateState.copy(
                             downloading = false,
                             installing = false,
                             error = e.message?.takeIf { m -> m.isNotBlank() } ?: "Could not download update APK."
+                        )
+                    )
+                }
+            } catch (t: Throwable) {
+                // Nothing in this flow may close the app. A failure that is not an Exception is
+                // written down and shown in the dialog as an honest message instead.
+                CrashLog.recordStep(app, "download-crashed", t.toString())
+                runCatching { CrashLog.record(app, Thread.currentThread(), t) }
+                _state.update {
+                    it.copy(
+                        updateState = it.updateState.copy(
+                            downloading = false,
+                            installing = false,
+                            error = "The update stopped before it finished. Tap Try again. " +
+                                "What happened is on the Diagnostics row in Settings."
                         )
                     )
                 }
@@ -2038,6 +2058,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun installReadyUpdateApk() {
         val info = _state.value.updateState.available ?: return
+        if (_state.value.updateState.installing) return
         val path = _state.value.updateState.downloadedApkPath ?: return
         val file = File(path)
         if (!file.exists() || file.length() <= 0L) {
@@ -2047,7 +2068,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         viewModelScope.launch {
-            launchInstallerForFile(info, file)
+            try {
+                launchInstallerForFile(info, file)
+            } catch (t: Throwable) {
+                CrashLog.recordStep(getApplication(), "install-crashed", t.toString())
+                _state.update {
+                    it.copy(
+                        updateState = it.updateState.copy(
+                            installing = false,
+                            error = "The installer could not be started. Tap Install again. " +
+                                "What happened is on the Diagnostics row in Settings."
+                        )
+                    )
+                }
+            }
         }
     }
 
@@ -2067,7 +2101,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 )
             )
         }
-        when (val result = AppUpdater.launchApkInstaller(app, apkFile)) {
+        when (val result = runCatching { AppUpdater.launchApkInstaller(app, apkFile) }
+            .getOrElse { error ->
+                CrashLog.recordStep(app, "install-launch", error.toString())
+                InstallLaunchResult.Failed(
+                    error.message?.takeIf { it.isNotBlank() }
+                        ?: "The installer could not be started. Tap Install again."
+                )
+            }) {
             InstallLaunchResult.Launched -> {
                 persistPendingUpdate(info, apkFile.absolutePath, needsPerm = false)
                 _state.update {

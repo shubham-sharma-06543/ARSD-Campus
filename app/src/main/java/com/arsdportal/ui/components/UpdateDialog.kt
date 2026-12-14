@@ -3,8 +3,6 @@ package com.arsdportal.ui.components
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -50,6 +48,7 @@ import androidx.core.content.ContextCompat
 import com.arsdportal.data.AppUpdateUiState
 import com.arsdportal.data.AppUpdater
 import com.arsdportal.data.ChangelogNotes
+import com.arsdportal.data.CrashLog
 import com.arsdportal.data.UpdatePrimaryAction
 import com.arsdportal.data.manualInstallNotice
 import com.arsdportal.data.primaryUpdateAction
@@ -113,6 +112,7 @@ fun UpdateDialog(
     onStartDownload: () -> Unit,
     onCancelDownload: () -> Unit,
     onInstallReadyApk: () -> Unit,
+    onRequestNotificationPermission: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val info = updateState.available ?: return
@@ -121,29 +121,42 @@ fun UpdateDialog(
         ?.let { File(it) }
         ?.takeIf { it.exists() && it.length() > 0L }
     val context = LocalContext.current
-    // The install closes the app. Asking for notifications here is what lets the app say the
-    // update is ready and reopen itself afterwards; without it, a phone that refuses the
-    // relaunch would leave the student with nothing to tap.
+    // The install closes the app, and being allowed to notify is what lets the app say the update
+    // is ready and come back afterwards. The question is asked here, but the download never waits
+    // for the answer: this dialog used to register an activity-result launcher the moment it was
+    // shown, which is the kind of thing that closes an app on the tap that opens it. Asking is now
+    // a plain request the screen makes, it is asked once per run of the app, and a phone that
+    // refuses it still gets the download.
     val notificationsAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
         PackageManager.PERMISSION_GRANTED
-    val notificationLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) {
-        // Whatever the answer, the question is asked once per run of the app. Repeating it on
-        // every tap of Update is noise, and the system stops showing it after two refusals
-        // anyway.
-        NotificationAsk.settled = true
-        onStartDownload()
-    }
-    val startDownload = {
+    val askForNotifications: () -> Unit = {
         if (!notificationsAllowed && !NotificationAsk.settled &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
         ) {
-            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            onStartDownload()
+            NotificationAsk.settled = true
+            runCatching { onRequestNotificationPermission() }
+                .onFailure { CrashLog.recordStep(context, "permission-request", it.toString()) }
         }
+    }
+    // Every button in this dialog goes through here, so nothing a tap starts can escape as an
+    // exception and take the app down with it. A step that fails says so in the dialog instead.
+    val startDownload: () -> Unit = {
+        askForNotifications()
+        runCatching { onStartDownload() }
+            .onFailure { CrashLog.recordStep(context, "start-download", it.toString()) }
+    }
+    val installReady: () -> Unit = {
+        runCatching { onInstallReadyApk() }
+            .onFailure { CrashLog.recordStep(context, "install-ready", it.toString()) }
+    }
+    val cancelDownload: () -> Unit = {
+        runCatching { onCancelDownload() }
+            .onFailure { CrashLog.recordStep(context, "cancel-download", it.toString()) }
+    }
+    val dismissDialog: () -> Unit = {
+        runCatching { onDismiss() }
+            .onFailure { CrashLog.recordStep(context, "dismiss-dialog", it.toString()) }
     }
     val notes = remember(
         info.versionName,
@@ -158,7 +171,8 @@ fun UpdateDialog(
             listOf("Reading the change list for this version.")
         } else {
             updateState.availableNotes.ifEmpty {
-                ChangelogNotes.notesFor(context, info.versionName)
+                runCatching { ChangelogNotes.notesFor(context, info.versionName) }
+                    .getOrDefault(emptyList())
             }.ifEmpty {
                 AppUpdater.plainNotes(info.changelog, "", limit = null, maxLineLength = null)
             }.ifEmpty {
@@ -180,7 +194,7 @@ fun UpdateDialog(
     )
 
     AlertDialog(
-        onDismissRequest = { if (!isBusy) onDismiss() },
+        onDismissRequest = { if (!isBusy) dismissDialog() },
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
@@ -414,7 +428,7 @@ fun UpdateDialog(
                     }
                 }
                 UpdatePrimaryAction.Install -> {
-                    Button(onClick = onInstallReadyApk) {
+                    Button(onClick = installReady) {
                         Text(if (updateState.needsInstallPermission) "Allow and install" else "Install")
                     }
                 }
@@ -425,6 +439,9 @@ fun UpdateDialog(
                     val uriHandler = LocalUriHandler.current
                     Button(onClick = {
                         releasePageFailed = runCatching { uriHandler.openUri(info.htmlUrl) }.isFailure
+                        if (releasePageFailed) {
+                            CrashLog.recordStep(context, "open-release-page", info.htmlUrl)
+                        }
                     }) {
                         Text("Open release page")
                     }
@@ -436,9 +453,9 @@ fun UpdateDialog(
         },
         dismissButton = {
             if (updateState.downloading) {
-                OutlinedButton(onClick = onCancelDownload) { Text("Cancel") }
+                OutlinedButton(onClick = cancelDownload) { Text("Cancel") }
             } else if (!updateState.installing) {
-                TextButton(onClick = onDismiss) { Text("Later") }
+                TextButton(onClick = dismissDialog) { Text("Later") }
             }
         }
     )
