@@ -754,7 +754,7 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
             }
 
             // Boost current semester (Arabic or Roman numerals, including UGCF Ist/IInd style)
-            val semDigits = studentSemester.filter { it.isDigit() }.toIntOrNull()
+            val semDigits = CourseTimetableEngine.parseSemesterToken(studentSemester)
             val semMatched = if (semDigits != null && semDigits in 1..8) {
                 val roman = arrayOf("", "i", "ii", "iii", "iv", "v", "vi", "vii", "viii")[semDigits]
                 val ord = arrayOf("", "ist", "iind", "iiird", "ivth", "vth", "vith", "viith", "viiith")[semDigits]

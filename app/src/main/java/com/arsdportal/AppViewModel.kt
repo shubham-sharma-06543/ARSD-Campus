@@ -936,7 +936,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 .map { it.trim() }
                 .filter { it.isNotBlank() }
                 .distinct()
-            val semester = snap.profile.semester.filter { it.isDigit() }.toIntOrNull() ?: 0
+            // A third year student's semester reads "V", and a digits-only read left this at 0,
+            // which means no semester filter at all: papers matched on name alone and could come
+            // from another semester.
+            val semester = CourseTimetableEngine.parseSemesterToken(snap.profile.semester) ?: 0
             val result = try {
                 repo.fetchPyqPapers(snap.profile.courseName, paperNames, semester)
             } catch (e: CancellationException) {

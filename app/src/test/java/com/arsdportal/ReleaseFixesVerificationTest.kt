@@ -2,6 +2,7 @@ package com.arsdportal
 
 import com.arsdportal.core.DocumentTooLargeException
 import com.arsdportal.data.ClassSlot
+import com.arsdportal.data.CollegeWebsiteClient
 import com.arsdportal.data.CourseTimetableEngine
 import com.arsdportal.data.PaperAttendance
 import com.arsdportal.data.PublicFetchOutcome
@@ -172,6 +173,38 @@ class ReleaseFixesVerificationTest {
         // again cannot fix that, so neither Install nor Try again is offered.
         assertEquals(UpdatePrimaryAction.OpenReleasePage, action(manualInstallNeeded = true, hasError = true))
         assertEquals(UpdatePrimaryAction.OpenReleasePage, action(manualInstallNeeded = true, apkReady = true))
+    }
+
+    @Test
+    fun aSemesterBesideAYearStillReadsAsItself() {
+        // "V (2026-27)" carries a digit, and a digits-first read would take the year or give up
+        // and fall through to the part-derived semester.
+        assertEquals(5, CourseTimetableEngine.parseSemesterToken("V (2026-27)"))
+        assertEquals(6, CourseTimetableEngine.parseSemesterToken("Semester VI 2026-27"))
+        assertEquals(3, CourseTimetableEngine.parseSemesterToken("Part III"))
+        assertEquals(4, CourseTimetableEngine.parseSemesterToken("4th Semester"))
+        assertNull(CourseTimetableEngine.parseSemesterToken("2026-27"))
+        assertNull(CourseTimetableEngine.parseSemesterToken(""))
+    }
+
+    @Test
+    fun theSyllabusAndPaperLookupsUseTheSameSemesterRead() {
+        // A third year student's semester reads "V". The syllabus ranking must find the current
+        // semester, and the paper lookup must filter by five rather than by no semester at all.
+        val match = CollegeWebsiteClient.matchSyllabusItem(
+            item = com.arsdportal.data.SyllabusItem(
+                course = "B.A. (Hons.) Political Science",
+                department = "Political Science",
+                semester = "Semester V",
+                title = "Syllabus",
+                url = "https://arsdcollege.ac.in/syllabus_pol_sci_v.pdf"
+            ),
+            studentCourse = "B.A. (Hons.) Political Science",
+            studentSemester = "V",
+            paperNames = emptyList()
+        )
+        assertNotNull(match)
+        assertTrue(match!!.reason.contains("Sem 5", ignoreCase = true))
     }
 
     @Test
