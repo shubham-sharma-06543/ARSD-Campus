@@ -126,6 +126,7 @@ fun UpdateDialog(
     val isBusy = updateState.downloading || updateState.installing
     var releasePageFailed by remember(info.tagName) { mutableStateOf(false) }
     var addressCopied by remember(info.tagName) { mutableStateOf(false) }
+    var copyFailed by remember(info.tagName) { mutableStateOf(false) }
     val manualNotice = manualInstallNotice(
         manualInstallNeeded = updateState.manualInstallNeeded,
         reason = updateState.manualInstallReason
@@ -153,130 +154,11 @@ fun UpdateDialog(
         },
         text = {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .animateContentSize(),
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 220.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .verticalScroll(rememberScrollState())
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = "What changed",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.semantics { heading() }
-                        )
-                        notes.forEach { line ->
-                            Text(
-                                text = line,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-                }
-
-                if (updateState.downloading) {
-                    val total = updateState.totalBytes.coerceAtLeast(info.apkSizeBytes)
-                    val rawFraction = if (total > 0L) {
-                        (updateState.downloadedBytes.toFloat() / total.toFloat()).coerceIn(0f, 1f)
-                    } else 0f
-                    val animatedFraction by animateFloatAsState(
-                        targetValue = rawFraction,
-                        animationSpec = tween(durationMillis = 200),
-                        label = "update_download_progress"
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (total > 0L) {
-                            LinearProgressIndicator(
-                                progress = { animatedFraction },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(8.dp)
-                                    .clip(MaterialTheme.shapes.extraSmall)
-                            )
-                            Text(
-                                text = "Downloading ${AppUpdater.formatSize(updateState.downloadedBytes)} of ${AppUpdater.formatSize(total)}, ${(rawFraction * 100).toInt()} percent",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        } else {
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                            Text(
-                                text = "Downloading ${AppUpdater.formatSize(updateState.downloadedBytes)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                } else if (updateState.installing) {
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .semantics { liveRegion = LiveRegionMode.Polite }
-                    ) {
-                        Text(
-                            text = "Preparing Android installer confirmation...",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(10.dp)
-                        )
-                    }
-                } else if (readyFile != null &&
-                    updateState.error.isNullOrBlank() &&
-                    !updateState.manualInstallNeeded
-                ) {
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = sem.successContainer.copy(alpha = 0.7f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .semantics { liveRegion = LiveRegionMode.Polite }
-                    ) {
-                        Text(
-                            text = if (updateState.needsInstallPermission) {
-                                "Downloaded and verified. Allow installs from this app in Settings, then tap Install."
-                            } else {
-                                "Downloaded and verified. Tap Install to finish."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = sem.success,
-                            modifier = Modifier.padding(10.dp)
-                        )
-                    }
-                }
-
-                if (manualNotice != null) {
-                    StatusBanner(
-                        message = manualNotice,
-                        isError = true,
-                        announceOnAppear = true
-                    )
-                }
-
-                if (manualNotice == null && !updateState.error.isNullOrBlank()) {
-                    StatusBanner(
-                        message = updateState.error,
-                        isError = true,
-                        announceOnAppear = true
-                    )
-                }
-
+                // Kept outside the scrolling body: at a large text setting the way out has to be
+                // the first thing in reach, not something below a long explanation.
                 if (releasePageFailed) {
                     StatusBanner(
                         message = "No browser opened on this phone. Copy the release address, " +
@@ -289,19 +171,151 @@ fun UpdateDialog(
                         onClick = {
                             val copied = copyToClipboard(context, info.htmlUrl)
                             addressCopied = copied
-                        },
-                        modifier = Modifier.padding(top = 8.dp)
+                            copyFailed = !copied
+                        }
                     ) {
                         Text("Copy release address")
                     }
+                    if (addressCopied) {
+                        StatusBanner(
+                            message = "Release address copied. It is on the clipboard now.",
+                            isError = false,
+                            announceOnAppear = true
+                        )
+                    }
+                    if (copyFailed) {
+                        StatusBanner(
+                            message = "Could not copy the address. Open the ARSD Campus " +
+                                "releases page in a browser on another device instead.",
+                            isError = true,
+                            announceOnAppear = true
+                        )
+                    }
                 }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .animateContentSize(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 220.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .verticalScroll(rememberScrollState())
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "What changed",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.semantics { heading() }
+                            )
+                            notes.forEach { line ->
+                                Text(
+                                    text = line,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
 
-                if (addressCopied) {
-                    StatusBanner(
-                        message = "Release address copied. It is on the clipboard now.",
-                        isError = false,
-                        announceOnAppear = true
-                    )
+                    if (updateState.downloading) {
+                        val total = updateState.totalBytes.coerceAtLeast(info.apkSizeBytes)
+                        val rawFraction = if (total > 0L) {
+                            (updateState.downloadedBytes.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                        } else 0f
+                        val animatedFraction by animateFloatAsState(
+                            targetValue = rawFraction,
+                            animationSpec = tween(durationMillis = 200),
+                            label = "update_download_progress"
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (total > 0L) {
+                                LinearProgressIndicator(
+                                    progress = { animatedFraction },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(8.dp)
+                                        .clip(MaterialTheme.shapes.extraSmall)
+                                )
+                                Text(
+                                    text = "Downloading ${AppUpdater.formatSize(updateState.downloadedBytes)} of ${AppUpdater.formatSize(total)}, ${(rawFraction * 100).toInt()} percent",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                Text(
+                                    text = "Downloading ${AppUpdater.formatSize(updateState.downloadedBytes)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    } else if (updateState.installing) {
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .semantics { liveRegion = LiveRegionMode.Polite }
+                        ) {
+                            Text(
+                                text = "Preparing Android installer confirmation...",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                    } else if (readyFile != null &&
+                        updateState.error.isNullOrBlank() &&
+                        !updateState.manualInstallNeeded
+                    ) {
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = sem.successContainer.copy(alpha = 0.7f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .semantics { liveRegion = LiveRegionMode.Polite }
+                        ) {
+                            Text(
+                                text = if (updateState.needsInstallPermission) {
+                                    "Downloaded and verified. Allow installs from this app in Settings, then tap Install."
+                                } else {
+                                    "Downloaded and verified. Tap Install to finish."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = sem.success,
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                    }
+
+                    if (manualNotice != null) {
+                        StatusBanner(
+                            message = manualNotice,
+                            isError = true,
+                            announceOnAppear = true
+                        )
+                    }
+
+                    if (manualNotice == null && !updateState.error.isNullOrBlank()) {
+                        StatusBanner(
+                            message = updateState.error,
+                            isError = true,
+                            announceOnAppear = true
+                        )
+                    }
                 }
             }
         },
