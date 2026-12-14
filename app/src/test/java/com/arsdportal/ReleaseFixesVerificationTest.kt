@@ -136,42 +136,47 @@ class ReleaseFixesVerificationTest {
         assertNull(DocumentViewerLogic.scannedPdfBannerOrNull(hasText = true))
     }
 
+    private fun action(
+        downloading: Boolean = false,
+        installing: Boolean = false,
+        manualInstallNeeded: Boolean = false,
+        apkReady: Boolean = false,
+        hasError: Boolean = false
+    ) = primaryUpdateAction(downloading, installing, manualInstallNeeded, apkReady, hasError)
+
     @Test
     fun updatePromptOffersAFreshDownloadWhenTheDownloadedFileCannotBeInstalled() {
         // A file that is present and usable is installed.
-        assertEquals(
-            UpdatePrimaryAction.Install,
-            primaryUpdateAction(downloading = false, installing = false, apkReady = true, hasError = false)
-        )
+        assertEquals(UpdatePrimaryAction.Install, action(apkReady = true))
         // After a failure that discards the file there is nothing to install, so the button
         // offers a download instead of repeating the same install.
-        assertEquals(
-            UpdatePrimaryAction.RetryDownload,
-            primaryUpdateAction(downloading = false, installing = false, apkReady = false, hasError = true)
-        )
+        assertEquals(UpdatePrimaryAction.RetryDownload, action(hasError = true))
         // A failure that kept the file still offers Install, which is the retry for a cancelled
-        // installer.
-        assertEquals(
-            UpdatePrimaryAction.Install,
-            primaryUpdateAction(downloading = false, installing = false, apkReady = true, hasError = true)
-        )
-        assertEquals(
-            UpdatePrimaryAction.Downloading,
-            primaryUpdateAction(downloading = true, installing = false, apkReady = false, hasError = true)
-        )
-        assertEquals(
-            UpdatePrimaryAction.Installing,
-            primaryUpdateAction(downloading = false, installing = true, apkReady = true, hasError = false)
-        )
-        assertEquals(
-            UpdatePrimaryAction.Update,
-            primaryUpdateAction(downloading = false, installing = false, apkReady = false, hasError = false)
-        )
+        // installer or a phone that was full.
+        assertEquals(UpdatePrimaryAction.Install, action(apkReady = true, hasError = true))
+        assertEquals(UpdatePrimaryAction.Downloading, action(downloading = true, hasError = true))
+        assertEquals(UpdatePrimaryAction.Installing, action(installing = true, apkReady = true))
+        assertEquals(UpdatePrimaryAction.Update, action())
+    }
+
+    @Test
+    fun updatePromptSendsAMismatchedInstallToTheReleasePageInsteadOfDownloadingAgain() {
+        // The phone's copy of the app came from another source. Downloading the same release
+        // again cannot fix that, so neither Install nor Try again is offered.
+        assertEquals(UpdatePrimaryAction.OpenReleasePage, action(manualInstallNeeded = true, hasError = true))
+        assertEquals(UpdatePrimaryAction.OpenReleasePage, action(manualInstallNeeded = true, apkReady = true))
     }
 
     @Test
     fun installerFailureKeepsTheDownloadedFileUnlessItIsMarkedUnusable() {
-        assertFalse(UpdateInstallStatus.Failed("Update installation was cancelled.").discardApk)
-        assertTrue(UpdateInstallStatus.Failed("corrupted", discardApk = true).discardApk)
+        val cancelled = UpdateInstallStatus.Failed("Update installation was cancelled.")
+        assertFalse(cancelled.discardApk)
+        assertFalse(cancelled.manualInstall)
+        val corrupt = UpdateInstallStatus.Failed("corrupted", discardApk = true)
+        assertTrue(corrupt.discardApk)
+        assertFalse(corrupt.manualInstall)
+        val conflict = UpdateInstallStatus.Failed("signature", manualInstall = true)
+        assertTrue(conflict.manualInstall)
+        assertFalse(conflict.discardApk)
     }
 }

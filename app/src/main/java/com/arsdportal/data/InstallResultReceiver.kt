@@ -14,11 +14,16 @@ sealed interface UpdateInstallStatus {
     data object PendingUserAction : UpdateInstallStatus
     data object Success : UpdateInstallStatus
     /**
-     * [discardApk] is true when the downloaded file itself cannot be installed. Keeping it would
-     * leave the student with a prompt that only offers Install over and over, so it is thrown away
-     * and the prompt offers a fresh download instead.
+     * [discardApk] is true when the downloaded file itself is unusable, so a new download is the
+     * only useful next step. [manualInstall] is true when the phone's copy of the app came from a
+     * different source: downloading the same release again cannot fix that, so the prompt stops
+     * offering an install and points at the release page instead.
      */
-    data class Failed(val message: String, val discardApk: Boolean = false) : UpdateInstallStatus
+    data class Failed(
+        val message: String,
+        val discardApk: Boolean = false,
+        val manualInstall: Boolean = false
+    ) : UpdateInstallStatus
 }
 
 /**
@@ -69,15 +74,17 @@ class InstallResultReceiver : BroadcastReceiver() {
 
             PackageInstaller.STATUS_FAILURE_CONFLICT -> {
                 UpdateInstallState.reportFailure(
-                    "Could not install over this build because the app signature or package does not match.",
-                    discardApk = true
+                    "This release cannot install over the app on this phone, because that copy " +
+                        "came from somewhere else. Uninstall the existing app first, or install " +
+                        "this release once from the release page in a browser.",
+                    manualInstall = true
                 )
             }
 
             PackageInstaller.STATUS_FAILURE_STORAGE -> {
                 UpdateInstallState.reportFailure(
-                    "Not enough free storage space to install the update.",
-                    discardApk = true
+                    "Not enough free storage space to install the update. Free some space, " +
+                        "then tap Install again. The downloaded file is still here."
                 )
             }
 
@@ -115,8 +122,8 @@ object UpdateInstallState {
         status.value = UpdateInstallStatus.Success
     }
 
-    fun reportFailure(message: String, discardApk: Boolean = false) {
-        status.value = UpdateInstallStatus.Failed(message, discardApk)
+    fun reportFailure(message: String, discardApk: Boolean = false, manualInstall: Boolean = false) {
+        status.value = UpdateInstallStatus.Failed(message, discardApk, manualInstall)
     }
 
     fun cleanPendingApk(context: Context) {

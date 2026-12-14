@@ -98,11 +98,19 @@ data class AppUpdateUiState(
     val downloadedApkPath: String? = null,
     val needsInstallPermission: Boolean = false,
     val installing: Boolean = false,
+    val manualInstallNeeded: Boolean = false,
     val error: String? = null
 )
 
 /** What the update prompt's main button should do, decided from the update state alone. */
-enum class UpdatePrimaryAction { Downloading, Installing, Install, RetryDownload, Update }
+enum class UpdatePrimaryAction {
+    Downloading,
+    Installing,
+    Install,
+    RetryDownload,
+    OpenReleasePage,
+    Update
+}
 
 /**
  * Picks the main button for the update prompt. Kept separate from the screen so it can be tested
@@ -113,11 +121,15 @@ enum class UpdatePrimaryAction { Downloading, Installing, Install, RetryDownload
 fun primaryUpdateAction(
     downloading: Boolean,
     installing: Boolean,
+    manualInstallNeeded: Boolean,
     apkReady: Boolean,
     hasError: Boolean
 ): UpdatePrimaryAction = when {
     downloading -> UpdatePrimaryAction.Downloading
     installing -> UpdatePrimaryAction.Installing
+    // The phone's copy of the app came from somewhere else, so no download of this release can
+    // install over it. Offer the release page, where a browser can install it once.
+    manualInstallNeeded -> UpdatePrimaryAction.OpenReleasePage
     apkReady -> UpdatePrimaryAction.Install
     hasError -> UpdatePrimaryAction.RetryDownload
     else -> UpdatePrimaryAction.Update

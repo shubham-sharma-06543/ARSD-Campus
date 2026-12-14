@@ -65,6 +65,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.util.UUID
@@ -402,6 +403,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                                     installing = false,
                                     downloadedApkPath = null,
                                     needsInstallPermission = false,
+                                    manualInstallNeeded = false,
                                     showDialog = false,
                                     error = null
                                 )
@@ -413,22 +415,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         if (st.discardApk) {
                             // The file cannot be installed. Drop it and its saved record so the
                             // prompt offers a fresh download instead of retrying the same file.
-                            UpdateInstallState.cleanPendingApk(getApplication())
+                            // Deleting cache files is disk work, so it stays off the main thread.
+                            withContext(Dispatchers.IO) {
+                                UpdateInstallState.cleanPendingApk(getApplication())
+                            }
                         }
                         _state.update {
                             val us = it.updateState
                             it.copy(
-                                updateState = if (st.discardApk) {
-                                    us.copy(
+                                updateState = when {
+                                    st.discardApk -> us.copy(
                                         installing = false,
                                         downloadedApkPath = null,
                                         downloadedBytes = 0L,
                                         totalBytes = 0L,
                                         needsInstallPermission = false,
+                                        manualInstallNeeded = false,
                                         error = st.message
                                     )
-                                } else {
-                                    us.copy(installing = false, error = st.message)
+                                    st.manualInstall -> us.copy(
+                                        installing = false,
+                                        manualInstallNeeded = true,
+                                        error = st.message
+                                    )
+                                    else -> us.copy(installing = false, error = st.message)
                                 }
                             )
                         }
@@ -1760,6 +1770,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         downloadedBytes = 0L,
                         totalBytes = info.apkSizeBytes,
                         needsInstallPermission = false,
+                        manualInstallNeeded = false,
                         error = null
                     )
                 )
@@ -1865,6 +1876,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     totalBytes = apkFile.length(),
                     downloadedApkPath = apkFile.absolutePath,
                     installing = true,
+                    manualInstallNeeded = false,
                     error = null
                 )
             )
