@@ -22,7 +22,11 @@ enum class PublicFetchOutcome {
     /** Nothing was fetched because the saved copy is still fresh. */
     FromCache,
 
-    /** The site answered but listed nothing, so any saved copy is what is on screen. */
+    /**
+     * The site answered but no list could be read from it, so any saved copy is what is on screen.
+     * A page that is genuinely empty and a page whose markup changed look identical from here,
+     * which is why this never claims the college listed nothing and never deletes the saved copy.
+     */
     EmptyFromSite,
 
     /** The site could not be reached, so any saved copy is what is on screen. */
@@ -69,13 +73,13 @@ fun publicLoadNotice(
         PublicLoadNotice(
             PublicLoadState.ShowingSaved,
             PublicFetchOutcome.EmptyFromSite,
-            "Showing saved ${source.plural}. arsdcollege.ac.in listed none when it was checked just now."
+            "Showing saved ${source.plural}. arsdcollege.ac.in answered, but the app could not read a list from it just now."
         )
     } else {
         PublicLoadNotice(
             PublicLoadState.NothingFound,
             PublicFetchOutcome.EmptyFromSite,
-            "No ${source.plural} were listed on arsdcollege.ac.in just now."
+            "arsdcollege.ac.in answered, but the app could not read a list of ${source.plural} from it just now."
         )
     }
     PublicFetchOutcome.Failed -> if (itemCount > 0) {
@@ -102,3 +106,19 @@ fun Map<PublicSource, PublicLoadNotice>.withNotice(
     notice: PublicLoadNotice?
 ): Map<PublicSource, PublicLoadNotice> =
     if (notice == null) this - source else this + (source to notice)
+
+/**
+ * What a public fetch that has just answered should show. Extracted so the decision can be tested
+ * without a phone: a non-empty answer replaces the saved list, an answer with nothing in it keeps
+ * the saved list, and a failed fetch keeps it too. Nothing here deletes a saved copy, because an
+ * empty page and a page the app failed to understand look identical from here.
+ */
+fun <T> publicFetchDecision(
+    latest: List<T>,
+    cached: List<T>,
+    failed: Boolean
+): PublicFetch<T> = when {
+    !failed && latest.isNotEmpty() -> PublicFetch(latest, PublicFetchOutcome.Refreshed)
+    !failed -> PublicFetch(cached, PublicFetchOutcome.EmptyFromSite)
+    else -> PublicFetch(cached, PublicFetchOutcome.Failed)
+}

@@ -96,7 +96,10 @@ class UpcomingEventsTest {
     @Test
     fun theNoneListedSentenceIsOnlyUsedWhenTheSiteReallyListedNothing() {
         val nothingListed = publicLoadNotice(PublicSource.Events, 0, PublicFetchOutcome.EmptyFromSite)
-        assertTrue(nothingListed?.message?.contains("No campus events were listed") == true)
+        val nothingText = nothingListed?.message.orEmpty()
+        assertTrue(nothingText.contains("could not read a list"))
+        assertFalse(nothingText.contains("listed none"))
+        assertFalse(nothingText.contains("No campus events"))
 
         // Once a successful empty answer clears the saved copy, the screen can no longer show a
         // saved list under that sentence.
