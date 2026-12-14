@@ -330,7 +330,6 @@ fun MainAppScaffold(
                 is AppRoute.SubjectDetail -> SubjectDetailScreen(
                     paperId = route.paperId,
                     state = state,
-                    onChangeTarget = onSetTargetPercent,
                     onOpenStudy = onOpenSubjectStudy,
                     onOpenSyllabus = {
                         if (activation.allow()) {
