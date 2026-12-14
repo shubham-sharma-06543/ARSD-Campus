@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -405,15 +407,21 @@ fun HomeScreen(
         // Balanced 2x2 quick-access strip (never truncates on compact phones)
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Each pair shares one height, so a tile whose label wraps does not leave its
+                // neighbour short and the strip stays even at a large text setting.
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     QuickTile(
                         title = "Timetable",
                         subtitle = "${todayClasses.size} today",
                         icon = Icons.Filled.DateRange,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
                     ) {
                         onOpenAcademicsTab(AcademicsTab.TIMETABLE)
                     }
@@ -421,20 +429,26 @@ fun HomeScreen(
                         title = "Syllabus",
                         subtitle = if (mySyllabusCount > 0) "$mySyllabusCount for course" else "Course & subjects",
                         painter = painterResource(R.drawable.ic_school),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
                     ) {
                         onOpenAcademicsTab(AcademicsTab.SYLLABI)
                     }
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     QuickTile(
                         title = "Notes & PYQs",
                         subtitle = if (myPyqCount > 0) "$myPyqCount papers from past exams" else "Notes and past papers",
                         painter = painterResource(R.drawable.ic_menu_book),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
                     ) {
                         onOpenAcademicsTab(AcademicsTab.STUDY)
                     }
@@ -442,7 +456,9 @@ fun HomeScreen(
                         title = "Campus Hub",
                         subtitle = "Depts & forms",
                         painter = painterResource(R.drawable.ic_account_balance),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
                     ) {
                         onOpenCampusLinks()
                     }
