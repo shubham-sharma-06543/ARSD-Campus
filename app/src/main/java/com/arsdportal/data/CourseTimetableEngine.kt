@@ -354,16 +354,32 @@ object CourseTimetableEngine {
             bytes[2] == 0x11.toByte() && bytes[3] == 0xE0.toByte()
 
     internal fun resolveSemesterNumber(rawSem: String, rawPart: String, isOddTerm: Boolean): Int {
+        // The portal prints the semester either as a digit or as a roman numeral, and a student
+        // in the third year has "V" or "VI" there. Reading only digits sent those students back
+        // to the first year, which is the one thing this must never do.
         val explicit = Regex("\\d+").find(rawSem)?.value?.toIntOrNull()
+            ?: romanToNumber(rawSem)
         if (explicit != null && explicit in 1..8) return explicit
-        val partNum = when (rawPart.trim().uppercase(Locale.US)) {
-            "I", "1" -> 1
-            "II", "2" -> 2
-            "III", "3" -> 3
-            "IV", "4" -> 4
-            else -> Regex("\\d+").find(rawPart)?.value?.toIntOrNull() ?: 1
-        }.coerceIn(1, 4)
+        val partNum = (Regex("\\d+").find(rawPart)?.value?.toIntOrNull()
+            ?: romanToNumber(rawPart)
+            ?: 1).coerceIn(1, 4)
         return ((partNum - 1) * 2 + if (isOddTerm) 1 else 2).coerceIn(1, 8)
+    }
+
+    /** Roman numerals I to VIII, as the portal and the college sheets print them. */
+    internal fun romanToNumber(raw: String): Int? {
+        val cleaned = raw.trim().uppercase(Locale.US).trimEnd('.')
+        return when (cleaned) {
+            "I" -> 1
+            "II" -> 2
+            "III" -> 3
+            "IV" -> 4
+            "V" -> 5
+            "VI" -> 6
+            "VII" -> 7
+            "VIII" -> 8
+            else -> null
+        }
     }
 
     internal fun inferStudentSection(snapshot: Snapshot?): String {
