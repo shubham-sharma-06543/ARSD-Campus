@@ -191,12 +191,26 @@ class PortalParserTest {
     }
 
     @Test
-    fun twoTeachersWithNothingToTellThemApartAreNamedAsSuch() {
-        // Digital Empowerment: the papers page names one, the faculty page names two, and
-        // nothing says which one takes his group.
+    fun theTeacherNamedOnThePapersPageIsKeptEvenWhenTheFacultyPageListsTwo() {
+        // Digital Empowerment: the papers page names his teacher with the code ELST, while the
+        // faculty page lists the paper twice because it covers two groups. The papers page is his
+        // own record, so that name is kept instead of being replaced by an ambiguity note.
         val papers = listOf(
             PaperDetail("6967000027", "DIGITAL EMPOWERMENT", faculty = "MS. SARUCHI TANDON", facultyCode = "ELST")
         )
+        val faculty = listOf(
+            PaperDetail("6967000027", "DIGITAL EMPOWERMENT", faculty = "Mrs. Anju Rustogi", facultyCode = "ELAR"),
+            PaperDetail("6967000027", "DIGITAL EMPOWERMENT", faculty = "Ms. Saruchi Tandon", facultyCode = "ELST")
+        )
+        val merged = PortalParser.mergePapersAndFaculty(papers, faculty)
+        assertEquals("MS. SARUCHI TANDON", merged.single().faculty)
+    }
+
+    @Test
+    fun twoTeachersWithNothingToTellThemApartAreNamedAsSuch() {
+        // Nothing names a teacher on the papers page, and the faculty page lists two codes for the
+        // paper, so the app says so rather than choosing one.
+        val papers = listOf(PaperDetail("6967000027", "DIGITAL EMPOWERMENT"))
         val faculty = listOf(
             PaperDetail("6967000027", "DIGITAL EMPOWERMENT", faculty = "Mrs. Anju Rustogi", facultyCode = "ELAR"),
             PaperDetail("6967000027", "DIGITAL EMPOWERMENT", faculty = "Ms. Saruchi Tandon", facultyCode = "ELST")
