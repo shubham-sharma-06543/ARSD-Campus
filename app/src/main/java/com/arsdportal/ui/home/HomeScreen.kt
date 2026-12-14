@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Notifications
@@ -32,18 +34,20 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,15 +67,16 @@ import com.arsdportal.data.QBankMatcher
 import com.arsdportal.data.TimetableCodec
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.EmptyOrErrorState
+import com.arsdportal.ui.components.PortalStatusBanners
 import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.RemoteThumbnailImage
 import com.arsdportal.ui.components.SectionHeader
-import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.UpdateBannerCard
 import com.arsdportal.ui.components.formatPercent
 import com.arsdportal.ui.components.formatRelativeSyncTime
 import com.arsdportal.ui.theme.LocalSemanticColors
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -96,7 +101,25 @@ fun HomeScreen(
     val sem = LocalSemanticColors.current
     val context = LocalContext.current
     val is24Hour = android.text.format.DateFormat.is24HourFormat(context)
-    val todayClasses = remember(state.classes) { TimetableCodec.today(state.classes) }
+    var nowMinutes by remember {
+        val c = Calendar.getInstance()
+        mutableIntStateOf(c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE))
+    }
+    var todayIdx by remember { mutableIntStateOf(TimetableCodec.todayIndex()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000L)
+            val c = Calendar.getInstance()
+            nowMinutes = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
+            todayIdx = TimetableCodec.todayIndex(c)
+        }
+    }
+    val todayClasses = remember(state.classes, todayIdx) { TimetableCodec.forDay(state.classes, todayIdx) }
+    val examDateFormatter = remember {
+        SimpleDateFormat("EEE, d MMM yyyy", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("Asia/Kolkata")
+        }
+    }
     val target = state.targetAttendancePercent.toDouble()
     val shortPapers = remember(snap, target) {
         if (snap != null) AttendancePlanner.shortPapers(snap, target) else emptyList()
@@ -123,7 +146,11 @@ fun HomeScreen(
             onRefresh = onRefresh,
             modifier = Modifier.fillMaxSize()
         ) {
-            Column(Modifier.fillMaxSize()) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+            ) {
                 if (state.syncing) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
@@ -146,11 +173,10 @@ fun HomeScreen(
         .orEmpty()
         .ifBlank { "Student" }
 
-    val nowMinutes = Calendar.getInstance().let { it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE) }
     val nextDayPreview = rememberNextClassPreview(state.classes, todayClasses, nowMinutes, is24Hour)
 
     PullRefreshHost(
-        isRefreshing = state.syncing || state.noticesLoading || state.eventsLoading,
+        isRefreshing = state.syncing,
         onRefresh = onRefresh,
         modifier = Modifier.fillMaxSize()
     ) {
@@ -174,7 +200,7 @@ fun HomeScreen(
                 }
             }
 
-        // Student hero banner with ARSD campus photo & high-contrast dark navy scrim
+        // Clean institutional ARSD header (no external photo download or decorative gradient scrim)
         item {
             val meta = listOfNotNull(
                 snap.profile.collegeRoll.takeIf { it.isNotBlank() },
@@ -185,74 +211,39 @@ fun HomeScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.large,
-                color = Color(0xFF102A43)
+                color = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 124.dp)
-                        .background(
-                            Brush.linearGradient(
-                                listOf(Color(0xFF0F2942), Color(0xFF1C3F60))
-                            )
-                        )
-                ) {
-                    if (onDownloadBytes != null) {
-                        RemoteThumbnailImage(
-                            url = "https://arsdcollege.ac.in/storage/images/1.jpg",
-                            contentDescription = null,
-                            onDownloadBytes = onDownloadBytes,
-                            modifier = Modifier
-                                .matchParentSize()
-                                .clearAndSetSemantics { }
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color(0xFF091B2E).copy(alpha = 0.48f),
-                                        Color(0xFF091B2E).copy(alpha = 0.88f)
-                                    )
-                                )
-                            )
-                    )
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .align(Alignment.BottomStart)
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                            .padding(horizontal = 16.dp, vertical = 16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .semantics(mergeDescendants = true) {}
-                        ) {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "ATMA RAM SANATAN DHARMA COLLEGE",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color.White.copy(alpha = 0.82f),
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Spacer(Modifier.height(3.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 text = "Hi, $firstName",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = MaterialTheme.colorScheme.onPrimary,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.semantics { heading() }
                             )
                             if (meta.isNotBlank()) {
-                                Spacer(Modifier.height(2.dp))
+                                Spacer(Modifier.height(4.dp))
                                 Text(
                                     text = meta,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.9f)
+                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f)
                                 )
                             }
                         }
@@ -260,39 +251,33 @@ fun HomeScreen(
                             Icon(
                                 imageVector = Icons.Filled.Refresh,
                                 contentDescription = "Refresh portal data",
-                                tint = Color.White
+                                tint = MaterialTheme.colorScheme.onPrimary
                             )
                         }
                     }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .background(MaterialTheme.colorScheme.tertiary)
+                            .clearAndSetSemantics { }
+                    )
                 }
             }
         }
 
-        if (state.sessionExpired) {
+        if (state.sessionExpired || state.isOffline || state.freshness == DataFreshness.OFFLINE || !state.syncError.isNullOrBlank() || partialWarnings.isNotEmpty()) {
             item {
-                StatusBanner(
-                    message = "Session expired — cached records shown",
-                    isError = true,
-                    actionLabel = "Sign in",
-                    onAction = onSignInAgain
-                )
-            }
-        } else if (state.isOffline) {
-            item { StatusBanner(message = "You are offline — showing saved records", isError = false) }
-        } else if (state.freshness == DataFreshness.OFFLINE && !state.syncError.isNullOrBlank()) {
-            item { StatusBanner(message = state.syncError, isError = false) }
-        } else if (!state.syncError.isNullOrBlank()) {
-            item { StatusBanner(message = state.syncError, isError = true, actionLabel = "Retry", onAction = onRefresh) }
-        }
-
-        // Warnings the sync produced were stored but never shown, so a partial record looked
-        // complete. They are spoken here, on the screen he lands on.
-        if (partialWarnings.isNotEmpty()) {
-            item {
-                StatusBanner(
-                    message = partialWarnings.joinToString(" "),
-                    isError = false
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PortalStatusBanners(
+                        sessionExpired = state.sessionExpired,
+                        isOffline = state.isOffline || state.freshness == DataFreshness.OFFLINE,
+                        syncError = state.syncError,
+                        partialWarnings = partialWarnings,
+                        onRefresh = onRefresh,
+                        onSignInAgain = onSignInAgain
+                    )
+                }
             }
         }
 
@@ -350,11 +335,7 @@ fun HomeScreen(
                         )
                     }
                     Spacer(Modifier.width(16.dp))
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .semantics(mergeDescendants = true) {}
-                    ) {
+                    Column(Modifier.weight(1f)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -494,12 +475,15 @@ fun HomeScreen(
                     todayClasses.forEachIndexed { idx, slot ->
                         if (idx > 0) SubtleDivider()
                         val subjectLower = slot.subject.trim().lowercase(Locale.US)
-                        val matchedAtt = snap.attendance.firstOrNull {
-                            it.hasClasses && it.paperName.equals(slot.subject, ignoreCase = true)
+                        val typeMatched = snap.attendance.filter {
+                            it.hasClasses && it.category.label.equals(slot.type, ignoreCase = true)
+                        }.ifEmpty { snap.attendance.filter { it.hasClasses } }
+                        val matchedAtt = typeMatched.firstOrNull {
+                            it.paperName.equals(slot.subject, ignoreCase = true)
                         } ?: if (subjectLower.length >= 4) {
-                            snap.attendance.firstOrNull {
-                                it.hasClasses && (it.paperName.lowercase(Locale.US).contains(subjectLower) ||
-                                    subjectLower.contains(it.paperName.lowercase(Locale.US)))
+                            typeMatched.firstOrNull {
+                                val pLower = it.paperName.lowercase(Locale.US)
+                                pLower.contains(subjectLower) || (pLower.length >= 4 && subjectLower.contains(pLower))
                             }
                         } else null
                         val sMin = TimetableCodec.minutes(slot.start)
@@ -584,10 +568,7 @@ fun HomeScreen(
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.Medium
                             )
-                            val fmt = SimpleDateFormat("EEE, d MMM yyyy", Locale.US).apply {
-                                timeZone = TimeZone.getTimeZone("Asia/Kolkata")
-                            }
-                            val dateStr = if (upcomingExam.whenMillis > 0L) fmt.format(Date(upcomingExam.whenMillis)) else upcomingExam.dateText
+                            val dateStr = if (upcomingExam.whenMillis > 0L) examDateFormatter.format(Date(upcomingExam.whenMillis)) else upcomingExam.dateText
                             val days = ExamsRepository.istDaysUntil(upcomingExam.whenMillis)
                             val countdown = when {
                                 upcomingExam.whenMillis <= 0L -> ""

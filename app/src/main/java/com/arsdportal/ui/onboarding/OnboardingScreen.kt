@@ -1,7 +1,7 @@
 package com.arsdportal.ui.onboarding
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -27,10 +28,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,7 +46,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.arsdportal.data.LegalContent
 import com.arsdportal.ui.components.CleanSurfaceCard
+import com.arsdportal.ui.components.CompactActionRow
 import com.arsdportal.ui.components.SectionHeader
+import com.arsdportal.ui.components.SubtleDivider
 
 private enum class LegalDialogKind(val title: String) {
     PRIVACY("Privacy Policy"),
@@ -66,14 +69,23 @@ fun FirstLaunchOnboardingScreen(
 ) {
     var step by rememberSaveable { mutableIntStateOf(0) }
     var accepted by rememberSaveable { mutableStateOf(false) }
-    var openLegal by remember { mutableStateOf<LegalDialogKind?>(null) }
+    var openLegalName by rememberSaveable { mutableStateOf<String?>(null) }
+    val openLegal = LegalDialogKind.entries.firstOrNull { it.name == openLegalName }
+    val scrollState = rememberScrollState()
+
+    BackHandler(enabled = step == 1) {
+        step = 0
+    }
+    LaunchedEffect(step) {
+        scrollState.scrollTo(0)
+    }
 
     Scaffold { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = 20.dp, vertical = 20.dp)
                 .semantics {
                     paneTitle = if (step == 0) "Welcome to ARSD Campus" else "Important Notice and Terms"
@@ -153,7 +165,7 @@ fun FirstLaunchOnboardingScreen(
                     )
                     Spacer(Modifier.height(6.dp))
                     TextButton(
-                        onClick = { openLegal = LegalDialogKind.DEVELOPER },
+                        onClick = { openLegalName = LegalDialogKind.DEVELOPER.name },
                         modifier = Modifier.padding(top = 2.dp)
                     ) {
                         Text("About Developer (Shubham Sharma)")
@@ -209,27 +221,32 @@ fun FirstLaunchOnboardingScreen(
 
                 SectionHeader("Review full details")
                 CleanSurfaceCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        TextButton(onClick = { openLegal = LegalDialogKind.PRIVACY }) {
-                            Text("Privacy Policy")
-                        }
-                        TextButton(onClick = { openLegal = LegalDialogKind.TERMS }) {
-                            Text("Terms of Use")
-                        }
-                        TextButton(onClick = { openLegal = LegalDialogKind.ADMIN }) {
-                            Text("Notice to College Administration")
-                        }
-                    }
+                    CompactActionRow(
+                        title = "Privacy Policy",
+                        onClick = { openLegalName = LegalDialogKind.PRIVACY.name }
+                    )
+                    SubtleDivider()
+                    CompactActionRow(
+                        title = "Terms of Use",
+                        onClick = { openLegalName = LegalDialogKind.TERMS.name }
+                    )
+                    SubtleDivider()
+                    CompactActionRow(
+                        title = "Notice to College Administration",
+                        onClick = { openLegalName = LegalDialogKind.ADMIN.name }
+                    )
                 }
 
-                // Single accessible Role.Checkbox stop matching Screen Reader & WCAG guidance
+                // Single accessible Role.Checkbox stop with ToggleableState for TalkBack
                 CleanSurfaceCard {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(
+                            .heightIn(min = 52.dp)
+                            .toggleable(
+                                value = accepted,
                                 role = Role.Checkbox,
-                                onClick = { accepted = !accepted }
+                                onValueChange = { accepted = it }
                             )
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -282,7 +299,7 @@ fun FirstLaunchOnboardingScreen(
             LegalDialogKind.DEVELOPER -> LegalContent.aboutDeveloper
         }
         AlertDialog(
-            onDismissRequest = { openLegal = null },
+            onDismissRequest = { openLegalName = null },
             title = { Text(kind.title) },
             text = {
                 Column(
@@ -299,7 +316,7 @@ fun FirstLaunchOnboardingScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { openLegal = null }) {
+                TextButton(onClick = { openLegalName = null }) {
                     Text("Close")
                 }
             }

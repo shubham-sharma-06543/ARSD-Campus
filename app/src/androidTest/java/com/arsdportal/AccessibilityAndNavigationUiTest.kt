@@ -284,7 +284,14 @@ class AccessibilityAndNavigationUiTest {
 
         rule.onNodeWithText("Get started").performClick()
         rule.onNodeWithText("Agree and continue").assertIsNotEnabled()
-        rule.onNode(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)).performClick()
+        rule.onNode(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)
+                .and(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off))
+        ).performClick()
+        rule.onNode(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)
+                .and(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
+        ).assertIsDisplayed()
         rule.onNodeWithText("Agree and continue").assertIsEnabled().performClick()
         assertTrue(agreed)
     }

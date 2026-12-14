@@ -5,6 +5,8 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,24 +16,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,8 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,8 +46,10 @@ import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.CollegeWebsiteClient
 import com.arsdportal.data.NoticeCategory
 import com.arsdportal.ui.components.CleanSurfaceCard
+import com.arsdportal.ui.components.CompactDropdownSelector
 import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.PullRefreshHost
+import com.arsdportal.ui.components.SearchBarField
 import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.formatRelativeSyncTime
 
@@ -68,6 +66,12 @@ fun NoticesScreen(
     var sourceFilter by rememberSaveable { mutableStateOf("ALL") }
     var categoryMenuOpen by remember { mutableStateOf(false) }
     var sourceMenuOpen by remember { mutableStateOf(false) }
+
+    LaunchedEffect(state.newNoticeIds) {
+        if (sourceFilter == "UNREAD" && state.newNoticeIds.isEmpty()) {
+            sourceFilter = "ALL"
+        }
+    }
 
     val studentCourse = state.snapshot?.profile?.let {
         it.courseName.ifBlank { it.courseCode }
@@ -145,19 +149,11 @@ fun NoticesScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedTextField(
-                        value = state.noticeQuery,
-                        onValueChange = onQueryChange,
-                        placeholder = { Text("Search notices, date, PDF, or DU") },
-                        singleLine = true,
-                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                        trailingIcon = {
-                            if (state.noticeQuery.isNotEmpty()) {
-                                IconButton(onClick = { onQueryChange("") }) {
-                                    Icon(Icons.Filled.Clear, contentDescription = "Clear search")
-                                }
-                            }
-                        },
+                    SearchBarField(
+                        query = state.noticeQuery,
+                        onQueryChange = onQueryChange,
+                        placeholder = "Search notices, date, PDF, or DU",
+                        clearDescription = "Clear notices search",
                         modifier = Modifier.weight(1f)
                     )
                     IconButton(onClick = onRefresh, enabled = !state.noticesLoading) {
@@ -165,93 +161,40 @@ fun NoticesScreen(
                     }
                 }
 
-                // Clean Category + Source/Unread DropdownMenus (replaces 7-chip horizontal overflow)
+                // Clean Category + Source Dropdowns using shared accessible selector
+                val categoryOptions = remember(categoryCounts, state.noticeCategory) {
+                    NoticeCategory.entries.filter { cat ->
+                        cat == NoticeCategory.ALL || (categoryCounts[cat] ?: 0) > 0 || state.noticeCategory == cat
+                    }.map { cat ->
+                        cat to "${cat.label} (${categoryCounts[cat] ?: 0})"
+                    }
+                }
+                val activeCatLabel = "${state.noticeCategory.label} (${categoryCounts[state.noticeCategory] ?: 0})"
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(Modifier.weight(1f)) {
-                        val activeCatCount = categoryCounts[state.noticeCategory] ?: 0
-                        OutlinedButton(
-                            onClick = { categoryMenuOpen = true },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .semantics { contentDescription = "Filter notices by category: ${state.noticeCategory.label}" }
-                        ) {
-                            Text(
-                                text = "${state.noticeCategory.label} ($activeCatCount)",
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
-                        }
-                        DropdownMenu(
-                            expanded = categoryMenuOpen,
-                            onDismissRequest = { categoryMenuOpen = false }
-                        ) {
-                            NoticeCategory.entries.forEach { cat ->
-                                val count = categoryCounts[cat] ?: 0
-                                if (cat == NoticeCategory.ALL || count > 0 || state.noticeCategory == cat) {
-                                    DropdownMenuItem(
-                                        text = {
-                                            val selected = state.noticeCategory == cat
-                                            Text(
-                                                text = "${cat.label} ($count)",
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                            )
-                                        },
-                                        onClick = {
-                                            onCategoryChange(cat)
-                                            categoryMenuOpen = false
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Box(Modifier.weight(1f)) {
-                        OutlinedButton(
-                            onClick = { sourceMenuOpen = true },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .semantics { contentDescription = "Filter notices by source: $activeSourceLabel" }
-                        ) {
-                            Text(
-                                text = activeSourceLabel,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
-                        }
-                        DropdownMenu(
-                            expanded = sourceMenuOpen,
-                            onDismissRequest = { sourceMenuOpen = false }
-                        ) {
-                            sourceOptions.forEach { (key, label) ->
-                                DropdownMenuItem(
-                                    text = {
-                                        val selected = sourceFilter == key
-                                        Text(
-                                            text = label,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                        )
-                                    },
-                                    onClick = {
-                                        sourceFilter = key
-                                        sourceMenuOpen = false
-                                    }
-                                )
-                            }
-                        }
-                    }
+                    CompactDropdownSelector(
+                        activeLabel = activeCatLabel,
+                        options = categoryOptions,
+                        selectedKey = state.noticeCategory,
+                        onSelect = onCategoryChange,
+                        accessibilityLabel = "Filter notices by category",
+                        expanded = categoryMenuOpen,
+                        onExpandedChange = { categoryMenuOpen = it },
+                        modifier = Modifier.weight(1f)
+                    )
+                    CompactDropdownSelector(
+                        activeLabel = activeSourceLabel,
+                        options = sourceOptions,
+                        selectedKey = sourceFilter,
+                        onSelect = { sourceFilter = it },
+                        accessibilityLabel = "Filter notices by source",
+                        expanded = sourceMenuOpen,
+                        onExpandedChange = { sourceMenuOpen = it },
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
 
@@ -272,28 +215,34 @@ fun NoticesScreen(
             }
 
             if (filtered.isEmpty() && !state.noticesLoading) {
-                EmptyOrErrorState(
-                    title = if (state.notices.isEmpty()) "No notices loaded" else "No matching notices",
-                    body = if (state.notices.isEmpty()) {
-                        if (state.isOffline) {
-                            "You are offline and no notices are cached yet. Connect to refresh."
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    EmptyOrErrorState(
+                        title = if (state.notices.isEmpty()) "No notices loaded" else "No matching notices",
+                        body = if (state.notices.isEmpty()) {
+                            if (state.isOffline) {
+                                "You are offline and no notices are cached yet. Connect to refresh."
+                            } else {
+                                "Pull down or tap Refresh to fetch announcements from arsdcollege.ac.in."
+                            }
                         } else {
-                            "Pull down or tap Refresh to fetch announcements from arsdcollege.ac.in."
+                            "Try clearing your search or switching Category / Source."
+                        },
+                        actionLabel = if (state.notices.isEmpty()) "Refresh" else "Reset filters",
+                        onAction = {
+                            if (state.notices.isEmpty()) {
+                                onRefresh()
+                            } else {
+                                onQueryChange("")
+                                onCategoryChange(NoticeCategory.ALL)
+                                sourceFilter = "ALL"
+                            }
                         }
-                    } else {
-                        "Try clearing your search or switching Category / Source."
-                    },
-                    actionLabel = if (state.notices.isEmpty()) "Refresh" else "Reset filters",
-                    onAction = {
-                        if (state.notices.isEmpty()) {
-                            onRefresh()
-                        } else {
-                            onQueryChange("")
-                            onCategoryChange(NoticeCategory.ALL)
-                            sourceFilter = "ALL"
-                        }
-                    }
-                )
+                    )
+                }
             } else {
                 LazyColumn(
                     contentPadding = PaddingValues(16.dp),
@@ -325,7 +274,7 @@ fun NoticesScreen(
                             }
                         }
                     }
-                    itemsIndexed(filtered, key = { idx, it -> "${idx}_${it.id}" }) { _, notice ->
+                    itemsIndexed(filtered, key = { _, it -> "${it.source}|${it.title}|${it.url}" }) { _, notice ->
                         val isNew = notice.id in state.newNoticeIds
                         val isForCourse = remember(notice.title, courseTokens) {
                             if (courseTokens.isEmpty()) false else {
@@ -341,12 +290,13 @@ fun NoticesScreen(
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.Top
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
+                                @OptIn(ExperimentalLayoutApi::class)
+                                FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier.weight(1f)
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.weight(1f).padding(top = 4.dp)
                                 ) {
                                     if (isNew) {
                                         Surface(

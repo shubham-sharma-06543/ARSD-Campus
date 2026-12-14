@@ -11,6 +11,7 @@ import android.graphics.Color as AndroidColor
 import android.graphics.pdf.PdfRenderer
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.util.LruCache
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -63,6 +64,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,14 +75,17 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.arsdportal.data.ArticleDetail
+import com.arsdportal.data.CourseTimetableEngine
 import com.arsdportal.data.DocumentKind
 import com.arsdportal.data.InAppDocument
 import com.arsdportal.data.TimetableCodec
@@ -89,9 +94,11 @@ import com.arsdportal.data.XlsxWorkbookParser
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.SectionHeader
+import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.openInCustomTabOrBrowser
 import com.arsdportal.ui.components.saveBytesToDownloads
+import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import kotlinx.coroutines.CoroutineScope
@@ -357,25 +364,40 @@ private fun PdfContentView(
     state: ViewerPayload.PdfReady,
     initialSearchQuery: String = ""
 ) {
-    var textMode by remember(state.file) { mutableStateOf(false) }
-    var zoom by remember(state.file) { mutableFloatStateOf(1f) }
-    var textQuery by remember(state.file) { mutableStateOf("") }
+    var textMode by rememberSaveable(state.file.absolutePath) { mutableStateOf(false) }
+    var zoom by rememberSaveable(state.file.absolutePath) { mutableFloatStateOf(1f) }
+    var textQuery by rememberSaveable(state.file.absolutePath) { mutableStateOf("") }
 
-    val handle = remember(state.file) {
-        runCatching {
-            val fd = ParcelFileDescriptor.open(state.file, ParcelFileDescriptor.MODE_READ_ONLY)
-            SafePdfHandle(fd, PdfRenderer(fd))
-        }.getOrNull()
+    var handle by remember(state.file) { mutableStateOf<SafePdfHandle?>(null) }
+    var opening by remember(state.file) { mutableStateOf(true) }
+
+    val pageCache = remember(state.file) {
+        object : LruCache<Int, Bitmap>(18 * 1024 * 1024) {
+            override fun sizeOf(key: Int, value: Bitmap): Int = value.byteCount
+        }
+    }
+
+    LaunchedEffect(state.file) {
+        opening = true
+        val opened = withContext(Dispatchers.IO) {
+            runCatching {
+                val fd = ParcelFileDescriptor.open(state.file, ParcelFileDescriptor.MODE_READ_ONLY)
+                SafePdfHandle(fd, PdfRenderer(fd))
+            }.getOrNull()
+        }
+        handle = opened
+        opening = false
     }
 
     DisposableEffect(handle) {
+        val current = handle
         onDispose {
-            if (handle != null) {
-                handle.closed = true
+            if (current != null) {
+                current.closed = true
                 CoroutineScope(Dispatchers.IO).launch {
-                    handle.mutex.withLock {
-                        runCatching { handle.renderer.close() }
-                        runCatching { handle.fd.close() }
+                    current.mutex.withLock {
+                        runCatching { current.renderer.close() }
+                        runCatching { current.fd.close() }
                     }
                 }
             }
@@ -442,18 +464,27 @@ private fun PdfContentView(
             val pageText = state.extractedText
             val nonBlankPages = remember(pageText) {
                 pageText.mapIndexedNotNull { idx, txt ->
-                    val lines = txt.split('\n')
-                        .map { it.replace(Regex("\\s+"), " ").trim() }
+                    val paragraphs = txt.replace("\r\n", "\n")
+                        .split(Regex("\n\\s*\n"))
+                        .map { it.replace('\n', ' ').replace(Regex("\\s+"), " ").trim() }
                         .filter { it.isNotEmpty() }
-                    if (lines.isEmpty()) null else (idx + 1) to lines
+                    if (paragraphs.isEmpty()) null else (idx + 1) to paragraphs
                 }
             }
             val matchingPages = remember(nonBlankPages, trimmedQuery) {
                 if (trimmedQuery.isBlank()) nonBlankPages
-                else nonBlankPages.mapNotNull { (pageNum, lines) ->
-                    val hits = lines.filter { it.contains(trimmedQuery, ignoreCase = true) }
+                else nonBlankPages.mapNotNull { (pageNum, paras) ->
+                    val hits = paras.filter { it.contains(trimmedQuery, ignoreCase = true) }
                     if (hits.isEmpty()) null else pageNum to hits
                 }
+            }
+
+            if (state.pageCount > 80) {
+                StatusBanner(
+                    message = "Large document (${state.pageCount} pages) — accessible text extracts the first 80 pages. All pages are visible in Pages view.",
+                    isError = false,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
             }
 
             if (nonBlankPages.isNotEmpty()) {
@@ -508,7 +539,7 @@ private fun PdfContentView(
                                     .padding(top = if (pageNum > 1) 8.dp else 0.dp)
                             ) {
                                 Text(
-                                    text = "Page $pageNum · ${lines.size} lines",
+                                    text = "Page $pageNum · ${lines.size} section${if (lines.size == 1) "" else "s"}",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                                     modifier = Modifier
@@ -538,6 +569,10 @@ private fun PdfContentView(
                     }
                 }
             }
+        } else if (opening) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
         } else if (handle == null) {
             EmptyOrErrorState(
                 title = "Cannot render PDF",
@@ -562,9 +597,10 @@ private fun PdfContentView(
             ) {
                 items(state.pageCount, key = { it }) { pageIndex ->
                     PdfPageCard(
-                        handle = handle,
+                        handle = handle!!,
                         pageIndex = pageIndex,
-                        zoom = zoom
+                        zoom = zoom,
+                        cache = pageCache
                     )
                 }
             }
@@ -576,20 +612,27 @@ private fun PdfContentView(
 private fun PdfPageCard(
     handle: SafePdfHandle,
     pageIndex: Int,
-    zoom: Float
+    zoom: Float,
+    cache: LruCache<Int, Bitmap>
 ) {
-    val bmp by produceState<Bitmap?>(initialValue = null, pageIndex, zoom, handle) {
+    val bmp by produceState<Bitmap?>(initialValue = cache.get(pageIndex), pageIndex, handle) {
+        cache.get(pageIndex)?.let {
+            value = it
+            return@produceState
+        }
         value = withContext(Dispatchers.IO) {
             handle.mutex.withLock {
                 if (handle.closed) return@withLock null
+                cache.get(pageIndex)?.let { return@withLock it }
                 try {
                     handle.renderer.openPage(pageIndex).use { page ->
-                        val targetWidth = (1000 * zoom).toInt().coerceIn(720, 1450)
+                        val targetWidth = 1240
                         val ratio = page.height.toFloat() / page.width.coerceAtLeast(1).toFloat()
                         val targetHeight = (targetWidth * ratio).toInt().coerceIn(400, 2100)
                         val bitmap = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
                         Canvas(bitmap).drawColor(AndroidColor.WHITE)
                         page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        cache.put(pageIndex, bitmap)
                         bitmap
                     }
                 } catch (_: Throwable) {
@@ -634,6 +677,7 @@ private fun ImageContentView(bitmap: Bitmap, title: String) {
     var scale by remember(bitmap) { mutableFloatStateOf(1f) }
     var offsetX by remember(bitmap) { mutableFloatStateOf(0f) }
     var offsetY by remember(bitmap) { mutableFloatStateOf(0f) }
+    var boxSize by remember { mutableStateOf(IntSize.Zero) }
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -658,13 +702,16 @@ private fun ImageContentView(bitmap: Bitmap, title: String) {
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.surfaceVariant)
+                .onSizeChanged { boxSize = it }
                 .pointerInput(bitmap) {
                     detectTransformGestures { _, pan, zoomChange, _ ->
                         val nextScale = (scale * zoomChange).coerceIn(1f, 4f)
                         scale = nextScale
                         if (nextScale > 1f) {
-                            offsetX += pan.x
-                            offsetY += pan.y
+                            val maxX = ((nextScale - 1f) * boxSize.width / 2f).coerceAtLeast(0f)
+                            val maxY = ((nextScale - 1f) * boxSize.height / 2f).coerceAtLeast(0f)
+                            offsetX = (offsetX + pan.x).coerceIn(-maxX, maxX)
+                            offsetY = (offsetY + pan.y).coerceIn(-maxY, maxY)
                         } else {
                             offsetX = 0f
                             offsetY = 0f
@@ -710,9 +757,10 @@ private fun XlsxContentView(
             workbook.sheets.indexOfFirst { it.name.contains(semDigit) }.takeIf { it >= 0 } ?: 0
         } else 0
     }
-    var selectedSheetIdx by remember(workbook) { mutableIntStateOf(defaultSheetIdx) }
+    val wbKey = remember(workbook) { workbook.sheets.joinToString("|") { it.name } }
+    var selectedSheetIdx by rememberSaveable(wbKey) { mutableIntStateOf(defaultSheetIdx) }
     val sheet = workbook.sheets.getOrElse(selectedSheetIdx) { workbook.sheets.first() }
-    var selectedDayIdx by remember(sheet.name) { mutableIntStateOf(0) }
+    var selectedDayIdx by rememberSaveable(sheet.name) { mutableIntStateOf(0) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -770,8 +818,9 @@ private fun XlsxContentView(
             }
 
             val daySchedule = sheet.daySchedules.getOrNull(selectedDayIdx) ?: sheet.daySchedules.first()
+            val dayPrefix = daySchedule.dayName.trim().take(3)
             val dayNumber = (TimetableCodec.dayNames.indexOfFirst {
-                it.equals(daySchedule.dayName, ignoreCase = true)
+                it.startsWith(dayPrefix, ignoreCase = true)
             }.takeIf { it >= 0 } ?: 0) + 1
 
             items(daySchedule.entries) { entry ->
@@ -933,13 +982,15 @@ private suspend fun loadPdfPayload(
 ): ViewerPayload = withContext(Dispatchers.IO) {
     val bytes = downloadBytes(url)
         ?: return@withContext ViewerPayload.Failed("Could not download this PDF notice. Check your internet connection.")
-    if (bytes.size < 4 || String(bytes.copyOfRange(0, 4)) != "%PDF") {
+    val head = String(bytes, 0, minOf(bytes.size, 1024), Charsets.ISO_8859_1)
+    if (bytes.size < 4 || !head.contains("%PDF-")) {
         return@withContext ViewerPayload.Failed("The linked file is not a valid PDF document.")
     }
     val dir = File(context.cacheDir, "exports").apply { mkdirs() }
     cleanOldViewerFiles(dir)
     val file = File(dir, "viewer_${url.hashCode()}.pdf")
     file.writeBytes(bytes)
+    file.setLastModified(System.currentTimeMillis())
 
     val pages = runCatching {
         ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
@@ -952,7 +1003,7 @@ private suspend fun loadPdfPayload(
     }
 
     val extracted = runCatching {
-        PDDocument.load(bytes).use { pd ->
+        PDDocument.load(file, MemoryUsageSetting.setupTempFileOnly()).use { pd ->
             val stripper = PDFTextStripper().apply {
                 sortByPosition = true
             }
@@ -1030,8 +1081,12 @@ private fun decodeSampledBitmap(bytes: ByteArray, reqWidth: Int, reqHeight: Int)
 
 private fun cleanOldViewerFiles(dir: File) {
     val files = dir.listFiles { f -> f.name.startsWith("viewer_") } ?: return
-    if (files.size > 8) {
-        files.sortedBy { it.lastModified() }.dropLast(6).forEach { it.delete() }
+    val cutoff = System.currentTimeMillis() - 2L * 60L * 60L * 1000L
+    if (files.size > 12) {
+        files.sortedBy { it.lastModified() }
+            .dropLast(10)
+            .filter { it.lastModified() < cutoff }
+            .forEach { it.delete() }
     }
 }
 
@@ -1074,20 +1129,5 @@ private fun shareCurrentPayload(
     }
 }
 
-private fun parseSheetTimeRange(raw: String): Pair<String, String>? {
-    val norm = raw.replace('.', ':').trim()
-    val parts = Regex("(\\d{1,2}:\\d{2})\\s*[-–to]+\\s*(\\d{1,2}:\\d{2})", RegexOption.IGNORE_CASE).find(norm)
-        ?: return null
-    val sRaw = parts.groupValues[1]
-    val eRaw = parts.groupValues[2]
-    fun to24(t: String): String {
-        val h = t.substringBefore(':').toIntOrNull() ?: return t
-        val m = t.substringAfter(':').toIntOrNull() ?: 0
-        // College schedule hours 1..6 are afternoon (13:00..18:00)
-        val fixedH = if (h in 1..6) h + 12 else h
-        return String.format(Locale.US, "%02d:%02d", fixedH, m)
-    }
-    val s = to24(sRaw)
-    val e = to24(eRaw)
-    return if (TimetableCodec.isValidRange(s, e)) s to e else null
-}
+private fun parseSheetTimeRange(raw: String): Pair<String, String>? =
+    CourseTimetableEngine.parseTimeRange(raw)

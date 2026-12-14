@@ -15,11 +15,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -27,11 +27,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -45,7 +45,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,9 +55,12 @@ import com.arsdportal.data.DataFreshness
 import com.arsdportal.data.PaperAttendance
 import com.arsdportal.data.PaperCategory
 import com.arsdportal.ui.components.CleanSurfaceCard
+import com.arsdportal.ui.components.CompactDropdownSelector
 import com.arsdportal.ui.components.DecorativeProgressBar
 import com.arsdportal.ui.components.EmptyOrErrorState
+import com.arsdportal.ui.components.PortalStatusBanners
 import com.arsdportal.ui.components.PullRefreshHost
+import com.arsdportal.ui.components.SearchBarField
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.SubtleDivider
@@ -84,7 +86,11 @@ fun AttendanceListScreen(
             onRefresh = onRefresh,
             modifier = Modifier.fillMaxSize()
         ) {
-            Column(Modifier.fillMaxSize()) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+            ) {
                 if (state.syncing) LinearProgressIndicator(Modifier.fillMaxWidth())
                 EmptyOrErrorState(
                     title = "Attendance unavailable",
@@ -103,23 +109,20 @@ fun AttendanceListScreen(
             onRefresh = onRefresh,
             modifier = Modifier.fillMaxSize()
         ) {
-            Column(Modifier.fillMaxSize()) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+            ) {
                 if (state.syncing) LinearProgressIndicator(Modifier.fillMaxWidth())
-                if (state.sessionExpired) {
-                    StatusBanner(
-                        message = "Session expired — cached records shown",
-                        isError = true,
-                        actionLabel = "Sign in",
-                        onAction = onSignInAgain,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                } else if (!state.syncError.isNullOrBlank()) {
-                    StatusBanner(
-                        message = state.syncError,
-                        isError = true,
-                        actionLabel = "Retry",
-                        onAction = onRefresh,
-                        modifier = Modifier.padding(16.dp)
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PortalStatusBanners(
+                        sessionExpired = state.sessionExpired,
+                        isOffline = state.isOffline,
+                        syncError = state.syncError,
+                        partialWarnings = snap.partialWarnings,
+                        onRefresh = onRefresh,
+                        onSignInAgain = onSignInAgain
                     )
                 }
                 EmptyOrErrorState(
@@ -162,6 +165,11 @@ fun AttendanceListScreen(
         }
     }
     val activeFilterLabel = filterOptions.firstOrNull { it.first == filter }?.second ?: "All (${snap.attendance.size})"
+
+    LaunchedEffect(filterOptions, snap.attendance.size) {
+        if (filterOptions.none { it.first == filter }) filter = "ALL"
+        if (snap.attendance.size <= 4 && query.isNotEmpty()) query = ""
+    }
 
     val filteredPapers = remember(snap.attendance, filter, sortOption, query, target) {
         val base = when (filter) {
@@ -308,97 +316,34 @@ fun AttendanceListScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(Modifier.weight(1f)) {
-                        OutlinedButton(
-                            onClick = { filterMenuOpen = true },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .semantics { contentDescription = "Filter subjects: $activeFilterLabel" }
-                        ) {
-                            Text(
-                                text = activeFilterLabel,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
-                        }
-                        DropdownMenu(
-                            expanded = filterMenuOpen,
-                            onDismissRequest = { filterMenuOpen = false }
-                        ) {
-                            filterOptions.forEach { (key, label) ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = label,
-                                            fontWeight = if (filter == key) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (filter == key) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                        )
-                                    },
-                                    onClick = {
-                                        filter = key
-                                        filterMenuOpen = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    Box(Modifier.weight(1f)) {
-                        OutlinedButton(
-                            onClick = { sortMenuOpen = true },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .semantics { contentDescription = "Sort subjects: ${sortOption.label}" }
-                        ) {
-                            Text(
-                                text = sortOption.label,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
-                        }
-                        DropdownMenu(
-                            expanded = sortMenuOpen,
-                            onDismissRequest = { sortMenuOpen = false }
-                        ) {
-                            AttendanceSortOption.entries.forEach { opt ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = opt.label,
-                                            fontWeight = if (sortOption == opt) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (sortOption == opt) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                        )
-                                    },
-                                    onClick = {
-                                        sortOption = opt
-                                        sortMenuOpen = false
-                                    }
-                                )
-                            }
-                        }
-                    }
+                    CompactDropdownSelector(
+                        activeLabel = activeFilterLabel,
+                        options = filterOptions,
+                        selectedKey = filter,
+                        onSelect = { filter = it },
+                        accessibilityLabel = "Filter subjects",
+                        expanded = filterMenuOpen,
+                        onExpandedChange = { filterMenuOpen = it },
+                        modifier = Modifier.weight(1f)
+                    )
+                    CompactDropdownSelector(
+                        activeLabel = sortOption.label,
+                        options = AttendanceSortOption.entries.map { it to it.label },
+                        selectedKey = sortOption,
+                        onSelect = { sortOption = it },
+                        accessibilityLabel = "Sort subjects",
+                        expanded = sortMenuOpen,
+                        onExpandedChange = { sortMenuOpen = it },
+                        modifier = Modifier.weight(1f)
+                    )
                 }
 
                 if (snap.attendance.size > 4) {
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        placeholder = { Text("Search subject or faculty") },
-                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                        trailingIcon = if (query.isNotEmpty()) {
-                            {
-                                IconButton(onClick = { query = "" }) {
-                                    Icon(Icons.Filled.Clear, contentDescription = "Clear search")
-                                }
-                            }
-                        } else null,
-                        singleLine = true,
+                    SearchBarField(
+                        query = query,
+                        onQueryChange = { query = it },
+                        placeholder = "Search subject or faculty",
+                        clearDescription = "Clear attendance search",
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -425,7 +370,7 @@ fun AttendanceListScreen(
             }
         }
 
-        itemsIndexed(filteredPapers, key = { idx, it -> "${idx}_${it.id}" }) { _, paper ->
+        itemsIndexed(filteredPapers, key = { _, it -> "${it.id}|${it.paperName}" }) { _, paper ->
             val plan = AttendancePlanner.plan(paper, target)
             val isShort = paper.hasClasses && !plan.safe
             CleanSurfaceCard(
@@ -455,10 +400,22 @@ fun AttendanceListScreen(
                                 append(" · +${paper.totalBenefit} credit")
                             }
                         }
+                        val metaSpoken = buildString {
+                            append(paper.category.label)
+                            if (paper.hasClasses) {
+                                append(", ${paper.effectiveAttended} of ${paper.effectiveHeld} lectures")
+                            } else {
+                                append(", no lectures yet")
+                            }
+                            if (paper.totalBenefit > 0) {
+                                append(", plus ${paper.totalBenefit} credit")
+                            }
+                        }
                         Text(
                             text = meta,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.semantics { contentDescription = metaSpoken }
                         )
                     }
                     Column(horizontalAlignment = Alignment.End) {
@@ -826,12 +783,12 @@ private fun StepperColumn(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.semantics {
-                        stateDescription = "$value classes"
                         contentDescription = "$label: $value classes"
                     }
                 )
                 OutlinedButton(
                     onClick = onIncrement,
+                    enabled = value < 60,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                     modifier = Modifier.semantics { contentDescription = "Increase $label" }
                 ) {

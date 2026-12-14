@@ -53,10 +53,10 @@ private val DarkSemantic = ArsdSemanticColors(
 val LocalSemanticColors = staticCompositionLocalOf { LightSemantic }
 
 private val LightScheme = lightColorScheme(
-    primary = Color(0xFF1D4ED8),
+    primary = Color(0xFF163A70),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFE0E7FF),
-    onPrimaryContainer = Color(0xFF10215A),
+    primaryContainer = Color(0xFFE2EAF8),
+    onPrimaryContainer = Color(0xFF0C234B),
     secondary = Color(0xFF334155),
     onSecondary = Color(0xFFFFFFFF),
     secondaryContainer = Color(0xFFE2E8F0),
@@ -65,14 +65,14 @@ private val LightScheme = lightColorScheme(
     onTertiary = Color(0xFFFFFFFF),
     tertiaryContainer = Color(0xFFFFE4EA),
     onTertiaryContainer = Color(0xFF5C0C23),
-    background = Color(0xFFF5F7FB),
+    background = Color(0xFFF4F6FA),
     onBackground = Color(0xFF0F172A),
     surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF0F172A),
-    surfaceVariant = Color(0xFFECF1F8),
+    surfaceVariant = Color(0xFFEAEFF6),
     onSurfaceVariant = Color(0xFF475569),
     outline = Color(0xFFCBD5E1),
-    outlineVariant = Color(0xFFDDE5F0),
+    outlineVariant = Color(0xFFD7E0EC),
     error = Color(0xFFB91C1C),
     onError = Color(0xFFFFFFFF),
     errorContainer = Color(0xFFFEE2E2),
@@ -80,9 +80,9 @@ private val LightScheme = lightColorScheme(
 )
 
 private val DarkScheme = darkColorScheme(
-    primary = Color(0xFF93C5FD),
-    onPrimary = Color(0xFF0A1D42),
-    primaryContainer = Color(0xFF172D5E),
+    primary = Color(0xFF9AC2FF),
+    onPrimary = Color(0xFF091D3E),
+    primaryContainer = Color(0xFF17305A),
     onPrimaryContainer = Color(0xFFDBEAFE),
     secondary = Color(0xFF94A3B8),
     onSecondary = Color(0xFF1E293B),
@@ -94,9 +94,9 @@ private val DarkScheme = darkColorScheme(
     onTertiaryContainer = Color(0xFFFFE4E6),
     background = Color(0xFF0B111B),
     onBackground = Color(0xFFF1F5F9),
-    surface = Color(0xFF121A27),
+    surface = Color(0xFF121B28),
     onSurface = Color(0xFFF1F5F9),
-    surfaceVariant = Color(0xFF1A2436),
+    surfaceVariant = Color(0xFF1A2536),
     onSurfaceVariant = Color(0xFFB2BFCE),
     outline = Color(0xFF334155),
     outlineVariant = Color(0xFF1E293B),
@@ -107,16 +107,16 @@ private val DarkScheme = darkColorScheme(
 )
 
 private val ArsdTypography = Typography(
-    headlineSmall = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, lineHeight = 26.sp),
-    titleLarge = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, lineHeight = 30.sp),
+    headlineSmall = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp),
+    titleLarge = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp),
     titleMedium = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp),
     titleSmall = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp),
     bodyLarge = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Normal, lineHeight = 22.sp),
     bodyMedium = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Normal, lineHeight = 20.sp),
     bodySmall = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Normal, lineHeight = 16.sp),
-    labelLarge = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-    labelMedium = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium),
-    labelSmall = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp)
+    labelLarge = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp),
+    labelMedium = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 16.sp),
+    labelSmall = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, lineHeight = 16.sp, letterSpacing = 0.4.sp)
 )
 
 private val ArsdShapes = Shapes(
@@ -149,7 +149,9 @@ fun ArsdCampusTheme(
             onSurfaceVariant = Color(0xFFE2E8F0),
             outline = Color(0xFF94A3B8),
             outlineVariant = Color(0xFF64748B),
-            primary = Color(0xFFBFDBFE)
+            primary = Color(0xFFBFDBFE),
+            tertiary = Color(0xFFFECDD3),
+            error = Color(0xFFFCA5A5)
         )
         !isDark && highContrast -> LightScheme.copy(
             background = Color(0xFFFFFFFF),
@@ -160,7 +162,9 @@ fun ArsdCampusTheme(
             onSurfaceVariant = Color(0xFF1E293B),
             outline = Color(0xFF475569),
             outlineVariant = Color(0xFF64748B),
-            primary = Color(0xFF1E3A8A)
+            primary = Color(0xFF0F295C),
+            tertiary = Color(0xFF6E0F2A),
+            error = Color(0xFF991B1B)
         )
         isDark -> DarkScheme
         else -> LightScheme
@@ -168,11 +172,15 @@ fun ArsdCampusTheme(
 
     val semantic = when {
         isDark && highContrast -> DarkSemantic.copy(
+            success = Color(0xFF86EFAC),
+            warning = Color(0xFFFDE047),
             hairline = Color(0xFF64748B),
             mutedText = Color(0xFFE2E8F0)
         )
         !isDark && highContrast -> LightSemantic.copy(
-            hairline = Color(0xFF64748B),
+            success = Color(0xFF0D5935),
+            warning = Color(0xFF7A4400),
+            hairline = Color(0xFF475569),
             mutedText = Color(0xFF1E293B)
         )
         isDark -> DarkSemantic

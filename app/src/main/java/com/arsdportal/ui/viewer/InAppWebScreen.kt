@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.arsdportal.core.NetworkClient
 import com.arsdportal.data.DocumentKind
 import com.arsdportal.data.InAppDocument
 import com.arsdportal.ui.components.EmptyOrErrorState
@@ -68,7 +69,7 @@ fun InAppWebScreen(
     var currentUrl by remember(initialUrl) { mutableStateOf(initialUrl) }
     var canGoBack by remember(initialUrl) { mutableStateOf(false) }
     var loadError by remember(initialUrl) { mutableStateOf<String?>(null) }
-    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var webViewRef by remember(initialUrl) { mutableStateOf<WebView?>(null) }
 
     BackHandler(enabled = canGoBack) {
         webViewRef?.goBack()
@@ -80,12 +81,6 @@ fun InAppWebScreen(
                 webViewRef?.stopLoading()
                 webViewRef?.removeAllViews()
                 webViewRef?.destroy()
-                if (authenticatedPortal) {
-                    val cm = CookieManager.getInstance()
-                    cm.removeSessionCookies(null)
-                    cm.removeAllCookies(null)
-                    cm.flush()
-                }
             }
             webViewRef = null
         }
@@ -155,7 +150,8 @@ fun InAppWebScreen(
                     actionLabel = "Retry",
                     onAction = {
                         loadError = null
-                        webViewRef?.reload()
+                        val existing = webViewRef
+                        if (existing != null) existing.reload() else webViewRef = null
                     }
                 )
                 TextButton(
@@ -165,10 +161,9 @@ fun InAppWebScreen(
                     Text("Open in Chrome tab")
                 }
             }
-            return
         }
 
-        AndroidView(
+        if (loadError == null) AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 WebView(ctx).apply {
@@ -218,7 +213,27 @@ fun InAppWebScreen(
 
                         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                             if (!guardLoadedUrl(view, url)) return
-                            if (!url.isNullOrBlank()) currentUrl = url
+                            if (!url.isNullOrBlank()) {
+                                currentUrl = url
+                                val pathLower = url.substringBefore('?').lowercase()
+                                when {
+                                    pathLower.endsWith(".pdf") -> {
+                                        view?.stopLoading()
+                                        onOpenDocument(InAppDocument(title = title, url = url, kind = DocumentKind.PDF))
+                                        return
+                                    }
+                                    pathLower.endsWith(".xlsx") -> {
+                                        view?.stopLoading()
+                                        onOpenDocument(InAppDocument(title = title, url = url, kind = DocumentKind.XLSX))
+                                        return
+                                    }
+                                    pathLower.endsWith(".jpg") || pathLower.endsWith(".jpeg") || pathLower.endsWith(".png") -> {
+                                        view?.stopLoading()
+                                        onOpenDocument(InAppDocument(title = title, url = url, kind = DocumentKind.IMAGE))
+                                        return
+                                    }
+                                }
+                            }
                             canGoBack = view?.canGoBack() == true
                         }
 
@@ -226,7 +241,7 @@ fun InAppWebScreen(
                             if (!guardLoadedUrl(view, url)) return
                             if (!url.isNullOrBlank()) currentUrl = url
                             canGoBack = view?.canGoBack() == true
-                            progress = 100
+                            if (loadError == null) progress = 100
                         }
 
                         private fun handleUrl(urlStr: String): Boolean {
@@ -306,15 +321,9 @@ fun InAppWebScreen(
 }
 
 private fun seedPortalCookies(cm: CookieManager, serialized: String) {
-    serialized.split(';').forEach { raw ->
-        val parts = raw.split('|')
-        if (parts.isEmpty()) return@forEach
-        val nv = parts[0]
-        val eq = nv.indexOf('=')
-        if (eq <= 0) return@forEach
-        val domain = parts.getOrNull(1)?.takeIf { it.isNotBlank() } ?: "arsdcollege.in"
+    NetworkClient.parseSerializedCookies(serialized).forEach { (name, value, domain) ->
         if (domain.endsWith("arsdcollege.in", ignoreCase = true)) {
-            cm.setCookie("https://$domain", "$nv; Path=/; Secure")
+            cm.setCookie("https://$domain", "$name=$value; Path=/; Secure")
         }
     }
     cm.flush()

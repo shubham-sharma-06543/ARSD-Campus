@@ -467,6 +467,24 @@ class NetworkClient(
 
         fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
 
+        fun parseSerializedCookies(raw: String): List<Triple<String, String, String>> {
+            if (raw.isBlank()) return emptyList()
+            return raw.split(';').mapNotNull { entry ->
+                val parts = entry.split('|')
+                if (parts.isEmpty()) return@mapNotNull null
+                val nv = parts[0]
+                val eq = nv.indexOf('=')
+                if (eq <= 0) return@mapNotNull null
+                val name = runCatching { URLDecoder.decode(nv.substring(0, eq), "UTF-8") }
+                    .getOrElse { nv.substring(0, eq) }.trim()
+                val value = runCatching { URLDecoder.decode(nv.substring(eq + 1), "UTF-8") }
+                    .getOrElse { nv.substring(eq + 1) }.trim()
+                if (name.isBlank()) return@mapNotNull null
+                val domain = (parts.getOrNull(1)?.trim()?.trimStart('.')?.ifBlank { null }) ?: "arsdcollege.in"
+                Triple(name, value, domain)
+            }
+        }
+
         @Suppress("DEPRECATION")
         fun isOnline(context: Context): Boolean {
             return runCatching {
