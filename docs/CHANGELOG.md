@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.4.25] - 2026-12-14 (A Tab Tap Is a Tap)
+
+### Fixed
+- **A tap on the bottom tabs right after a row is no longer ignored.** The guard that stops a double tap from opening the wrong item only knew where taps in the content area landed, so a tab tap that followed a row tap inside a third of a second was read as a repeat of the row tap and dropped. A tap now has to bring its own touch position before it can be treated as a repeat.
+- **This is the last change to tap handling until a phone result comes back.** The guard has never run on a device, so the next report of the wrong item opening will be settled by the Diagnostics row and by what was tapped, not by another guess.
+
 ## [2.4.24] - 2026-12-14 (A Double Tap, Not a Missed Tap)
 
 ### Fixed
