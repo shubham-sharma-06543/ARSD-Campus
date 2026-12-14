@@ -47,7 +47,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -84,7 +83,6 @@ import androidx.core.content.FileProvider
 import com.arsdportal.data.ArticleDetail
 import com.arsdportal.data.DocumentKind
 import com.arsdportal.data.InAppDocument
-import com.arsdportal.data.PaperOcr
 import com.arsdportal.data.TimetableCodec
 import com.arsdportal.data.XlsxWorkbookData
 import com.arsdportal.data.XlsxWorkbookParser
@@ -93,7 +91,6 @@ import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.openInCustomTabOrBrowser
-import com.arsdportal.ui.components.rememberSpeechReader
 import com.arsdportal.ui.components.saveBytesToDownloads
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
@@ -363,14 +360,6 @@ private fun PdfContentView(
     var textMode by remember(state.file) { mutableStateOf(false) }
     var zoom by remember(state.file) { mutableFloatStateOf(1f) }
     var textQuery by remember(state.file) { mutableStateOf("") }
-    // A scanned paper has no usable text layer, so the app can read it itself, one page at a
-    // time, and show what it found. The result replaces the broken layer for search and reading.
-    var ocrPages by remember(state.file) { mutableStateOf<List<String>?>(null) }
-    var ocrRunning by remember(state.file) { mutableStateOf(false) }
-    var ocrProgress by remember(state.file) { mutableStateOf(0 to 0) }
-    var ocrError by remember(state.file) { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
-    val speech = rememberSpeechReader()
 
     val handle = remember(state.file) {
         runCatching {
@@ -427,20 +416,6 @@ private fun PdfContentView(
                     label = { Text("Find \"${initialSearchQuery.take(14)}\"") }
                 )
             }
-            val readablePages = ocrPages ?: state.extractedText
-            if (readablePages.any { it.isNotBlank() }) {
-                FilterChip(
-                    selected = speech.isSpeaking,
-                    onClick = {
-                        if (speech.isSpeaking) {
-                            speech.stop()
-                        } else {
-                            speech.speak(readablePages.joinToString("\n"))
-                        }
-                    },
-                    label = { Text(if (speech.isSpeaking) "Stop audio" else "Listen") }
-                )
-            }
             if (!textMode) {
                 TextButton(
                     onClick = {
@@ -464,7 +439,7 @@ private fun PdfContentView(
 
         if (textMode) {
             val trimmedQuery = textQuery.trim()
-            val pageText = ocrPages ?: state.extractedText
+            val pageText = state.extractedText
             val nonBlankPages = remember(pageText) {
                 pageText.mapIndexedNotNull { idx, txt ->
                     val lines = txt.split('\n')
@@ -508,55 +483,10 @@ private fun PdfContentView(
             ) {
                 if (nonBlankPages.isEmpty()) {
                     item(key = "scanned_notice") {
-                        if (ocrRunning) {
-                            Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                                LinearProgressIndicator(
-                                    progress = {
-                                        val total = ocrProgress.second
-                                        if (total > 0) ocrProgress.first.toFloat() / total.toFloat() else 0f
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                Spacer(Modifier.height(8.dp))
-                                Text(
-                                    text = if (ocrProgress.second > 0) {
-                                        "Reading page ${ocrProgress.first} of ${ocrProgress.second}"
-                                    } else {
-                                        "Reading the paper"
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        } else {
-                            EmptyOrErrorState(
-                                title = "This paper is a scan",
-                                body = ocrError
-                                    ?: "The paper has no text inside it that a screen reader can use. The app can read the pages itself and show the text.",
-                                actionLabel = "Read the paper",
-                                onAction = {
-                                    ocrError = null
-                                    ocrRunning = true
-                                    ocrProgress = 0 to 0
-                                    scope.launch {
-                                        val result = runCatching {
-                                            PaperOcr.recognise(state.file) { done, total ->
-                                                ocrProgress = done to total
-                                            }
-                                        }
-                                        ocrRunning = false
-                                        result.onSuccess { pages ->
-                                            ocrPages = pages.map { it.text }
-                                            if (pages.all { it.text.isBlank() }) {
-                                                ocrError = "The app could not read any text from these pages."
-                                            }
-                                        }.onFailure {
-                                            ocrError = "The app could not read this paper. Try again, or open the pages instead."
-                                        }
-                                    }
-                                }
-                            )
-                        }
+                        EmptyOrErrorState(
+                            title = "This paper is a scan",
+                            body = "The paper has no text inside it that a screen reader can use. The pages are shown instead."
+                        )
                     }
                 } else if (matchingPages.isEmpty()) {
                     item(key = "no_matches") {
@@ -907,7 +837,6 @@ private fun ArticleContentView(
     onOpenImage: (String) -> Unit,
     onOpenAttachment: (String, String) -> Unit
 ) {
-    val speech = rememberSpeechReader()
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -944,20 +873,6 @@ private fun ArticleContentView(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
-            }
-            if (article.paragraphs.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = {
-                        if (speech.isSpeaking) {
-                            speech.stop()
-                        } else {
-                            speech.speak("${article.title}. ${article.paragraphs.joinToString(" ")}")
-                        }
-                    }
-                ) {
-                    Text(if (speech.isSpeaking) "Stop reading aloud" else "Listen to notice")
-                }
             }
         }
         items(article.paragraphs) { para ->
