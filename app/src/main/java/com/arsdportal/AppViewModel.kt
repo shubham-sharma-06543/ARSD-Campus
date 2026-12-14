@@ -874,7 +874,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun defaultStudyQuery(): String {
-        val snap = _state.value.snapshot ?: return "Political Science"
+        val snap = _state.value.snapshot ?: return ""
         val firstPaper = snap.papers.firstOrNull { p ->
             val n = p.paperName.trim()
             n.isNotBlank() && !n.contains("environmental", true)
@@ -887,11 +887,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return snap.profile.courseName
             .replace(Regex("B\\.A\\.|B\\.Sc\\.|B\\.Com\\.|\\(Hons\\.?\\)|\\(Prog\\.?\\)", RegexOption.IGNORE_CASE), "")
             .trim()
-            .ifBlank { "Political Science" }
+            .ifBlank { "" }
     }
 
     fun searchStudyNotes(query: String = _state.value.studyQuery) {
         val q = query.trim().ifBlank { defaultStudyQuery() }
+        if (q.isBlank()) {
+            // Nothing to search for and nothing of the student's own to fall back on. Searching
+            // for an invented subject would show every student the same course, so the screen is
+            // left empty and says so.
+            studyJob?.cancel()
+            _state.update {
+                it.copy(studyNotes = emptyList(), studyQuery = "", studyNotesLoading = false)
+            }
+            return
+        }
         studyJob?.cancel()
         studyJob = viewModelScope.launch {
             _state.update { it.copy(studyQuery = q, studyNotesLoading = true) }
