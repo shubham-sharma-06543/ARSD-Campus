@@ -1739,8 +1739,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(highContrast = enabled) }
     }
 
+    /**
+     * Recomputes whether this phone can lock the app, so a screen lock the student has just set up
+     * in Android Settings shows up here instead of staying greyed until the process restarts.
+     */
+    fun refreshBiometricAvailability() {
+        val available = checkBiometricSupport(getApplication())
+        if (available != _state.value.biometricAvailable) {
+            _state.update { it.copy(biometricAvailable = available) }
+        }
+    }
+
     fun setBiometricLock(enabled: Boolean) {
-        if (enabled && !biometricAvailable) {
+        if (enabled && !checkBiometricSupport(getApplication())) {
             showTransient("Set up fingerprint or screen lock in Android Settings first.")
             return
         }
@@ -1799,9 +1810,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         showTransient("Cached notices and offline documents cleared.")
     }
 
-    suspend fun exportPdfRecord(): File? {
-        val snap = _state.value.snapshot ?: return null
-        return runCatching { PdfExporter.writeAttendanceAndMarks(getApplication(), snap) }.getOrNull()
+    suspend fun exportPdfRecord(): PdfExportOutcome {
+        val snapshot = _state.value.snapshot ?: return PdfExportOutcome.NoRecord
+        return runCatching { PdfExporter.writeAttendanceAndMarks(getApplication(), snapshot) }
+            .fold(
+                onSuccess = { PdfExportOutcome.Ready(it) },
+                onFailure = {
+                    PdfExportOutcome.Failed(
+                        it.message?.takeIf { m -> m.isNotBlank() }
+                            ?: "The PDF could not be written on this device."
+                    )
+                }
+            )
     }
 
     fun acceptDisclaimer() {
@@ -2239,4 +2259,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         /** How long a saved paper list is trusted before the library is read again. */
         const val PYQ_CACHE_TTL_MS = 6 * 60 * 60 * 1000L
     }
+}
+
+/** What happened when the student asked for a PDF of their record. */
+sealed interface PdfExportOutcome {
+    data class Ready(val file: File) : PdfExportOutcome
+    /** Nothing has been synced yet, so there is no record to write. */
+    data object NoRecord : PdfExportOutcome
+    /** There is a record, but writing the file failed. Not the same fact as no record. */
+    data class Failed(val message: String) : PdfExportOutcome
 }

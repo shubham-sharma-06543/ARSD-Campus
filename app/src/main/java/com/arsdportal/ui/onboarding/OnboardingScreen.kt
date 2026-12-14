@@ -59,7 +59,7 @@ private enum class LegalDialogKind(val title: String) {
 
 /**
  * Focused, lightweight first-launch transparency flow shown once before Login:
- * Step 0: Welcome, accessibility mission & developer context
+ * Step 0: Welcome, purpose & developer context
  * Step 1: Important Disclaimer, Privacy/Terms access & mandatory checkbox consent
  */
 @Composable
@@ -137,14 +137,14 @@ fun FirstLaunchOnboardingScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "Built by a visually impaired ARSD student to make attendance, timetable, marks, date sheets, and official college notices easier to use for everyone — with or without disabilities.",
+                        text = "Built by an ARSD student to bring attendance, timetable, marks, date sheets and official college notices together in one place.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(Modifier.height(10.dp))
                     Text(
                         text = "• Simple, fast, uncluttered Material 3 interface\n" +
-                            "• Built natively for TalkBack, large text & high contrast\n" +
+                            "• Large text and high contrast support\n" +
                             "• Connects directly to official college portals over HTTPS",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -237,7 +237,7 @@ fun FirstLaunchOnboardingScreen(
                     )
                 }
 
-                // Single accessible Role.Checkbox stop with ToggleableState for TalkBack
+                // Single Role.Checkbox stop with ToggleableState
                 CleanSurfaceCard {
                     Row(
                         modifier = Modifier

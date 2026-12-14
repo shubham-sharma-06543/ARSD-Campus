@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -72,6 +73,7 @@ fun SettingsScreen(
     var themeMenuOpen by remember { mutableStateOf(false) }
     var targetMenuOpen by remember { mutableStateOf(false) }
     var examPermissionDenied by remember { mutableStateOf(false) }
+    var confirmClear by remember { mutableStateOf(false) }
     var crashText by remember { mutableStateOf<String?>(null) }
     var crashSummary by remember { mutableStateOf<String?>(null) }
     var stepText by remember { mutableStateOf<String?>(null) }
@@ -202,12 +204,25 @@ fun SettingsScreen(
                 }
             )
             if (examPermissionDenied) {
-                Text(
-                    text = "Notification permission was denied, so exam reminders cannot be shown. Enable notifications in Android App Settings.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-                )
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                    Text(
+                        text = "Notification permission was denied, so exam reminders cannot be shown. Enable notifications in Android App Settings.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    TextButton(onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.parse("package:${context.packageName}")
+                                )
+                            )
+                        }
+                    }) {
+                        Text("Open App Settings")
+                    }
+                }
             }
             Text(
                 text = "With both switches off and no widget on your home screen, the app does not sign in to the portal in the background. A widget on the home screen keeps the refresh running so the widget stays current.",
@@ -235,9 +250,9 @@ fun SettingsScreen(
             }
             SubtleDivider()
             CompactActionRow(
-                title = "Clear cached notices & offline docs",
-                subtitle = "Removes downloaded PDFs, XLSX sheets, and public caches",
-                onClick = onClearPublicCache
+                title = "Clear saved college pages & downloads",
+                subtitle = "Removes saved notices, syllabi, societies, departments, calendar, events, help desk and scholarship pages, and downloaded documents. Your exported PDF and your sign-in stay.",
+                onClick = { confirmClear = true }
             )
         }
 
@@ -429,6 +444,29 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
+
+        if (confirmClear) {
+            AlertDialog(
+                onDismissRequest = { confirmClear = false },
+                title = { Text("Clear saved college pages?") },
+                text = {
+                    Text(
+                        "This removes the saved notices, syllabi, societies, departments, academic " +
+                            "calendar, events, help desk and scholarship pages, and any downloaded " +
+                            "documents. Your exported PDF, your sign-in and your settings stay."
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmClear = false
+                        onClearPublicCache()
+                    }) { Text("Clear") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmClear = false }) { Text("Cancel") }
+                }
+            )
         }
 
         Text(

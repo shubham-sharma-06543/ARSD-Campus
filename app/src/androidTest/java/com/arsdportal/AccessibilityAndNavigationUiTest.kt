@@ -90,7 +90,7 @@ class AccessibilityAndNavigationUiTest {
             onSetExamReminders = {},
             onSetTargetPercent = {},
             onClearPublicCache = {},
-            onExportPdf = { null },
+            onExportPdf = { com.arsdportal.PdfExportOutcome.NoRecord },
             onSignOut = {},
             onMessage = {},
             onClearMessage = {}

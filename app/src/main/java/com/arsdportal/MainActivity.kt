@@ -64,6 +64,8 @@ class MainActivity : FragmentActivity() {
 
     private val vm: AppViewModel by viewModels()
     private var ignoreNextStopLock = false
+    /** What to do once the student has proved it is their device, for a security setting change. */
+    private var pendingBiometricAction: (() -> Unit)? = null
     private lateinit var biometricPrompt: BiometricPrompt
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -75,17 +77,28 @@ class MainActivity : FragmentActivity() {
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     ignoreNextStopLock = false
-                    vm.unlockApp()
+                    val pending = pendingBiometricAction
+                    pendingBiometricAction = null
+                    if (pending != null) pending() else vm.unlockApp()
                 }
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     ignoreNextStopLock = false
-                    vm.reportLockFailure(errString.toString().ifBlank { "Authentication cancelled." })
+                    val pending = pendingBiometricAction
+                    pendingBiometricAction = null
+                    val message = errString.toString().ifBlank { "Authentication cancelled." }
+                    // A setting that was not confirmed must not change, and a failed check must not
+                    // lock the student out of the app they are already using.
+                    if (pending != null) vm.showTransient(message) else vm.reportLockFailure(message)
                 }
 
                 override fun onAuthenticationFailed() {
                     ignoreNextStopLock = false
-                    vm.reportLockFailure("Authentication not recognized. Try again.")
+                    if (pendingBiometricAction != null) {
+                        vm.showTransient("Not recognized. Try again.")
+                    } else {
+                        vm.reportLockFailure("Authentication not recognized. Try again.")
+                    }
                 }
             }
         )
@@ -104,6 +117,7 @@ class MainActivity : FragmentActivity() {
                             ignoreNextStopLock = false
                             vm.refreshIfStale()
                             vm.refreshInstallPermissionFlagIfGranted()
+                            vm.refreshBiometricAvailability()
                             // Coming back to the app is a good moment to notice a new version.
                             vm.checkForUpdates(manual = false)
                         }
@@ -210,7 +224,7 @@ class MainActivity : FragmentActivity() {
                                 onRefreshScholarships = { vm.loadScholarships(force = true) },
                                 onSetThemeMode = vm::setThemeMode,
                                 onSetHighContrast = vm::setHighContrast,
-                                onSetBiometricLock = vm::setBiometricLock,
+                                onSetBiometricLock = { enabled -> setDeviceLock(enabled) },
                                 onSetAlerts = vm::setAlertsEnabled,
                                 onSetExamReminders = vm::setExamRemindersEnabled,
                                 onSetTargetPercent = vm::setTargetAttendancePercent,
@@ -234,7 +248,7 @@ class MainActivity : FragmentActivity() {
                                     text = {
                                         Text(
                                             "Thank you for using this independent student project created by Shubham Sharma.\n\n" +
-                                                "Our goal is to make your college experience simpler and more accessible. Please remember that this is not an official ARSD College or DU application — always refer to official college sources for important academic updates."
+                                                "Our goal is to make your college experience simpler and clearer. Please remember that this is not an official ARSD College or DU application — always refer to official college sources for important academic updates."
                                         )
                                     },
                                     confirmButton = {
@@ -357,8 +371,31 @@ class MainActivity : FragmentActivity() {
         // Security invariant: NEVER unlock on BiometricPrompt failure.
         result.onFailure {
             ignoreNextStopLock = false
-            vm.reportLockFailure("Could not start authentication prompt. Try again.")
+            val pending = pendingBiometricAction
+            pendingBiometricAction = null
+            if (pending != null) {
+                vm.showTransient("Could not start the verification prompt.")
+            } else {
+                vm.reportLockFailure("Could not start authentication prompt. Try again.")
+            }
         }
+    }
+
+    /**
+     * Changes the device lock only after the student has proved the phone is theirs. The switch
+     * moves a security setting, so it is verified both when it goes on and when it goes off, and
+     * turning it on locks the app at once instead of waiting for the next time it opens.
+     */
+    private fun setDeviceLock(enabled: Boolean) {
+        if (enabled && !vm.state.value.biometricAvailable) {
+            vm.showTransient("Set up a screen lock or fingerprint in Android Settings first.")
+            return
+        }
+        pendingBiometricAction = {
+            vm.setBiometricLock(enabled)
+            if (enabled) vm.lockNow()
+        }
+        promptAuthentication()
     }
 }
 

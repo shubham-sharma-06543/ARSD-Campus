@@ -179,7 +179,7 @@ object PyqSource {
             .toSet()
     }
 
-    /** The sentence a screen reader hears for one paper. */
+    /** The sentence read aloud for one paper. */
     fun sentence(paper: Paper): String {
         val semesterText = if (paper.semester > 0) "Semester ${paper.semester}, " else ""
         return "$semesterText${paper.title} question paper. It is a scanned copy, so text inside it may not read cleanly."

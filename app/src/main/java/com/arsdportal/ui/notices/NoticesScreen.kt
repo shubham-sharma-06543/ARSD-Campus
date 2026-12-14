@@ -161,7 +161,7 @@ fun NoticesScreen(
                     }
                 }
 
-                // Clean Category + Source Dropdowns using shared accessible selector
+                // Clean Category + Source dropdowns using the shared selector
                 val categoryOptions = remember(categoryCounts, state.noticeCategory) {
                     NoticeCategory.entries.filter { cat ->
                         cat == NoticeCategory.ALL || (categoryCounts[cat] ?: 0) > 0 || state.noticeCategory == cat

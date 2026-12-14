@@ -344,7 +344,7 @@ fun CompactActionRow(
 
 /**
  * Accessible Switch row: entire row acts as a single Role.Switch stop,
- * preventing duplicate label reading by TalkBack.
+ * preventing duplicate label reading.
  */
 @Composable
 fun AccessibleSwitchRow(
@@ -707,7 +707,7 @@ fun formatPercent(value: Double): String =
     String.format(Locale.US, "%.1f%%", value)
 
 /**
- * The sentence that says a saved list is being shown. Placed above the list so a screen reader
+ * The sentence that says a saved list is being shown. Placed above the list so it is read
  * reaches it before the items, rather than after a page of data the student has already trusted.
  */
 @Composable

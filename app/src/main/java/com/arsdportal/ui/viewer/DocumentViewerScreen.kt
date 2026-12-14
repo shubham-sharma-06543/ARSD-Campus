@@ -114,7 +114,7 @@ import java.util.Locale
 
 internal object DocumentViewerLogic {
     const val SCANNED_PDF_NOTICE =
-        "This paper is a scan with no selectable text inside it, so a screen reader cannot read it. Showing page images below."
+        "This paper is a scan with no selectable text inside it, so it cannot be read as text. Showing page images below."
 
     fun hasReadableText(extractedText: List<String>): Boolean =
         extractedText.any { it.isNotBlank() }
@@ -563,7 +563,7 @@ private fun PdfContentView(
                     item(key = "scanned_notice") {
                         EmptyOrErrorState(
                             title = "This paper is a scan",
-                            body = "The paper has no text inside it that a screen reader can use. The pages are shown instead."
+                            body = "The paper has no text inside it that can be selected or copied. The pages are shown instead."
                         )
                     }
                 } else if (matchingPages.isEmpty()) {

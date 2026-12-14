@@ -313,7 +313,8 @@ class SecureStore(context: Context) {
             .remove("pub_ts_departments")
             .apply()
         clearDocCache()
-        clearExportsCache()
+        // The exported PDF is the student's own copy of their record. Clearing saved pages must
+        // not delete it; it goes only on log out, where the whole account is being removed.
     }
 
     fun clearExportsCache() {
