@@ -44,6 +44,7 @@ import com.arsdportal.data.AcademicCalendarItem
 import com.arsdportal.data.CollegeSocietyItem
 import com.arsdportal.data.PublicLoadNotice
 import com.arsdportal.ui.components.SavedListNotice
+import com.arsdportal.ui.components.publicEmptyTitle
 import com.arsdportal.data.CollegeWebsiteClient
 import com.arsdportal.data.DocumentKind
 import com.arsdportal.data.HelpDeskContact
@@ -123,7 +124,7 @@ fun SocietiesScreen(
             if (filtered.isEmpty() && !loading) {
                 Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     EmptyOrErrorState(
-                        title = if (items.isEmpty()) emptyTitle(notice, "No societies loaded") else "No matching societies",
+                        title = if (items.isEmpty()) publicEmptyTitle(notice, "No societies loaded") else "No matching societies",
                         body = if (items.isEmpty()) {
                             notice?.message
                                 ?: "Pull down or tap Refresh to fetch active student societies from arsdcollege.ac.in."
@@ -197,7 +198,7 @@ fun AcademicCalendarScreen(
             if (items.isEmpty() && !loading) {
                 Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     EmptyOrErrorState(
-                        title = emptyTitle(notice, "No calendar PDFs loaded"),
+                        title = publicEmptyTitle(notice, "No calendar PDFs loaded"),
                         body = notice?.message
                             ?: "Pull down or tap Refresh to fetch official academic calendars and holiday lists from arsdcollege.ac.in.",
                         actionLabel = notice?.actionLabel ?: "Refresh",
@@ -296,7 +297,7 @@ fun HelpDeskScreen(
             if (liveContacts.isEmpty() && !loading) {
                 item {
                     EmptyOrErrorState(
-                        title = emptyTitle(notice, "Help desk directory unavailable"),
+                        title = publicEmptyTitle(notice, "Help desk directory unavailable"),
                         body = notice?.message
                             ?: "Live help desk contacts could not be fetched from arsdcollege.ac.in right now.",
                         actionLabel = notice?.actionLabel ?: "Refresh",
@@ -424,13 +425,22 @@ fun ScholarshipsScreen(
                 }
                 if (shown.isEmpty() && !loading) {
                     item {
-                        EmptyOrErrorState(
-                            title = emptyTitle(notice, "College scholarships list unavailable"),
-                            body = notice?.message
-                                ?: "Live scholarship details could not be loaded from arsdcollege.ac.in right now.",
-                            actionLabel = notice?.actionLabel ?: "Refresh",
-                            onAction = onRefresh
-                        )
+                        if (items.isEmpty()) {
+                            EmptyOrErrorState(
+                                title = publicEmptyTitle(notice, "College scholarships list unavailable"),
+                                body = notice?.message
+                                    ?: "Live scholarship details could not be loaded from arsdcollege.ac.in right now.",
+                                actionLabel = notice?.actionLabel ?: "Refresh",
+                                onAction = onRefresh
+                            )
+                        } else {
+                            EmptyOrErrorState(
+                                title = "No matching scholarships",
+                                body = "No scholarships match your course in the list from arsdcollege.ac.in right now.",
+                                actionLabel = "Refresh",
+                                onAction = onRefresh
+                            )
+                        }
                     }
                 }
                 items(shown, key = { "${it.name}|${it.course}|${it.criteria}" }) { item ->
@@ -500,11 +510,4 @@ fun ScholarshipsScreen(
             }
         }
     }
-}
-
-/** Title for an empty list, taken from the fact rather than guessed. */
-private fun emptyTitle(notice: PublicLoadNotice?, fallback: String): String = when (notice?.state) {
-    com.arsdportal.data.PublicLoadState.NothingFound -> "Nothing listed"
-    com.arsdportal.data.PublicLoadState.CouldNotLoad -> "Could not load"
-    else -> fallback
 }

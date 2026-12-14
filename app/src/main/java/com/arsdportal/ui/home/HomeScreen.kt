@@ -604,8 +604,9 @@ fun HomeScreen(
         }
 
         // A failed events fetch is said once, in the section's own place, with a retry.
+        // Shown whether or not there are events: a saved list needs the same warning as an empty one.
         val eventsNotice = state.publicNotices[com.arsdportal.data.PublicSource.Events]
-        if (state.events.isEmpty() && eventsNotice != null) {
+        if (eventsNotice != null) {
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
