@@ -58,11 +58,34 @@ class MainActivity : FragmentActivity() {
 
     private val vm: AppViewModel by viewModels()
     private var ignoreNextStopLock = false
+    private lateinit var biometricPrompt: BiometricPrompt
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        handleIncomingIntent(intent)
+        biometricPrompt = BiometricPrompt(
+            this,
+            ContextCompat.getMainExecutor(this),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    ignoreNextStopLock = false
+                    vm.unlockApp()
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    ignoreNextStopLock = false
+                    vm.reportLockFailure(errString.toString().ifBlank { "Authentication cancelled." })
+                }
+
+                override fun onAuthenticationFailed() {
+                    ignoreNextStopLock = false
+                    vm.reportLockFailure("Authentication not recognized. Try again.")
+                }
+            }
+        )
+        if (savedInstanceState == null) {
+            handleIncomingIntent(intent)
+        }
 
         setContent {
             val state by vm.state.collectAsState()
@@ -119,6 +142,8 @@ class MainActivity : FragmentActivity() {
                                 savedName = state.savedName,
                                 rememberIdentity = state.rememberIdentity,
                                 onSetRememberIdentity = vm::setRememberIdentity,
+                                canReturnToSavedRecord = state.needsReauth && state.snapshot != null,
+                                onBackToSavedRecord = vm::dismissReauth,
                                 onSignIn = { roll, name, pass -> vm.signIn(roll, name, pass) },
                                 onCancel = { vm.cancelSignIn() }
                             )
@@ -216,16 +241,17 @@ class MainActivity : FragmentActivity() {
                                     }
                                 )
                             }
+
+                            if (state.updateState.showDialog && state.updateState.available != null) {
+                                UpdateDialog(
+                                    updateState = state.updateState,
+                                    onStartDownload = vm::downloadAndInstallUpdate,
+                                    onCancelDownload = vm::cancelUpdateDownload,
+                                    onInstallReadyApk = vm::installReadyUpdateApk,
+                                    onDismiss = vm::dismissUpdateDialog
+                                )
+                            }
                         }
-                    }
-                    if (state.updateState.showDialog && state.updateState.available != null) {
-                        UpdateDialog(
-                            updateState = state.updateState,
-                            onStartDownload = vm::downloadAndInstallUpdate,
-                            onCancelDownload = vm::cancelUpdateDownload,
-                            onInstallReadyApk = vm::installReadyUpdateApk,
-                            onDismiss = vm::dismissUpdateDialog
-                        )
                     }
                 }
             }
@@ -242,6 +268,10 @@ class MainActivity : FragmentActivity() {
 
     private fun handleIncomingIntent(intent: Intent?) {
         if (intent == null) return
+        if (intent.getBooleanExtra(ArsdAlerts.EXTRA_OPEN_UPDATES, false)) {
+            vm.openUpdateDialog()
+            return
+        }
         if (intent.getStringExtra(EXTRA_OPEN_TAB).equals("attendance", ignoreCase = true)) {
             vm.selectPrimaryTab(PrimaryTab.ATTENDANCE)
             return
@@ -285,35 +315,18 @@ class MainActivity : FragmentActivity() {
         }
 
         val result = runCatching {
-            val executor = ContextCompat.getMainExecutor(this)
-            val prompt = BiometricPrompt(
-                this,
-                executor,
-                object : BiometricPrompt.AuthenticationCallback() {
-                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                        vm.unlockApp()
-                    }
-
-                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                        vm.reportLockFailure(errString.toString().ifBlank { "Authentication cancelled." })
-                    }
-
-                    override fun onAuthenticationFailed() {
-                        vm.reportLockFailure("Authentication not recognized. Try again.")
-                    }
-                }
-            )
             val info = BiometricPrompt.PromptInfo.Builder()
                 .setTitle(getString(R.string.lock_title))
                 .setSubtitle(getString(R.string.lock_subtitle))
                 .setAllowedAuthenticators(authenticators)
                 .build()
             ignoreNextStopLock = true
-            prompt.authenticate(info)
+            biometricPrompt.authenticate(info)
         }
 
         // Security invariant: NEVER unlock on BiometricPrompt failure.
         result.onFailure {
+            ignoreNextStopLock = false
             vm.reportLockFailure("Could not start authentication prompt. Try again.")
         }
     }

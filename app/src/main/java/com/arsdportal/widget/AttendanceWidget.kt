@@ -6,11 +6,14 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.view.View
 import android.widget.RemoteViews
 import com.arsdportal.MainActivity
+import com.arsdportal.PrimaryTab
 import com.arsdportal.R
 import com.arsdportal.data.AttendancePlanner
 import com.arsdportal.data.SecureStore
+import com.arsdportal.notifications.ArsdAlerts
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -44,10 +47,14 @@ class AttendanceWidget : AppWidgetProvider() {
             val locked = store?.biometricLock == true
             val snapshot = if (signedIn && !locked) store?.loadSnapshot() else null
 
+            val openIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(ArsdAlerts.EXTRA_OPEN_TAB, PrimaryTab.ATTENDANCE.name)
+            }
             val open = PendingIntent.getActivity(
                 context,
                 0,
-                Intent(context, MainActivity::class.java),
+                openIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             views.setOnClickPendingIntent(R.id.widget_root, open)
@@ -55,61 +62,69 @@ class AttendanceWidget : AppWidgetProvider() {
             when {
                 !signedIn -> {
                     views.setTextViewText(R.id.widget_label, "ARSD CAMPUS")
-                    views.setTextViewText(R.id.widget_stamp, "")
+                    views.setViewVisibility(R.id.widget_stamp, View.GONE)
                     views.setTextViewText(R.id.widget_percent, "--")
                     views.setTextViewText(R.id.widget_count, "Sign in to view attendance")
-                    views.setTextViewText(R.id.widget_weak, "")
+                    views.setViewVisibility(R.id.widget_weak, View.GONE)
+                    views.setContentDescription(R.id.widget_root, "ARSD Campus widget. Sign in to view attendance.")
                 }
                 locked -> {
                     views.setTextViewText(R.id.widget_label, "ATTENDANCE")
-                    views.setTextViewText(R.id.widget_stamp, "")
+                    views.setViewVisibility(R.id.widget_stamp, View.GONE)
                     views.setTextViewText(R.id.widget_percent, "Locked")
                     views.setTextViewText(R.id.widget_count, "Unlock ARSD Campus to view")
-                    views.setTextViewText(R.id.widget_weak, "")
+                    views.setViewVisibility(R.id.widget_weak, View.GONE)
+                    views.setContentDescription(R.id.widget_root, "Attendance widget locked. Unlock ARSD Campus to view.")
                 }
                 snapshot == null || snapshot.attendance.isEmpty() -> {
                     views.setTextViewText(R.id.widget_label, "ATTENDANCE")
-                    views.setTextViewText(R.id.widget_stamp, "")
+                    views.setViewVisibility(R.id.widget_stamp, View.GONE)
                     views.setTextViewText(R.id.widget_percent, "--")
                     views.setTextViewText(R.id.widget_count, "Open ARSD Campus to sync")
-                    views.setTextViewText(R.id.widget_weak, "")
+                    views.setViewVisibility(R.id.widget_weak, View.GONE)
+                    views.setContentDescription(R.id.widget_root, "Attendance widget. Open ARSD Campus to sync.")
                 }
                 else -> {
                     val target = (store?.targetAttendancePercent ?: 67).toDouble()
                     val percent = if (snapshot.overallHeld <= 0) "--"
                     else String.format(Locale.US, "%.1f%%", snapshot.overallPercentExact)
+                    val countText = if (snapshot.overallHeld > 0) "${snapshot.overallAttended} of ${snapshot.overallHeld} lectures"
+                    else "No lectures recorded yet"
                     views.setTextViewText(R.id.widget_label, "ATTENDANCE")
                     views.setTextViewText(R.id.widget_percent, percent)
-                    views.setTextViewText(
-                        R.id.widget_count,
-                        if (snapshot.overallHeld > 0) "${snapshot.overallAttended} of ${snapshot.overallHeld} lectures"
-                        else "No lectures recorded yet"
-                    )
+                    views.setTextViewText(R.id.widget_count, countText)
                     val short = AttendancePlanner.shortPapers(snapshot, target).firstOrNull()
-                    if (short != null) {
-                        views.setTextViewText(
-                            R.id.widget_weak,
-                            String.format(Locale.US, "Short: %s (%.1f%%)", short.paperName, short.percent)
-                        )
+                    val detailText = if (short != null) {
+                        val s = String.format(Locale.US, "Short: %s (%.1f%%)", short.paperName, short.percent)
+                        views.setTextViewText(R.id.widget_weak, s)
                         views.setTextColor(R.id.widget_weak, 0xFFFFB020.toInt())
+                        views.setViewVisibility(R.id.widget_weak, View.VISIBLE)
+                        s
                     } else {
                         val lowest = snapshot.attendance.filter { it.hasClasses }.minByOrNull { it.percentExact }
-                        if (lowest != null) {
-                            views.setTextViewText(
-                                R.id.widget_weak,
-                                String.format(Locale.US, "Lowest: %s (%.1f%%)", lowest.paperName, lowest.percentExact)
-                            )
+                        val s = if (lowest != null) {
+                            String.format(Locale.US, "Lowest: %s (%.1f%%)", lowest.paperName, lowest.percentExact)
                         } else {
-                            views.setTextViewText(R.id.widget_weak, "No lectures recorded yet")
+                            "No lectures recorded yet"
                         }
+                        views.setTextViewText(R.id.widget_weak, s)
                         views.setTextColor(R.id.widget_weak, 0xFF9AA7BD.toInt())
+                        views.setViewVisibility(R.id.widget_weak, View.VISIBLE)
+                        s
                     }
                     val fmt = SimpleDateFormat("d MMM, h:mm a", Locale.US).apply {
                         timeZone = TimeZone.getTimeZone("Asia/Kolkata")
                     }
-                    views.setTextViewText(
-                        R.id.widget_stamp,
-                        if (snapshot.fetchedAt > 0) fmt.format(Date(snapshot.fetchedAt)) else ""
+                    val stamp = if (snapshot.fetchedAt > 0) fmt.format(Date(snapshot.fetchedAt)) else ""
+                    if (stamp.isNotBlank()) {
+                        views.setTextViewText(R.id.widget_stamp, stamp)
+                        views.setViewVisibility(R.id.widget_stamp, View.VISIBLE)
+                    } else {
+                        views.setViewVisibility(R.id.widget_stamp, View.GONE)
+                    }
+                    views.setContentDescription(
+                        R.id.widget_root,
+                        "Attendance $percent, $countText. $detailText. Tap to open attendance."
                     )
                 }
             }

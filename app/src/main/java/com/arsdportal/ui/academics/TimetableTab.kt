@@ -1,0 +1,601 @@
+package com.arsdportal.ui.academics
+
+import android.content.Intent
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import com.arsdportal.AppUiState
+import com.arsdportal.R
+import com.arsdportal.data.ClassSlot
+import com.arsdportal.data.DocumentKind
+import com.arsdportal.data.InAppDocument
+import com.arsdportal.data.TimetableCodec
+import com.arsdportal.ui.components.CleanSurfaceCard
+import com.arsdportal.ui.components.CompactDropdownSelector
+import com.arsdportal.ui.components.EmptyOrErrorState
+import com.arsdportal.ui.components.PullRefreshHost
+import com.arsdportal.ui.components.QrCodeImage
+import com.arsdportal.ui.components.SearchBarField
+import com.arsdportal.ui.components.SectionHeader
+import com.arsdportal.ui.components.StatusBanner
+import com.arsdportal.ui.components.SubtleDivider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.Locale
+
+@Composable
+internal fun TimetableTab(
+    state: AppUiState,
+    onUpsertSlot: (String?, Int, String, String, String, String, String, String) -> Unit,
+    onDeleteSlot: (String) -> Unit,
+    onImportTimetable: (String) -> Boolean,
+    onRefreshDeptTimetables: () -> Unit,
+    onOpenDocument: (InAppDocument) -> Unit,
+    onMessage: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
+    val is24Hour = android.text.format.DateFormat.is24HourFormat(context)
+    val initialDay = TimetableCodec.todayIndex().coerceIn(1, 7)
+
+    var selectedDay by rememberSaveable { mutableIntStateOf(initialDay) }
+    var weekView by rememberSaveable { mutableStateOf(false) }
+    var deptQuery by rememberSaveable { mutableStateOf("") }
+    var showOfficialSheets by rememberSaveable { mutableStateOf(false) }
+    var editingSlot by remember { mutableStateOf<ClassSlot?>(null) }
+    var showEditDialog by remember { mutableStateOf(false) }
+    var showShareDialog by remember { mutableStateOf(false) }
+    var showImportDialog by remember { mutableStateOf(false) }
+    var exportingIcs by remember { mutableStateOf(false) }
+
+    val daySlots = remember(state.classes, selectedDay) {
+        TimetableCodec.forDay(state.classes, selectedDay)
+    }
+
+    val knownSubjects = remember(state.snapshot, state.classes) {
+        val set = LinkedHashSet<String>()
+        state.snapshot?.papers?.forEach { if (it.paperName.isNotBlank()) set.add(it.paperName.trim()) }
+        state.snapshot?.attendance?.forEach { if (it.paperName.isNotBlank()) set.add(it.paperName.trim()) }
+        state.classes.forEach { if (it.subject.isNotBlank()) set.add(it.subject.trim()) }
+        set.sortedBy { it.lowercase(Locale.US) }
+    }
+
+    val teacherLookup = remember(state.snapshot) {
+        val map = HashMap<String, String>()
+        state.snapshot?.papers?.forEach { p ->
+            if (p.paperName.isNotBlank() && p.faculty.isNotBlank()) {
+                map[p.paperName.trim().lowercase(Locale.US)] = p.faculty.trim()
+            }
+        }
+        state.snapshot?.attendance?.forEach { a ->
+            val key = a.paperName.trim().lowercase(Locale.US)
+            if (key.isNotBlank() && a.faculty.isNotBlank() && !map.containsKey(key)) {
+                map[key] = a.faculty.trim()
+            }
+        }
+        map
+    }
+
+    val courseTokens = remember(state.snapshot) {
+        val course = (state.snapshot?.profile?.courseName.orEmpty() + " " + state.snapshot?.profile?.courseCode.orEmpty())
+            .uppercase(Locale.US)
+        Regex("[A-Z]{3,}").findAll(course)
+            .map { it.value }
+            .filter { it !in setOf("HONS", "PROG", "PROGRAM", "COURSE", "WITH", "AND") }
+            .toSet()
+    }
+
+    val sortedDeptLinks = remember(state.deptTimetables, courseTokens, deptQuery) {
+        val q = deptQuery.trim().lowercase(Locale.US)
+        val filtered = if (q.isEmpty()) state.deptTimetables else {
+            state.deptTimetables.filter { it.title.lowercase(Locale.US).contains(q) }
+        }
+        if (courseTokens.isEmpty()) filtered else {
+            filtered.sortedByDescending { link ->
+                val upper = link.title.uppercase(Locale.US)
+                courseTokens.count { upper.contains(it) }
+            }
+        }
+    }
+
+    PullRefreshHost(
+        isRefreshing = state.deptTimetablesLoading,
+        onRefresh = onRefreshDeptTimetables,
+        modifier = Modifier.fillMaxSize()
+    ) {
+        LazyColumn(
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            if (state.isOffline) {
+                item {
+                    StatusBanner(message = "You are offline — personal timetable works normally", isError = false)
+                }
+            }
+            item {
+                var dayMenuOpen by remember { mutableStateOf(false) }
+                val dayLabel = if (weekView) {
+                    "Week overview (${state.classes.size} classes)"
+                } else {
+                    val count = daySlots.size
+                    val tag = if (selectedDay == initialDay) " · Today" else ""
+                    "${TimetableCodec.dayNames[selectedDay - 1]}$tag ($count)"
+                }
+                val dayOptions = remember(state.classes, initialDay) {
+                    buildList {
+                        add(0 to "Week overview (${state.classes.size})")
+                        TimetableCodec.dayNames.forEachIndexed { index, name ->
+                            val dayIdx = index + 1
+                            val cnt = TimetableCodec.forDay(state.classes, dayIdx).size
+                            val todayTag = if (dayIdx == initialDay) " (Today)" else ""
+                            add(dayIdx to "$name$todayTag · $cnt")
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CompactDropdownSelector(
+                        activeLabel = dayLabel,
+                        options = dayOptions,
+                        selectedKey = if (weekView) 0 else selectedDay,
+                        onSelect = { key ->
+                            if (key == 0) weekView = true else {
+                                weekView = false
+                                selectedDay = key
+                            }
+                        },
+                        accessibilityLabel = "Select timetable day",
+                        expanded = dayMenuOpen,
+                        onExpandedChange = { dayMenuOpen = it },
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = weekView,
+                        onClick = { weekView = !weekView },
+                        label = { Text("Week") }
+                    )
+                }
+            }
+
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = { editingSlot = null; showEditDialog = true },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Add class")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            if (state.classes.isEmpty()) showImportDialog = true
+                            else showShareDialog = true
+                        }
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_qr_code),
+                            contentDescription = null
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (state.classes.isEmpty()) "Import" else "Share / QR")
+                    }
+                    if (state.classes.isNotEmpty()) {
+                        IconButton(onClick = { showImportDialog = true }) {
+                            Icon(Icons.Filled.Share, contentDescription = "Import shared timetable")
+                        }
+                    }
+                }
+            }
+
+            if (weekView) {
+                val activeDays = (1..7).map { d -> d to TimetableCodec.forDay(state.classes, d) }
+                    .filter { it.second.isNotEmpty() }
+                if (activeDays.isEmpty()) {
+                    item {
+                        CleanSurfaceCard {
+                            EmptyOrErrorState(
+                                title = "Your weekly timetable is empty",
+                                body = "Tap Add class or open an official department Excel sheet below to add classes in 1 tap."
+                            )
+                        }
+                    }
+                } else {
+                    items(activeDays, key = { "day_${it.first}" }) { (dayNum, slots) ->
+                        CleanSurfaceCard(onClick = { weekView = false; selectedDay = dayNum }) {
+                            Text(
+                                text = "${TimetableCodec.dayNames[dayNum - 1]} (${slots.size})",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            slots.forEachIndexed { i, slot ->
+                                if (i > 0) SubtleDivider()
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = slot.subject,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                    )
+                                    Text(
+                                        text = TimetableCodec.formatRange(slot, is24Hour),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            } else if (daySlots.isEmpty()) {
+                item {
+                    CleanSurfaceCard {
+                        EmptyOrErrorState(
+                            title = "No classes on ${TimetableCodec.dayNames[selectedDay - 1]}",
+                            body = "Add classes for your own schedule, import from a classmate, or open an official department sheet below."
+                        )
+                    }
+                }
+            } else {
+                items(daySlots, key = { it.id }) { slot ->
+                    CleanSurfaceCard {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Column(
+                                Modifier
+                                    .weight(1f)
+                                    .padding(end = 8.dp)
+                                    .semantics(mergeDescendants = true) {}
+                            ) {
+                                Text(
+                                    text = TimetableCodec.formatRange(slot, is24Hour),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = slot.subject,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                val meta = listOfNotNull(
+                                    slot.type,
+                                    slot.room.takeIf { it.isNotBlank() }?.let { "Room $it" },
+                                    slot.teacher.takeIf { it.isNotBlank() }
+                                ).joinToString(" · ")
+                                Text(
+                                    text = meta,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Row {
+                                IconButton(onClick = { editingSlot = slot; showEditDialog = true }) {
+                                    Icon(Icons.Filled.Edit, contentDescription = "Edit ${slot.subject}")
+                                }
+                                IconButton(onClick = { onDeleteSlot(slot.id) }) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "Delete ${slot.subject}")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                SectionHeader("Official department timetables")
+                CleanSurfaceCard {
+                    Text(
+                        text = "Open your department spreadsheet inside the app and tap + to add classes directly to your schedule.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = {
+                            if (!showOfficialSheets && state.deptTimetables.isEmpty()) onRefreshDeptTimetables()
+                            showOfficialSheets = !showOfficialSheets
+                        }) {
+                            Text(if (showOfficialSheets) "Hide sheets" else "Open department sheets")
+                        }
+                        TextButton(onClick = onRefreshDeptTimetables, enabled = !state.deptTimetablesLoading) {
+                            Text("Refresh")
+                        }
+                    }
+                    if (state.deptTimetablesLoading) {
+                        Spacer(Modifier.height(8.dp))
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
+                    state.deptTimetablesError?.let { err ->
+                        Spacer(Modifier.height(8.dp))
+                        StatusBanner(message = err, isError = state.deptTimetables.isEmpty())
+                    }
+                    if (showOfficialSheets) {
+                        Spacer(Modifier.height(8.dp))
+                        if (state.deptTimetables.isEmpty() && !state.deptTimetablesLoading) {
+                            Text(
+                                text = "No department spreadsheets cached yet. Tap Refresh or check your connection.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else if (state.deptTimetables.isNotEmpty()) {
+                            SearchBarField(
+                                query = deptQuery,
+                                onQueryChange = { deptQuery = it },
+                                placeholder = "Filter department or course (e.g. BCOM, CS)",
+                                clearDescription = "Clear department filter",
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            sortedDeptLinks.forEachIndexed { idx, link ->
+                                if (idx > 0) SubtleDivider()
+                                val matchedCourse = courseTokens.isNotEmpty() &&
+                                    courseTokens.any { link.title.uppercase(Locale.US).contains(it) }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .clickable {
+                                            onOpenDocument(
+                                                InAppDocument(
+                                                    title = link.title,
+                                                    url = link.url,
+                                                    sourceLabel = "ARSD Timetable",
+                                                    kind = if (link.url.endsWith(".xlsx", true)) DocumentKind.XLSX else DocumentKind.AUTO
+                                                )
+                                            )
+                                        }
+                                        .padding(vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = link.title,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                    )
+                                    if (matchedCourse && idx == 0) {
+                                        Surface(
+                                            shape = MaterialTheme.shapes.extraSmall,
+                                            color = MaterialTheme.colorScheme.primaryContainer
+                                        ) {
+                                            Text(
+                                                text = "Course match",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showEditDialog) {
+        SlotEditorDialog(
+            initialDay = editingSlot?.day ?: selectedDay,
+            existing = editingSlot,
+            allSlots = state.classes,
+            knownSubjects = knownSubjects,
+            teacherLookup = teacherLookup,
+            onDismiss = { showEditDialog = false },
+            onSave = { day, start, end, subject, teacher, room, type ->
+                onUpsertSlot(editingSlot?.id, day, start, end, subject, teacher, room, type)
+                selectedDay = day
+                weekView = false
+                showEditDialog = false
+            }
+        )
+    }
+
+    if (showShareDialog) {
+        val shareUri = remember(state.classes) { TimetableCodec.encodeShareUri(state.classes) }
+        AlertDialog(
+            onDismissRequest = { showShareDialog = false },
+            title = { Text("Share timetable") },
+            text = {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    QrCodeImage(content = shareUri, sizeDp = 190)
+                    Text(
+                        text = "Scan or share the link so another ARSD Campus user can import your schedule.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, "My ARSD Campus timetable:\n$shareUri")
+                    }
+                    runCatching { context.startActivity(Intent.createChooser(send, "Share timetable")) }
+                }) { Text("Share link") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(
+                        enabled = !exportingIcs,
+                        onClick = {
+                            scope.launch {
+                                exportingIcs = true
+                                val icsFile = withContext(Dispatchers.IO) {
+                                    runCatching { writeTimetableIcs(context.cacheDir, state.classes) }.getOrNull()
+                                }
+                                exportingIcs = false
+                                if (icsFile != null) {
+                                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", icsFile)
+                                    val send = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/calendar"
+                                        putExtra(Intent.EXTRA_STREAM, uri)
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    runCatching { context.startActivity(Intent.createChooser(send, "Export .ics calendar")) }
+                                    showShareDialog = false
+                                } else {
+                                    onMessage("Could not export .ics file.")
+                                }
+                            }
+                        }
+                    ) { Text(if (exportingIcs) "Exporting..." else ".ics") }
+                    TextButton(onClick = {
+                        clipboard.setText(AnnotatedString(shareUri))
+                        onMessage("Timetable link copied.")
+                        showShareDialog = false
+                    }) { Text("Copy") }
+                    TextButton(onClick = { showShareDialog = false }) { Text("Close") }
+                }
+            }
+        )
+    }
+
+    if (showImportDialog) {
+        var importText by remember { mutableStateOf("") }
+        var importError by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = { showImportDialog = false },
+            title = { Text("Import timetable") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = importText,
+                        onValueChange = { importText = it; importError = null },
+                        label = { Text("Paste timetable link or code") },
+                        isError = importError != null,
+                        supportingText = importError?.let { msg -> { Text(msg) } },
+                        maxLines = 4,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (onImportTimetable(importText)) {
+                        showImportDialog = false
+                    } else {
+                        importError = "Invalid or corrupted timetable code."
+                    }
+                }) { Text("Import") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showImportDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+}
+
+private fun writeTimetableIcs(cacheDir: File, slots: List<ClassSlot>): File {
+    val exportDir = File(cacheDir, "exports").apply { mkdirs() }
+    val outFile = File(exportDir, "arsd-timetable.ics")
+    val dayByDay = arrayOf("MO", "TU", "WE", "TH", "FR", "SA", "SU")
+    val cal = java.util.Calendar.getInstance()
+    val sb = StringBuilder()
+    sb.appendLine("BEGIN:VCALENDAR")
+    sb.appendLine("VERSION:2.0")
+    sb.appendLine("PRODID:-//ARSD Campus//Student Timetable//EN")
+    slots.forEachIndexed { idx, slot ->
+        val dayCode = dayByDay.getOrElse(slot.day - 1) { "MO" }
+        val targetDow = if (slot.day == 7) java.util.Calendar.SUNDAY else slot.day + 1
+        val eventCal = (cal.clone() as java.util.Calendar).apply {
+            while (get(java.util.Calendar.DAY_OF_WEEK) != targetDow) {
+                add(java.util.Calendar.DAY_OF_MONTH, 1)
+            }
+        }
+        val ymd = String.format(
+            Locale.US,
+            "%04d%02d%02d",
+            eventCal.get(java.util.Calendar.YEAR),
+            eventCal.get(java.util.Calendar.MONTH) + 1,
+            eventCal.get(java.util.Calendar.DAY_OF_MONTH)
+        )
+        val sCompact = slot.start.replace(":", "") + "00"
+        val eCompact = slot.end.replace(":", "") + "00"
+        sb.appendLine("BEGIN:VEVENT")
+        sb.appendLine("UID:arsd-$idx-${slot.id}@arsdcampus.local")
+        sb.appendLine("SUMMARY:${slot.subject.replace("\n", " ")} (${slot.type})")
+        sb.appendLine("DTSTART;TZID=Asia/Kolkata:${ymd}T$sCompact")
+        sb.appendLine("DTEND;TZID=Asia/Kolkata:${ymd}T$eCompact")
+        sb.appendLine("RRULE:FREQ=WEEKLY;BYDAY=$dayCode")
+        if (slot.room.isNotBlank()) sb.appendLine("LOCATION:Room ${slot.room.replace("\n", " ")}")
+        if (slot.teacher.isNotBlank()) sb.appendLine("DESCRIPTION:Faculty: ${slot.teacher.replace("\n", " ")}")
+        sb.appendLine("END:VEVENT")
+    }
+    sb.appendLine("END:VCALENDAR")
+    outFile.writeText(sb.toString(), Charsets.UTF_8)
+    return outFile
+}

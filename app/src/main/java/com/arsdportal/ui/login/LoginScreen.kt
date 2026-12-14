@@ -27,6 +27,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -34,7 +35,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,9 +43,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -71,18 +73,21 @@ fun LoginScreen(
     savedName: String = "",
     rememberIdentity: Boolean = true,
     onSetRememberIdentity: (Boolean) -> Unit = {},
+    canReturnToSavedRecord: Boolean = false,
+    onBackToSavedRecord: () -> Unit = {},
     onSignIn: (String, String, String) -> Unit,
     onCancel: () -> Unit
 ) {
     val uriHandler = LocalUriHandler.current
     val keyboard = LocalSoftwareKeyboardController.current
 
-    var roll by rememberSaveable(savedRoll) { mutableStateOf(savedRoll) }
-    var name by rememberSaveable(savedName) { mutableStateOf(savedName) }
+    var roll by rememberSaveable { mutableStateOf(savedRoll) }
+    var name by rememberSaveable { mutableStateOf(savedName) }
     var password by rememberSaveable { mutableStateOf("") }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
     var showHelp by rememberSaveable { mutableStateOf(false) }
-    var legalDialog by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var legalTitle by rememberSaveable { mutableStateOf<String?>(null) }
+    var legalBody by rememberSaveable { mutableStateOf<String?>(null) }
     var rollError by rememberSaveable { mutableStateOf<String?>(null) }
     var nameError by rememberSaveable { mutableStateOf<String?>(null) }
     var passError by rememberSaveable { mutableStateOf<String?>(null) }
@@ -218,7 +223,10 @@ fun LoginScreen(
                             onDone = { attemptSignIn() }
                         ),
                         trailingIcon = {
-                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                            IconButton(
+                                onClick = { passwordVisible = !passwordVisible },
+                                enabled = !busy
+                            ) {
                                 Icon(
                                     painter = painterResource(
                                         id = if (passwordVisible) R.drawable.ic_visibility_off else R.drawable.ic_visibility
@@ -253,6 +261,7 @@ fun LoginScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 52.dp)
+                            .semantics { liveRegion = LiveRegionMode.Polite }
                     ) {
                         if (busy) {
                             CircularProgressIndicator(
@@ -267,6 +276,18 @@ fun LoginScreen(
                         }
                     }
 
+                    if (canReturnToSavedRecord && !busy) {
+                        OutlinedButton(
+                            onClick = onBackToSavedRecord,
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                        ) {
+                            Text("View saved record offline")
+                        }
+                    }
+
                     if (busy) {
                         TextButton(
                             onClick = onCancel,
@@ -278,15 +299,20 @@ fun LoginScreen(
                 }
             }
 
-            Row(
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 TextButton(
                     onClick = { runCatching { uriHandler.openUri(PortalClient.GENERATE_PASSWORD_URL) } }
                 ) {
                     Text("Generate / reset password")
+                }
+                TextButton(
+                    onClick = { runCatching { uriHandler.openUri(PortalClient.BASE_URL + "Index.aspx") } }
+                ) {
+                    Text("Portal index")
                 }
                 TextButton(onClick = { showHelp = !showHelp }) {
                     Text(if (showHelp) "Hide help" else "Login help")
@@ -324,22 +350,33 @@ fun LoginScreen(
                 ) {
                     Text("Official Portal")
                 }
-                TextButton(onClick = { legalDialog = "Privacy Policy" to LegalContent.privacyPolicy }) {
+                TextButton(onClick = {
+                    legalTitle = "Privacy Policy"
+                    legalBody = LegalContent.privacyPolicy
+                }) {
                     Text("Privacy")
                 }
-                TextButton(onClick = { legalDialog = "Terms of Use" to LegalContent.termsOfUse }) {
+                TextButton(onClick = {
+                    legalTitle = "Terms of Use"
+                    legalBody = LegalContent.termsOfUse
+                }) {
                     Text("Terms")
                 }
-                TextButton(onClick = { legalDialog = "About Developer" to LegalContent.aboutDeveloper }) {
+                TextButton(onClick = {
+                    legalTitle = "About Developer"
+                    legalBody = LegalContent.aboutDeveloper
+                }) {
                     Text("About")
                 }
             }
         }
     }
 
-    legalDialog?.let { (title, body) ->
+    if (legalTitle != null && legalBody != null) {
+        val title = legalTitle!!
+        val body = legalBody!!
         AlertDialog(
-            onDismissRequest = { legalDialog = null },
+            onDismissRequest = { legalTitle = null; legalBody = null },
             title = { Text(title) },
             text = {
                 Column(
@@ -356,7 +393,7 @@ fun LoginScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { legalDialog = null }) {
+                TextButton(onClick = { legalTitle = null; legalBody = null }) {
                     Text("Close")
                 }
             }

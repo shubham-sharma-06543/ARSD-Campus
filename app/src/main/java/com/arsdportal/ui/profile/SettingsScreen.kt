@@ -1,0 +1,264 @@
+package com.arsdportal.ui.profile
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import com.arsdportal.AppUiState
+import com.arsdportal.BuildConfig
+import com.arsdportal.data.ThemeMode
+import com.arsdportal.ui.components.AccessibleSwitchRow
+import com.arsdportal.ui.components.CleanSurfaceCard
+import com.arsdportal.ui.components.CompactActionRow
+import com.arsdportal.ui.components.CompactDropdownSelector
+import com.arsdportal.ui.components.PortalStatusBanners
+import com.arsdportal.ui.components.SectionHeader
+import com.arsdportal.ui.components.SubtleDivider
+import com.arsdportal.ui.components.formatRelativeSyncTime
+
+@Composable
+fun SettingsScreen(
+    state: AppUiState,
+    onSetThemeMode: (ThemeMode) -> Unit,
+    onSetHighContrast: (Boolean) -> Unit,
+    onSetBiometricLock: (Boolean) -> Unit,
+    onSetAlerts: (Boolean) -> Unit,
+    onSetTargetPercent: (Int) -> Unit,
+    onRefreshNow: () -> Unit,
+    onClearPublicCache: () -> Unit,
+    onSignInAgain: () -> Unit = {}
+) {
+    val context = LocalContext.current
+    var permissionDeniedNote by remember { mutableStateOf(false) }
+    var themeMenuOpen by remember { mutableStateOf(false) }
+    var targetMenuOpen by remember { mutableStateOf(false) }
+    val notificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        onSetAlerts(granted)
+        permissionDeniedNote = !granted
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        SectionHeader("Appearance")
+        CleanSurfaceCard {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                    Text(
+                        text = "Theme",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Light, Dark, or follow system",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                CompactDropdownSelector(
+                    activeLabel = state.themeMode.label,
+                    options = ThemeMode.entries.map { it to it.label },
+                    selectedKey = state.themeMode,
+                    onSelect = onSetThemeMode,
+                    accessibilityLabel = "Theme",
+                    expanded = themeMenuOpen,
+                    onExpandedChange = { themeMenuOpen = it },
+                    modifier = Modifier.width(136.dp)
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            SubtleDivider()
+            AccessibleSwitchRow(
+                title = "High contrast",
+                subtitle = "Stronger text contrast and border outlines.",
+                checked = state.highContrast,
+                onCheckedChange = onSetHighContrast
+            )
+        }
+
+        SectionHeader("Security & notifications")
+        CleanSurfaceCard {
+            AccessibleSwitchRow(
+                title = "Biometric / device lock",
+                subtitle = if (state.biometricAvailable) {
+                    "Require fingerprint or device PIN before showing academic records."
+                } else {
+                    "Set up screen lock or fingerprint in Android Settings to enable."
+                },
+                checked = state.biometricLock,
+                enabled = state.biometricAvailable,
+                onCheckedChange = onSetBiometricLock
+            )
+            SubtleDivider()
+            AccessibleSwitchRow(
+                title = "Attendance & exam alerts",
+                subtitle = "Notify when a subject falls below target or an exam approaches.",
+                checked = state.alertsEnabled,
+                onCheckedChange = { enable ->
+                    if (!enable) {
+                        permissionDeniedNote = false
+                        onSetAlerts(false)
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        permissionDeniedNote = false
+                        onSetAlerts(true)
+                    }
+                }
+            )
+            if (permissionDeniedNote) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                    Text(
+                        text = "Notification permission was denied. Enable notifications in Android App Settings.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    TextButton(onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+                            )
+                        }
+                    }) {
+                        Text("Open App Settings")
+                    }
+                }
+            }
+            SubtleDivider()
+            CompactActionRow(
+                title = "Clear cached notices & offline docs",
+                subtitle = "Removes downloaded PDFs, XLSX sheets, and public caches",
+                onClick = onClearPublicCache
+            )
+        }
+
+        SectionHeader("Attendance planner")
+        CleanSurfaceCard {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                    Text(
+                        text = "Minimum attendance target",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Threshold used for warnings & what-if calculations",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                CompactDropdownSelector(
+                    activeLabel = "${state.targetAttendancePercent}%",
+                    options = listOf(67, 75, 85).map { it to "$it%" },
+                    selectedKey = state.targetAttendancePercent,
+                    onSelect = onSetTargetPercent,
+                    accessibilityLabel = "Minimum attendance target",
+                    expanded = targetMenuOpen,
+                    onExpandedChange = { targetMenuOpen = it },
+                    modifier = Modifier.width(112.dp)
+                )
+            }
+        }
+
+        SectionHeader("Synchronization")
+        CleanSurfaceCard {
+            val syncTime = state.snapshot?.fetchedAt ?: 0L
+            Text(
+                text = formatRelativeSyncTime(syncTime),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            if (state.sessionExpired || state.isOffline || !state.syncError.isNullOrBlank()) {
+                Spacer(Modifier.height(8.dp))
+                PortalStatusBanners(
+                    sessionExpired = state.sessionExpired,
+                    isOffline = state.isOffline,
+                    syncError = state.syncError,
+                    onRefresh = onRefreshNow,
+                    onSignInAgain = onSignInAgain
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Button(onClick = onRefreshNow, enabled = !state.syncing && !state.sessionExpired) {
+                Text(if (state.syncing) "Syncing..." else "Sync portal now")
+            }
+        }
+
+        if (state.whatsNew.isNotEmpty()) {
+            SectionHeader("What's new")
+            state.whatsNew.forEach { entry ->
+                CleanSurfaceCard {
+                    Text(
+                        text = entry.label,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    entry.lines.forEach { line ->
+                        Text(
+                            text = line,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.height(6.dp))
+                    }
+                }
+            }
+        }
+
+        Text(
+            text = "ARSD Campus v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) · Independent Student Project",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+    }
+}

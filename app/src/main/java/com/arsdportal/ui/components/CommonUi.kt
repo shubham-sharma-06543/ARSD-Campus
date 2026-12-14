@@ -24,21 +24,35 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.pulltorefresh.PullToRefreshContainer
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -400,7 +414,12 @@ fun StatusBanner(
                 modifier = Modifier.weight(1f)
             )
             if (actionLabel != null && onAction != null) {
-                TextButton(onClick = onAction) {
+                TextButton(
+                    onClick = onAction,
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = if (isError) MaterialTheme.colorScheme.error else sem.warning
+                    )
+                ) {
                     Text(actionLabel)
                 }
             }
@@ -426,7 +445,8 @@ fun EmptyOrErrorState(
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.semantics { heading() }
         )
         Text(
             text = body,
@@ -541,8 +561,10 @@ fun RemoteThumbnailImage(
         }
     }
     val bmp = bmpState.value ?: return
+    var visible by remember(url) { mutableStateOf(false) }
+    LaunchedEffect(bmp) { visible = true }
     val fade by animateFloatAsState(
-        targetValue = 1f,
+        targetValue = if (visible) 1f else 0f,
         animationSpec = tween(durationMillis = 320),
         label = "thumb_fade"
     )
@@ -552,6 +574,122 @@ fun RemoteThumbnailImage(
         contentScale = ContentScale.Crop,
         modifier = modifier.alpha(fade)
     )
+}
+
+@Composable
+fun SearchBarField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    placeholder: String,
+    clearDescription: String = "Clear search",
+    modifier: Modifier = Modifier
+) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        placeholder = { Text(placeholder) },
+        singleLine = true,
+        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+        trailingIcon = if (query.isNotEmpty()) {
+            {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(Icons.Filled.Clear, contentDescription = clearDescription)
+                }
+            }
+        } else null,
+        shape = MaterialTheme.shapes.medium,
+        modifier = modifier
+    )
+}
+
+@Composable
+fun <K> CompactDropdownSelector(
+    activeLabel: String,
+    options: List<Pair<K, String>>,
+    selectedKey: K,
+    onSelect: (K) -> Unit,
+    accessibilityLabel: String,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(modifier = modifier) {
+        OutlinedButton(
+            onClick = { onExpandedChange(true) },
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { contentDescription = "$accessibilityLabel: $activeLabel" }
+        ) {
+            Text(
+                text = activeLabel,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { onExpandedChange(false) }
+        ) {
+            options.forEach { (key, label) ->
+                val selected = key == selectedKey
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = label,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                        )
+                    },
+                    onClick = {
+                        onSelect(key)
+                        onExpandedChange(false)
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun PortalStatusBanners(
+    sessionExpired: Boolean,
+    isOffline: Boolean,
+    syncError: String?,
+    partialWarnings: List<String> = emptyList(),
+    onRefresh: () -> Unit,
+    onSignInAgain: () -> Unit
+) {
+    if (sessionExpired) {
+        StatusBanner(
+            message = "Session expired — showing saved records",
+            isError = true,
+            actionLabel = "Sign in",
+            onAction = onSignInAgain,
+            announceOnAppear = true
+        )
+    } else if (isOffline) {
+        StatusBanner(
+            message = "You are offline — showing saved records",
+            isError = false
+        )
+    } else if (!syncError.isNullOrBlank()) {
+        StatusBanner(
+            message = syncError,
+            isError = true,
+            actionLabel = "Retry",
+            onAction = onRefresh,
+            announceOnAppear = true
+        )
+    }
+    if (partialWarnings.isNotEmpty()) {
+        StatusBanner(
+            message = partialWarnings.joinToString(" "),
+            isError = false
+        )
+    }
 }
 
 fun formatPercent(value: Double): String =

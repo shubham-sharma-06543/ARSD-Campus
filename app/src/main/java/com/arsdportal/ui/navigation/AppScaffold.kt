@@ -33,7 +33,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.arsdportal.AcademicsTab
@@ -197,7 +199,11 @@ fun MainAppScaffold(
                             if (unreadCount > 0) {
                                 BadgedBox(
                                     badge = {
-                                        Badge {
+                                        Badge(
+                                            modifier = Modifier.semantics {
+                                                contentDescription = "$unreadCount unread notices"
+                                            }
+                                        ) {
                                             Text(if (unreadCount > 9) "9+" else unreadCount.toString())
                                         }
                                     }
@@ -216,7 +222,11 @@ fun MainAppScaffold(
                                 PrimaryTab.NOTICES -> R.string.tab_notices
                                 PrimaryTab.PROFILE -> R.string.tab_profile
                             }
-                            Text(stringResource(labelRes))
+                            Text(
+                                text = stringResource(labelRes),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         },
                         alwaysShowLabel = true
                     )
@@ -224,9 +234,14 @@ fun MainAppScaffold(
             }
         }
     ) { innerPadding ->
-        Box(Modifier.padding(innerPadding)) {
+        Box(
+            Modifier
+                .padding(innerPadding)
+                .semantics { paneTitle = route.title }
+        ) {
+            val crossfadeKey = if (route is AppRoute.Academics) AppRoute.Academics(AcademicsTab.TIMETABLE) else route
             Crossfade(
-                targetState = route,
+                targetState = crossfadeKey,
                 animationSpec = tween(durationMillis = 180),
                 label = "route_crossfade"
             ) { activeRoute ->
@@ -282,7 +297,8 @@ fun MainAppScaffold(
                     onOpenQBankPaper = onOpenQBankPaper,
                     onOpenSubjectStudy = onOpenSubjectStudy,
                     onLoadAutoTimetable = onLoadAutoTimetable,
-                    onImportAutoTimetable = onImportAutoTimetable
+                    onImportAutoTimetable = onImportAutoTimetable,
+                    onSignInAgain = onSignInAgain
                 )
                 AppRoute.Notices -> NoticesScreen(
                     state = state,
@@ -319,10 +335,7 @@ fun MainAppScaffold(
                     onSetTargetPercent = onSetTargetPercent,
                     onRefreshNow = onRefreshPortal,
                     onClearPublicCache = onClearPublicCache,
-                    onOpenAbout = { onNavigate(AppRoute.About) },
-                    onSignInAgain = onSignInAgain,
-                    onCheckForUpdates = onCheckForUpdates,
-                    onOpenUpdateDialog = onOpenUpdateDialog
+                    onSignInAgain = onSignInAgain
                 )
                 AppRoute.CampusLinks -> CampusLinksScreen(
                     portalLinks = state.snapshot?.portalLinks.orEmpty(),
@@ -332,7 +345,8 @@ fun MainAppScaffold(
                     onRefreshDepartments = onRefreshDepartments,
                     onOpenDocument = onOpenDocument,
                     onOpenWebPortal = onOpenWebPortal,
-                    studentCourse = state.snapshot?.profile?.let { it.courseName.ifBlank { it.courseCode } }.orEmpty()
+                    studentCourse = state.snapshot?.profile?.let { it.courseName.ifBlank { it.courseCode } }.orEmpty(),
+                    onMessage = onMessage
                 )
                 AppRoute.AcademicCalendar -> AcademicCalendarScreen(
                     items = state.calendarItems,

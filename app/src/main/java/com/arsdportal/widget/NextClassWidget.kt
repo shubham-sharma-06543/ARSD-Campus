@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.view.View
 import android.widget.RemoteViews
 import com.arsdportal.AcademicsTab
 import com.arsdportal.MainActivity
@@ -60,20 +61,23 @@ class NextClassWidget : AppWidgetProvider() {
                 !signedIn -> {
                     views.setTextViewText(R.id.next_widget_tag, "TIMETABLE")
                     views.setTextViewText(R.id.next_widget_subject, "Sign in to view classes")
-                    views.setTextViewText(R.id.next_widget_time, "")
+                    views.setViewVisibility(R.id.next_widget_time, View.GONE)
                     views.setTextViewText(R.id.next_widget_meta, "Tap to open ARSD Campus")
+                    views.setContentDescription(R.id.next_widget_root, "Timetable widget. Sign in to view classes.")
                 }
                 locked -> {
                     views.setTextViewText(R.id.next_widget_tag, "TIMETABLE")
                     views.setTextViewText(R.id.next_widget_subject, "Locked")
-                    views.setTextViewText(R.id.next_widget_time, "")
+                    views.setViewVisibility(R.id.next_widget_time, View.GONE)
                     views.setTextViewText(R.id.next_widget_meta, "Unlock app to view classes")
+                    views.setContentDescription(R.id.next_widget_root, "Timetable widget locked. Unlock ARSD Campus to view.")
                 }
                 slots.isEmpty() -> {
                     views.setTextViewText(R.id.next_widget_tag, "TIMETABLE")
                     views.setTextViewText(R.id.next_widget_subject, "No timetable saved")
-                    views.setTextViewText(R.id.next_widget_time, "")
+                    views.setViewVisibility(R.id.next_widget_time, View.GONE)
                     views.setTextViewText(R.id.next_widget_meta, "Tap to add or load Auto Timetable")
+                    views.setContentDescription(R.id.next_widget_root, "Timetable widget. No classes saved. Tap to add.")
                 }
                 else -> {
                     val cal = Calendar.getInstance()
@@ -86,25 +90,37 @@ class NextClassWidget : AppWidgetProvider() {
                     val upcoming = today.firstOrNull { TimetableCodec.minutes(it.start) > nowMin }
 
                     if (active != null) {
-                        views.setTextViewText(R.id.next_widget_tag, "NOW IN CLASS")
-                        views.setTextViewText(R.id.next_widget_subject, active.subject)
-                        views.setTextViewText(R.id.next_widget_time, TimetableCodec.formatRange(active, is24))
+                        val range = TimetableCodec.formatRange(active, is24)
                         val meta = listOfNotNull(
                             active.room.takeIf { it.isNotBlank() }?.let { "Room $it" },
                             active.teacher.takeIf { it.isNotBlank() }
                         ).joinToString(" · ").ifBlank { active.type }
+                        views.setTextViewText(R.id.next_widget_tag, "NOW IN CLASS")
+                        views.setTextViewText(R.id.next_widget_subject, active.subject)
+                        views.setTextViewText(R.id.next_widget_time, range)
+                        views.setViewVisibility(R.id.next_widget_time, View.VISIBLE)
                         views.setTextViewText(R.id.next_widget_meta, meta)
+                        views.setContentDescription(
+                            R.id.next_widget_root,
+                            "Now in class: ${active.subject}, $range, $meta."
+                        )
                     } else if (upcoming != null) {
                         val diff = TimetableCodec.minutes(upcoming.start) - nowMin
-                        val tag = if (diff <= 60) "IN ${diff} MIN" else "UP NEXT TODAY"
-                        views.setTextViewText(R.id.next_widget_tag, tag)
-                        views.setTextViewText(R.id.next_widget_subject, upcoming.subject)
-                        views.setTextViewText(R.id.next_widget_time, TimetableCodec.formatRange(upcoming, is24))
+                        val tag = if (diff <= 60) "IN $diff MIN" else "UP NEXT TODAY"
+                        val range = TimetableCodec.formatRange(upcoming, is24)
                         val meta = listOfNotNull(
                             upcoming.room.takeIf { it.isNotBlank() }?.let { "Room $it" },
                             upcoming.teacher.takeIf { it.isNotBlank() }
                         ).joinToString(" · ").ifBlank { upcoming.type }
+                        views.setTextViewText(R.id.next_widget_tag, tag)
+                        views.setTextViewText(R.id.next_widget_subject, upcoming.subject)
+                        views.setTextViewText(R.id.next_widget_time, range)
+                        views.setViewVisibility(R.id.next_widget_time, View.VISIBLE)
                         views.setTextViewText(R.id.next_widget_meta, meta)
+                        views.setContentDescription(
+                            R.id.next_widget_root,
+                            "Up next: ${upcoming.subject}, $range, $meta."
+                        )
                     } else {
                         val todayIdx = TimetableCodec.todayIndex()
                         var nextSlot: Pair<String, com.arsdportal.data.ClassSlot>? = null
@@ -119,18 +135,20 @@ class NextClassWidget : AppWidgetProvider() {
                         }
                         if (nextSlot != null) {
                             val (lbl, slot) = nextSlot
+                            val range = TimetableCodec.formatRange(slot, is24)
+                            val meta = listOfNotNull(
+                                slot.room.takeIf { it.isNotBlank() }?.let { "Room $it" },
+                                slot.teacher.takeIf { it.isNotBlank() }
+                            ).joinToString(" · ").ifBlank { slot.type }
                             views.setTextViewText(R.id.next_widget_tag, "NEXT · $lbl")
                             views.setTextViewText(R.id.next_widget_subject, slot.subject)
-                            views.setTextViewText(R.id.next_widget_time, TimetableCodec.formatRange(slot, is24))
-                            views.setTextViewText(
-                                R.id.next_widget_meta,
-                                slot.room.takeIf { it.isNotBlank() }?.let { "Room $it" } ?: slot.type
+                            views.setTextViewText(R.id.next_widget_time, range)
+                            views.setViewVisibility(R.id.next_widget_time, View.VISIBLE)
+                            views.setTextViewText(R.id.next_widget_meta, meta)
+                            views.setContentDescription(
+                                R.id.next_widget_root,
+                                "Next class $lbl: ${slot.subject}, $range, $meta."
                             )
-                        } else {
-                            views.setTextViewText(R.id.next_widget_tag, "TODAY")
-                            views.setTextViewText(R.id.next_widget_subject, "Done for the day")
-                            views.setTextViewText(R.id.next_widget_time, "")
-                            views.setTextViewText(R.id.next_widget_meta, "Tap to view weekly schedule")
                         }
                     }
                 }
