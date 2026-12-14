@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.4.7] - 2026-12-14 (Headings That Fit)
+
+### Fixed
+- **The college name and your greeting can use two lines.** At a large text setting they were cut short and ended in three dots.
+- **The tiles on Home can use two lines** for their title and their second line, so a long label is readable instead of cut.
+- **The two buttons on a subject card are the same height.** When one label wrapped and the other did not, they looked like two different kinds of button.
+
 ## [2.4.6] - 2026-12-14 (Comfortable Section Buttons)
 
 ### Fixed
