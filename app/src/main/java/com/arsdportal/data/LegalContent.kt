@@ -15,12 +15,12 @@ object LegalContent {
 
     val aboutDeveloper: String =
         "Shubham Sharma is a student of B.A. (Hons.) Political Science at Atma Ram Sanatan Dharma College (ARSD), University of Delhi.\n\n" +
-            "As a visually impaired student, he faced several accessibility and usability issues while using the existing college portal. Some features were also difficult to access or did not always work properly. These experiences inspired him to develop this app as a personal student project.\n\n" +
-            "This app is designed for everyone, with or without disabilities. The main aim is to make college information and services easier to access through a simple, reliable, and user-friendly interface."
+            "He found several parts of the existing college portal slow and awkward to work through, and that experience is what led him to build this app as a personal student project.\n\n" +
+            "The app is for every student of the college. The aim is to make college information and services simpler to reach through one clear, reliable interface."
 
     val whyCreated: String =
-        "This app was developed as a personal student project after experiencing accessibility and usability issues with the existing college portal.\n\n" +
-            "The aim is to make college information and services easier to access through a simple and accessible interface for everyone.\n\n" +
+        "This app was developed as a personal student project after finding several parts of the existing college portal slow and awkward to use.\n\n" +
+            "The aim is to make college information and services easier to reach through one simple, consistent interface for every student.\n\n" +
             "This app is not intended to replace, compete with, or negatively affect any official college platform. The official college website, portal, and application remain the primary sources of college information and services.\n\n" +
             "This project is simply an effort to improve the everyday digital experience of students."
 
@@ -31,7 +31,7 @@ object LegalContent {
             "The project aims to respect the college's policies, applicable laws, privacy, security, and intellectual property rights. For important academic decisions, exams, attendance undertakings, or fee deadlines, students should always verify against official college records."
 
     val noticeToAdministration: String =
-        "This application was developed as a personal student project with the sole intention of improving accessibility and usability for students.\n\n" +
+        "This application was developed as a personal student project with the sole intention of making the college's information and services easier to use for students.\n\n" +
             "There is no intention to harm the college, misuse its services, misrepresent its identity, or interfere with its official platforms.\n\n" +
             "The developer respects Atma Ram Sanatan Dharma College, its administration, faculty, staff, policies, and official digital platforms.\n\n" +
             "If the college administration has any concerns, objections, or suggestions regarding this project, the developer welcomes direct discussion and is willing to cooperate, modify features, or discontinue components where requested."
@@ -43,7 +43,7 @@ object LegalContent {
             "4. Optional Identity Memory & Permissions: You may optionally keep only your Roll Number and Name prefilled on the login screen for faster re-login (passwords are always cleared on logout). Device lock uses Android BiometricPrompt locally; notifications are optional and offline PDF/timetable exports stay on your device unless you explicitly share them."
 
     val termsOfUse: String =
-        "• ARSD Campus is an unofficial, independent student-built companion intended solely for convenience and accessibility.\n" +
+        "• ARSD Campus is an unofficial, independent student-built companion intended solely for convenience.\n" +
             "• You agree to sign in using only your own authorized ARSD student account and to respect official ARSD College and University of Delhi portal rules.\n" +
             "• Sensitive actions that alter records (exam forms, fee payments, portal passwords, or profile updates) intentionally redirect to official college or university websites.\n" +
             "• Portal schedules, exam date sheets, internal marks, and notices are parsed from official pages on a best-effort basis; always cross-check critical academic dates and shortages with official college announcements.\n" +

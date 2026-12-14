@@ -53,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.arsdportal.AppUiState
+import com.arsdportal.PdfExportOutcome
 import com.arsdportal.BuildConfig
 import com.arsdportal.R
 import com.arsdportal.ui.components.CleanSurfaceCard
@@ -74,7 +75,7 @@ fun ProfileScreen(
     onOpenHelpDesk: () -> Unit,
     onOpenScholarships: () -> Unit,
     onOpenAbout: () -> Unit,
-    onExportPdf: suspend () -> File?,
+    onExportPdf: suspend () -> PdfExportOutcome,
     onSignOut: () -> Unit,
     onMessage: (String) -> Unit,
     onOpenSocieties: () -> Unit = {},
@@ -121,12 +122,15 @@ fun ProfileScreen(
             }
             if (p != null) {
                 item {
+                    // Initials come from the name the portal printed. When it printed none there is
+                    // no avatar letter to invent, so the circle is left out rather than filled with
+                    // a made-up one.
                     val initials = p.name.trim()
                         .split(Regex("\\s+"))
+                        .filter { it.isNotBlank() }
                         .take(2)
-                        .mapNotNull { it.firstOrNull()?.uppercaseChar() }
+                        .map { it.first().uppercaseChar() }
                         .joinToString("")
-                        .ifBlank { "AR" }
                     CleanSurfaceCard(
                         containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
                         borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
@@ -136,33 +140,34 @@ fun ProfileScreen(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(54.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary)
-                                    .clearAndSetSemantics { },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = initials,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimary
-                                )
+                            if (initials.isNotBlank()) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(54.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary)
+                                        .clearAndSetSemantics { },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = initials,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                }
+                                Spacer(Modifier.width(14.dp))
                             }
-                            Spacer(Modifier.width(14.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(
-                                    text = "ATMA RAM SANATAN DHARMA COLLEGE",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = p.name.ifBlank { "ARSD Student" },
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
+                                // The name the portal printed, or nothing. The app does not fill
+                                // a blank name with one of its own.
+                                if (p.name.isNotBlank()) {
+                                    Text(
+                                        text = p.name,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                                 val sub = listOfNotNull(
                                     p.collegeRoll.takeIf { it.isNotBlank() },
                                     p.courseName.takeIf { it.isNotBlank() },
@@ -317,22 +322,25 @@ fun ProfileScreen(
                             if (exporting) return@CompactActionRow
                             scope.launch {
                                 exporting = true
-                                val file = onExportPdf()
+                                val outcome = onExportPdf()
                                 exporting = false
-                                if (file == null) {
-                                    onMessage("No synced record available to export.")
-                                } else {
-                                    runCatching {
-                                        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                                when (outcome) {
+                                    is PdfExportOutcome.Ready -> runCatching {
+                                        val uri = FileProvider.getUriForFile(
+                                            context,
+                                            "${context.packageName}.fileprovider",
+                                            outcome.file
+                                        )
                                         val send = Intent(Intent.ACTION_SEND).apply {
                                             type = "application/pdf"
                                             putExtra(Intent.EXTRA_STREAM, uri)
                                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                         }
                                         context.startActivity(Intent.createChooser(send, "Share academic summary"))
-                                    }.onFailure {
-                                        onMessage("Could not share exported PDF.")
-                                    }
+                                    }.onFailure { onMessage("Could not share exported PDF.") }
+                                    PdfExportOutcome.NoRecord ->
+                                        onMessage("Nothing has been synced yet, so there is no record to export.")
+                                    is PdfExportOutcome.Failed -> onMessage(outcome.message)
                                 }
                             }
                         }

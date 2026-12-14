@@ -54,6 +54,7 @@ import com.arsdportal.data.ActivationGuard
 import com.arsdportal.data.ArticleDetail
 import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.InAppDocument
+import com.arsdportal.PdfExportOutcome
 import com.arsdportal.data.QuestionPaperItem
 import com.arsdportal.data.StudyNoteItem
 import com.arsdportal.ui.academics.AcademicsScreen
@@ -107,7 +108,7 @@ fun MainAppScaffold(
     onSetExamReminders: (Boolean) -> Unit,
     onSetTargetPercent: (Int) -> Unit,
     onClearPublicCache: () -> Unit,
-    onExportPdf: suspend () -> File?,
+    onExportPdf: suspend () -> PdfExportOutcome,
     onSignOut: () -> Unit,
     onMessage: (String) -> Unit,
     onClearMessage: () -> Unit,
@@ -237,7 +238,7 @@ fun MainAppScaffold(
                     }
                     val tabLabel = stringResource(labelRes)
                     // Five labels cannot fit across a phone at a large font scale, so the bar shows
-                    // icons only there and every icon carries its tab name for a screen reader.
+                    // icons only there and every icon carries its tab name.
                     // Shrinking the text and tightening the letter spacing is not a fix: it clips
                     // anyway and makes the labels harder for the people who asked for them bigger.
                     val iconOnly = LocalDensity.current.fontScale >= 1.3f
@@ -306,7 +307,7 @@ fun MainAppScaffold(
                 }
         ) {
             // One screen is composed at a time: a fade would draw the outgoing and incoming screens
-            // together, so a tap or a screen reader focus landing in that window would hit the screen
+            // together, so a tap or focus landing in that window would hit the screen
             // on its way out, and both screens would read as one.
             when (route) {
                 AppRoute.Home -> HomeScreen(

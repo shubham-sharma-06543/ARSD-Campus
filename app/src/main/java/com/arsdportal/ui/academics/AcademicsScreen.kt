@@ -55,7 +55,7 @@ fun AcademicsScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         // A row of buttons rather than a fixed height tab strip, because a tab's label is cut off
         // at a large font setting. The row scrolls to the section he is on, and every item carries
-        // the tab role and its own selected state, so a screen reader says which one is current and
+        // the tab role and its own selected state, so the current tab is announced and
         // which position it is in, whether or not it happens to be on screen.
         val sectionIndex = allTabs.indexOf(state.academicsTab).coerceAtLeast(0)
         val sectionRow = rememberLazyListState()
@@ -116,7 +116,7 @@ fun AcademicsScreen(
 
         // One sub tab at a time, for the same reason as the main screens: a crossfade composes and
         // draws the outgoing and incoming tab together, so a tap during the fade can land on the tab
-        // he just left and a screen reader can read both.
+        // he just left and both can be read.
         when (state.academicsTab) {
             AcademicsTab.TIMETABLE -> TimetableTab(
                 state = state,

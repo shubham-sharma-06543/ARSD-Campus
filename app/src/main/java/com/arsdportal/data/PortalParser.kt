@@ -206,7 +206,7 @@ object PortalParser {
     /**
      * The portal packs a teacher into one string: "DR. SUMIT PRASHER (PLSP), Paper Sec: A",
      * and puts a mentor's code in front of the name: "(PLIK) Dr. Indrajeet Kumar Jha". Both
-     * used to be printed as they arrived, so a screen reader read the code aloud. Only the
+     * used to be printed as they arrived, so the code was read aloud. Only the
      * name survives here.
      */
     fun facultyName(raw: String): String {
