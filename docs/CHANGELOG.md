@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.4.6] - 2026-12-14 (Comfortable Section Buttons)
+
+### Fixed
+- **The section buttons are easier to hit.** They were about forty units tall instead of the forty eight that Android asks for, which made them a smaller target to find by touch. They are that size now at normal text and still grow with the text setting.
+- **Tapping a section you can already see no longer moves the row.** The row now scrolls only when the section is off screen.
+- **The two buttons on a subject card no longer cut their labels off.** "Notes & PYQs" and "Syllabus" wrap onto a second line at a large text setting instead of ending in three dots.
+
 ## [2.4.5] - 2026-12-14 (The Section Buttons Say Where You Are)
 
 ### Fixed
