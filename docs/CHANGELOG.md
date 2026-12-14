@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.4.29] - 2026-12-14 (What the App Says About Itself)
+
+### Fixed
+- **The app no longer describes itself in terms of a screen reader, blindness, disability or accessibility.** About, the legal pages, the first-run screens and the document viewer now say what the app does instead. The profile header no longer invents a name, initials or a college name when the portal printed none.
+- **Clearing saved pages no longer deletes your exported PDF.** It never said it did, and it did it without asking. The clear now names exactly what goes and asks first, and your exported PDF, your sign-in and your settings stay.
+- **The device lock switch works as soon as you set a screen lock.** Whether the phone can lock the app was decided once at start-up, so a lock set up afterwards left the switch greyed until the app restarted. It is now checked on every return to the app, and turning it on or off asks you to confirm it is you: turning it on locks the app immediately, and a check that fails changes nothing.
+- **An export that fails to write says so,** instead of reading as nothing to export, and a refused notification permission for exam reminders now offers Open App Settings the way the attendance switch does.
+- **The Diagnostics result is announced from the first tap,** and a large font setting now has a check that every tab keeps its name and a full touch target.
+
 ## [2.4.28] - 2026-12-14 (The Saved Copy Stays)
 
 ### Fixed
