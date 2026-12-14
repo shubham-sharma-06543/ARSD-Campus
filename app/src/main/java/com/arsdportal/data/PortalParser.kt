@@ -581,6 +581,9 @@ object PortalParser {
         if (facultyList.isEmpty()) return papers
         if (papers.isEmpty()) return emptyList()
         return papers.map { p ->
+            // The papers page names his teacher. That is a fact, so it is kept even when the faculty
+            // page lists more than one code for the paper. It used to be replaced by "Two teachers listed".
+            if (p.faculty.isNotBlank()) return@map p
             val matches = facultyList.filter { f -> facultyDescribesPaper(p, f) }
             // Identify teachers by facultyCode (case-insensitive) when coded rows exist, and never
             // compare a coded row's code against an uncoded row's display name.
@@ -595,7 +598,6 @@ object PortalParser {
                     return@map p.copy(faculty = "Two teachers listed", facultyCode = "")
                 }
             }
-            if (p.faculty.isNotBlank()) return@map p
             val chosen = matches.firstOrNull { it.facultyCode.isNotBlank() && it.faculty.isNotBlank() }
                 ?: matches.firstOrNull { it.faculty.isNotBlank() }
                 ?: return@map p
