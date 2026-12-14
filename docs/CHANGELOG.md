@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.4.8] - 2026-12-14 (Even Tiles on Home)
+
+### Fixed
+- **The four tiles on Home stay level with each other.** At a large text setting a tile whose label wrapped stood taller than the one beside it. Each pair now shares one height.
+
 ## [2.4.7] - 2026-12-14 (Headings That Fit)
 
 ### Fixed
