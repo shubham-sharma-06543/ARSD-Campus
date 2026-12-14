@@ -576,4 +576,19 @@ class ExamDateRuleTest {
         assertEquals(2, entries.size)
         assertTrue(entries.all { it.dateText == "14-05-2026" })
     }
+
+    @Test
+    fun nameSimilarityHeuristicRemovedAndFragmentCodesExcluded() {
+        val hasHeuristic = ExamsRepository::class.java.declaredMethods.any { it.name == "findBestNameMatch" }
+        assertTrue(!hasHeuristic)
+        assertEquals("", ExamsRepository.cleanPaperCodeDigits("#2322101101"))
+        assertEquals("", ExamsRepository.cleanPaperCodeDigits("10:00-11:00"))
+        assertEquals("2322101101", ExamsRepository.cleanPaperCodeDigits("2322-1011-01"))
+
+        val textWithFragment = """
+            14-05-2026 See notice https://exam.du.ac.in/page.pdf#2322101101 and #2322101102
+        """.trimIndent()
+        val entries = ExamsRepository.parsePdfText(textWithFragment, sheet, url, listOf("2322101101", "2322101102"))
+        assertTrue(entries.isEmpty())
+    }
 }

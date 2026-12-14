@@ -84,6 +84,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import android.view.accessibility.AccessibilityManager
+import com.arsdportal.core.DocumentTooLargeException
 import com.arsdportal.data.ArticleDetail
 import com.arsdportal.data.CourseTimetableEngine
 import com.arsdportal.data.DocumentKind
@@ -109,6 +111,23 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
+
+internal object DocumentViewerLogic {
+    const val SCANNED_PDF_NOTICE =
+        "This paper is a scan with no selectable text inside it, so a screen reader cannot read it. Showing page images below."
+
+    fun hasReadableText(extractedText: List<String>): Boolean =
+        extractedText.any { it.isNotBlank() }
+
+    fun initialPdfTextMode(
+        hasText: Boolean,
+        hasSearchQuery: Boolean,
+        touchExplorationEnabled: Boolean
+    ): Boolean = hasText && (hasSearchQuery || touchExplorationEnabled)
+
+    fun scannedPdfBannerOrNull(hasText: Boolean): String? =
+        if (hasText) null else SCANNED_PDF_NOTICE
+}
 
 private class SafePdfHandle(
     val fd: ParcelFileDescriptor,
@@ -364,7 +383,24 @@ private fun PdfContentView(
     state: ViewerPayload.PdfReady,
     initialSearchQuery: String = ""
 ) {
-    var textMode by rememberSaveable(state.file.absolutePath) { mutableStateOf(false) }
+    val context = LocalContext.current
+    val hasReadableText = remember(state.extractedText) {
+        DocumentViewerLogic.hasReadableText(state.extractedText)
+    }
+    val touchExplorationEnabled = remember(context) {
+        val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+        am?.isTouchExplorationEnabled == true
+    }
+    val defaultTextMode = remember(state.file.absolutePath, hasReadableText, initialSearchQuery, touchExplorationEnabled) {
+        DocumentViewerLogic.initialPdfTextMode(
+            hasText = hasReadableText,
+            hasSearchQuery = initialSearchQuery.isNotBlank(),
+            touchExplorationEnabled = touchExplorationEnabled
+        )
+    }
+    var textMode by rememberSaveable(state.file.absolutePath, hasReadableText) {
+        mutableStateOf(defaultTextMode)
+    }
     var zoom by rememberSaveable(state.file.absolutePath) { mutableFloatStateOf(1f) }
     var textQuery by rememberSaveable(state.file.absolutePath) { mutableStateOf("") }
 
@@ -418,17 +454,19 @@ private fun PdfContentView(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FilterChip(
-                    selected = !textMode,
+                    selected = !textMode || !hasReadableText,
                     onClick = { textMode = false },
                     label = { Text("Pages (${state.pageCount})") }
                 )
-                FilterChip(
-                    selected = textMode,
-                    onClick = { textMode = true },
-                    label = { Text("Accessible text") }
-                )
+                if (hasReadableText) {
+                    FilterChip(
+                        selected = textMode,
+                        onClick = { textMode = true },
+                        label = { Text("Accessible text") }
+                    )
+                }
             }
-            if (!textMode && initialSearchQuery.isNotBlank() && state.extractedText.any { it.isNotBlank() }) {
+            if (!textMode && initialSearchQuery.isNotBlank() && hasReadableText) {
                 FilterChip(
                     selected = false,
                     onClick = {
@@ -438,7 +476,7 @@ private fun PdfContentView(
                     label = { Text("Find \"${initialSearchQuery.take(14)}\"") }
                 )
             }
-            if (!textMode) {
+            if (!textMode || !hasReadableText) {
                 TextButton(
                     onClick = {
                         zoom = when {
@@ -459,7 +497,16 @@ private fun PdfContentView(
             }
         }
 
-        if (textMode) {
+        val scanNotice = DocumentViewerLogic.scannedPdfBannerOrNull(hasReadableText)
+        if (scanNotice != null) {
+            StatusBanner(
+                message = scanNotice,
+                isError = false,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            )
+        }
+
+        if (textMode && hasReadableText) {
             val trimmedQuery = textQuery.trim()
             val pageText = state.extractedText
             val nonBlankPages = remember(pageText) {
@@ -980,8 +1027,16 @@ private suspend fun loadPdfPayload(
     url: String,
     downloadBytes: suspend (String) -> ByteArray?
 ): ViewerPayload = withContext(Dispatchers.IO) {
-    val bytes = downloadBytes(url)
-        ?: return@withContext ViewerPayload.Failed("Could not download this PDF notice. Check your internet connection.")
+    val bytes = try {
+        downloadBytes(url)
+    } catch (e: DocumentTooLargeException) {
+        return@withContext ViewerPayload.Failed(
+            "${e.message ?: "This PDF exceeds the in-app size limit."} Tap Open in Chrome tab or Web below to view or download it."
+        )
+    }
+    if (bytes == null) {
+        return@withContext ViewerPayload.Failed("Could not download this PDF notice. Check your internet connection.")
+    }
     val head = String(bytes, 0, minOf(bytes.size, 1024), Charsets.ISO_8859_1)
     if (bytes.size < 4 || !head.contains("%PDF-")) {
         return@withContext ViewerPayload.Failed("The linked file is not a valid PDF document.")

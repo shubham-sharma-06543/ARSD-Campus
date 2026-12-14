@@ -54,6 +54,7 @@ import com.arsdportal.data.AttendanceSortOption
 import com.arsdportal.data.DataFreshness
 import com.arsdportal.data.PaperAttendance
 import com.arsdportal.data.PaperCategory
+import com.arsdportal.data.Snapshot
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.CompactDropdownSelector
 import com.arsdportal.ui.components.DecorativeProgressBar
@@ -210,21 +211,19 @@ fun AttendanceListScreen(
         if (state.syncing) {
             item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         }
-        if (state.sessionExpired) {
+        if (state.sessionExpired || state.isOffline || state.freshness == DataFreshness.OFFLINE || !state.syncError.isNullOrBlank() || snap.partialWarnings.isNotEmpty()) {
             item {
-                StatusBanner(
-                    message = "Session expired — cached records shown",
-                    isError = true,
-                    actionLabel = "Sign in",
-                    onAction = onSignInAgain
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PortalStatusBanners(
+                        sessionExpired = state.sessionExpired,
+                        isOffline = state.isOffline || state.freshness == DataFreshness.OFFLINE,
+                        syncError = state.syncError,
+                        partialWarnings = visiblePartialWarnings(snap),
+                        onRefresh = onRefresh,
+                        onSignInAgain = onSignInAgain
+                    )
+                }
             }
-        } else if (state.isOffline) {
-            item { StatusBanner(message = "You are offline — showing saved attendance", isError = false) }
-        } else if (state.freshness == DataFreshness.OFFLINE && !state.syncError.isNullOrBlank()) {
-            item { StatusBanner(message = state.syncError, isError = false) }
-        } else if (!state.syncError.isNullOrBlank()) {
-            item { StatusBanner(message = state.syncError, isError = true, actionLabel = "Retry", onAction = onRefresh) }
         }
 
         // Overall attendance card
@@ -278,14 +277,13 @@ fun AttendanceListScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                     val overallPlan = remember(snap, target) { AttendancePlanner.overallPlan(snap, target) }
-                    val bonus = remember(snap) { AttendancePlanner.rewardMarks(snap.overallPercentExact) }
                     val advice = if (overallPlan.safe) {
                         "Safe overall (can miss ${overallPlan.canMiss} lectures)"
                     } else {
                         "Attend ${overallPlan.mustAttend} consecutive lectures for ${state.targetAttendancePercent}%"
                     }
                     Text(
-                        text = "$advice · IA Marks ${String.format(Locale.US, "%.1f", bonus)}/6",
+                        text = advice,
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isShort) sem.warning else sem.success
                     )
@@ -489,6 +487,15 @@ fun SubjectDetailScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize()
     ) {
+        val detailWarnings = visiblePartialWarnings(state.snapshot)
+        if (detailWarnings.isNotEmpty()) {
+            item {
+                StatusBanner(
+                    message = detailWarnings.joinToString(" "),
+                    isError = false
+                )
+            }
+        }
         // Official summary card
         item {
             val isShort = paper.hasClasses && !plan.safe
@@ -680,13 +687,6 @@ fun SubjectDetailScreen(
                         }
                     }
                 }
-                Spacer(Modifier.height(6.dp))
-                val reward = AttendancePlanner.rewardMarks(if (projectedHeld > 0) projectedPercent else paper.percentExact)
-                Text(
-                    text = "Attendance marks slab used by this app: $reward / 6.0 (67%: 1.2, 70%: 2.4, 75%: 3.6, 80%: 4.8, 85%+: 6.0). Check your handbook for the official rule.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
 
@@ -798,3 +798,6 @@ private fun StepperColumn(
         }
     }
 }
+
+internal fun visiblePartialWarnings(snapshot: Snapshot?): List<String> =
+    snapshot?.partialWarnings?.filter { it.isNotBlank() }.orEmpty()

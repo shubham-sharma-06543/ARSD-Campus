@@ -41,7 +41,7 @@ import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.openInCustomTabOrBrowser
 import java.util.Locale
 
-private data class OfficialLink(
+internal data class OfficialLink(
     val title: String,
     val detail: String,
     val url: String,
@@ -64,13 +64,13 @@ private val nativePortalPaths = setOf(
     "change_password.aspx"
 )
 
-private val libraryAndStudyLinks = listOf(
+internal val libraryAndStudyLinks = listOf(
     OfficialLink("College Library", "Library department, timings & services", CollegeWebsiteClient.LIBRARY_URL, inAppArticle = true),
     OfficialLink("Library Infrastructure & E-Resources", "Digital resources, DELNET & N-LIST", CollegeWebsiteClient.LIBRARY_FACILITIES_URL, inAppArticle = true),
     OfficialLink("DU CRL E-Resources", "Subscribed academic databases (opens in app)", CollegeWebsiteClient.DU_E_RESOURCES_URL),
     OfficialLink("ARSD Previous Question Papers", "Course & semester papers archive (opens in app)", CollegeWebsiteClient.QUESTION_PAPERS_URL),
     OfficialLink("DU Official Question Bank", "University of Delhi PYQ search (opens in app)", CollegeWebsiteClient.DU_QBANK_URL),
-    OfficialLink("Prospectus (2026-27)", "Official PDF prospectus", "https://arsdcollege.ac.in/pdf/ARSDC%20Prospectus%202026-27-1.pdf"),
+    OfficialLink("Prospectus (2026-27)", "Opens full prospectus PDF in browser/download manager", "https://arsdcollege.ac.in/pdf/ARSDC%20Prospectus%202026-27-1.pdf", externalBrowserOnly = true),
     OfficialLink("Student Handbook (~66 MB)", "Opens full handbook PDF in browser/download manager", "https://arsdcollege.ac.in/pdf/Student%20Handbook%202024-25.pdf", externalBrowserOnly = true)
 )
 

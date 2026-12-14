@@ -260,13 +260,6 @@ fun AcademicCalendarScreen(
     }
 }
 
-private val verifiedHelpDeskContacts = listOf(
-    HelpDeskContact("Overall & Arts", "Ms. Shivangi Lingwal", "7982415615", "shivangilingwal@arsd.du.ac.in"),
-    HelpDeskContact("Commerce", "Ms. Vanshika Kaushik", "9772920236", "vkaushik@arsd.du.ac.in"),
-    HelpDeskContact("Science", "Mr. Arun Kumar Meena", "9509204497", "akmeena@arsd.du.ac.in"),
-    HelpDeskContact("College Office / Principal", "ARSD College Office (10 AM – 4 PM)", "+911124113436", "principal@arsd.du.ac.in")
-)
-
 @Composable
 fun HelpDeskScreen(
     liveContacts: List<HelpDeskContact>,
@@ -274,15 +267,6 @@ fun HelpDeskScreen(
     onRefresh: () -> Unit
 ) {
     val context = LocalContext.current
-    val mergedContacts = remember(liveContacts) {
-        if (liveContacts.isEmpty()) verifiedHelpDeskContacts
-        else {
-            val base = liveContacts.toMutableList()
-            val office = verifiedHelpDeskContacts.last()
-            if (base.none { it.email.equals(office.email, ignoreCase = true) }) base.add(office)
-            base
-        }
-    }
 
     PullRefreshHost(isRefreshing = loading, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -293,18 +277,24 @@ fun HelpDeskScreen(
             if (loading) {
                 item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             }
-            item {
-                Text(
-                    text = if (liveContacts.isEmpty()) {
-                        "Showing bundled college directory because live help desk data was unavailable. Pull down to refresh."
-                    } else {
-                        "Live directory from arsdcollege.ac.in, plus College Office."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            items(mergedContacts, key = { "${it.stream}|${it.email}|${it.officerName}" }) { contact ->
+            if (liveContacts.isEmpty() && !loading) {
+                item {
+                    EmptyOrErrorState(
+                        title = "Help desk directory unavailable",
+                        body = "Live help desk contacts could not be fetched from arsdcollege.ac.in right now.",
+                        actionLabel = "Refresh",
+                        onAction = onRefresh
+                    )
+                }
+            } else {
+                item {
+                    Text(
+                        text = "Live help desk contacts from arsdcollege.ac.in.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                items(liveContacts, key = { "${it.stream}|${it.email}|${it.officerName}" }) { contact ->
                 CleanSurfaceCard {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -343,13 +333,14 @@ fun HelpDeskScreen(
                                     Icon(Icons.Filled.Call, contentDescription = "Call ${contact.officerName}")
                                 }
                             }
-                            if (contact.email.isNotBlank()) {
-                                IconButton(onClick = {
-                                    runCatching {
-                                        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${contact.email}")))
+                                if (contact.email.isNotBlank()) {
+                                    IconButton(onClick = {
+                                        runCatching {
+                                            context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${contact.email}")))
+                                        }
+                                    }) {
+                                        Icon(Icons.Filled.Email, contentDescription = "Email ${contact.officerName}")
                                     }
-                                }) {
-                                    Icon(Icons.Filled.Email, contentDescription = "Email ${contact.officerName}")
                                 }
                             }
                         }
@@ -360,17 +351,6 @@ fun HelpDeskScreen(
     }
 }
 
-private val fallbackScholarships = listOf(
-    ScholarshipInfo("National Scholarship Portal (NSP)", "Academic & income criteria", "All courses"),
-    ScholarshipInfo("E-District Delhi / State Portals", "Resident, category & income criteria", "All courses"),
-    ScholarshipInfo("Taneja Foundation Scholarship", "10 Students (Merit + Need)", "All courses"),
-    ScholarshipInfo("Sultan Chand Dropadi Devi Memorial", "Best Student", "B.Com. (Hons.)"),
-    ScholarshipInfo("Dr. Usha Aggarwal Tejaswi", "Best Student", "B.Com. (Prog.)"),
-    ScholarshipInfo("Principal C.L. Suri Memorial Prize", "Best Student", "B.A. (Hons.) Political Science"),
-    ScholarshipInfo("Sanjeev Arora Memorial Prize", "Best Student", "B.Sc. (Hons.) Computer Science"),
-    ScholarshipInfo("Jitender Arora Memorial Prize", "Best Student", "B.A. (Prog.)")
-)
-
 @Composable
 fun ScholarshipsScreen(
     items: List<ScholarshipInfo>,
@@ -379,13 +359,12 @@ fun ScholarshipsScreen(
     studentCourse: String = "",
     onOpenWebPortal: (String, String, Boolean) -> Unit = { _, _, _ -> }
 ) {
-    val base = if (items.isNotEmpty()) items else fallbackScholarships
     val courseTokens = remember(studentCourse) {
         CollegeWebsiteClient.normalizeCourseText(studentCourse)
             .split(' ').filter { it.length >= 3 && it !in setOf("hons", "prog", "course") }.toSet()
     }
-    val shown = remember(base, courseTokens) {
-        if (courseTokens.isEmpty()) base else base.sortedByDescending { info ->
+    val shown = remember(items, courseTokens) {
+        if (courseTokens.isEmpty()) items else items.sortedByDescending { info ->
             val norm = CollegeWebsiteClient.normalizeCourseText(info.course)
             when {
                 courseTokens.any { norm.contains(it) } -> 2
@@ -417,6 +396,16 @@ fun ScholarshipsScreen(
                         IconButton(onClick = onRefresh, enabled = !loading) {
                             Icon(Icons.Filled.Refresh, contentDescription = "Refresh scholarships")
                         }
+                    }
+                }
+                if (shown.isEmpty() && !loading) {
+                    item {
+                        EmptyOrErrorState(
+                            title = "College scholarships list unavailable",
+                            body = "Live scholarship details could not be loaded from arsdcollege.ac.in right now.",
+                            actionLabel = "Refresh",
+                            onAction = onRefresh
+                        )
                     }
                 }
                 items(shown, key = { "${it.name}|${it.course}|${it.criteria}" }) { item ->
@@ -483,67 +472,6 @@ fun ScholarshipsScreen(
                         )
                     }
                 }
-            }
-        }
-    }
-}
-
-private data class GuideItem(val title: String, val body: String)
-
-private val studentGuideItems = listOf(
-    GuideItem(
-        "67% Attendance Rule & Short-Attendance Undertakings",
-        "University of Delhi norms require at least 67% attendance to appear in end-semester examinations without undertaking requirements. Between 40% and 67%, students typically submit an undertaking during admit card stamping; below 40%, stricter college verification rules apply."
-    ),
-    GuideItem(
-        "Internal Assessment Attendance Marks (6 Marks)",
-        "Standard DU attendance reward slab: >=85% = 6.0 marks, 80–85% = 4.8 marks, 75–80% = 3.6 marks, 70–75% = 2.4 marks, 67–70% = 1.2 marks, below 67% = 0 marks."
-    ),
-    GuideItem(
-        "NEP-UGCF Paper Categories (DSC / GE / AEC / SEC / VAC)",
-        "Core papers are DSCs. Generic Electives (GE) come from outside your main discipline (7 semesters of GE in one field can qualify for a Minor). AEC covers Environmental Science or languages; SEC & VAC focus on practical skills."
-    ),
-    GuideItem(
-        "Admit Cards, Exam Forms & Results (Samarth Portal)",
-        "Semester exam forms, admit cards, and final marksheets/results are issued on the DU Samarth Student Portal (slc.uod.ac.in). Always check college notices for admit card stamping schedules."
-    ),
-    GuideItem(
-        "ARSD Library Timings & Borrowing Limits",
-        "Mon–Fri: 9:00 AM to 5:30 PM (Office: 9:30 AM – 4:00 PM), Sat: 9:00 AM to 4:30 PM. Borrowing allowance: Prog. courses 3 books, Hons. courses 4 books, Masters 5 books."
-    ),
-    GuideItem(
-        "Admin Office Timings & Student ID Replacement",
-        "Admin office handles student queries between 10:00 AM and 4:00 PM on working days. Keep your college ID card safe; replacement requires an application and FIR copy as per college rules."
-    )
-)
-
-@Composable
-fun StudentGuideScreen() {
-    LazyColumn(
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxSize()
-    ) {
-        item(key = "guide_provenance") {
-            Text(
-                text = "Curated reference notes based on University of Delhi & ARSD handbook rules. Always check official notices for current circulars.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        items(studentGuideItems, key = { it.title }) { item ->
-            CleanSurfaceCard {
-                Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = item.body,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
     }

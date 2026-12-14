@@ -271,4 +271,51 @@ class PortalParserTest {
         assertEquals("15-08-2005", restored.profile.dateOfBirth)
         assertEquals("24.10001@arsd.du.ac.in", restored.profile.collegeEmail)
     }
+
+    @Test
+    fun codedAndUncodedFacultyRowsForSameTeacherDoNotReportTwoTeachers() {
+        val papers = listOf(PaperDetail("2322101101", "Political Theory"))
+        val faculty = listOf(
+            PaperDetail("2322101101", "Political Theory", faculty = "DR. SHARMA", facultyCode = "plsp", section = "A"),
+            PaperDetail("2322101101", "Political Theory", faculty = "Dr. Sharma", facultyCode = "", section = "A")
+        )
+        val merged = PortalParser.mergePapersAndFaculty(papers, faculty)
+        assertEquals(1, merged.size)
+        assertEquals("DR. SHARMA", merged.single().faculty)
+        assertEquals("plsp", merged.single().facultyCode)
+    }
+
+    @Test
+    fun distinctFacultyCodesCaseInsensitivelyReportTwoTeachersListed() {
+        val papers = listOf(PaperDetail("2322101101", "Political Theory"))
+        val sameCodeDifferentCase = listOf(
+            PaperDetail("2322101101", "Political Theory", faculty = "DR. SHARMA", facultyCode = "plsp"),
+            PaperDetail("2322101101", "Political Theory", faculty = "Dr. Sharma", facultyCode = "PLSP")
+        )
+        assertEquals("DR. SHARMA", PortalParser.mergePapersAndFaculty(papers, sameCodeDifferentCase).single().faculty)
+
+        val twoTeachers = listOf(
+            PaperDetail("2322101101", "Political Theory", faculty = "Dr. Sharma", facultyCode = "PLSP"),
+            PaperDetail("2322101101", "Political Theory", faculty = "Dr. Verma", facultyCode = "PLSV")
+        )
+        assertEquals("Two teachers listed", PortalParser.mergePapersAndFaculty(papers, twoTeachers).single().faculty)
+    }
+
+    @Test
+    fun strictDecimalPreservesFractionalIaMarksAndFormatsCleanly() {
+        assertEquals(12.5, PortalParser.strictDecimal("12.5")!!, 0.001)
+        assertEquals(24.75, PortalParser.strictDecimal("24.75")!!, 0.001)
+        assertNull(PortalParser.strictDecimal("-"))
+        assertNull(PortalParser.strictDecimal("N/A"))
+        assertEquals("12.5", PortalParser.formatMark(12.5))
+        assertEquals("25", PortalParser.formatMark(25.0))
+        assertEquals("24.5", PortalParser.formatMark(12.5 + 12.0))
+    }
+
+    @Test
+    fun cleanPaperCodeExcludesFragmentCodes() {
+        assertEquals("", PortalParser.cleanPaperCode("#12345678"))
+        assertEquals("", PortalParser.cleanPaperCode("#FRAG01"))
+        assertEquals("2322101101", PortalParser.cleanPaperCode("2322101101#section"))
+    }
 }

@@ -251,15 +251,25 @@ fun CleanSurfaceCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val base = modifier.fillMaxWidth()
-    Surface(
-        modifier = if (onClick != null) {
-            base.heightIn(min = 52.dp).clickable(onClick = onClick)
-        } else base,
-        shape = MaterialTheme.shapes.medium,
-        color = containerColor,
-        border = BorderStroke(1.dp, borderColor)
-    ) {
-        Column(modifier = Modifier.padding(16.dp), content = content)
+    if (onClick != null) {
+        Surface(
+            onClick = onClick,
+            modifier = base.heightIn(min = 52.dp),
+            shape = MaterialTheme.shapes.medium,
+            color = containerColor,
+            border = BorderStroke(1.dp, borderColor)
+        ) {
+            Column(modifier = Modifier.padding(16.dp), content = content)
+        }
+    } else {
+        Surface(
+            modifier = base,
+            shape = MaterialTheme.shapes.medium,
+            color = containerColor,
+            border = BorderStroke(1.dp, borderColor)
+        ) {
+            Column(modifier = Modifier.padding(16.dp), content = content)
+        }
     }
 }
 

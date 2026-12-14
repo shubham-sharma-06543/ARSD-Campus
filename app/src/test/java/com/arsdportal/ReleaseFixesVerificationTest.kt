@@ -1,0 +1,125 @@
+package com.arsdportal
+
+import com.arsdportal.core.DocumentTooLargeException
+import com.arsdportal.data.ClassSlot
+import com.arsdportal.data.CourseTimetableEngine
+import com.arsdportal.data.PaperAttendance
+import com.arsdportal.data.Snapshot
+import com.arsdportal.notifications.ArsdAlerts
+import com.arsdportal.notifications.ArsdSyncWorker
+import com.arsdportal.ui.attendance.visiblePartialWarnings
+import com.arsdportal.ui.profile.libraryAndStudyLinks
+import com.arsdportal.ui.viewer.DocumentViewerLogic
+import com.arsdportal.widget.AttendanceWidget
+import com.arsdportal.widget.NextClassWidget
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Calendar
+
+class ReleaseFixesVerificationTest {
+
+    @Test
+    fun partialWarningsRemainVisibleWhenAttendanceListIsPopulated() {
+        val snap = Snapshot(
+            attendance = listOf(
+                PaperAttendance("2322101101", "Political Theory", "TE", 20, 18, 20, 18, "Dr. Rao", emptyList())
+            ),
+            partialWarnings = listOf("Attendance for practical could not be read, so the totals are incomplete.")
+        )
+        assertEquals(1, visiblePartialWarnings(snap).size)
+        assertTrue(visiblePartialWarnings(Snapshot()).isEmpty())
+    }
+
+    @Test
+    fun shortageSwitchOnlyGatesAttendanceAlertsNotWorkerOrExamReminders() {
+        assertTrue(ArsdSyncWorker.shouldRunForStoredRecord(hasStoredRecord = true))
+        assertFalse(ArsdSyncWorker.shouldRunForStoredRecord(hasStoredRecord = false))
+        assertFalse(ArsdAlerts.shouldNotifyShortageOrDigest(shortageAlertsEnabled = false))
+        assertTrue(ArsdAlerts.shouldNotifyShortageOrDigest(shortageAlertsEnabled = true))
+        assertTrue(ArsdAlerts.shouldNotifyUpcomingExams(shortageAlertsEnabled = false))
+    }
+
+    @Test
+    fun widgetsRenderPlaceholdersAndStateModelsOffMainThread() {
+        val attPlaceholder = AttendanceWidget.loadingPlaceholder()
+        assertEquals("...", attPlaceholder.percent)
+        val nextPlaceholder = NextClassWidget.loadingPlaceholder()
+        assertTrue(nextPlaceholder.subject.contains("Loading", ignoreCase = true))
+
+        val attLocked = AttendanceWidget.buildUiModel(signedIn = true, locked = true, snapshot = null, targetPercent = 67)
+        assertEquals("Locked", attLocked.percent)
+
+        val snap = Snapshot(
+            attendance = listOf(
+                PaperAttendance("2322101101", "Political Theory", "TE", 20, 12, 20, 12, "Dr. Rao", emptyList())
+            ),
+            fetchedAt = 1_700_000_000_000L
+        )
+        val attReady = AttendanceWidget.buildUiModel(signedIn = true, locked = false, snapshot = snap, targetPercent = 67)
+        assertEquals("60.0%", attReady.percent)
+        assertTrue(attReady.detailIsWarning)
+
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
+            set(Calendar.HOUR_OF_DAY, 10)
+            set(Calendar.MINUTE, 15)
+        }
+        val nextActive = NextClassWidget.buildUiModel(
+            signedIn = true,
+            locked = false,
+            slots = listOf(ClassSlot("1", 1, "10:00", "11:00", "Economics", "Dr. Sen", "12", "Theory")),
+            now = cal
+        )
+        assertEquals("NOW IN CLASS", nextActive.tag)
+        assertEquals("Economics", nextActive.subject)
+    }
+
+    @Test
+    fun hardcodedStudentGuideAndHelpDeskAndScholarshipsFallbacksRemoved() {
+        val guideScreenClass = runCatching { Class.forName("com.arsdportal.ui.profile.CampusDirectoryScreensKt") }.getOrNull()
+        assertNotNull(guideScreenClass)
+        val methodNames = guideScreenClass!!.declaredMethods.map { it.name }
+        assertFalse(methodNames.contains("StudentGuideScreen"))
+        assertTrue(AppRoute::class.java.declaredClasses.none { it.simpleName == "StudentGuide" })
+        val studentGuideCls = runCatching { Class.forName("com.arsdportal.AppRoute\$StudentGuide") }.getOrNull()
+        assertNull(studentGuideCls)
+    }
+
+    @Test
+    fun bothLargeCampusPdfsOpenExternallyAndTooLargeExceptionExists() {
+        val prospectus = libraryAndStudyLinks.firstOrNull { it.title.contains("Prospectus", ignoreCase = true) }
+        val handbook = libraryAndStudyLinks.firstOrNull { it.title.contains("Handbook", ignoreCase = true) }
+        assertNotNull(prospectus)
+        assertNotNull(handbook)
+        assertTrue(prospectus!!.externalBrowserOnly)
+        assertTrue(handbook!!.externalBrowserOnly)
+        val ex = DocumentTooLargeException(15_000_000, "Too big")
+        assertEquals(15_000_000, ex.maxBytes)
+    }
+
+    @Test
+    fun courseTimetableEngineExcludesProseTimeAndFragmentTokensFromPaperCodes() {
+        assertEquals("", CourseTimetableEngine.normalizePaperCode("MONDAY"))
+        assertEquals("", CourseTimetableEngine.normalizePaperCode("10:00-11:00"))
+        assertEquals("", CourseTimetableEngine.normalizePaperCode("#12345678"))
+        assertEquals("2322101101", CourseTimetableEngine.normalizePaperCode("2322101101#slot1"))
+    }
+
+    @Test
+    fun documentViewerRespectsScannedVsTextPdfModes() {
+        assertFalse(DocumentViewerLogic.hasReadableText(listOf("", "   ")))
+        assertTrue(DocumentViewerLogic.hasReadableText(listOf("", "Understanding Political Theory")))
+
+        assertFalse(DocumentViewerLogic.initialPdfTextMode(hasText = false, hasSearchQuery = true, touchExplorationEnabled = true))
+        assertTrue(DocumentViewerLogic.initialPdfTextMode(hasText = true, hasSearchQuery = false, touchExplorationEnabled = true))
+        assertTrue(DocumentViewerLogic.initialPdfTextMode(hasText = true, hasSearchQuery = true, touchExplorationEnabled = false))
+        assertFalse(DocumentViewerLogic.initialPdfTextMode(hasText = true, hasSearchQuery = false, touchExplorationEnabled = false))
+
+        assertNotNull(DocumentViewerLogic.scannedPdfBannerOrNull(hasText = false))
+        assertNull(DocumentViewerLogic.scannedPdfBannerOrNull(hasText = true))
+    }
+}

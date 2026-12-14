@@ -296,7 +296,6 @@ fun HomeScreen(
         item {
             val hasClasses = snap.overallHeld > 0
             val isShortOverall = hasClasses && snap.overallPercentExact < target
-            val bonusMarks = AttendancePlanner.rewardMarks(snap.overallPercentExact)
             val overallPlan = AttendancePlanner.overallPlan(snap, target)
             val targetProgress = if (hasClasses) (snap.overallPercentExact / 100.0).toFloat().coerceIn(0f, 1f) else 0f
             val animatedProgress by animateFloatAsState(
@@ -352,7 +351,7 @@ fun HomeScreen(
                                     color = if (isShortOverall) sem.warningContainer else sem.successContainer
                                 ) {
                                     Text(
-                                        text = if (isShortOverall) "Shortage" else "IA Marks ${String.format(Locale.US, "%.1f", bonusMarks)}/6",
+                                        text = if (isShortOverall) "Shortage" else "On track",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = if (isShortOverall) sem.warning else sem.success,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
