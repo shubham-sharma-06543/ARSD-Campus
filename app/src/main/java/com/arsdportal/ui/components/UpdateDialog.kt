@@ -1,5 +1,10 @@
 package com.arsdportal.ui.components
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -41,6 +46,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.arsdportal.data.AppUpdateUiState
 import com.arsdportal.data.AppUpdater
 import com.arsdportal.data.ChangelogNotes
@@ -115,6 +121,22 @@ fun UpdateDialog(
         ?.let { File(it) }
         ?.takeIf { it.exists() && it.length() > 0L }
     val context = LocalContext.current
+    // The install closes the app. Asking for notifications here is what lets the app say the
+    // update is ready and reopen itself afterwards; without it, a phone that refuses the
+    // relaunch would leave the student with nothing to tap.
+    val notificationsAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+        PackageManager.PERMISSION_GRANTED
+    val notificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { onStartDownload() }
+    val startDownload = {
+        if (!notificationsAllowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            onStartDownload()
+        }
+    }
     val notes = remember(
         info.versionName,
         info.changelog,
@@ -174,6 +196,16 @@ fun UpdateDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                if (!updateState.manualInstallNeeded && readyFile == null &&
+                    !updateState.installing
+                ) {
+                    Text(
+                        text = "The app closes to install the update and comes back on its own. " +
+                            "If it does not come back, open it from your home screen.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 // Kept outside the scrolling body: at a large text setting the way out has to be
                 // the first thing in reach, not something below a long explanation.
                 if (releasePageFailed) {
@@ -320,7 +352,9 @@ fun UpdateDialog(
                                 text = if (updateState.needsInstallPermission) {
                                     "Downloaded and verified. Allow installs from this app in Settings, then tap Install."
                                 } else {
-                                    "Downloaded and verified. Tap Install to finish."
+                                    "Downloaded and verified. Tap Install to finish. The app closes " +
+                                    "to install and comes back on its own; if it does not, open " +
+                                    "it from your home screen."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = sem.success,
@@ -377,7 +411,7 @@ fun UpdateDialog(
                     }
                 }
                 UpdatePrimaryAction.RetryDownload -> {
-                    Button(onClick = onStartDownload) { Text("Try again") }
+                    Button(onClick = startDownload) { Text("Try again") }
                 }
                 UpdatePrimaryAction.OpenReleasePage -> {
                     val uriHandler = LocalUriHandler.current
@@ -388,7 +422,7 @@ fun UpdateDialog(
                     }
                 }
                 UpdatePrimaryAction.Update -> {
-                    Button(onClick = onStartDownload) { Text("Update") }
+                    Button(onClick = startDownload) { Text("Update") }
                 }
             }
         },
