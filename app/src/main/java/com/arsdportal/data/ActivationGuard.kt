@@ -37,18 +37,23 @@ class ActivationGuard(
 
     /** True when this activation may go ahead. */
     fun allow(nowMillis: Long = System.currentTimeMillis()): Boolean {
+        // A finger-down is spent by the activation it belongs to. An activation that arrives
+        // without a fresh one of its own, such as a tap on the tab bar while the pointer listener
+        // only covers the content area, is then position-unknown and is let through rather than
+        // compared with the last tap it never replaced. This also keeps the guard correct if the
+        // listener is ever moved.
+        val hadPointer = pointerSeen
+        pointerSeen = false
         val last = lastAcceptedAtMillis
         val withinWindow = last != null && nowMillis - last < windowMillis
-        if (withinWindow) {
-            // A repeat only counts as a double tap when it lands where the last one did. Without a
-            // known position there is nothing to compare, so the tap is let through.
-            val sameSpot = pointerSeen && lastAcceptedHadPoint &&
-                distanceSquared(pointerX, pointerY, lastAcceptedX, lastAcceptedY) <= slopPx * slopPx
-            if (sameSpot) return false
+        if (withinWindow && hadPointer && lastAcceptedHadPoint &&
+            distanceSquared(pointerX, pointerY, lastAcceptedX, lastAcceptedY) <= slopPx * slopPx
+        ) {
+            return false
         }
         lastAcceptedAtMillis = nowMillis
-        lastAcceptedHadPoint = pointerSeen
-        if (pointerSeen) {
+        lastAcceptedHadPoint = hadPointer
+        if (hadPointer) {
             lastAcceptedX = pointerX
             lastAcceptedY = pointerY
         }
