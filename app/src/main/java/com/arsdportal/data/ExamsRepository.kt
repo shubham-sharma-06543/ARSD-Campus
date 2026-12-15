@@ -134,7 +134,9 @@ object ExamsRepository {
             read.add(sheet.label)
 
             if (targets.isNotEmpty()) {
-                for (e in parsePdfText(text, sheet.label, sheet.url, targets, hisSemester)) {
+                for (e in parsePdfText(
+                    text, sheet.label, sheet.url, targets, hisSemester, normalizedPapers
+                )) {
                     // Keyed by paper and date: the same paper really does sit on more than one
                     // date in these sheets, and keeping only the first hid the right one.
                     val key = "${e.code}|${e.dateText}"
@@ -225,6 +227,30 @@ object ExamsRepository {
     }
 
     /** The portal prints the semester as a Roman numeral; the sheets print it as a number. */
+    internal enum class NameVerdict { SAME, DIFFERENT, UNKNOWN }
+
+    private fun nameWords(raw: String): List<String> =
+        raw.lowercase(Locale.US).map { if (it.isLetterOrDigit()) it else ' ' }
+            .joinToString("").split(' ').filter { it.isNotBlank() }
+
+    /**
+     * Whether the name printed on a sheet row is the paper the portal names for that code. Case,
+     * spacing, punctuation and a name broken across a line wrap are the same paper. A different
+     * name is not, and neither side is thrown away on that account.
+     */
+    internal fun samePaperName(rowName: String, portalName: String): NameVerdict {
+        val a = nameWords(rowName)
+        val b = nameWords(portalName)
+        if (a.isEmpty() || b.isEmpty()) return NameVerdict.UNKNOWN
+        if (a == b) return NameVerdict.SAME
+        // A name broken by a line wrap or cut short is the same paper: it is a prefix of the
+        // other one. A name that merely shares some words with it is not.
+        val (short, long) = if (a.size <= b.size) a to b else b to a
+        if (long.subList(0, short.size) == short) return NameVerdict.SAME
+        if (short.size >= 2 && long.containsAll(short)) return NameVerdict.SAME
+        return NameVerdict.DIFFERENT
+    }
+
     internal fun arabicSemester(raw: String): String {
         val v = raw.trim().uppercase(Locale.US)
         if (v.isEmpty()) return ""
@@ -467,12 +493,14 @@ object ExamsRepository {
         sheet: String,
         sheetUrl: String,
         targets: List<String>,
-        hisSemester: String = ""
+        hisSemester: String = "",
+        // The paper names the portal gives for these codes, so a row can be checked against the
+        // paper it claims to be and not only against its code.
+        expectedNames: Map<String, String> = emptyMap()
     ): List<ExamEntry> {
         val targetSet = targets.toSet()
         val out = ArrayList<ExamEntry>()
         val lines = text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
-        var docTime: String? = null
         var headerDate: String? = null
         var headerTime: String? = null
         var pendingDate: String? = null
@@ -493,9 +521,6 @@ object ExamsRepository {
             if (line.isEmpty()) continue
             var rowDate: String? = null
             var rowTime: String? = null
-            if (docTime == null && line.contains("COMMENCEMENT", true)) {
-                timeRe.find(line)?.let { docTime = it.value.uppercase(Locale.US) }
-            }
             val codesOnLine = codeRe.findAll(line).map { it.value }.toList()
             headerRe.find(line)?.let { m ->
                 val rest = m.groupValues[1]
@@ -514,12 +539,17 @@ object ExamsRepository {
                 carryTime = null
                 announcedDate = null
             }
-            val timed = timeRe.find(line)
+            // A line that states the commencement of the examinations as a whole is not any one
+            // paper's time, so it neither sets nor carries a time for the rows below it.
+            val documentWide = line.contains("COMMENCEMENT", true)
+            val timed = if (documentWide) null else timeRe.find(line)
             if (timed != null) {
                 rowTime = timed.value.uppercase(Locale.US)
                 pendingTime = null
             } else if (pendingTime != null && meridiemRe.matches(line)) {
                 rowTime = "$pendingTime ${line.uppercase(Locale.US)}"
+                pendingTime = null
+            } else if (documentWide) {
                 pendingTime = null
             } else {
                 pendingTime = bareTimeRe.find(line)?.value
@@ -560,14 +590,22 @@ object ExamsRepository {
                 ) continue
                 // A row that names no semester cannot be shown as certainly his.
                 val unverified = hisSemester.isNotBlank() && rowSemester.isBlank()
-                // The row's own time first, then the time of the row it belongs to, and only
-                // then the section's time. A paper with no time anywhere keeps an empty time and
-                // the screen says the time is not published.
-                val time = rowTime ?: carryTime ?: headerTime ?: docTime ?: ""
+                // The name on the sheet has to be this paper's name too. Case, spacing,
+                // punctuation and a line wrap are not a difference; a genuinely different name
+                // for the same code stays visible instead of one of them being picked.
+                val nameUnverified = samePaperName(
+                    extractPaperDesc(line, rawCode),
+                    expectedNames[code].orEmpty()
+                ) == NameVerdict.DIFFERENT
+                // Only the time printed with this row or with the heading it sits under is used.
+                // A time stated once for the whole document is not any one paper's time, and
+                // using it is how a morning default reached an evening paper. A row with no
+                // printed time keeps an empty time and the screen says it is not published.
+                val time = rowTime ?: carryTime ?: headerTime ?: ""
                 out.add(
                     ExamEntry(
                         code, extractPaperDesc(line, rawCode), date, time, sheet, sheetUrl,
-                        millisOf(date, time), rowSemester, unverified
+                        millisOf(date, time), rowSemester, unverified, nameUnverified
                     )
                 )
             }
