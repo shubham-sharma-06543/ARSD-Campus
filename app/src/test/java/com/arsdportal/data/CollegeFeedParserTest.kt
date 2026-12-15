@@ -79,6 +79,29 @@ class CollegeFeedParserTest {
     }
 
     @Test
+    fun aVoiceNoteKeepsItsLengthAndItsLinkList() {
+        val withVoice = """
+        {"schema":1,"generated_at":"2026-12-15T14:03:11+05:30",
+         "channel":{"id":1,"title":"ARSD College 1st Year (2026-2030 Batch)","photo_url":null,"post_count":2},
+         "posts":[{"id":9,"date":"2026-12-15T10:00:00+05:30",
+           "text":"Listen and read https://example.test/a",
+           "media":[{"kind":"voice","url":"https://example.test/m/9_1.ogg","file_name":"note.ogg",
+                     "size_bytes":40211,"mime_type":"audio/ogg","width":0,"height":0,
+                     "hosted":true,"duration_seconds":37,"thumbnail_url":null}],
+           "links":[{"url":"https://example.test/a","offset":17,"length":22,"text":"https://example.test/a"}],
+           "entities":[{"type":"bold","offset":0,"length":6,"text":"Listen"},
+                       {"type":"text_url","offset":17,"length":22,"text":"https://example.test/a","url":"https://example.test/a"}]}]}
+        """.trimIndent()
+        val f = (CollegeFeedParser.parse(withVoice) as FeedRead.Read).feed
+        val post = f.posts[0]
+        assertEquals(37, post.media[0].durationSeconds)
+        assertEquals(listOf("https://example.test/a"), post.links)
+        assertEquals(2, post.entities.size)
+        assertEquals("text_url", post.entities[1].type)
+        assertEquals("https://example.test/a", post.entities[1].url)
+    }
+
+    @Test
     fun aNewerSchemaIsNotGuessedAt() {
         val newer = sample.replace("\"schema\": 1", "\"schema\": 2")
         val result = CollegeFeedParser.parse(newer)

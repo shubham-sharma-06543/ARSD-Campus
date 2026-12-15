@@ -30,7 +30,20 @@ data class FeedMedia(
     val width: Int,
     val height: Int,
     /** False when the file is bigger than the host accepts, so the post says so instead of opening. */
-    val hosted: Boolean = true
+    val hosted: Boolean = true,
+    /** How long a voice note or a video runs, when the feed states it. */
+    val durationSeconds: Int? = null,
+    /** A still for a video, when the feed has one. */
+    val thumbnailUrl: String? = null
+)
+
+/** One formatted run of a post's caption, with the offsets the feed gives (UTF-16, as Kotlin counts). */
+data class FeedEntity(
+    val type: String,
+    val offset: Int,
+    val length: Int,
+    val text: String,
+    val url: String? = null
 )
 
 data class FeedPost(
@@ -40,10 +53,14 @@ data class FeedPost(
     val postedAtText: String,
     val text: String,
     val media: List<FeedMedia>,
-    val editedAtText: String? = null
+    val editedAtText: String? = null,
+    val entities: List<FeedEntity> = emptyList(),
+    /** The tappable links the feed states, in the order they appear in the caption. */
+    val statedLinks: List<String> = emptyList()
 ) {
     /** The links a student can open from this post, in the order they appear in the caption. */
-    val links: List<String> get() = LINK_RE.findAll(text).map { it.value }.toList()
+    val links: List<String>
+        get() = (statedLinks + LINK_RE.findAll(text).map { it.value }).distinct()
 
     companion object {
         private val LINK_RE = Regex("https?://[^\\s]+")
@@ -129,7 +146,9 @@ object CollegeFeedParser {
                     mimeType = m.optString("mime_type"),
                     width = m.optInt("width", 0),
                     height = m.optInt("height", 0),
-                    hosted = !m.has("hosted") || m.optBoolean("hosted", true)
+                    hosted = !m.has("hosted") || m.optBoolean("hosted", true),
+                    durationSeconds = if (m.isNull("duration_seconds")) null else m.optInt("duration_seconds"),
+                    thumbnailUrl = m.optString("thumbnail_url").takeIf { it.isNotBlank() && it != "null" }
                 )
             )
         }
@@ -139,8 +158,41 @@ object CollegeFeedParser {
             postedAtText = dateText,
             text = json.optString("text"),
             media = media,
-            editedAtText = json.optString("edited_at").takeIf { it.isNotBlank() && it != "null" }
+            editedAtText = json.optString("edited_at").takeIf { it.isNotBlank() && it != "null" },
+            entities = readEntities(json),
+            statedLinks = readLinks(json)
         )
+    }
+
+    private fun readEntities(json: JSONObject): List<FeedEntity> {
+        val arr = json.optJSONArray("entities") ?: return emptyList()
+        val out = ArrayList<FeedEntity>(arr.length())
+        for (i in 0 until arr.length()) {
+            val e = arr.optJSONObject(i) ?: continue
+            val type = e.optString("type").trim()
+            if (type.isEmpty()) continue
+            out.add(
+                FeedEntity(
+                    type = type,
+                    offset = e.optInt("offset", -1),
+                    length = e.optInt("length", 0),
+                    text = e.optString("text"),
+                    url = e.optString("url").takeIf { it.isNotBlank() && it != "null" }
+                )
+            )
+        }
+        return out
+    }
+
+    private fun readLinks(json: JSONObject): List<String> {
+        val arr = json.optJSONArray("links") ?: return emptyList()
+        val out = ArrayList<String>(arr.length())
+        for (i in 0 until arr.length()) {
+            val l = arr.optJSONObject(i) ?: continue
+            val url = l.optString("url").trim()
+            if (url.isNotEmpty()) out.add(url)
+        }
+        return out
     }
 
     private fun kindOf(raw: String): FeedMediaKind = when (raw.trim().lowercase(Locale.US)) {
