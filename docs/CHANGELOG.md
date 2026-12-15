@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.5.20] - 2026-12-15 (One Tap Is One Tap)
+
+### Fixed
+- **A second tap in the same place is no longer swallowed.** The app refuses an activation that repeats within a third of a second at the same spot, to stop one gesture firing twice. It did not know what was being asked for, so a tap on another control in the same place a moment later was silently dropped, which is the "it needs two taps" he kept meeting. It now refuses only a repeat of the same request, and a tap on a different tab, card or notice always lands.
+
 ## [2.5.19] - 2026-12-15 (Notifications, Answered)
 
 ### New
