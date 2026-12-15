@@ -49,7 +49,10 @@ object ExamsRepository {
     const val CACHE_TTL_MILLIS = 12 * 60 * 60 * 1000L
 
     private const val MAX_SHEET_BYTES = 25_000_000
-    private const val MAX_TOTAL_BYTES = 70_000_000
+    // Every Regular date sheet the university publishes for the sitting is scanned, not only the
+    // ones that name the student's programme: a paper code can sit in another programme's sheet.
+    // The bytes are cached on the phone after the first pass, so the cost is paid once.
+    private const val MAX_TOTAL_BYTES = 200_000_000
     private val ist: TimeZone = TimeZone.getTimeZone("Asia/Kolkata")
     private val http = NetworkClient()
     @Volatile private var cacheStore: SecureStore? = null
@@ -256,7 +259,10 @@ object ExamsRepository {
         if (a == b) return NameVerdict.SAME
         // A paper the portal transliterates and the sheet prints in Devanagari cannot be compared
         // by its words at all, so the row is neither confirmed nor rejected on the name.
-        if (devanagariRe.containsMatchIn(rowName) != devanagariRe.containsMatchIn(portalName)) {
+        // Any non-Latin script, not only Devanagari: Sanskrit and Hindi are printed in Devanagari,
+        // Punjabi in Gurmukhi, Urdu in Arabic script, and the portal names the same paper in
+        // English. Two different scripts cannot be compared by their words at all.
+        if (nonLatinRe.containsMatchIn(rowName) != nonLatinRe.containsMatchIn(portalName)) {
             return NameVerdict.UNVERIFIABLE
         }
         // A name broken by a line wrap or cut short is the same paper: it is a prefix of the
@@ -303,7 +309,7 @@ object ExamsRepository {
         return NameVerdict.DIFFERENT
     }
 
-    private val devanagariRe = Regex("[\\u0900-\\u097F]")
+    private val nonLatinRe = Regex("[^\\p{ASCII}]")
 
     /**
      * Whether a row whose paper name cannot be compared across scripts may still be shown, on its
@@ -420,11 +426,18 @@ object ExamsRepository {
         preferCbcs: Boolean = false
     ): List<SheetCandidate> {
         val out = ArrayList<SheetCandidate>()
+        val rest = ArrayList<SheetCandidate>()
         collectSheetLinks(doc, baseUrl) { label, path, url ->
             val score = scoreSheet(label, course, path, preferCbcs)
-            if (score > 0) out.add(SheetCandidate(label, url, score))
+            if (score > 0) {
+                out.add(SheetCandidate(label, url, score))
+            } else if (!isSheetForAnotherSitting(label, path, course)) {
+                // A sheet that names no programme of his is still worth reading: his paper code may
+                // be printed in it. It is read after the sheets that do name his course.
+                rest.add(SheetCandidate(label, url, 0))
+            }
         }
-        return out.sortedByDescending { it.score }
+        return out.sortedByDescending { it.score } + rest
     }
 
     private fun norm(s: String): String =
@@ -443,6 +456,20 @@ object ExamsRepository {
 
     private val EXAM_TYPE_OTHER_RE =
         Regex("ex[- ]?student|exstudent|re-?appear|improvement|erstwhile")
+
+    /**
+     * A sheet that belongs to a different sitting entirely: SOL, NCWEB, ex-students, reappear or
+     * improvement candidates. His sitting is the regular one, and a code printed in one of these
+     * can fall on a different day, so they are never read at all.
+     */
+    internal fun isSheetForAnotherSitting(label: String, path: String, course: String): Boolean {
+        val l = norm(label)
+        val p = path.lowercase(Locale.US)
+        if (EXAM_TYPE_OTHER_RE.containsMatchIn(l) || EXAM_TYPE_OTHER_RE.containsMatchIn(p)) return true
+        if (solWordRe.containsMatchIn(label) && !solWordRe.containsMatchIn(course)) return true
+        if (ncwebWordRe.containsMatchIn(label) && !ncwebWordRe.containsMatchIn(course)) return true
+        return false
+    }
 
     internal fun scoreSheet(
         label: String,

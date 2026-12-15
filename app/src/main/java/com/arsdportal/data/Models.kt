@@ -210,7 +210,10 @@ data class ExamEntry(
     val nameUnverified: Boolean = false
 ) {
     /** True when the sheet does not settle that this sitting is his. */
-    val unsettled: Boolean get() = semesterUnverified || nameUnverified
+    // A paper printed in another script is normal, not a warning: the portal names it in English
+    // and the sheet prints it in Hindi, Sanskrit, Punjabi or Urdu. Only a row the sheet genuinely
+    // does not settle - no semester printed - is unsettled.
+    val unsettled: Boolean get() = semesterUnverified
 }
 
 data class ExamSheetLink(

@@ -340,7 +340,7 @@ internal fun ExamsTab(
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = "These papers are not on a date sheet the app could read: ${exams.missing.joinToString(", ")}. Check the official date sheets below.",
+                                    text = "No date has been published yet for: ${exams.missing.joinToString(", ")}. The college's own sheets are below.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -516,11 +516,7 @@ private fun ExamEntryCard(
                 if (entry.unsettled) {
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = if (entry.semesterUnverified) {
-                            "The date sheet does not print a semester on this row, so this sitting may belong to another semester. Check it on the college date sheet before you rely on it."
-                        } else {
-                            "The date sheet prints a different paper name for this paper code, so this row may be a different paper. Check it on the college date sheet before you rely on it."
-                        },
+                        text = "This row does not print a semester, so it may belong to another semester.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

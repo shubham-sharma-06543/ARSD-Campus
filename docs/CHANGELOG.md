@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.10.3] - 2026-12-15 (Every Sheet, Every Language)
+
+### Fixed
+- **A paper printed in another script is your paper.** The portal names a paper in English and the sheet prints it in the language it is taught in, in Hindi or Sanskrit in Devanagari, Punjabi in Gurmukhi, Urdu in Arabic script. The app compared the two names as words, found nothing in common and dropped the row. When the two names are in different scripts it now holds the row to the checks that do apply: the paper code, the semester, the printed time, the regular exam type and a paper that is not practical only. The rule is not about AEC or Hindi; it holds for any paper in any language.
+- **Every regular date sheet the university publishes is read, not only your own programme's.** A paper code can sit in another programme's sheet, so a sheet that names a different course is now read too, after the sheets that name yours. The sheets of another sitting, SOL, NCWEB, ex-students, reappear and improvement, are never read, because the same code can fall on a different day there.
+- **The app stopped warning you about rows that are right.** A paper whose name is printed in another script used to carry a line telling you to check the college date sheet before relying on it. That is a correct row, so the warning is gone. The only row that still carries a note is one where the sheet itself prints no semester, and that note now says just that.
+
 ## [2.5.10.2] - 2026-12-15 (The Details You Filled In)
 
 ### Fixed
