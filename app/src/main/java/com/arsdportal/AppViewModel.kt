@@ -30,6 +30,10 @@ import com.arsdportal.data.CampusEventItem
 import com.arsdportal.data.ChangelogNotes
 import com.arsdportal.data.CrashLog
 import com.arsdportal.data.ClassSlot
+import com.arsdportal.data.CollegeFeed
+import com.arsdportal.data.CollegeFeedRepository
+import com.arsdportal.data.FeedGate
+import com.arsdportal.data.FeedRead
 import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.CollegeSocietyItem
 import com.arsdportal.data.CollegeWebsiteClient
@@ -248,6 +252,11 @@ data class AppUiState(
     val calendarItems: List<AcademicCalendarItem> = emptyList(),
     val calendarLoading: Boolean = false,
     val events: List<CampusEventItem> = emptyList(),
+    /** The college's own channel, for the batch the enrollment names. */
+    val feed: CollegeFeed? = null,
+    val feedLoading: Boolean = false,
+    val feedProblem: String? = null,
+    val feedFetchedAt: Long = 0L,
     val eventsLoading: Boolean = false,
     val helpDeskContacts: List<HelpDeskContact> = emptyList(),
     /** One sentence per public screen when its list is not simply current. */
@@ -759,6 +768,41 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 _state.update { it.copy(calendarLoading = false) }
             }
+        }
+    }
+
+    /**
+     * Reads the college channel. It is shown to the batch the enrollment names and to nobody else,
+     * and it is read from the saved copy first so a student with no network still sees the posts
+     * that were already read, with the line saying when they were fetched.
+     */
+    fun loadFeed(force: Boolean = false) {
+        if (_state.value.feedLoading) return
+        if (!force && _state.value.feed != null) return
+        val profile = _state.value.snapshot?.profile
+        if (profile != null && !FeedGate.visible(profile.enrolment, profile.semester)) {
+            _state.update { it.copy(feed = null, feedProblem = null, feedFetchedAt = 0L) }
+            return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(feedLoading = true) }
+            val cached = CollegeFeedRepository.readCached(getApplication())
+            if (cached != null && _state.value.feed == null) {
+                _state.update {
+                    it.copy(
+                        feed = cached,
+                        feedFetchedAt = CollegeFeedRepository.cachedAtMillis(getApplication())
+                    )
+                }
+            }
+            when (val read = runCatching { CollegeFeedRepository.refresh(getApplication()) }.getOrNull()) {
+                is FeedRead.Read -> _state.update {
+                    it.copy(feed = read.feed, feedProblem = null, feedFetchedAt = System.currentTimeMillis())
+                }
+                is FeedRead.Unreadable -> _state.update { it.copy(feedProblem = read.reason) }
+                null -> _state.update { it.copy(feedProblem = "The channel could not be read just now.") }
+            }
+            _state.update { it.copy(feedLoading = false) }
         }
     }
 

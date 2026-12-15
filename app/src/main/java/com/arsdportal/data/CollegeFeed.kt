@@ -280,10 +280,10 @@ object CollegeFeedRepository {
      * Reads the feed from the host and keeps a copy. A host that cannot be reached is not an empty
      * channel: the last good copy is returned, and with no copy at all the reason is a plain one.
      */
-    suspend fun refresh(
-        ctx: android.content.Context,
-        http: com.arsdportal.core.NetworkClient
-    ): FeedRead = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    private val http = com.arsdportal.core.NetworkClient()
+
+    suspend fun refresh(ctx: android.content.Context): FeedRead =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         val fresh = runCatching { http.get(FEED_URL).body }.getOrNull()
         if (fresh.isNullOrBlank()) {
             val cached = readCached(ctx)
