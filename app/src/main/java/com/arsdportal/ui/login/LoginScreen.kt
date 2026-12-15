@@ -382,7 +382,7 @@ fun LoginScreen(
             }
 
             Text(
-                text = "An independent student project by Shubham Sharma, not run by the college. Your password goes only to the college own sign-in page, never to the developer.",
+                text = "An independent student project by Shubham Sharma, not run by the college. Your password goes only to the college sign-in page, never to the developer.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
