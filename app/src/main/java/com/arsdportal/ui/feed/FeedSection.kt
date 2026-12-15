@@ -14,6 +14,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +51,7 @@ fun FeedSection(
     modifier: Modifier = Modifier
 ) {
     if (feed == null && problem == null && !loading) return
+    var openPost by remember { mutableStateOf<FeedPost?>(null) }
     Column(modifier = modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val photo = feed?.channel?.photoUrl
@@ -98,7 +103,7 @@ fun FeedSection(
             }
             else -> {
                 feed.posts.take(3).forEach { post ->
-                    FeedPostRow(post = post, onClick = { onOpenPost(post) })
+                    FeedPostRow(post = post, onClick = { openPost = post })
                 }
                 if (fetchedAt > 0L) {
                     Spacer(Modifier.height(2.dp))
@@ -110,6 +115,14 @@ fun FeedSection(
                 }
             }
         }
+    }
+    openPost?.let { post ->
+        FeedPostDialog(
+            post = post,
+            channelTitle = feed?.channel?.title ?: "College channel",
+            onClose = { openPost = null },
+            onDownloadBytes = onDownloadBytes
+        )
     }
 }
 

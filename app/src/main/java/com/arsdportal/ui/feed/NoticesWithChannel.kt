@@ -16,6 +16,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -45,7 +47,6 @@ fun NoticesWithChannel(
     onOpenNotice: (CollegeNotice) -> Unit,
     onMarkAllRead: () -> Unit,
     onLoadMoreFeed: () -> Unit = {},
-    onOpenPost: (FeedPost) -> Unit = {},
     onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)? = null
 ) {
     val profile = state.snapshot?.profile
@@ -66,6 +67,7 @@ fun NoticesWithChannel(
     }
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var openPost by remember { mutableStateOf<FeedPost?>(null) }
     val channelName = feed?.channel?.title ?: "College channel"
     Column(Modifier.fillMaxSize()) {
         TabRow(selectedTabIndex = tab) {
@@ -88,10 +90,18 @@ fun NoticesWithChannel(
                 fetchedAt = state.feedFetchedAt,
                 loading = state.feedLoading,
                 onLoadMore = onLoadMoreFeed,
-                onOpenPost = onOpenPost,
+                onOpenPost = { openPost = it },
                 onDownloadBytes = onDownloadBytes
             )
         }
+    }
+    openPost?.let { post ->
+        FeedPostDialog(
+            post = post,
+            channelTitle = feed?.channel?.title ?: "College channel",
+            onClose = { openPost = null },
+            onDownloadBytes = onDownloadBytes
+        )
     }
 }
 
