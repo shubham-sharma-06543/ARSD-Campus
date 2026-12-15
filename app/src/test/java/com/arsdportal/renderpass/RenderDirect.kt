@@ -276,7 +276,12 @@ class RenderDirect {
                             },
                             label = {
                                 Text(
-                                    text = tab.label,
+                                    text = if (tab == PrimaryTab.NOTICES) {
+                                        androidx.compose.ui.platform.LocalContext.current
+                                            .getString(com.arsdportal.R.string.tab_notices)
+                                    } else {
+                                        tab.label
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
                                     maxLines = 1,
                                     softWrap = false

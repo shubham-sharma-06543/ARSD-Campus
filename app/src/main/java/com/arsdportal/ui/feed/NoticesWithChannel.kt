@@ -101,16 +101,6 @@ fun NoticesWithChannel(
                 )
             }
         }
-        // Said once, in words, so which section is showing is never carried by a colour alone.
-        Text(
-            text = "Showing ${labelOf(sections[pagerState.currentPage], feed)}",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .semantics { liveRegion = LiveRegionMode.Polite }
-        )
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.fillMaxSize(),
@@ -211,10 +201,15 @@ fun ChannelTab(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
+            // The heading carries the section's name, so swiping to a section has it read out
+            // once, and the name is not repeated on every card below it.
             Text(
                 text = feed.channel.title,
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() }
+                modifier = Modifier.semantics {
+                    heading()
+                    liveRegion = LiveRegionMode.Polite
+                }
             )
             Text(
                 text = "Every post keeps its own date and time.",
@@ -276,7 +271,10 @@ private fun EventsTab(events: List<CampusEventItem>) {
             Text(
                 text = "Events",
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() }
+                modifier = Modifier.semantics {
+                    heading()
+                    liveRegion = LiveRegionMode.Polite
+                }
             )
             Text(
                 text = buildString {
