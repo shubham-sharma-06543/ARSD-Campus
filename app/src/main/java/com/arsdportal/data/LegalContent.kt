@@ -31,37 +31,25 @@ object LegalContent {
             "If the college administration has any concerns, objections, or suggestions regarding this project, the developer welcomes direct discussion and is willing to cooperate, modify features, or discontinue components where requested."
 
     val privacyPolicy: String =
-        "## What the app keeps on your phone\n" +
-            "Your roll number, your name, and the session the college portal gives you after you sign in. The session and your saved sign-in are encrypted on the phone with Android's own keystore. Attendance, marks, timetable, notices, syllabus and question papers the app has fetched are saved on the phone so they open without a connection.\n" +
-            "## What leaves your phone\n" +
-            "Requests to the college website, the college portal, the University of Delhi pages, and to GitHub when the app looks for a new version. Nothing else. The developer never receives your password, your session, your attendance, your marks or your name.\n" +
-            "## What the app does not do\n" +
-            "No analytics, no advertising, no crash reporting off the phone, no account with the developer, no third-party trackers. The last crash is written to a file on the phone and stays there unless you copy it or send it yourself from Help and feedback.\n" +
-            "## Permissions it can ask for\n" +
-            "Notifications, only if you turn on alerts or exam reminders, and only at the moment you turn them on. Your screen lock or fingerprint, only if you turn on the device lock. Installing an update, only when you tap install. Each can be refused and the app carries on without it.\n" +
-            "## How to delete what it keeps\n" +
-            "Log out. That removes your saved sign-in, the portal session and everything the app fetched. Clearing saved college pages from Settings removes the fetched pages and downloads but keeps your sign-in and your exported PDF."
+        "## What stays on your phone\n" +
+            "Your attendance, marks, timetable, notices, syllabus and saved papers. They open without a connection, and they are yours to keep or clear.\n" +
+            "## What the app sends\n" +
+            "Requests to the college's own website and portal, and to GitHub when it looks for a new version. Your password goes to the college, never to the developer.\n" +
+            "## Nothing is sold or shared\n" +
+            "No analytics, no advertising, no trackers, no account with the developer. Nothing about you is shared with anyone.\n" +
+            "## You can delete it\n" +
+            "Log out and everything the app stored on the phone goes with it. Clearing saved pages from Settings removes the downloaded pages and keeps your sign-in."
 
     val termsOfUse: String =
-        "## What this app is\n" +
-            "An independent student project that reads the college's public pages and your own portal pages so you can see them in one place, on your phone.\n" +
+        "## What you can do here\n" +
+            "Read your attendance, marks, timetable, date sheets, notices, syllabus and past papers. For anything that changes your record, the app opens the college's own page with you already signed in.\n" +
             "## Your account\n" +
-            "Sign in with your own student account and nobody else's, and keep your password to yourself. The app keeps it encrypted on your phone only so the portal session can be renewed, and removes it when you log out.\n" +
-            "## What it does not promise\n" +
-            "The college can change its pages at any time. When that happens a list can be out of date or unreadable, and the app says so instead of inventing an answer. Attendance, marks and dates shown here are a copy of what the college last published, so check anything that matters against the college's own page before you act on it.\n" +
-            "## Changes that touch your record\n" +
-            "Exam forms, marks confirmation, your details and your password are changed on the college's own page, opened inside the app. The app never sends those changes itself.\n" +
-            "## Changes to the app\n" +
-            "Features may be added, changed or removed to keep the app working, or at the college's request."
+            "Use your own college account. Your password is kept encrypted on your phone and removed when you log out.\n" +
+            "## Keeping it accurate\n" +
+            "The college can change a page at any time, so a list here can be a little behind. Check anything important against the college's own page."
 
     val disclaimerAndPurpose: String =
-        "## Not an official app\n" +
-            "ARSD Campus is an independent student project. It is not made, approved or endorsed by Atma Ram Sanatan Dharma College or the University of Delhi, and it does not speak for either.\n" +
-            "## The official sources come first\n" +
-            "The college website, the student portal and the University's own pages are the authoritative record. Where this app and an official page disagree, the official page is right.\n" +
-            "## No warranty\n" +
-            "The app is provided as it is. It can stop working when a page changes, and it can be unavailable. The developer is not responsible for a decision taken on a copy of data shown here.\n" +
-            "## Good faith\n" +
-            "The app is built to help students reach information the college already publishes. It does not intend to harm, misrepresent or compete with the college, and it will be changed or withdrawn if the college asks."
+        "## An independent project\n" +
+            "ARSD Campus is built by a student. It is not an official app of Atma Ram Sanatan Dharma College or the University of Delhi, and the college's own pages are the record that counts."
 
 }
