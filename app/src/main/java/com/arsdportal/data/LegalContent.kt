@@ -8,7 +8,7 @@ object LegalContent {
 
     const val CURRENT_LEGAL_VERSION = 1
 
-    const val TAGLINE = "Independent Student Project · Not affiliated with ARSD College or DU"
+    const val TAGLINE = "Built by a student at ARSD · The college does not run this app"
     const val DEVELOPER_EMAIL = "mailto:shubham.ss06543@gmail.com"
     const val OFFICIAL_WEBSITE = "https://arsdcollege.ac.in/"
     const val OFFICIAL_PORTAL = "https://arsdcollege.in/Internet/Student/Login.aspx"
@@ -18,10 +18,9 @@ object LegalContent {
             "The app is for every student of the college. The aim is to make college information and services simpler to reach through one clear, reliable interface."
 
     val whyCreated: String =
-        "This app was developed as a personal student project after finding several parts of the existing college portal slow and awkward to use.\n\n" +
-            "The aim is to make college information and services easier to reach through one simple, consistent interface for every student.\n\n" +
-            "This app is not intended to replace, compete with, or negatively affect any official college platform. The official college website, portal, and application remain the primary sources of college information and services.\n\n" +
-            "This project is simply an effort to improve the everyday digital experience of students."
+        "ARSD Campus shows your attendance, marks, timetable and papers straight from the ARSD student portal. It is built by a student at ARSD, and the college does not run it.\n\n" +
+            "It started because several parts of the portal are slow and awkward to work through on a phone. The aim is one clear place for the things a student needs every day, for every student of the college.\n\n" +
+            "For anything that changes your record, the app opens the college's own page with you already signed in."
 
     val noticeToAdministration: String =
         "This application was developed as a personal student project with the sole intention of making the college's information and services easier to use for students.\n\n" +
@@ -44,11 +43,13 @@ object LegalContent {
             "Read your attendance, marks, timetable, date sheets, notices, syllabus and past papers. For anything that changes your record, the app opens the college's own page with you already signed in.\n" +
             "## Your account\n" +
             "Use your own college account. Your password is kept encrypted on your phone and removed when you log out.\n" +
-            "## Keeping it accurate\n" +
-            "The college can change a page at any time, so a list here can be a little behind. Check anything important against the college's own page."
+            "## When a page changes\n" +
+            "The college can change a page at any time. The app reads the portal each time it syncs, and every screen shows when its information was last fetched. If a page fails to load, that screen says so instead of showing an old value as if it were new."
 
     val disclaimerAndPurpose: String =
-        "## An independent project\n" +
-            "ARSD Campus is built by a student. It is not an official app of Atma Ram Sanatan Dharma College or the University of Delhi, and the college's own pages are the record that counts."
+        "## Where this information comes from\n" +
+            "Everything here comes from the college portal, so it is the same information the portal shows, in a form that is easier to read. If something looks wrong, check the portal and tell us.\n" +
+            "## Who runs this app\n" +
+            "ARSD Campus is built by a student at ARSD. The college does not run it."
 
 }
