@@ -38,6 +38,7 @@ import com.arsdportal.ui.profile.ProfileScreen
 import com.arsdportal.ui.profile.SettingsScreen
 import com.arsdportal.ui.theme.ArsdCampusTheme
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assume
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -158,6 +159,13 @@ class ScreenShots {
     }
 
     private fun render(name: String, fontScale: Float = 1f, content: @Composable () -> Unit) {
+        // These renders are a design tool, not a test of the app: they draw a screen and write a
+        // PNG for someone to look at. A machine that is building a release has nothing to compare
+        // them against, so they are skipped unless a render run asks for them by name.
+        Assume.assumeTrue(
+            "Screenshot renders run only when ARSD_RENDER_SCREENS=1 is set.",
+            System.getenv("ARSD_RENDER_SCREENS") == "1"
+        )
         compose.setContent {
             CompositionLocalProvider(
                 LocalDensity provides Density(density = 2.75f, fontScale = fontScale)
