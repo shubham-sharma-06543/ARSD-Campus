@@ -404,13 +404,14 @@ fun MainAppScaffold(
                     onImportAutoTimetable = onImportAutoTimetable,
                     onSignInAgain = onSignInAgain
                 )
-                AppRoute.Notices -> NoticesScreen(
+                AppRoute.Notices -> com.arsdportal.ui.feed.NoticesWithChannel(
                     state = state,
                     onRefresh = onRefreshNotices,
                     onQueryChange = onNoticeQuery,
                     onCategoryChange = onNoticeCategory,
                     onOpenNotice = openNoticeOnce,
-                    onMarkAllRead = onMarkAllNoticesRead
+                    onMarkAllRead = onMarkAllNoticesRead,
+                    onDownloadBytes = onDownloadDocumentBytes
                 )
                 AppRoute.Profile -> ProfileScreen(
                     state = state,
