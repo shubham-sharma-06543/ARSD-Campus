@@ -3,39 +3,42 @@ package com.arsdportal.screenshots
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
-import app.cash.paparazzi.DeviceConfig
-import app.cash.paparazzi.Paparazzi
 import com.arsdportal.AppUiState
 import com.arsdportal.PdfExportOutcome
 import com.arsdportal.data.PaperAttendance
 import com.arsdportal.data.Profile
 import com.arsdportal.data.Snapshot
-import com.arsdportal.ui.profile.AboutScreen
 import com.arsdportal.ui.attendance.AttendanceListScreen
 import com.arsdportal.ui.home.HomeScreen
 import com.arsdportal.ui.login.LoginScreen
+import com.arsdportal.ui.profile.AboutScreen
 import com.arsdportal.ui.profile.ProfileScreen
 import com.arsdportal.ui.profile.SettingsScreen
 import com.arsdportal.ui.theme.ArsdCampusTheme
+import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /**
- * Pictures of the screens, drawn on the JVM, with no phone and no emulator.
+ * Pictures of the screens, drawn on the JVM by Robolectric, with no phone and no emulator.
  *
- * These are the app's own screens with a realistic record in them, rendered at a normal text size
- * and at a large one. They are recorded into `app/src/test/snapshots/images` and published by CI,
- * so a design change can be looked at rather than imagined.
+ * Each screen is rendered at a normal text size and at a large one, so a design change can be
+ * looked at instead of imagined. CI runs these and publishes the PNGs.
  */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
 class ScreenShots {
 
     @get:Rule
-    val paparazzi = Paparazzi(
-        deviceConfig = DeviceConfig.PIXEL_5,
-        theme = "android:Theme.Material.Light.NoActionBar",
-        showSystemUi = false
-    )
+    val compose = createComposeRule()
 
     private fun state(): AppUiState = AppUiState(
         signedIn = true,
@@ -85,124 +88,113 @@ class ScreenShots {
     )
 
     private fun render(name: String, fontScale: Float = 1f, content: @Composable () -> Unit) {
-        paparazzi.snapshot(name = name) {
+        compose.setContent {
             CompositionLocalProvider(
                 LocalDensity provides Density(density = 2.75f, fontScale = fontScale)
             ) {
                 ArsdCampusTheme { content() }
             }
         }
+        compose.onRoot().captureRoboImage("build/screenshots/$name.png")
     }
 
     @Test
-    fun homeAtNormalAndLargeText() {
-        render("home-normal") {
-            HomeScreen(
-                state = state(),
-                onRefresh = {},
-                onSelectTab = {},
-                onOpenAcademicsTab = {},
-                onOpenDocument = {}
-            )
-        }
-        render("home-large-text", fontScale = 2f) {
-            HomeScreen(
-                state = state(),
-                onRefresh = {},
-                onSelectTab = {},
-                onOpenAcademicsTab = {},
-                onOpenDocument = {}
-            )
-        }
+    fun home() = render("home") {
+        HomeScreen(state = state(), onRefresh = {}, onSelectTab = {}, onOpenAcademicsTab = {}, onOpenDocument = {})
     }
 
     @Test
-    fun youAtNormalAndLargeText() {
-        render("you-normal") {
-            ProfileScreen(
-                state = state(),
-                onOpenSettings = {},
-                onOpenCampusLinks = {},
-                onOpenCalendar = {},
-                onOpenHelpDesk = {},
-                onOpenScholarships = {},
-                onOpenAbout = {},
-                onExportPdf = { PdfExportOutcome.NoRecord },
-                onSignOut = {},
-                onMessage = {}
-            )
-        }
-        render("you-large-text", fontScale = 2f) {
-            ProfileScreen(
-                state = state(),
-                onOpenSettings = {},
-                onOpenCampusLinks = {},
-                onOpenCalendar = {},
-                onOpenHelpDesk = {},
-                onOpenScholarships = {},
-                onOpenAbout = {},
-                onExportPdf = { PdfExportOutcome.NoRecord },
-                onSignOut = {},
-                onMessage = {}
-            )
-        }
+    fun homeLargeText() = render("home-large-text", fontScale = 2f) {
+        HomeScreen(state = state(), onRefresh = {}, onSelectTab = {}, onOpenAcademicsTab = {}, onOpenDocument = {})
     }
 
     @Test
-    fun attendanceAtNormalAndLargeText() {
-        render("attendance-normal") {
-            AttendanceListScreen(state = state(), onRefresh = {}, onSelectPaper = {})
-        }
-        render("attendance-large-text", fontScale = 2f) {
-            AttendanceListScreen(state = state(), onRefresh = {}, onSelectPaper = {})
-        }
+    fun you() = render("you") {
+        ProfileScreen(
+            state = state(),
+            onOpenSettings = {},
+            onOpenCampusLinks = {},
+            onOpenCalendar = {},
+            onOpenHelpDesk = {},
+            onOpenScholarships = {},
+            onOpenAbout = {},
+            onExportPdf = { PdfExportOutcome.NoRecord },
+            onSignOut = {},
+            onMessage = {}
+        )
     }
 
     @Test
-    fun aboutAtNormalAndLargeText() {
-        render("about-normal") { AboutScreen(state = state()) }
-        render("about-large-text", fontScale = 2f) { AboutScreen(state = state()) }
+    fun youLargeText() = render("you-large-text", fontScale = 2f) {
+        ProfileScreen(
+            state = state(),
+            onOpenSettings = {},
+            onOpenCampusLinks = {},
+            onOpenCalendar = {},
+            onOpenHelpDesk = {},
+            onOpenScholarships = {},
+            onOpenAbout = {},
+            onExportPdf = { PdfExportOutcome.NoRecord },
+            onSignOut = {},
+            onMessage = {}
+        )
     }
 
     @Test
-    fun settingsAtNormalAndLargeText() {
-        render("settings-normal") {
-            SettingsScreen(
-                state = state(),
-                onSetThemeMode = {},
-                onSetHighContrast = {},
-                onSetBiometricLock = {},
-                onSetAlerts = {},
-                onSetExamReminders = {},
-                onSetTargetPercent = {},
-                onSetRememberIdentity = {},
-                onRefreshNow = {},
-                onClearPublicCache = {}
-            )
-        }
-        render("settings-large-text", fontScale = 2f) {
-            SettingsScreen(
-                state = state(),
-                onSetThemeMode = {},
-                onSetHighContrast = {},
-                onSetBiometricLock = {},
-                onSetAlerts = {},
-                onSetExamReminders = {},
-                onSetTargetPercent = {},
-                onSetRememberIdentity = {},
-                onRefreshNow = {},
-                onClearPublicCache = {}
-            )
-        }
+    fun attendance() = render("attendance") {
+        AttendanceListScreen(state = state(), onRefresh = {}, onSelectPaper = {})
     }
 
     @Test
-    fun signInAtNormalAndLargeText() {
-        render("signin-normal") {
-            LoginScreen(busy = false, stage = null, error = null, onSignIn = { _, _, _ -> }, onCancel = {})
-        }
-        render("signin-large-text", fontScale = 2f) {
-            LoginScreen(busy = false, stage = null, error = null, onSignIn = { _, _, _ -> }, onCancel = {})
-        }
+    fun attendanceLargeText() = render("attendance-large-text", fontScale = 2f) {
+        AttendanceListScreen(state = state(), onRefresh = {}, onSelectPaper = {})
+    }
+
+    @Test
+    fun about() = render("about") { AboutScreen(state = state()) }
+
+    @Test
+    fun aboutLargeText() = render("about-large-text", fontScale = 2f) { AboutScreen(state = state()) }
+
+    @Test
+    fun settings() = render("settings") {
+        SettingsScreen(
+            state = state(),
+            onSetThemeMode = {},
+            onSetHighContrast = {},
+            onSetBiometricLock = {},
+            onSetAlerts = {},
+            onSetExamReminders = {},
+            onSetTargetPercent = {},
+            onSetRememberIdentity = {},
+            onRefreshNow = {},
+            onClearPublicCache = {}
+        )
+    }
+
+    @Test
+    fun settingsLargeText() = render("settings-large-text", fontScale = 2f) {
+        SettingsScreen(
+            state = state(),
+            onSetThemeMode = {},
+            onSetHighContrast = {},
+            onSetBiometricLock = {},
+            onSetAlerts = {},
+            onSetExamReminders = {},
+            onSetTargetPercent = {},
+            onSetRememberIdentity = {},
+            onRefreshNow = {},
+            onClearPublicCache = {}
+        )
+    }
+
+    @Test
+    fun signIn() = render("signin") {
+        LoginScreen(busy = false, stage = null, error = null, onSignIn = { _, _, _ -> }, onCancel = {})
+    }
+
+    @Test
+    fun signInLargeText() = render("signin-large-text", fontScale = 2f) {
+        LoginScreen(busy = false, stage = null, error = null, onSignIn = { _, _, _ -> }, onCancel = {})
     }
 }
