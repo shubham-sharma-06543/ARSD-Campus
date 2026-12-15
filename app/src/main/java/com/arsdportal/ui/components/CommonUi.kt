@@ -281,6 +281,10 @@ fun CompactActionRow(
     icon: ImageVector? = null,
     painter: Painter? = null,
     trailingText: String? = null,
+    /** True when the row opens a screen. Rows that only act pass false and show no chevron. */
+    showsChevron: Boolean = true,
+    /** Set for a destructive row so its title carries the warning colour. */
+    titleColor: Color = Color.Unspecified,
     onClick: () -> Unit
 ) {
     Row(
@@ -313,14 +317,16 @@ fun CompactActionRow(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = if (titleColor == Color.Unspecified) MaterialTheme.colorScheme.onSurface else titleColor
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
+                    // A reassurance that gets cut off is not a reassurance: these rows carry the
+                    // sentences that tell him what an action will and will not delete.
+                    maxLines = 4,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -333,12 +339,16 @@ fun CompactActionRow(
                 modifier = Modifier.padding(end = 4.dp)
             )
         }
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(18.dp)
-        )
+        // A row that only runs an action does not lead anywhere, so it carries no chevron: a
+        // chevron promises a screen and then does something else.
+        if (showsChevron) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+        }
     }
 }
 
