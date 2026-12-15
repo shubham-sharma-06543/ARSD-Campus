@@ -407,7 +407,7 @@ internal fun AutoTimetableBetaTab(
                                     },
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text("Open official source Excel sheet")
+                                    Text("Open the college sheet")
                                 }
                             }
                         }
@@ -417,7 +417,7 @@ internal fun AutoTimetableBetaTab(
                 item(key = "beta_initial") {
                     EmptyOrErrorState(
                         title = "Load your course schedule",
-                        body = "Automatically fetches your course workbook, current semester, section, and matched GE / SEC / VAC / AEC classes from arsdcollege.ac.in.",
+                        body = "Reads your course timetable from the college website for your semester and section, including your GE, SEC, VAC and AEC papers.",
                         actionLabel = "Load course timetable",
                         onAction = {
                             onLoad(true, state.autoTimetableCourseOverride, state.autoTimetableSemOverride, state.autoTimetableSectionOverride)
