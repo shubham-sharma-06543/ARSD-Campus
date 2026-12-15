@@ -1,17 +1,28 @@
 package com.arsdportal.data
 
 import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 /**
  * The student's photograph and signature, as the portal prints them on the mandatory details
  * page. The server prints the same tag whatever the student's upload state is, so the markup
  * cannot say whether a picture exists. The fetch decides: a 200 with an image type is shown, and
  * a 404 means the student has not uploaded one, which is not an error and shows no warning.
+ *
+ * A face and a signature are as private as anything the app holds, so on the phone they are kept
+ * as AES-256-GCM ciphertext under a key that lives in the Android keystore and never leaves it.
+ * The file on disk is the 12-byte nonce followed by the sealed bytes.
  */
 object ProfileImages {
 
@@ -22,14 +33,55 @@ object ProfileImages {
     // neither in the app.
     private const val BASE = "https://arsdcollege.in/Photo/"
 
+    private const val KEYSTORE = "AndroidKeyStore"
+    private const val KEY_ALIAS = "arsd_profile_pictures_v1"
+    private const val TRANSFORMATION = "AES/GCM/NoPadding"
+    private const val NONCE_BYTES = 12
+    private const val TAG_BITS = 128
+
     /** The file name the portal uses: the roll number with the slash written as an underscore. */
     fun urlFor(roll: String, signature: Boolean): String {
         val name = roll.trim().replace('/', '_')
         return BASE + name + if (signature) "_Signature.jpg" else "_Photo.jpg"
     }
 
+    /**
+     * Where the picture lives on the phone. The bytes there are ciphertext, not an image, so the
+     * file is never a picture another app can open.
+     */
     fun fileFor(ctx: Context, signature: Boolean): File =
-        File(File(ctx.filesDir, "profile"), if (signature) "signature.img" else "photo.img")
+        File(File(ctx.filesDir, "profile"), if (signature) "signature.enc" else "photo.enc")
+
+    /** The picture's bytes, decrypted, or null when there is no picture. */
+    fun readBytes(ctx: Context, signature: Boolean): ByteArray? = runCatching {
+        val file = fileFor(ctx, signature)
+        if (!file.exists() || file.length() <= NONCE_BYTES) return null
+        val stored = file.readBytes()
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(
+            Cipher.DECRYPT_MODE,
+            key(),
+            GCMParameterSpec(TAG_BITS, stored, 0, NONCE_BYTES)
+        )
+        cipher.doFinal(stored, NONCE_BYTES, stored.size - NONCE_BYTES)
+    }.getOrNull()
+
+    /**
+     * Seals the bytes and puts them in place of any older picture. Returns false when the phone
+     * will not produce a usable key, in which case nothing is written rather than a picture kept
+     * in the open.
+     */
+    internal fun store(ctx: Context, signature: Boolean, bytes: ByteArray): Boolean = runCatching {
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, key())
+        val sealed = cipher.doFinal(bytes)
+        val file = fileFor(ctx, signature)
+        file.parentFile?.mkdirs()
+        val staged = File(file.parentFile, file.name + ".new")
+        staged.writeBytes(cipher.iv + sealed)
+        if (file.exists()) file.delete()
+        staged.renameTo(file)
+    }.getOrDefault(false)
 
     /**
      * Fetches both pictures for the signed-in student. A picture that is not there is removed
@@ -39,20 +91,43 @@ object ProfileImages {
         if (roll.isBlank()) return@withContext
         for (signature in listOf(false, true)) {
             val target = fileFor(ctx, signature)
-            val url = urlFor(roll, signature)
-            // A picture holds nothing secret, so when the college's certificate stops working the
-            // picture may still be fetched over plain HTTP. Nothing else in the app may.
-            val ok = fetch(url, target) ||
-                (com.arsdportal.core.PortalCertificate.withoutTls(url)?.let { fetch(it, target) } ?: false)
+            // TLS only: a picture is a student's face, and there is no plain-HTTP fallback left
+            // anywhere in the app. A certificate the phone will not accept means no picture, said
+            // plainly, rather than a picture fetched in the open.
+            val ok = fetch(urlFor(roll, signature), ctx, signature)
             if (!ok && target.exists()) target.delete()
         }
     }
 
-    fun has(ctx: Context, signature: Boolean): Boolean = fileFor(ctx, signature).let {
-        it.exists() && it.length() > 0L
+    /** Removes both pictures from the phone, for a sign-out. */
+    fun forget(ctx: Context) {
+        for (signature in listOf(false, true)) {
+            runCatching { fileFor(ctx, signature).delete() }
+        }
     }
 
-    private fun fetch(url: String, target: File): Boolean {
+    fun has(ctx: Context, signature: Boolean): Boolean = fileFor(ctx, signature).let {
+        it.exists() && it.length() > NONCE_BYTES
+    }
+
+    private fun key(): SecretKey {
+        val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
+        (store.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE)
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
+    private fun fetch(url: String, ctx: Context, signature: Boolean): Boolean {
         var conn: HttpURLConnection? = null
         return try {
             conn = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -64,12 +139,9 @@ object ProfileImages {
             if (conn.responseCode != HttpURLConnection.HTTP_OK) return false
             // A missing picture comes back as a page, so the type is checked and not only the code.
             if (!conn.contentType.orEmpty().lowercase().startsWith("image/")) return false
-            if (conn.responseCode != HttpURLConnection.HTTP_OK) return false
             val bytes = conn.inputStream.use { it.readBytes() }
             if (bytes.isEmpty()) return false
-            target.parentFile?.mkdirs()
-            target.writeBytes(bytes)
-            true
+            store(ctx, signature, bytes)
         } catch (_: Exception) {
             false
         } finally {

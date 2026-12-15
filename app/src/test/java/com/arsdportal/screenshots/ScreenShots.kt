@@ -261,11 +261,10 @@ class ScreenShots {
                 if (border || diagonal || middle) bitmap.setPixel(x, y, ink)
             }
         }
-        val target = com.arsdportal.data.ProfileImages.fileFor(context, signature)
-        target.parentFile?.mkdirs()
-        target.outputStream().use { out ->
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
-        }
+        // The same sealed path the app writes on a phone, so the render shows what a student sees.
+        val png = java.io.ByteArrayOutputStream()
+        bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, png)
+        com.arsdportal.data.ProfileImages.store(context, signature, png.toByteArray())
         bitmap.recycle()
     }
 

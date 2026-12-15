@@ -49,15 +49,4 @@ class SyncStatusTextTest {
             certificateStatusText("", hasSavedData = false)
         )
     }
-
-    @Test
-    fun onlyAnHttpsAddressCanBeRewrittenForAPublicFetch() {
-        assertEquals(
-            "http://arsdcollege.in/Internet/Photo/62590_Photo.jpg",
-            com.arsdportal.core.PortalCertificate.withoutTls(
-                "https://arsdcollege.in/Internet/Photo/62590_Photo.jpg"
-            )
-        )
-        assertEquals(null, com.arsdportal.core.PortalCertificate.withoutTls("http://arsdcollege.in/x"))
-    }
 }

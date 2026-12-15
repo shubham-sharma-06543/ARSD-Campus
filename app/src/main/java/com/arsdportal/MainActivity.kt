@@ -107,6 +107,21 @@ class MainActivity : FragmentActivity() {
             handleIncomingIntent(intent)
         }
 
+        // A copy signed with somebody else's key says so in one line and stops there, rather than
+        // running their code against this student's record.
+        if (!com.arsdportal.core.InstallIntegrity.signedByUs(this, BuildConfig.DEBUG)) {
+            setContent {
+                androidx.compose.material3.Surface {
+                    androidx.compose.material3.Text(
+                        text = com.arsdportal.core.InstallIntegrity.MESSAGE,
+                        modifier = androidx.compose.ui.Modifier.padding(24.dp),
+                        style = androidx.compose.material3.MaterialTheme.typography.bodyLarge
+                    )
+                }
+            }
+            return
+        }
+
         setContent {
             val state by vm.state.collectAsState()
             val lifecycleOwner = LocalLifecycleOwner.current

@@ -1,45 +1,48 @@
 package com.arsdportal.data
 
-import com.arsdportal.core.PortalCertificate
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import com.arsdportal.core.NetworkClient
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
- * Plain HTTP may only ever carry a page that holds nothing of the student's. These are the two
- * halves of that rule: a public college address can be rewritten for a no-secret fetch, and an
- * address that is not the college's cannot.
+ * The app speaks TLS and nothing else. These tests hold the two places that would have to change
+ * for a plain request to come back: the platform rule the app ships, and the client that makes
+ * the requests.
  */
 class PublicFallbackTest {
 
-    @Test
-    fun aCollegePageCanBeRewrittenForAPlainFetch() {
-        assertEquals(
-            "http://arsdcollege.ac.in/index.aspx",
-            PortalCertificate.withoutTls("https://arsdcollege.ac.in/index.aspx")
+    private fun source(path: String): File {
+        val candidates = listOf(
+            File(path),
+            File("../app/$path"),
+            File("app/$path")
         )
-        assertEquals(
-            "http://arsdcollege.in/Internet/Photo/62590_Photo.jpg",
-            PortalCertificate.withoutTls("https://arsdcollege.in/Internet/Photo/62590_Photo.jpg")
+        return candidates.firstOrNull { it.exists() } ?: candidates.first()
+    }
+
+    @Test
+    fun theShippedNetworkRuleForbidsCleartextEverywhere() {
+        val file = source("src/main/res/xml/network_security_config.xml")
+        assertTrue("the network rule is missing at ${file.absolutePath}", file.exists())
+        val text = file.readText()
+        assertTrue(
+            "cleartext must be refused for every host",
+            text.contains("cleartextTrafficPermitted=\"false\"")
+        )
+        assertFalse(
+            "no host may be given a cleartext exception",
+            text.contains("cleartextTrafficPermitted=\"true\"")
         )
     }
 
     @Test
-    fun anAddressThatIsAlreadyPlainIsNotRewrittenAgain() {
-        assertNull(PortalCertificate.withoutTls("http://arsdcollege.ac.in/index.aspx"))
-    }
-
-    @Test
-    fun aPlainFetchIsRefusedForAnyAddressOutsideTheCollege() {
-        // The rewrite itself only changes the scheme; the refusal happens where the request is
-        // made, and it happens before anything is sent.
-        var refused = false
-        try {
-            com.arsdportal.core.NetworkClient().getPublicOverPlainHttp("https://example.test/page")
-        } catch (_: com.arsdportal.core.PortalUnavailableException) {
-            refused = true
+    fun theClientHasNoWayToMakeAPlainRequest() {
+        val plain = NetworkClient::class.java.methods.filter { method ->
+            method.name.contains("Plain", ignoreCase = true) ||
+                method.name.contains("Insecure", ignoreCase = true)
         }
-        assertTrue(refused)
+        assertTrue("a plain-HTTP request method is back: $plain", plain.isEmpty())
     }
 }

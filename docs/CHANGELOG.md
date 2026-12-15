@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.22] - 2026-12-15 (Locked Down)
+
+### Changed
+- **The photograph and the signature are stored encrypted on the phone.** They used to sit as plain image files. They now use the same key as the rest of the private store.
+- **The app speaks HTTPS and nothing else.** The plain-HTTP exception for the college's own host is gone, and so is the code that used it. A certificate the phone will not accept is now reported as a problem with the college's site instead of being worked around.
+- **A copy that was not signed by this app refuses to run,** and says so in one line. This raises the cost of a repackaged APK; it cannot stop a rooted phone from patching the check.
+
 ## [2.5.21] - 2026-12-15 (The Mark, Not A Dot)
 
 ### Changed

@@ -1,14 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- HTTPS only, for every host, with no exception.
+
+     The app used to allow plain HTTP to the college's own host for the photograph and the
+     signature. That is gone: a photograph of a student is not public, and a certificate the phone
+     will not accept now means no picture rather than a picture fetched in the open. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>
     </base-config>
-    <!-- Plain HTTP is allowed for the college's own host and nothing else, and the app only ever
-         uses it for resources that carry no secret: the photograph, the signature, and public
-         pages. Sign-in, form posts and anything behind a session stay on HTTPS. -->
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="true">arsdcollege.in</domain>
-    </domain-config>
 </network-security-config>
