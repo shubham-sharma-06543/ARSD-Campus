@@ -122,7 +122,16 @@ class PortalRepository(
 
         onStage("Syncing student profile...")
         val profileDoc = portal.studentGet("STD_Basic_Details.aspx")
-        val parsedProfile = PortalParser.profile(profileDoc)
+        // The mandatory details page holds the fields the basic details page does not: the Hindi
+        // names, the mother's name, the parents' contacts and the correspondence address. It is
+        // read best effort, so a page that refuses can never empty a record that is already there.
+        val mandatoryProfile = runCatching {
+            PortalParser.mandatoryDetails(portal.studentGet("Update_Mandatory_Basic_Details.aspx"))
+        }.getOrElse { Profile() }
+        val parsedProfile = PortalParser.mergeProfile(
+            PortalParser.profile(profileDoc),
+            mandatoryProfile
+        )
         val profile = if (parsedProfile.name.isBlank() && parsedProfile.collegeRoll.isBlank() && previous != null) {
             warnings.add("Student profile page returned empty details; kept saved profile.")
             previous.profile

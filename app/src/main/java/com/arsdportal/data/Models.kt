@@ -15,7 +15,22 @@ data class Profile(
     val email: String = "",
     val address: String = "",
     val dateOfBirth: String = "",
-    val collegeEmail: String = ""
+    val collegeEmail: String = "",
+    // Carried on the mandatory details page. Every one of them is shown even when it is empty
+    // for one student, because another student's record may have it filled.
+    val gender: String = "",
+    val admissionCategory: String = "",
+    val homeState: String = "",
+    val nameHindi: String = "",
+    val fatherNameHindi: String = "",
+    val motherName: String = "",
+    val motherNameHindi: String = "",
+    val studentMobile: String = "",
+    val studentEmailPersonal: String = "",
+    val fatherMobile: String = "",
+    val fatherEmail: String = "",
+    val correspondenceAddress: String = "",
+    val examType: String = ""
 )
 
 enum class PaperCategory(val label: String) {
