@@ -145,7 +145,7 @@ fun FirstLaunchOnboardingScreen(
                     Text(
                         text = "• Simple, fast, uncluttered Material 3 interface\n" +
                             "• Large text and high contrast support\n" +
-                            "• Connects directly to official college portals over HTTPS",
+                            "• Connects straight to the college pages, with nothing in between",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

@@ -324,7 +324,7 @@ fun SettingsScreen(
             SubtleDivider()
             val available = state.updateState.available
             CompactActionRow(
-                title = if (available != null) "Update ready (${available.tagName})" else "Check for updates",
+                title = if (available != null) "Update ready (version ${available.versionName})" else "Check for updates",
                 subtitle = when {
                     state.updateState.checking -> "Checking for a newer version..."
                     available != null -> "Tap to read the notes and install it"
