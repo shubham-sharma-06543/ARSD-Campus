@@ -152,7 +152,7 @@ fun NoticesScreen(
                     SearchBarField(
                         query = state.noticeQuery,
                         onQueryChange = onQueryChange,
-                        placeholder = "Search notices, date, PDF, or DU",
+                        placeholder = "Search notices by title or date",
                         clearDescription = "Clear notices search",
                         modifier = Modifier.weight(1f)
                     )
