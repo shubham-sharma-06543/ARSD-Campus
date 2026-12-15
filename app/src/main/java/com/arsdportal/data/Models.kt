@@ -52,7 +52,9 @@ data class AttendanceRow(
     val eca: Int = 0,
     val sports: Int = 0,
     val ncc: Int = 0,
-    val nss: Int = 0
+    val nss: Int = 0,
+    /** The portal's own "Total Attd. Bft." column, kept apart from the final attended count. */
+    val totalAttendedWithBenefit: Int = 0
 ) {
     val effectiveHeld: Int get() = if (finalHeld > 0) finalHeld else held
     val effectiveAttended: Int get() = if (finalHeld > 0) finalAttended else attended
