@@ -1,5 +1,6 @@
 package com.arsdportal.ui.feed
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -55,6 +56,7 @@ import kotlinx.coroutines.launch
  * through [startSection], which is how a "View all" on Home lands on the section it came from
  * instead of the default.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NoticesWithChannel(
     state: AppUiState,
