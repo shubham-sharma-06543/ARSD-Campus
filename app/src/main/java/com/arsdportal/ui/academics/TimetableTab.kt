@@ -252,7 +252,7 @@ internal fun TimetableTab(
                         CleanSurfaceCard {
                             EmptyOrErrorState(
                                 title = "Your weekly timetable is empty",
-                                body = "Tap Add class or open an official department Excel sheet below to add classes in 1 tap."
+                                body = "Tap Add class to put one in, or open the college department timetable below and add a whole day at once."
                             )
                         }
                     }
