@@ -113,10 +113,23 @@ class RenderDirect {
         save(name, bitmap)
     }
 
-    private fun render(name: String, theme: ThemeMode = ThemeMode.LIGHT, content: @Composable () -> Unit) {
+    private fun render(
+        name: String,
+        theme: ThemeMode = ThemeMode.LIGHT,
+        fontScale: Float = 1f,
+        content: @Composable () -> Unit
+    ) {
         try {
             val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
-            activity.setContent { ArsdCampusTheme(themeMode = theme) { content() } }
+            activity.setContent {
+                val base = androidx.compose.ui.platform.LocalDensity.current
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalDensity provides
+                        androidx.compose.ui.unit.Density(base.density, fontScale = fontScale)
+                ) {
+                    ArsdCampusTheme(themeMode = theme) { content() }
+                }
+            }
             pump(400)
             val view = activity.window.decorView
             val width = if (view.width > 0) view.width else 1179
@@ -376,6 +389,75 @@ class RenderDirect {
                 onMarkAllRead = {},
                 onDownloadBytes = null,
                 startSection = com.arsdportal.ui.feed.UpdatesSection.OWN
+            )
+        }
+    }
+
+    /** The same screens with text at one and a half times its size, as a large font setting does. */
+    @Test
+    fun homeLargeText() = render("home-large-text", fontScale = 1.5f) {
+        AppFrame("Home", PrimaryTab.HOME) {
+            HomeScreen(
+                state = demoState,
+                onRefresh = {},
+                onSelectTab = {},
+                onOpenAcademicsTab = {},
+                onOpenDocument = {},
+                onDownloadBytes = null
+            )
+        }
+    }
+
+    @Test
+    fun updatesLargeText() = render("updates-large-text", fontScale = 1.5f) {
+        AppFrame("Updates", PrimaryTab.NOTICES) {
+            NoticesWithChannel(
+                state = demoState,
+                onRefresh = {},
+                onQueryChange = {},
+                onCategoryChange = {},
+                onOpenNotice = {},
+                onMarkAllRead = {},
+                onDownloadBytes = null
+            )
+        }
+    }
+
+    @Test
+    fun updatesLargeTextDark() = render("updates-large-text-dark", ThemeMode.DARK, fontScale = 1.5f) {
+        AppFrame("Updates", PrimaryTab.NOTICES) {
+            NoticesWithChannel(
+                state = demoState,
+                onRefresh = {},
+                onQueryChange = {},
+                onCategoryChange = {},
+                onOpenNotice = {},
+                onMarkAllRead = {},
+                onDownloadBytes = null
+            )
+        }
+    }
+
+    @Test
+    fun attendanceLargeText() = render("attendance-large-text", fontScale = 1.5f) {
+        AppFrame("Attendance", PrimaryTab.ATTENDANCE) {
+            AttendanceListScreen(state = demoState, onRefresh = {}, onSelectPaper = {})
+        }
+    }
+
+    /** A narrow phone, with the same large text: the worst case for a clipped label. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w320dp-h640dp-xxhdpi")
+    fun updatesNarrowLargeText() = render("updates-narrow-large-text", fontScale = 1.5f) {
+        AppFrame("Updates", PrimaryTab.NOTICES) {
+            NoticesWithChannel(
+                state = demoState,
+                onRefresh = {},
+                onQueryChange = {},
+                onCategoryChange = {},
+                onOpenNotice = {},
+                onMarkAllRead = {},
+                onDownloadBytes = null
             )
         }
     }
