@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.5.13] - 2026-12-15 (Your Own Record, When You Open It)
+
+### New
+- **One quiet note when your record actually changes.** A check that finds a change in your attendance, marks or exams says so once, in a single line naming what changed, and stays silent for a check that found nothing. It is quiet by design, opens the page that changed, and has its own switch in Settings.
+
+### Changed
+- **Opening the app brings your own record up to date too.** Attendance, marks, exams and your profile are read again when the app opens or comes back to the front, not only when Refresh is pressed. There is a two minute floor, so closing and reopening the app does not sign in to the portal again. Your saved copy stays on screen while the new one arrives, and a college site that does not answer still says so in one line.
+- **The background check is yours to set.** Settings now carries one setting for how often the phone checks your record while the app is closed: half an hour, an hour, two hours, four hours, or off. An hour is the default, because every check is a sign-in to the portal and the college's server is small.
+
 ## [2.5.12] - 2026-12-15 (What Is New, When You Open It)
 
 ### Changed

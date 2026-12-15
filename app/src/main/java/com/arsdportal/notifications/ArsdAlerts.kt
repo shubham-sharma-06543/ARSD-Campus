@@ -18,6 +18,7 @@ import com.arsdportal.data.AttendancePlanner
 import com.arsdportal.data.ExamResult
 import com.arsdportal.data.ExamsRepository
 import com.arsdportal.data.SecureStore
+import com.arsdportal.data.RecordChanges
 import com.arsdportal.data.Snapshot
 import java.util.Locale
 
@@ -33,6 +34,7 @@ object ArsdAlerts {
     private const val CHANNEL_ATTENDANCE = "attendance"
     private const val CHANNEL_EXAMS = "exams"
     private const val CHANNEL_UPDATES = "updates"
+    private const val CHANNEL_RECORD = "record"
     private const val WEEKLY_DIGEST_INTERVAL_MS = 7L * 24L * 60L * 60L * 1000L
 
     fun canPostNotifications(context: Context): Boolean {
@@ -56,6 +58,15 @@ object ArsdAlerts {
                 context.getString(R.string.notif_channel_exams),
                 NotificationManager.IMPORTANCE_DEFAULT
             )
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_RECORD,
+                "Changes to your record",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Attendance, marks and exam changes the app found for you."
+            }
         )
         manager.createNotificationChannel(
             NotificationChannel(
@@ -93,6 +104,34 @@ object ArsdAlerts {
     @Suppress("UNUSED_PARAMETER")
     /** Exam reminders answer to their own switch, not the attendance one. */
     internal fun shouldNotifyUpcomingExams(examRemindersEnabled: Boolean): Boolean = examRemindersEnabled
+
+    /**
+     * One notification for a change in his own record, and only when something really changed. It
+     * carries every change one sync found in a single line, so three things moving is one
+     * notification rather than three, and it is quiet: his own record should not interrupt him.
+     */
+    fun notifyRecordChanged(context: Context, store: SecureStore, changes: RecordChanges) {
+        if (!store.recordNotifications || !canPostNotifications(context)) return
+        if (changes.isEmpty) return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        ensureChannels(context, manager)
+        val text = changes.summary()
+        val tab = when {
+            changes.attendance.isNotEmpty() -> PrimaryTab.ATTENDANCE
+            changes.marks.isNotEmpty() || changes.exams.isNotEmpty() -> PrimaryTab.ACADEMICS
+            else -> PrimaryTab.HOME
+        }
+        val notification = NotificationCompat.Builder(context, CHANNEL_RECORD)
+            .setSmallIcon(R.drawable.ic_school)
+            .setContentTitle("Your record changed")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(tabPendingIntent(context, 1006, tab))
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(true)
+            .build()
+        runCatching { manager.notify(1006, notification) }
+    }
 
     fun notifyShortagesIfChanged(
         context: Context,

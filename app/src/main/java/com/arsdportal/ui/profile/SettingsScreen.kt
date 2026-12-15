@@ -64,6 +64,8 @@ fun SettingsScreen(
     onSetTargetPercent: (Int) -> Unit,
     onSetRememberIdentity: (Boolean) -> Unit,
     onSetUpdateAlerts: (Boolean) -> Unit = {},
+    onSetRecordSyncMinutes: (Int) -> Unit = {},
+    onSetRecordNotifications: (Boolean) -> Unit = {},
     onRefreshNow: () -> Unit,
     onClearPublicCache: () -> Unit,
     onSignInAgain: () -> Unit = {}
@@ -71,6 +73,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     var themeMenuOpen by remember { mutableStateOf(false) }
     var targetMenuOpen by remember { mutableStateOf(false) }
+    var syncMenuOpen by remember { mutableStateOf(false) }
     // One line for a refused notification permission, whichever switch asked for it.
     var permissionDenied by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
@@ -95,6 +98,13 @@ fun SettingsScreen(
         permissionDenied = !granted
     }
     // Its own request, so granting from the exam row cannot flip the attendance switch.
+    val recordNotificationLauncher = rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        permissionDenied = !granted
+        if (granted) onSetRecordNotifications(true)
+    }
+
     val examNotificationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -195,6 +205,23 @@ fun SettingsScreen(
                     }
                 }
             )
+            SubtleDivider()
+            AccessibleSwitchRow(
+                title = "Changes to my record",
+                subtitle = "One quiet note when a check finds a change in your attendance, marks or exams. Never for a check that found nothing.",
+                checked = state.recordNotifications,
+                onCheckedChange = { enable ->
+                    if (!enable) {
+                        permissionDenied = false
+                        onSetRecordNotifications(false)
+                    } else if (!notificationsGranted) {
+                        recordNotificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        permissionDenied = false
+                        onSetRecordNotifications(true)
+                    }
+                }
+            )
             // Offered only once a sync has worked, so a permission is never asked for before
             // the app has anything to talk about.
             if (state.snapshot != null) {
@@ -233,7 +260,45 @@ fun SettingsScreen(
                 }
             }
             Text(
-                text = "With both off and no widget on your home screen, the app does not sign in to the portal in the background.",
+                text = "With both off, the background check below off and no widget on your home screen, the app does not sign in to the portal in the background.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+            )
+        }
+
+        SectionHeader("Background check")
+        CleanSurfaceCard {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                    Text(
+                        text = "Check my record",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "While the app is closed, how often the phone signs in to the portal to look for a change in your attendance, marks or exams. Every check is a sign-in.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                CompactDropdownSelector(
+                    activeLabel = syncIntervalLabel(state.recordSyncMinutes),
+                    options = listOf(0, 30, 60, 120, 240).map { it to syncIntervalLabel(it) },
+                    selectedKey = state.recordSyncMinutes,
+                    onSelect = onSetRecordSyncMinutes,
+                    accessibilityLabel = "How often my record is checked in the background",
+                    expanded = syncMenuOpen,
+                    onExpandedChange = { syncMenuOpen = it },
+                    modifier = Modifier.width(112.dp)
+                )
+            }
+            Text(
+                text = "Android decides when a background check actually runs. It can be late, and a phone that has been idle for a long time may skip one. Opening the app always checks, whatever this is set to.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
@@ -378,4 +443,14 @@ fun SettingsScreen(
             }
         )
     }
+}
+
+/** How a background interval reads in the settings row. */
+private fun syncIntervalLabel(minutes: Int): String = when (minutes) {
+    0 -> "Off"
+    30 -> "30 min"
+    60 -> "1 hour"
+    120 -> "2 hours"
+    240 -> "4 hours"
+    else -> if (minutes < 60) "$minutes min" else "${minutes / 60} hr"
 }

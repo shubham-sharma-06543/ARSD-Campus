@@ -115,10 +115,9 @@ class MainActivity : FragmentActivity() {
                     when (event) {
                         Lifecycle.Event.ON_RESUME -> {
                             ignoreNextStopLock = false
-                            // Coming back is a reason to ask the college what is new, with a floor
-                            // so a quick app switch is not a request.
-                            vm.refreshPublicOnOpen()
-                            vm.refreshIfStale()
+                            // Coming back is a reason to ask the college what is new, his record
+                            // included, with a floor so a quick app switch is not a sign-in.
+                            vm.refreshOnOpen()
                             vm.refreshInstallPermissionFlagIfGranted()
                             vm.refreshBiometricAvailability()
                             // Coming back to the app is a good moment to notice a new version.
@@ -233,6 +232,8 @@ class MainActivity : FragmentActivity() {
                                 onSetHighContrast = vm::setHighContrast,
                                 onSetBiometricLock = { enabled -> setDeviceLock(enabled) },
                                 onSetUpdateAlerts = vm::setUpdateAlertsEnabled,
+                                onSetRecordSyncMinutes = vm::setRecordSyncMinutes,
+                                onSetRecordNotifications = vm::setRecordNotifications,
                                 onSetRememberIdentity = vm::setRememberIdentity,
                                 onSetAlerts = vm::setAlertsEnabled,
                                 onSetExamReminders = vm::setExamRemindersEnabled,
