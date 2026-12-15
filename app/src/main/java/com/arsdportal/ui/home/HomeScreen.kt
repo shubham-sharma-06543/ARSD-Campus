@@ -4,6 +4,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -55,9 +57,11 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.arsdportal.AcademicsTab
+import com.arsdportal.BuildConfig
 import com.arsdportal.AppUiState
 import com.arsdportal.PrimaryTab
 import com.arsdportal.R
@@ -81,6 +85,7 @@ import com.arsdportal.ui.components.UpdateBannerCard
 import com.arsdportal.ui.components.formatPercent
 import com.arsdportal.ui.components.formatRelativeSyncTime
 import com.arsdportal.ui.theme.LocalSemanticColors
+import com.arsdportal.ui.theme.Spacing
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -180,6 +185,12 @@ fun HomeScreen(
         .ifBlank { "Student" }
 
     val nextDayPreview = rememberNextClassPreview(state.classes, todayClasses, nowMinutes, is24Hour)
+    // The one thing Home answers first: what is happening now, or what is next today.
+    val focusClass = todayClasses.firstOrNull {
+        nowMinutes >= TimetableCodec.minutes(it.start) && nowMinutes < TimetableCodec.minutes(it.end)
+    } ?: todayClasses
+        .filter { TimetableCodec.minutes(it.start) > nowMinutes }
+        .minByOrNull { TimetableCodec.minutes(it.start) }
 
     PullRefreshHost(
         isRefreshing = state.syncing,
@@ -206,25 +217,26 @@ fun HomeScreen(
                 }
             }
 
-        // Clean institutional ARSD header (no external photo download or decorative gradient scrim)
+        // The header greets, and says how fresh everything below it is. Roll number, course and
+        // semester belong to the You tab, so they are not repeated here.
         item {
-            // The header greets and says how old the data is. Roll number, course and semester
-            // belong to the You tab, so they are not repeated here.
             val meta = formatRelativeSyncTime(snap.fetchedAt)
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.large)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primary,
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.82f)
+                            )
+                        )
+                    )
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
                             Text(
                                 text = "Atma Ram Sanatan Dharma College",
                                 style = MaterialTheme.typography.labelSmall,
@@ -232,39 +244,45 @@ fun HomeScreen(
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(Spacing.tight))
                             Text(
                                 text = "Hi, $firstName",
-                                style = MaterialTheme.typography.headlineSmall,
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.semantics { heading() }
                             )
-                            if (meta.isNotBlank()) {
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = meta,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f)
+                        }
+                        Spacer(Modifier.width(Spacing.insideCard))
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f)
+                        ) {
+                            IconButton(onClick = onRefresh, enabled = !state.syncing) {
+                                Icon(
+                                    imageVector = Icons.Filled.Refresh,
+                                    contentDescription = "Refresh college records",
+                                    tint = MaterialTheme.colorScheme.onPrimary
                                 )
                             }
                         }
-                        IconButton(onClick = onRefresh, enabled = !state.syncing) {
-                            Icon(
-                                imageVector = Icons.Filled.Refresh,
-                                contentDescription = "Refresh portal data",
-                                tint = MaterialTheme.colorScheme.onPrimary
+                    }
+                    if (meta.isNotBlank()) {
+                        Spacer(Modifier.height(Spacing.insideCard))
+                        Surface(
+                            shape = MaterialTheme.shapes.extraSmall,
+                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.14f)
+                        ) {
+                            Text(
+                                text = meta,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
                     }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(3.dp)
-                            .background(MaterialTheme.colorScheme.tertiary)
-                            .clearAndSetSemantics { }
-                    )
                 }
             }
         }
@@ -295,11 +313,72 @@ fun HomeScreen(
             }
         }
 
+        // What is happening now or next. One card, because that is the question a student opens
+        // the app to answer; the rest of the day and the week live in the Timetable tab.
+        item {
+            val focus = focusClass
+            if (focus != null) {
+                val sMin = TimetableCodec.minutes(focus.start)
+                val eMin = TimetableCodec.minutes(focus.end)
+                val running = nowMinutes in sMin until eMin
+                val moreToday = todayClasses.count { TimetableCodec.minutes(it.start) > sMin }
+                NextUpCard(
+                    label = if (running) "Happening now" else "Next class",
+                    title = focus.subject,
+                    detail = listOfNotNull(
+                        TimetableCodec.formatRange(focus, is24Hour),
+                        focus.room.takeIf { it.isNotBlank() }?.let { "Room $it" },
+                        if (moreToday > 0) "$moreToday more today" else null
+                    ).joinToString(" · "),
+                    trailing = when {
+                        running -> "${eMin - nowMinutes} min left"
+                        sMin - nowMinutes <= 60 -> "In ${sMin - nowMinutes} min"
+                        else -> TimetableCodec.formatDisplay(focus.start, is24Hour)
+                    },
+                    running = running,
+                    actionLabel = "Open timetable",
+                    onClick = { onOpenAcademicsTab(AcademicsTab.TIMETABLE) }
+                )
+            } else if (upcomingExam != null) {
+                val days = if (upcomingExam.whenMillis > 0L) ExamsRepository.istDaysUntil(upcomingExam.whenMillis) else null
+                NextUpCard(
+                    label = "Next exam",
+                    title = upcomingExam.paperName.ifBlank { "Paper ${upcomingExam.code}" },
+                    detail = listOfNotNull(
+                        if (upcomingExam.whenMillis > 0L) examDateFormatter.format(Date(upcomingExam.whenMillis)) else upcomingExam.dateText.takeIf { it.isNotBlank() },
+                        upcomingExam.timeText.takeIf { it.isNotBlank() }
+                    ).joinToString(" · "),
+                    trailing = when {
+                        days == null -> null
+                        days <= 0 -> "Today"
+                        days == 1 -> "Tomorrow"
+                        else -> "In $days days"
+                    },
+                    running = false,
+                    actionLabel = "Open exams",
+                    onClick = { onOpenAcademicsTab(AcademicsTab.EXAMS) }
+                )
+            } else {
+                NextUpCard(
+                    label = "Today",
+                    title = if (state.classes.isEmpty()) "No timetable yet" else "Nothing left today",
+                    detail = if (state.classes.isEmpty()) {
+                        "Add your classes once and Home shows what is next."
+                    } else {
+                        nextDayPreview ?: "No classes scheduled for today."
+                    },
+                    trailing = null,
+                    running = false,
+                    actionLabel = if (state.classes.isEmpty()) "Set up timetable" else "View week",
+                    onClick = { onOpenAcademicsTab(AcademicsTab.TIMETABLE) }
+                )
+            }
+        }
+
         // Attendance summary hero card with animated progress ring & tonal status pill
         item {
             val hasClasses = snap.overallHeld > 0
             val isShortOverall = hasClasses && snap.overallPercentExact < target
-            val overallPlan = AttendancePlanner.overallPlan(snap, target)
             val targetProgress = if (hasClasses) (snap.overallPercentExact / 100.0).toFloat().coerceIn(0f, 1f) else 0f
             val animatedProgress by animateFloatAsState(
                 targetValue = targetProgress,
@@ -345,14 +424,17 @@ fun HomeScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             if (hasClasses) {
+                                // The pill and the line under the card have to agree: a paper
+                                // below the target is a shortage even when the total is not.
+                                val short = isShortOverall || shortPapers.isNotEmpty()
                                 Surface(
                                     shape = MaterialTheme.shapes.extraSmall,
-                                    color = if (isShortOverall) sem.warningContainer else sem.successContainer
+                                    color = if (short) sem.warningContainer else sem.successContainer
                                 ) {
                                     Text(
-                                        text = if (isShortOverall) "Shortage" else "On track",
+                                        text = if (short) "Shortage" else "On track",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (isShortOverall) sem.warning else sem.success,
+                                        color = if (short) sem.warning else sem.success,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
                                 }
@@ -383,19 +465,6 @@ fun HomeScreen(
                         text = "${shortPapers.size} paper${if (shortPapers.size == 1) "" else "s"} below ${state.targetAttendancePercent}%: ${shortPapers.first().paperName} (${formatPercent(shortPapers.first().percent)})",
                         style = MaterialTheme.typography.bodySmall,
                         color = sem.warning
-                    )
-                } else if (hasClasses) {
-                    Spacer(Modifier.height(10.dp))
-                    SubtleDivider()
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = if (overallPlan.safe) {
-                            "All subjects on track · can miss ${overallPlan.canMiss} lectures overall"
-                        } else {
-                            "Attend ${overallPlan.mustAttend} consecutive lectures for ${state.targetAttendancePercent}%"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (overallPlan.safe) sem.success else sem.warning
                     )
                 }
             }
@@ -463,109 +532,18 @@ fun HomeScreen(
             }
         }
 
-        // Today's classes
-        item {
-            SectionHeader("Today's classes")
-            CleanSurfaceCard {
-                if (todayClasses.isEmpty()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (state.classes.isEmpty()) "No timetable added yet." else "No classes scheduled today.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TextButton(onClick = { onOpenAcademicsTab(AcademicsTab.TIMETABLE) }) {
-                            Text(if (state.classes.isEmpty()) "Set up" else "View week")
-                        }
-                    }
-                } else {
-                    todayClasses.forEachIndexed { idx, slot ->
-                        if (idx > 0) SubtleDivider()
-                        val subjectLower = slot.subject.trim().lowercase(Locale.US)
-                        val typeMatched = snap.attendance.filter {
-                            it.hasClasses && it.category.label.equals(slot.type, ignoreCase = true)
-                        }.ifEmpty { snap.attendance.filter { it.hasClasses } }
-                        val matchedAtt = typeMatched.firstOrNull {
-                            it.paperName.equals(slot.subject, ignoreCase = true)
-                        } ?: if (subjectLower.length >= 4) {
-                            typeMatched.firstOrNull {
-                                val pLower = it.paperName.lowercase(Locale.US)
-                                pLower.contains(subjectLower) || (pLower.length >= 4 && subjectLower.contains(pLower))
-                            }
-                        } else null
-                        val sMin = TimetableCodec.minutes(slot.start)
-                        val eMin = TimetableCodec.minutes(slot.end)
-                        val timingState = when {
-                            nowMinutes in sMin until eMin -> "Now (${eMin - nowMinutes}m left)"
-                            nowMinutes < sMin -> {
-                                val diff = sMin - nowMinutes
-                                if (diff <= 60) "In $diff min" else "Upcoming"
-                            }
-                            else -> "Done"
-                        }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .semantics(mergeDescendants = true) {}
-                                .padding(vertical = if (idx == 0) 0.dp else 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                                Text(
-                                    text = slot.subject,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = listOfNotNull(
-                                        TimetableCodec.formatRange(slot, is24Hour),
-                                        slot.room.takeIf { it.isNotBlank() }?.let { "Room $it" },
-                                        timingState
-                                    ).joinToString(" · "),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (nowMinutes in sMin until eMin) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            if (matchedAtt != null) {
-                                Text(
-                                    text = formatPercent(matchedAtt.percentExact),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = if (matchedAtt.isShort(target)) sem.warning else sem.success
-                                )
-                            }
-                        }
-                    }
-                    if (nextDayPreview != null) {
-                        SubtleDivider()
-                        Text(
-                            text = nextDayPreview,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 8.dp)
-                        )
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    TextButton(
-                        onClick = { onOpenAcademicsTab(AcademicsTab.TIMETABLE) },
-                        contentPadding = PaddingValues(0.dp)
-                    ) {
-                        Text("Open full timetable")
-                    }
-                }
-            }
-        }
-
-        // Next upcoming exam (only if non-expired)
-        if (upcomingExam != null) {
+        // The exam countdown keeps its own card only when the next-up card is already answering
+        // with a class, so one date is never stated twice on the same screen.
+        if (upcomingExam != null && focusClass != null) {
             item {
-                SectionHeader("Upcoming exam")
+                val dateStr = if (upcomingExam.whenMillis > 0L) examDateFormatter.format(Date(upcomingExam.whenMillis)) else upcomingExam.dateText
+                val days = if (upcomingExam.whenMillis > 0L) ExamsRepository.istDaysUntil(upcomingExam.whenMillis) else null
+                val countdown = when {
+                    days == null -> ""
+                    days <= 0 -> "Today"
+                    days == 1 -> "Tomorrow"
+                    else -> "In $days days"
+                }
                 CleanSurfaceCard(onClick = { onOpenAcademicsTab(AcademicsTab.EXAMS) }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
@@ -576,18 +554,16 @@ fun HomeScreen(
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
+                                text = "Next exam",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(Spacing.tight))
+                            Text(
                                 text = upcomingExam.paperName.ifBlank { "Paper ${upcomingExam.code}" },
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.Medium
                             )
-                            val dateStr = if (upcomingExam.whenMillis > 0L) examDateFormatter.format(Date(upcomingExam.whenMillis)) else upcomingExam.dateText
-                            val days = ExamsRepository.istDaysUntil(upcomingExam.whenMillis)
-                            val countdown = when {
-                                upcomingExam.whenMillis <= 0L -> ""
-                                days <= 0 -> "Today"
-                                days == 1 -> "Tomorrow"
-                                else -> "In $days days"
-                            }
                             Text(
                                 text = listOf(dateStr, upcomingExam.timeText, countdown).filter { it.isNotBlank() }.joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall,
@@ -711,99 +687,108 @@ fun HomeScreen(
             }
         }
 
-        // Latest official notices preview
+        // The newest circular, with a count of the rest. The full list lives in Notices.
         item {
             SectionHeader("Official notices")
-            CleanSurfaceCard {
-                if (state.notices.isEmpty()) {
+            val latest = state.notices.firstOrNull { it.id in state.newNoticeIds } ?: state.notices.firstOrNull()
+            if (latest == null) {
+                CleanSurfaceCard {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (state.noticesLoading) "Loading latest college notices..." else "Check the Notices tab for college circulars.",
+                            text = if (state.noticesLoading) "Fetching the latest circulars..." else "No circulars saved on this phone yet.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f)
                         )
-                        TextButton(onClick = { onSelectTab(PrimaryTab.NOTICES) }) {
-                            Text("Open")
-                        }
+                        TextButton(onClick = { onSelectTab(PrimaryTab.NOTICES) }) { Text("Open") }
                     }
-                } else {
-                    state.notices.take(3).forEachIndexed { idx, notice ->
-                        if (idx > 0) SubtleDivider()
-                        val isNew = notice.id in state.newNoticeIds
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 52.dp)
-                                .clickable {
-                                    if (onOpenNotice != null) {
-                                        onOpenNotice(notice)
-                                    } else {
-                                        onOpenDocument(
-                                            InAppDocument(
-                                                title = notice.title,
-                                                url = notice.url,
-                                                sourceLabel = notice.source
-                                            )
-                                        )
-                                    }
-                                }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Notifications,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
+                }
+            } else {
+                CleanSurfaceCard(onClick = { onSelectTab(PrimaryTab.NOTICES) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Filled.Notifications,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = latest.title,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis
                             )
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
+                            val sub = listOf(latest.dateText, latest.source)
+                                .filter { it.isNotBlank() }
+                                .joinToString(" · ")
+                            if (sub.isNotBlank()) {
+                                Spacer(Modifier.height(Spacing.tight))
                                 Text(
-                                    text = notice.title,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = listOf(notice.dateText, notice.source, notice.attachmentType)
-                                        .filter { it.isNotBlank() }
-                                        .joinToString(" · "),
+                                    text = sub,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            if (isNew) {
-                                Spacer(Modifier.width(8.dp))
-                                Surface(
-                                    shape = MaterialTheme.shapes.extraSmall,
-                                    color = MaterialTheme.colorScheme.tertiaryContainer
-                                ) {
-                                    Text(
-                                        text = "NEW",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
+                        }
+                        if (latest.id in state.newNoticeIds) {
+                            Spacer(Modifier.width(Spacing.insideCard))
+                            Surface(
+                                shape = MaterialTheme.shapes.extraSmall,
+                                color = MaterialTheme.colorScheme.tertiaryContainer
+                            ) {
+                                Text(
+                                    text = "NEW",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
                             }
                         }
                     }
-                    TextButton(
-                        onClick = { onSelectTab(PrimaryTab.NOTICES) },
-                        contentPadding = PaddingValues(0.dp)
-                    ) {
-                        Text("All notices")
+                    val others = state.notices.size - 1
+                    if (others > 0) {
+                        Spacer(Modifier.height(Spacing.insideCard))
+                        Text(
+                            text = "$others more in Notices",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
                 }
+            }
+        }
+
+        // The end of Home says what this is and which version he is running, so the screen closes
+        // on something deliberate rather than on empty space.
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp, bottom = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "ARSD Campus ${BuildConfig.VERSION_NAME}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(Spacing.hairline))
+                Text(
+                    text = "An independent student project, not an official college app",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
             }
         }
         }
@@ -832,6 +817,84 @@ private fun rememberNextClassPreview(
         }
     }
     return null
+}
+
+/**
+ * The one card that answers "what is happening now, or what is next".
+ *
+ * A label says which question it is answering, the title is the thing itself, one line carries the
+ * time, the room and what else is left today, and the trailing text says how soon. The whole card
+ * opens the screen that has the rest.
+ */
+@Composable
+private fun NextUpCard(
+    label: String,
+    title: String,
+    detail: String,
+    trailing: String?,
+    running: Boolean,
+    actionLabel: String,
+    onClick: () -> Unit
+) {
+    CleanSurfaceCard(
+        onClick = onClick,
+        containerColor = if (running) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        borderColor = if (running) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+        } else {
+            MaterialTheme.colorScheme.outlineVariant
+        }
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Surface(
+                shape = MaterialTheme.shapes.extraSmall,
+                color = if (running) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (running) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            if (!trailing.isNullOrBlank()) {
+                Text(
+                    text = trailing,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (running) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Spacer(Modifier.height(Spacing.insideCard))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.semantics { heading() }
+        )
+        if (detail.isNotBlank()) {
+            Spacer(Modifier.height(Spacing.tight))
+            Text(
+                text = detail,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(Modifier.height(Spacing.insideCard))
+        Text(
+            text = actionLabel,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary
+        )
+    }
 }
 
 @Composable
