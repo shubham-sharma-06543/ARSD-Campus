@@ -230,7 +230,7 @@ fun SettingsScreen(
                 }
             }
             Text(
-                text = "With both switches off and no widget on your home screen, the app does not sign in to the portal in the background. A widget keeps the refresh running so it stays current.",
+                text = "With both off and no widget on your home screen, the app does not sign in to the portal in the background.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
