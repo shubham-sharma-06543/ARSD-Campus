@@ -44,6 +44,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -283,6 +284,48 @@ fun ProfileScreen(
                         icon = Icons.Filled.Groups,
                         onClick = onOpenSocieties
                     )
+                }
+            }
+
+            item {
+                // Whether a post can reach this phone, in one line he can hear, with the time of
+                // the last try and the reason when it failed. No record data is in this line.
+                val ctx = LocalContext.current
+                var pushTick by remember { mutableIntStateOf(0) }
+                val pushState = remember(pushTick) {
+                    val store = com.arsdportal.data.SecureStore(ctx)
+                    Triple(store.pushToken.isNotBlank(), store.pushRegisteredAt, store.pushLastError)
+                }
+                val (hasToken, registeredAt, pushError) = pushState
+                val ready = hasToken && registeredAt > 0L
+                val line = when {
+                    ready -> "Notifications: on"
+                    hasToken && pushError.isNotBlank() -> "Notifications: off, tap to retry. Last try failed: $pushError"
+                    hasToken -> "Notifications: off, tap to retry"
+                    else -> "Notifications: off, tap to retry. This phone has no push token yet"
+                }
+                CleanSurfaceCard(
+                    onClick = {
+                        com.arsdportal.notifications.PushRegistration.start(ctx, com.arsdportal.data.SecureStore(ctx))
+                        pushTick++
+                    }
+                ) {
+                    Column {
+                        Text(
+                            text = line,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (ready) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = when {
+                                registeredAt > 0L -> "Last registered ${formatRelativeSyncTime(registeredAt)}"
+                                else -> "Not registered yet"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
 

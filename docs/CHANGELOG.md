@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.5.19] - 2026-12-15 (Notifications, Answered)
+
+### Fixed
+- **The app now actually asks Firebase for its push token.** It used to wait to be told one, which never happened, so the endpoint was never told where this phone is. It asks on start, and the endpoint hears about the phone on the first launch.
+- **The You tab says whether notifications can reach this phone:** "Notifications: on", or "Notifications: off, tap to retry" with the reason and when it last tried. Tapping it tries again. No record data is in that line.
+
 ## [2.5.18] - 2026-12-15 (A Check That Cannot Take The App Down)
 
 ### Fixed

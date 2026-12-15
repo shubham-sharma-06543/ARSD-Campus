@@ -92,6 +92,11 @@ class SecureStore(context: Context) {
         get() = prefs.getLong("pushRegisteredAt", 0L)
         set(v) = prefs.edit().putLong("pushRegisteredAt", v).apply()
 
+    /** Why the last attempt failed, in a few words, so the You tab can say it. Never record data. */
+    var pushLastError: String
+        get() = prefs.getString("pushLastError", "") ?: ""
+        set(v) = prefs.edit().putString("pushLastError", v).apply()
+
     /** When it last tried, so a failed attempt waits before trying again. */
     var pushAttemptedAt: Long
         get() = prefs.getLong("pushAttemptedAt", 0L)

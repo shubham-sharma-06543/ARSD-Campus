@@ -383,7 +383,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         ExamsRepository.init(app)
         // A quiet, off-thread word to the push endpoint about where this phone is. Failure changes
         // nothing a student sees: every post is in the app either way.
-        runCatching { PushRegistration.maybeRegister(app, store) }
+        runCatching { PushRegistration.start(app, store) }
         if (store.biometricLock && !biometricAvailable) {
             store.biometricLock = false
         }

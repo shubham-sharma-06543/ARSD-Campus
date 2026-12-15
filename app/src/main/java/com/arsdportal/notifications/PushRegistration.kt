@@ -47,6 +47,35 @@ object PushRegistration {
         return true
     }
 
+    /**
+     * Asks Firebase for this phone's token and then tells the endpoint.
+     *
+     * This is the step that was missing: the token was only stored when Firebase chose to call
+     * onNewToken, and nothing asked for the token, so nothing was stored and the endpoint was
+     * never told. Asking here makes the first launch do the work.
+     */
+    fun start(context: Context, store: SecureStore) {
+        val app = context.applicationContext
+        runCatching {
+            com.google.firebase.messaging.FirebaseMessaging.getInstance().token
+                .addOnCompleteListener { task ->
+                    if (task.isSuccessful) {
+                        val token = task.result.orEmpty()
+                        if (token.isNotBlank()) {
+                            store.pushToken = token
+                            store.pushLastError = ""
+                            maybeRegister(app, store, force = store.pushRegisteredAt == 0L)
+                        } else {
+                            store.pushLastError = "Firebase gave no token"
+                        }
+                    } else {
+                        store.pushLastError = task.exception?.javaClass?.simpleName ?: "Firebase failed"
+                    }
+                }
+        }.onFailure { store.pushLastError = it.javaClass.simpleName }
+        maybeRegister(app, store)
+    }
+
     fun maybeRegister(context: Context, store: SecureStore, force: Boolean = false) {
         val app = context.applicationContext
         val token = store.pushToken
@@ -54,8 +83,14 @@ object PushRegistration {
         if (!shouldAttempt(token, store.pushRegisteredAt, store.pushAttemptedAt, now, force)) return
         store.pushAttemptedAt = now
         scope.launch {
-            val ok = runCatching { post(token) }.getOrDefault(false)
-            if (ok) store.pushRegisteredAt = System.currentTimeMillis()
+            val result = runCatching { post(token) }
+            if (result.getOrDefault(false)) {
+                store.pushRegisteredAt = System.currentTimeMillis()
+                store.pushLastError = ""
+            } else {
+                store.pushLastError = result.exceptionOrNull()?.javaClass?.simpleName
+                    ?: "the endpoint did not accept the token"
+            }
         }
     }
 
