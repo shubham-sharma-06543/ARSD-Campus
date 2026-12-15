@@ -399,18 +399,8 @@ fun LoginScreen(
                 ) {
                     Text("Official Portal")
                 }
-                TextButton(onClick = {
-                    legalTitle = "Privacy Policy"
-                    legalBody = LegalContent.privacyPolicy
-                }) {
-                    Text("Privacy")
-                }
-                TextButton(onClick = {
-                    legalTitle = "Terms of Use"
-                    legalBody = LegalContent.termsOfUse
-                }) {
-                    Text("Terms")
-                }
+                // Privacy and terms live on their own screens under About, so they are not
+                // offered a second time here.
                 TextButton(onClick = {
                     legalTitle = "About Developer"
                     legalBody = LegalContent.aboutDeveloper

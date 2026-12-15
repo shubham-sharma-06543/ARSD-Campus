@@ -222,7 +222,7 @@ data class Snapshot(
 }
 
 enum class ThemeMode(val label: String) {
-    SYSTEM("System default"),
+    SYSTEM("System"),
     LIGHT("Light"),
     DARK("Dark")
 }
