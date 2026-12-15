@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.5.8] - 2026-12-15 (The Right Paper, the Right Time)
+
+### Fixed
+- **Your papers are your papers.** Every card used to read the same programme name and code, because the portal prints its own course columns beside each paper's. The card now shows the paper's own name and code, its class section, its discipline, its maximum theory, internal assessment and practical marks, and every teacher the portal lists with that teacher's own paper section. A paper with two teachers keeps both on the one card.
+- **An exam keeps its own time.** A paper printed on more than one date, or in more than one session, used to be cut down to the first one it met, which showed a morning time for a paper held in the evening. Each paper now keeps its own date and session, a time printed in the sheet's own column is read even when it wraps onto the next line, and a paper with no published time says so instead of borrowing another session's.
+- **Your date of birth is your date of birth.** The profile showed "DD/08/YYYY", because the portal prints those placeholder letters beside its date fields. Placeholder letters are now treated as no value at all, the real date is read from the page, and the same guard covers every field, so a placeholder can never appear as data again.
+- **Marks say what is missing.** A paper with no internal assessment or no tutorial now says there is no such component, instead of "Not published" for something the college was never going to publish.
+- **Attendance names every column in full,** and the total attended with benefit is kept as its own figure rather than folded into another count.
+
 ## [2.5.7] - 2026-12-15 (What Is Next, and Nothing Repeated)
 
 ### Changed
