@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.5.6] - 2026-12-15 (One Rhythm)
+
+### Changed
+- **One spacing scale across the app.** Cards on every screen sit twelve dp apart, screens keep a sixteen dp margin, and the steps are written down in one file so a new screen picks one instead of inventing a number.
+- **The college name on Home is written in ordinary case** instead of in capitals.
+
 ## [2.5.5] - 2026-12-15 (A Welcome, Not a Warning)
 
 ### Changed
