@@ -238,6 +238,8 @@ fun AboutScreen(
             MultiParagraphBody(LegalContent.termsOfUse)
         }
 
+        HelpAndFeedbackCard()
+
         CollapsibleCard(
             title = "Diagnostics",
             expanded = showDiagnostics,
