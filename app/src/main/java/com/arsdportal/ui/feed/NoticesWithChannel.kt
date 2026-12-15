@@ -32,7 +32,7 @@ import com.arsdportal.data.NoticeCategory
 import com.arsdportal.ui.notices.NoticesScreen
 
 /**
- * Notices, with the college's own channel beside it when this student's batch has one. The second
+ * Notices, with the batch's own channel beside it when this student's batch has one. The second
  * tab carries the channel's real name, because a student has to be able to tell the college's posts
  * apart from the app's own words. Every other batch sees exactly the screen it saw before: one tab,
  * no empty second one.
@@ -64,7 +64,7 @@ fun NoticesWithChannel(
         return
     }
 
-    // The channel is the tab this screen opens on: it is the college's own words, and the reason a
+    // The channel is the tab this screen opens on: it is the channel's own words, and the reason a
     // student comes here. A batch the channel is not for never reaches this line.
     var tab by rememberSaveable { mutableIntStateOf(1) }
     var openPost by remember { mutableStateOf<FeedPost?>(null) }
@@ -138,7 +138,7 @@ fun ChannelTab(
                 modifier = Modifier.semantics { heading() }
             )
             Text(
-                text = "Posted by the college. Every post keeps its own date and time.",
+                text = "Every post keeps its own date and time.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

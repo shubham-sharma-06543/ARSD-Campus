@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.5.14] - 2026-12-15 (A Post Says Where It Came From)
+
+### Changed
+- **A post opens with its title first.** The title sits above the date, and the date is a line under it rather than a heading of its own.
+- **A post names the channel it came from.** The lines around a post used to say "the college"; they now name the channel itself, so a post from one channel is never described as another's. A pinned post says "Pinned", without claiming who pinned it.
+
 ## [2.5.13] - 2026-12-15 (Your Own Record, When You Open It)
 
 ### New

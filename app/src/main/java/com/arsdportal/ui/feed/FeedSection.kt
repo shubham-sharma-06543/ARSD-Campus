@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.arsdportal.data.CollegeFeed
+import com.arsdportal.data.ChannelPostParser
 import com.arsdportal.data.FeedMediaKind
 import com.arsdportal.data.FeedPost
 import com.arsdportal.ui.components.CleanSurfaceCard
@@ -35,7 +36,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * The college's own channel, on Home. It says which channel it is, because a student has to be
+ * A channel the student's batch belongs to, on Home. It says which channel it is, because a
  * able to tell the college's posts apart from the app's own words, and it shows the newest few
  * posts with the exact date and time each was posted.
  */
@@ -108,7 +109,7 @@ fun FeedSection(
                 if (fetchedAt > 0L) {
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "From the college's channel, read ${clockOf(fetchedAt)}",
+                        text = "From ${feed?.channel?.title ?: "the channel"}, read ${clockOf(fetchedAt)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -136,7 +137,30 @@ fun FeedPostRow(post: FeedPost, onClick: () -> Unit) {
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            if (post.text.isNotBlank()) {
+            val fields = remember(post.id, post.text) { ChannelPostParser.parse(post.text) }
+            if (fields != null) {
+                Text(
+                    text = fields.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (fields.preview.isNotBlank()) {
+                    Text(
+                        text = fields.preview,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (fields.pinned) {
+                    Text(
+                        text = "Pinned",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            } else if (post.text.isNotBlank()) {
                 Text(
                     text = post.text,
                     style = MaterialTheme.typography.bodyMedium,

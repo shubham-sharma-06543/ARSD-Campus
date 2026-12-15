@@ -82,6 +82,11 @@ class SecureStore(context: Context) {
         set(v) = prefs.edit().putLong("lastUpdateCheckAt", v).apply()
 
     /** The college's staff list, cached as name and code lines so it survives a failed fetch. */
+    /** The push token this phone was given, kept until the pipeline has somewhere to accept it. */
+    var pushToken: String
+        get() = prefs.getString("pushToken", "") ?: ""
+        set(v) = prefs.edit().putString("pushToken", v).apply()
+
     var teacherDirectory: String
         get() = prefs.getString("teacherDirectory", "") ?: ""
         set(v) = prefs.edit().putString("teacherDirectory", v).apply()
