@@ -188,6 +188,10 @@ class SecureStore(context: Context) {
         get() = prefs.getBoolean("examReminders", true)
         set(v) = prefs.edit().putBoolean("examReminders", v).apply()
 
+    var updateAlerts: Boolean
+        get() = prefs.getBoolean("updateAlerts", false)
+        set(v) = prefs.edit().putBoolean("updateAlerts", v).apply()
+
     var targetAttendancePercent: Int
         get() = prefs.getInt("targetAttendancePercent", 67).coerceIn(50, 95)
         set(v) = prefs.edit().putInt("targetAttendancePercent", v.coerceIn(50, 95)).apply()

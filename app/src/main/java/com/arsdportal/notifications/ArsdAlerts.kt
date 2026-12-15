@@ -35,7 +35,7 @@ object ArsdAlerts {
     private const val CHANNEL_UPDATES = "updates"
     private const val WEEKLY_DIGEST_INTERVAL_MS = 7L * 24L * 60L * 60L * 1000L
 
-    private fun canPostNotifications(context: Context): Boolean {
+    fun canPostNotifications(context: Context): Boolean {
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
@@ -283,6 +283,39 @@ object ArsdAlerts {
             .setAutoCancel(true)
             .build()
         runCatching { manager.notify(1004, notif) }
+    }
+
+    /**
+     * Says a newer version is waiting, without the app being open. Tapping it, or its Update
+     * action, opens the app on the update so the student can read what changed and install it.
+     */
+    fun notifyUpdateAvailable(context: Context, versionName: String, tagName: String) {
+        if (!canPostNotifications(context)) return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        ensureChannels(context, manager)
+        val label = versionName.ifBlank { tagName.removePrefix("v") }
+        val openApp = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_OPEN_UPDATES, true)
+        }
+        val pending = PendingIntent.getActivity(
+            context,
+            1005,
+            openApp,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val body = "Version $label is ready. Tap to read what changed and install it."
+        val notif = NotificationCompat.Builder(context, CHANNEL_UPDATES)
+            .setSmallIcon(R.drawable.ic_school)
+            .setContentTitle("A new version is ready")
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(pending)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .addAction(0, "Update", pending)
+            .build()
+        runCatching { manager.notify(1005, notif) }
     }
 
     /**

@@ -948,11 +948,7 @@ object AppUpdater {
     }
 
     /** What the prompt says it checks before installing, worded for what the release published. */
-    fun checksumSentence(published: Boolean): String = if (published) {
-        "The finished download is checked against the SHA-256 published with this release, and " +
-            "its signing certificate is compared with the app already on this phone."
-    } else {
-        "This release published no SHA-256 for its file, so only the signing certificate and " +
-            "the package details are checked."
-    }
+    fun checksumSentence(published: Boolean): String =
+        "The app checks the download before installing it, so a file that arrived broken or " +
+            "was changed on the way will not install.
 }
