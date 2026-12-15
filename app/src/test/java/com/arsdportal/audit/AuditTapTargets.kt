@@ -212,29 +212,15 @@ open class AuditTapTargets {
                     config.javaClass.getMethod("contains", keyClass).invoke(config, onClick) as Boolean
                 }.getOrDefault(false)
                 if (!answers) continue
-                // The laid-out size, not the visible part: a card half scrolled past the edge is
-                // still the size a finger has to hit when it is fully on screen. IntSize is a value
-                // class, so the getter's name carries a hash and is matched by prefix.
-                val sizeGetter = node.javaClass.methods.firstOrNull {
-                    it.name.startsWith("getSize") && it.parameterTypes.isEmpty()
-                }
-                val size = sizeGetter?.let { runCatching { it.invoke(node) }.getOrNull() }
-                val w: Int
-                val h: Int
-                if (size != null) {
-                    w = runCatching { size.javaClass.getMethod("getWidth").invoke(size) as Int }
-                        .getOrDefault(0)
-                    h = runCatching { size.javaClass.getMethod("getHeight").invoke(size) as Int }
-                        .getOrDefault(0)
-                } else {
-                    val rect = runCatching {
-                        node.javaClass.getMethod("getBoundsInRoot").invoke(node)
-                    }.getOrNull() ?: continue
-                    w = runCatching { rect.javaClass.getMethod("getWidth").invoke(rect) as Float }
-                        .getOrDefault(0f).toInt()
-                    h = runCatching { rect.javaClass.getMethod("getHeight").invoke(rect) as Float }
-                        .getOrDefault(0f).toInt()
-                }
+                // The visible bounds. A node half scrolled past the edge reads short here, which
+                // is why the tall-window pass is the one the numbers come from: nothing is clipped
+                // in it, so every size is the size the control really lays out at.
+                val rect = runCatching { node.javaClass.getMethod("getBoundsInRoot").invoke(node) }
+                    .getOrNull() ?: continue
+                val w = runCatching { rect.javaClass.getMethod("getWidth").invoke(rect) as Float }
+                    .getOrDefault(0f)
+                val h = runCatching { rect.javaClass.getMethod("getHeight").invoke(rect) as Float }
+                    .getOrDefault(0f)
                 val wDp = Math.round(w / density)
                 val hDp = Math.round(h / density)
                 total++
