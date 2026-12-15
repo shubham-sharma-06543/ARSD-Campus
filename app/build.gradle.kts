@@ -3,7 +3,6 @@ import java.util.Properties
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
-    id("app.cash.paparazzi")
 }
 
 // Signing details are never committed. Copy keystore.properties.example to
@@ -90,6 +89,16 @@ android {
         buildConfig = true
     }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
+    testOptions {
+        unitTests {
+            // Robolectric needs the app's resources to draw a screen.
+            isIncludeAndroidResources = true
+            all { test ->
+                // Write the PNGs rather than comparing them, so CI always has pictures to publish.
+                test.systemProperty("roborazzi.test.record", "true")
+            }
+        }
+    }
 
     packaging {
         resources {
@@ -123,6 +132,12 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
     testImplementation("org.json:json:20231013")
+    // Screenshots on the JVM: Robolectric draws the Compose tree, Roborazzi writes the PNG.
+    testImplementation("org.robolectric:robolectric:4.13")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.26.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.26.0")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.06.00"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
