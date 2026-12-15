@@ -71,3 +71,30 @@ fun backgroundStatusText(
     !examProblem.isNullOrBlank() -> examProblem
     else -> null
 }
+
+/**
+ * The one set of facts a sync fault produces, decided in one place so two screens cannot show the
+ * same fault in different words. Home and Settings both read this; null means nothing to say.
+ */
+data class PortalStatusFacts(
+    val sessionExpired: Boolean,
+    val isOffline: Boolean,
+    val syncError: String?,
+    val partialWarnings: List<String>
+)
+
+fun portalStatusFacts(
+    sessionExpired: Boolean,
+    isOffline: Boolean,
+    freshness: DataFreshness,
+    syncError: String?,
+    partialWarnings: List<String>
+): PortalStatusFacts? {
+    val offline = isOffline || freshness == DataFreshness.OFFLINE
+    val warnings = partialWarnings.map { it.trim() }.filter { it.isNotEmpty() }
+    return if (sessionExpired || offline || !syncError.isNullOrBlank() || warnings.isNotEmpty()) {
+        PortalStatusFacts(sessionExpired, offline, syncError, warnings)
+    } else {
+        null
+    }
+}

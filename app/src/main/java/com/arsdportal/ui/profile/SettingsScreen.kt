@@ -37,6 +37,7 @@ import androidx.core.content.ContextCompat
 import com.arsdportal.AppUiState
 import com.arsdportal.BuildConfig
 import com.arsdportal.data.ThemeMode
+import com.arsdportal.data.portalStatusFacts
 import com.arsdportal.ui.components.AccessibleSwitchRow
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.CompactActionRow
@@ -304,18 +305,25 @@ fun SettingsScreen(
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             )
-            val syncFailed = state.sessionExpired || state.isOffline || !state.syncError.isNullOrBlank()
-            if (syncFailed) {
+            // The same decision Home makes, from the same function, so a fault reads identically
+            // on both screens.
+            val statusFacts = portalStatusFacts(
+                sessionExpired = state.sessionExpired,
+                isOffline = state.isOffline,
+                freshness = state.freshness,
+                syncError = state.syncError,
+                partialWarnings = state.snapshot?.partialWarnings.orEmpty()
+            )
+            if (statusFacts != null) {
                 Spacer(Modifier.height(8.dp))
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     // The banner states the fact. The one button below is the one action, so a
                     // failure does not put a second, identical tap inside its own message.
                     PortalStatusBanners(
-                        sessionExpired = state.sessionExpired,
-                        isOffline = state.isOffline,
-                        syncError = state.syncError,
-                        // The same facts as Home, so one fault cannot read differently by tab.
-                        partialWarnings = state.snapshot?.partialWarnings.orEmpty(),
+                        sessionExpired = statusFacts.sessionExpired,
+                        isOffline = statusFacts.isOffline,
+                        syncError = statusFacts.syncError,
+                        partialWarnings = statusFacts.partialWarnings,
                         onRefresh = null,
                         onSignInAgain = onSignInAgain
                     )
@@ -330,7 +338,7 @@ fun SettingsScreen(
                 Text(
                     when {
                         state.syncing -> "Syncing..."
-                        syncFailed -> "Try again"
+                        statusFacts != null -> "Try again"
                         else -> "Sync now"
                     }
                 )
