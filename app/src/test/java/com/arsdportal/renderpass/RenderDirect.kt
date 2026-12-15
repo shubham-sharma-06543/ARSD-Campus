@@ -466,6 +466,54 @@ class RenderDirect {
     }
 
     @Test
+    fun academicsLargeText() = render("academics-large-text", fontScale = 1.5f) {
+        AppFrame("Academics", PrimaryTab.ACADEMICS) {
+            ExamsTab(
+                state = demoState,
+                onRefreshExams = {},
+                onOpenDocument = {},
+                onOpenWebPortal = { _, _, _ -> }
+            )
+        }
+    }
+
+    @Test
+    fun youLargeText() = render("you-large-text", fontScale = 1.5f) {
+        AppFrame("You", PrimaryTab.PROFILE) {
+            ProfileScreen(
+                state = demoState,
+                onOpenSettings = {},
+                onOpenCampusLinks = {},
+                onOpenCalendar = {},
+                onOpenHelpDesk = {},
+                onOpenScholarships = {},
+                onOpenAbout = {},
+                onExportPdf = { PdfExportOutcome.NoRecord },
+                onSignOut = {},
+                onMessage = {}
+            )
+        }
+    }
+
+    @Test
+    fun youLargeTextDark() = render("you-large-text-dark", ThemeMode.DARK, fontScale = 1.5f) {
+        AppFrame("You", PrimaryTab.PROFILE) {
+            ProfileScreen(
+                state = demoState,
+                onOpenSettings = {},
+                onOpenCampusLinks = {},
+                onOpenCalendar = {},
+                onOpenHelpDesk = {},
+                onOpenScholarships = {},
+                onOpenAbout = {},
+                onExportPdf = { PdfExportOutcome.NoRecord },
+                onSignOut = {},
+                onMessage = {}
+            )
+        }
+    }
+
+    @Test
     fun exams() = render("exams") {
         AppFrame("Academics", PrimaryTab.ACADEMICS) {
             ExamsTab(
