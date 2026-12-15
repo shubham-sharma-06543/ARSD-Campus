@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.5.1] - 2026-12-15 (A Word When an Update Is Ready)
+
+### New
+- **Update alerts.** A switch in Settings, under Notifications, turns on a check every twelve hours that says in the notification shade when a newer version is ready, names it, and opens the app on it when tapped. The switch appears after your first successful sync, and turning it on is the only moment the app asks to send notifications. If notifications are refused, the banner on Home still tells you an update is waiting.
+- **Help and feedback, from About.** Write what happened and the app opens your email with the report and its version filled in, or copies it instead. Nothing is sent unless you send it, and nothing here needs an account. The project on GitHub is a separate row, and it says that posting there needs a GitHub account.
+
+### Changed
+- **About is a short page.** The long statements open from their own rows: why the app exists, that it is not official, the notice to the college, privacy and terms.
+- **Plain words everywhere a student reads.** The update prompt, About, the timetable tab, the first-run points and the messages shown when something cannot be opened no longer name protocols, formats, repositories, build numbers, checksums or certificates. They say what happened and what to do.
+- The timetable tab is called Auto.
+
 ## [2.5.0] - 2026-12-14 (The You Tab)
 
 ### Changed
