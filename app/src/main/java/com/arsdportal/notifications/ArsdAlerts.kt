@@ -27,6 +27,18 @@ import java.util.Locale
  * upcoming DU exam reminders, and app update prompts/actions.
  */
 object ArsdAlerts {
+
+    /** The app's own mark as a bitmap, for a notification that shows a picture. */
+    private fun appMark(context: Context): android.graphics.Bitmap? = runCatching {
+        val drawable = androidx.core.content.ContextCompat.getDrawable(context, R.mipmap.ic_launcher)
+            ?: return null
+        val size = context.resources.getDimensionPixelSize(android.R.dimen.app_icon_size)
+        val bitmap = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        drawable.setBounds(0, 0, size, size)
+        drawable.draw(canvas)
+        bitmap
+    }.getOrNull()
     const val EXTRA_OPEN_TAB = "extra_open_tab"
     const val EXTRA_ACADEMICS_SUBTAB = "extra_academics_subtab"
     const val EXTRA_OPEN_UPDATES = "extra_open_updates"
@@ -346,11 +358,7 @@ object ArsdAlerts {
         val body = "Version $label is ready. Tap to read what changed and install it."
         val notif = NotificationCompat.Builder(context, CHANNEL_UPDATES)
             .setSmallIcon(R.drawable.ic_school)
-            .setLargeIcon(
-                androidx.core.graphics.drawable.toBitmap(
-                    androidx.core.content.ContextCompat.getDrawable(context, R.mipmap.ic_launcher)!!
-                )
-            )
+            .setLargeIcon(appMark(context))
             .setContentTitle("A new version is ready")
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
