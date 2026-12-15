@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.5.4] - 2026-12-15 (Quieter Screens)
+
+### Changed
+- **The first screen is a welcome and the notice,** not an essay. The feature bullets and the long explanation are gone, and who made the app is one tap away.
+- **A subject card says one thing about its numbers.** The counted line carries the benefit lectures when there are any, and the raw pair underneath is gone.
+- **The marks card states the confirmation once** instead of echoing the portal, and the exam form button says what it opens.
+- **Rows announce themselves as buttons,** so a row and a button sound the same everywhere in the app.
+- **No technical words where a student reads:** the notice header no longer prints web addresses, the timetable tab and the campus rows describe what opens instead of naming a file format, and the viewer says what went wrong instead of naming a renderer.
+
 ## [2.5.3] - 2026-12-15 (Updates From Where You Look For Them)
 
 ### Changed
