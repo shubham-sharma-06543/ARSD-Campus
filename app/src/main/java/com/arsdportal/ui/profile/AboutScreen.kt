@@ -122,7 +122,7 @@ fun AboutScreen(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "Version ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) · Independent Student Project",
+                text = "Version ${BuildConfig.VERSION_NAME} · Independent Student Project",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -138,7 +138,7 @@ fun AboutScreen(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 OutlinedButton(onClick = { runCatching { uriHandler.openUri(AppUpdater.REPO_URL) } }) {
-                    Text("GitHub Repository")
+                    Text("The project on GitHub")
                 }
             }
         }

@@ -330,7 +330,7 @@ fun SettingsScreen(
                     available != null -> "Tap to read the notes and install it"
                     !state.updateState.error.isNullOrBlank() -> state.updateState.error
                     state.updateState.upToDate -> "You are on the latest version (${BuildConfig.VERSION_NAME})"
-                    else -> "Ask GitHub Releases for a newer version"
+                    else -> "Look for a newer version now"
                 },
                 onClick = {
                     if (available != null) onOpenUpdateDialog() else onCheckForUpdates()
