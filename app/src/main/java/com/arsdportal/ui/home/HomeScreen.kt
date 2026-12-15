@@ -226,7 +226,7 @@ fun HomeScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "ATMA RAM SANATAN DHARMA COLLEGE",
+                                text = "Atma Ram Sanatan Dharma College",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
                                 maxLines = 2,
