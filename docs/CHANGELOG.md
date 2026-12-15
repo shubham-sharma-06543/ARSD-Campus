@@ -1,9 +1,13 @@
 # Changelog
 
-## [2.5.16] - 2026-12-15 (All Four In One Row)
+## [2.5.16] - 2026-12-15 (Three Sections, One Swipe)
 
 ### Changed
-- **The four sections of Updates fit on one row.** The tab names are short now, "College channel", "Website", "Updates" and "Events", so nothing sits off the edge waiting to be swiped to. Each section still carries its full name as its own heading when you arrive on it.
+- **Updates has three sections now: College channel, Updates, then Notices.** Events is gone from it. The college's first-year channel is still the one open when you arrive, and each section carries its full name as its own heading.
+- **All three sections fit on one row.** The tab names are short, "College channel", "Updates" and "Notices", so nothing sits off the edge waiting to be swiped to.
+
+### Fixed
+- **A swipe moves one section and stays there.** Switching sections used to hang, and a swipe could land on a section nobody asked for. A swipe now moves exactly one section, and tapping a tab goes straight to that tab.
 
 ## [2.5.15] - 2026-12-15 (Updates, In Four Parts)
 
