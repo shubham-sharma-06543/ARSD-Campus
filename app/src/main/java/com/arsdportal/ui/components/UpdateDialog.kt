@@ -179,7 +179,7 @@ fun UpdateDialog(
             }.ifEmpty {
                 listOf(
                     "The change list for this version could not be read here. " +
-                        "The release page has it."
+                        "The download page has it."
                 )
             }
         }
@@ -240,7 +240,7 @@ fun UpdateDialog(
                 // the first thing in reach, not something below a long explanation.
                 if (releasePageFailed) {
                     StatusBanner(
-                        message = "No browser opened on this phone. Copy the release address, " +
+                        message = "No browser opened on this phone. Copy the address, " +
                             "then open it on a phone or computer that has one and install the " +
                             "update from there.",
                         isError = true,
@@ -253,11 +253,11 @@ fun UpdateDialog(
                             copyFailed = !copied
                         }
                     ) {
-                        Text("Copy release address")
+                        Text("Copy the address")
                     }
                     if (addressCopied) {
                         StatusBanner(
-                            message = "Release address copied. It is on the clipboard now.",
+                            message = "Address copied. It is on the clipboard now.",
                             isError = false,
                             announceOnAppear = true
                         )
@@ -265,7 +265,7 @@ fun UpdateDialog(
                     if (copyFailed) {
                         StatusBanner(
                             message = "Could not copy the address. The address is below. " +
-                                "Select it and copy it, or open the ARSD Campus releases page " +
+                                "Select it and copy it, or open the ARSD Campus download page " +
                                 "in a browser on another device.",
                             isError = true,
                             announceOnAppear = true
@@ -379,7 +379,7 @@ fun UpdateDialog(
                                 .semantics { liveRegion = LiveRegionMode.Polite }
                         ) {
                             Text(
-                                text = "Downloaded. Checking it against the release before installing.",
+                                text = "Downloaded. Checking the file before installing.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.padding(10.dp)
@@ -492,7 +492,7 @@ fun UpdateDialog(
                             CrashLog.recordStep(context, "open-release-page", info.htmlUrl)
                         }
                     }) {
-                        Text("Open release page")
+                        Text("Open the download page")
                     }
                 }
                 UpdatePrimaryAction.Update -> {
