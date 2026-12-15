@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.24] - 2026-12-16 (Bigger Targets)
+
+### Fixed
+- **Buttons and chips are bigger, so a tap lands where you meant it.** The small icon buttons in the top bars and on the cards were 40dp square and are now 48dp, and the filter chips were 32dp tall and now take 48dp.
+- **The Refresh button on the timetable screen could vanish.** Beside the longer button, at large text on a narrow screen, it was squeezed to nothing and could not be tapped at all. The two buttons now drop onto separate lines when they do not fit.
+- **The photograph on the profile screen no longer holds the screen up.** It is read and decoded in the background and appears when it is ready.
+
 ## [2.5.23] - 2026-12-16 (Nothing Left Behind)
 
 ### Changed
