@@ -80,7 +80,7 @@ import java.util.TimeZone
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w320dp-h640dp-xxhdpi")
-class AuditTapTargets {
+open class AuditTapTargets {
 
     private fun now(): Long = System.currentTimeMillis()
 
@@ -116,6 +116,7 @@ class AuditTapTargets {
     private fun render(name: String, content: @Composable () -> Unit) {
         try {
             val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+            val startedAt = System.nanoTime()
             activity.setContent {
                 androidx.compose.runtime.CompositionLocalProvider(
                     androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
@@ -126,6 +127,8 @@ class AuditTapTargets {
                     ArsdCampusTheme(themeMode = ThemeMode.LIGHT) { content() }
                 }
             }
+            val composeMs = (System.nanoTime() - startedAt) / 1_000_000
+            println("COMPOSE|$name|${composeMs}ms")
             pump(400)
             val view = activity.window.decorView
             val width = if (view.width > 0) view.width else 1179
@@ -181,8 +184,12 @@ class AuditTapTargets {
         val keyClass = Class.forName("androidx.compose.ui.semantics.SemanticsPropertyKey")
         var total = 0
         var undersized = 0
+        var viewport = "?"
         for (cv in composeViews(view)) {
             val density = densityOf(cv)
+            if (viewport == "?") {
+                viewport = "${Math.round(cv.width / density)}x${Math.round(cv.height / density)}dp"
+            }
             val root = runCatching {
                 val owner = cv.javaClass.getMethod("getSemanticsOwner").invoke(cv)
                 owner.javaClass.getMethod("getRootSemanticsNode").invoke(owner)
@@ -214,7 +221,7 @@ class AuditTapTargets {
                 println("TAP|$screen|${wDp}x${hDp}dp|${if (ok) "ok" else "SMALL"}|${label(config)}")
             }
         }
-        println("TAPSUM|$screen|targets=$total|undersized=$undersized")
+        println("TAPSUM|$screen|viewport=$viewport|targets=$total|undersized=$undersized")
     }
 
     // ---------------------------------------------------------------- sample data
