@@ -1,18 +1,11 @@
 package com.arsdportal.data
 
 import android.content.Context
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
-import java.security.KeyStore
-import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
-import javax.crypto.spec.GCMParameterSpec
 
 /**
  * The student's photograph and signature, as the portal prints them on the mandatory details
@@ -33,11 +26,7 @@ object ProfileImages {
     // neither in the app.
     private const val BASE = "https://arsdcollege.in/Photo/"
 
-    private const val KEYSTORE = "AndroidKeyStore"
     private const val KEY_ALIAS = "arsd_profile_pictures_v1"
-    private const val TRANSFORMATION = "AES/GCM/NoPadding"
-    private const val NONCE_BYTES = 12
-    private const val TAG_BITS = 128
 
     /** The file name the portal uses: the roll number with the slash written as an underscore. */
     fun urlFor(roll: String, signature: Boolean): String {
@@ -55,15 +44,8 @@ object ProfileImages {
     /** The picture's bytes, decrypted, or null when there is no picture. */
     fun readBytes(ctx: Context, signature: Boolean): ByteArray? = runCatching {
         val file = fileFor(ctx, signature)
-        if (!file.exists() || file.length() <= NONCE_BYTES) return null
-        val stored = file.readBytes()
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(
-            Cipher.DECRYPT_MODE,
-            key(),
-            GCMParameterSpec(TAG_BITS, stored, 0, NONCE_BYTES)
-        )
-        cipher.doFinal(stored, NONCE_BYTES, stored.size - NONCE_BYTES)
+        if (!file.exists() || file.length() < SealedBytes.MIN_SEALED_BYTES) return null
+        SealedBytes.open(KEY_ALIAS, file.readBytes())
     }.getOrNull()
 
     /**
@@ -72,13 +54,11 @@ object ProfileImages {
      * in the open.
      */
     internal fun store(ctx: Context, signature: Boolean, bytes: ByteArray): Boolean = runCatching {
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, key())
-        val sealed = cipher.doFinal(bytes)
+        val sealed = SealedBytes.seal(KEY_ALIAS, bytes) ?: return false
         val file = fileFor(ctx, signature)
         file.parentFile?.mkdirs()
         val staged = File(file.parentFile, file.name + ".new")
-        staged.writeBytes(cipher.iv + sealed)
+        staged.writeBytes(sealed)
         if (file.exists()) file.delete()
         staged.renameTo(file)
     }.getOrDefault(false)
@@ -107,24 +87,7 @@ object ProfileImages {
     }
 
     fun has(ctx: Context, signature: Boolean): Boolean = fileFor(ctx, signature).let {
-        it.exists() && it.length() > NONCE_BYTES
-    }
-
-    private fun key(): SecretKey {
-        val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
-        (store.getKey(KEY_ALIAS, null) as? SecretKey)?.let { return it }
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE)
-        generator.init(
-            KeyGenParameterSpec.Builder(
-                KEY_ALIAS,
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
-            )
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
-                .build()
-        )
-        return generator.generateKey()
+        it.exists() && it.length() >= SealedBytes.MIN_SEALED_BYTES
     }
 
     private fun fetch(url: String, ctx: Context, signature: Boolean): Boolean {

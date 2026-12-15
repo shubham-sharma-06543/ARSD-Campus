@@ -373,10 +373,16 @@ class SecureStore(context: Context) {
     fun loadCachedDocBytes(url: String): ByteArray? = synchronized(docCacheLock) {
         runCatching {
             val f = File(docCacheDir, docCacheKey(url))
-            if (f.exists() && f.length() > 0L) {
+            if (!f.exists() || f.length() < SealedBytes.MIN_SEALED_BYTES) return@synchronized null
+            val opened = SealedBytes.open(DOC_CACHE_KEY_ALIAS, f.readBytes())
+            if (opened == null) {
+                // Either a file this phone's key no longer opens, or one written before the cache
+                // was sealed. Either way it is useless now, and it goes rather than lingering.
+                runCatching { f.delete() }
+            } else {
                 f.setLastModified(System.currentTimeMillis())
-                f.readBytes()
-            } else null
+            }
+            opened
         }.getOrNull()
     }
 
@@ -385,8 +391,9 @@ class SecureStore(context: Context) {
         synchronized(docCacheLock) {
             runCatching {
                 if (!docCacheDir.exists()) docCacheDir.mkdirs()
+                val sealed = SealedBytes.seal(DOC_CACHE_KEY_ALIAS, bytes) ?: return@synchronized
                 val target = File(docCacheDir, docCacheKey(url))
-                target.writeBytes(bytes)
+                target.writeBytes(sealed)
                 pruneDocCache()
             }
         }
@@ -730,6 +737,7 @@ class SecureStore(context: Context) {
     }
 
     companion object {
+        private const val DOC_CACHE_KEY_ALIAS = "arsd_doc_cache_v1"
         private const val MAX_CACHED_DOCS = 25
         private const val MAX_CACHED_DOC_BYTES = 10_000_000
         private const val MAX_DOC_CACHE_TOTAL_BYTES = 40_000_000L
@@ -767,6 +775,8 @@ class SecureStore(context: Context) {
         }
         edit.commit()
         clearExportsCache()
+        // The cached documents are the student's own paperwork, so signing out takes them too.
+        clearDocCache()
     }
 }
 
