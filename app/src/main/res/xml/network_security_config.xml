@@ -5,4 +5,10 @@
             <certificates src="system" />
         </trust-anchors>
     </base-config>
+    <!-- Plain HTTP is allowed for the college's own host and nothing else, and the app only ever
+         uses it for resources that carry no secret: the photograph, the signature, and public
+         pages. Sign-in, form posts and anything behind a session stay on HTTPS. -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">arsdcollege.in</domain>
+    </domain-config>
 </network-security-config>

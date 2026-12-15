@@ -10,13 +10,17 @@ import android.os.Build
 import androidx.biometric.BiometricManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.arsdportal.core.CertificateProblemException
 import com.arsdportal.core.LoginFailedException
 import com.arsdportal.core.NetworkClient
 import com.arsdportal.core.NetworkUnavailableException
+import com.arsdportal.core.PortalCertificate
+import com.arsdportal.core.PortalCertificateState
 import com.arsdportal.core.PortalUnavailableException
 import com.arsdportal.core.RequestCancelledException
 import com.arsdportal.core.SessionExpiredException
 import com.arsdportal.data.AcademicCalendarItem
+import com.arsdportal.data.ProfileImages
 import com.arsdportal.data.AppUpdateInfo
 import com.arsdportal.data.AppUpdateUiState
 import com.arsdportal.data.AppUpdater
@@ -196,6 +200,13 @@ data class AppUiState(
     val biometricAvailable: Boolean = false,
     val lockMessage: String? = null,
     val snapshot: Snapshot? = null,
+    // Whether the portal has a photograph and a signature for this student. Both are fetched
+    // after sign-in and kept on the phone; a student who has uploaded neither sees neither.
+    val hasPhoto: Boolean = false,
+    val hasSignature: Boolean = false,
+    // The college site's certificate could not be trusted. Nothing new can be fetched until the
+    // college fixes it; what is on screen is saved data and says so.
+    val certificateProblem: Boolean = false,
     val syncing: Boolean = false,
     val syncStage: String? = null,
     val freshness: DataFreshness = DataFreshness.NEVER,
@@ -317,6 +328,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             biometricLock = effectiveLock,
             biometricAvailable = biometricAvailable,
             snapshot = initialSnap,
+            hasPhoto = ProfileImages.has(app, signature = false),
+            hasSignature = ProfileImages.has(app, signature = true),
             freshness = if (initialSnap != null && initialSnap.fetchedAt > 0L) DataFreshness.CACHED else DataFreshness.NEVER,
             isOffline = !NetworkClient.isOnline(app),
             classes = TimetableCodec.decodeJson(store.timetableJson),
@@ -1208,6 +1221,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 searchStudyNotes(defaultStudyQuery())
             } catch (e: LoginFailedException) {
                 _state.update { it.copy(loginBusy = false, loginStage = null, loginError = e.message) }
+            } catch (_: CertificateProblemException) {
+                // Never continue a session over plain HTTP. The session is closed and what is on
+                // screen stays as saved data with its own fetch time.
+                repo.clearAuthOnly()
+                _state.update { cur ->
+                    cur.copy(
+                        syncing = false,
+                        syncStage = null,
+                        certificateProblem = true,
+                        sessionExpired = true,
+                        freshness = if (cur.snapshot != null) DataFreshness.CACHED else DataFreshness.FAILED,
+                        syncError = null
+                    )
+                }
             } catch (_: NetworkUnavailableException) {
                 _state.update {
                     it.copy(
@@ -1325,6 +1352,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         syncJob = viewModelScope.launch {
             val previousSnap = _state.value.snapshot
             _state.update { it.copy(syncing = true, syncStage = "Connecting to portal...", syncError = null) }
+            // The certificate is checked before anything is sent, so a bad certificate is never
+            // mistaken for a wrong password or for being offline.
+            if (PortalCertificate.check() == PortalCertificateState.PROBLEM) {
+                repo.clearAuthOnly()
+                _state.update { cur ->
+                    cur.copy(
+                        syncing = false,
+                        syncStage = null,
+                        certificateProblem = true,
+                        freshness = if (cur.snapshot != null) DataFreshness.CACHED else DataFreshness.FAILED,
+                        syncError = null
+                    )
+                }
+                return@launch
+            }
             try {
                 val snap = repo.refresh(force = force) { stage ->
                     _state.update { it.copy(syncStage = stage) }
@@ -1353,6 +1395,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             studyNotes = if (academicCycleChanged) emptyList() else cur.studyNotes,
                             autoTimetable = if (academicCycleChanged) null else cur.autoTimetable
                         )
+                    }
+                    // The photograph and the signature are fetched from the portal after the
+                    // record, and a student who has uploaded neither keeps the quiet empty state.
+                    launch {
+                        ProfileImages.refresh(getApplication(), snap.profile.collegeRoll)
+                        _state.update {
+                            it.copy(
+                                hasPhoto = ProfileImages.has(getApplication(), signature = false),
+                                hasSignature = ProfileImages.has(getApplication(), signature = true)
+                            )
+                        }
                     }
                     refreshWidgetsAsync()
                     loadExams(force = academicCycleChanged)
