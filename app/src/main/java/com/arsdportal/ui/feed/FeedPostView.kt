@@ -96,11 +96,11 @@ fun FeedPostDialog(
                         }
                     }
                     item {
+                        // The date is the line under the title, not a heading of its own.
                         Text(
                             text = "Posted ${postedLine(post)}",
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.semantics { heading() }
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     if (fields != null) {
