@@ -60,6 +60,7 @@ import com.arsdportal.data.InAppDocument
 import com.arsdportal.PdfExportOutcome
 import com.arsdportal.data.QuestionPaperItem
 import com.arsdportal.data.StudyNoteItem
+import com.arsdportal.data.certificateStatusText
 import com.arsdportal.data.syncStatusText
 import com.arsdportal.ui.academics.AcademicsScreen
 import com.arsdportal.ui.attendance.AttendanceListScreen
@@ -217,7 +218,8 @@ fun MainAppScaffold(
                 SyncStatusRow(
                     message = state.transientMessage,
                     fetchedAt = state.snapshot?.fetchedAt ?: 0L,
-                    freshness = state.freshness
+                    freshness = state.freshness,
+                    certificateProblem = state.certificateProblem
                 )
             }
         },
@@ -506,15 +508,25 @@ fun MainAppScaffold(
  * portal, and whether it is live or saved.
  */
 @Composable
-private fun SyncStatusRow(message: String?, fetchedAt: Long, freshness: DataFreshness) {
+private fun SyncStatusRow(
+    message: String?,
+    fetchedAt: Long,
+    freshness: DataFreshness,
+    certificateProblem: Boolean
+) {
     val liveFormat = remember { java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()) }
     val savedFormat = remember { java.text.SimpleDateFormat("d MMM, h:mm a", java.util.Locale.getDefault()) }
-    val text = message ?: syncStatusText(
-        fetchedAt = fetchedAt,
-        freshness = freshness,
-        liveClock = liveFormat.format(java.util.Date(fetchedAt)),
-        savedClock = savedFormat.format(java.util.Date(fetchedAt))
-    )
+    val savedClock = if (fetchedAt > 0L) savedFormat.format(java.util.Date(fetchedAt)) else ""
+    val text = message ?: if (certificateProblem) {
+        certificateStatusText(savedClock, hasSavedData = fetchedAt > 0L)
+    } else {
+        syncStatusText(
+            fetchedAt = fetchedAt,
+            freshness = freshness,
+            liveClock = liveFormat.format(java.util.Date(fetchedAt)),
+            savedClock = savedClock
+        )
+    }
     Text(
         text = text,
         style = MaterialTheme.typography.labelMedium,

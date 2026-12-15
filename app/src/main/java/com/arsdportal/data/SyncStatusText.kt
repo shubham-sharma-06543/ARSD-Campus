@@ -15,3 +15,14 @@ fun syncStatusText(
     freshness == DataFreshness.FRESH -> "Updated from the portal at $liveClock."
     else -> "Showing saved data from $savedClock. Not fetched since."
 }
+
+/**
+ * What the line says when the college site's certificate cannot be trusted. It is a plain fact
+ * with the reason new data cannot arrive, not a warning about the app.
+ */
+fun certificateStatusText(savedClock: String, hasSavedData: Boolean): String =
+    if (hasSavedData) {
+        "The college site's security certificate has a problem, so new data cannot be fetched until it is fixed. Showing saved data from $savedClock."
+    } else {
+        "The college site's security certificate has a problem, so new data cannot be fetched until it is fixed."
+    }

@@ -3,6 +3,7 @@ package com.arsdportal.ui.profile
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,9 +48,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -151,7 +155,18 @@ fun ProfileScreen(
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (initials.isNotBlank()) {
+                        val photo = rememberProfileBitmap(state.hasPhoto, signature = false)
+                        if (photo != null) {
+                            Image(
+                                bitmap = photo,
+                                contentDescription = "Your photograph",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(54.dp)
+                                    .clip(CircleShape)
+                            )
+                            Spacer(Modifier.width(14.dp))
+                        } else if (initials.isNotBlank()) {
                             Box(
                                 modifier = Modifier
                                     .size(54.dp)
@@ -191,6 +206,23 @@ fun ProfileScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            val signature = rememberProfileBitmap(state.hasSignature, signature = true)
+                            if (signature != null) {
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = "Signature",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Image(
+                                    bitmap = signature,
+                                    contentDescription = "Your signature",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier
+                                        .height(35.dp)
+                                        .width(100.dp)
+                                )
+                            }
                         }
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -523,6 +555,26 @@ private fun RecordRows(rows: List<Pair<String, String>>) {
                 color = if (value == NOT_GIVEN) MaterialTheme.colorScheme.onSurfaceVariant
                 else MaterialTheme.colorScheme.onSurface
             )
+        }
+    }
+}
+
+/**
+ * The student's photograph or signature, read from the phone. A student who has uploaded neither
+ * sees neither, and nothing is said about it: no picture is not a problem to report.
+ */
+@Composable
+private fun rememberProfileBitmap(has: Boolean, signature: Boolean): ImageBitmap? {
+    val context = LocalContext.current
+    return remember(has, signature) {
+        if (!has) {
+            null
+        } else {
+            runCatching {
+                android.graphics.BitmapFactory
+                    .decodeFile(com.arsdportal.data.ProfileImages.fileFor(context, signature).absolutePath)
+                    ?.asImageBitmap()
+            }.getOrNull()
         }
     }
 }

@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.5.9] - 2026-12-15 (The Right Sitting, and a Record You Can Read)
+
+### Fixed
+- **Only your own exam sitting is yours.** The university prints one paper code for several semesters, so a code and a date were never enough. A sitting now counts only when the paper code, the semester and the paper name all agree. Programming using C++ appears four times in the December sheet and the app now keeps the one that is yours: semester 1 keeps 23 December at 2:30 PM, semester 5 keeps 24 December, semester 7 keeps 19 and 26 December. A name that differs only by case, spacing, punctuation or a line wrap is the same paper.
+- **An exam time is only the time the sheet prints for it.** A time stated once for the whole document used to reach a paper held in another session, which is where a 9:30 morning time came from for a 2:30 paper. Only the time printed on the row or under its own heading is used now, and a paper with no printed time says it has none.
+- **A row the sheet does not settle says so.** If the sheet prints no semester, or a different paper name for the code, the row stays on screen with a plain sentence saying so, and it is not offered for your calendar.
+- **Your date of birth is never put together from another page.** The mandatory details page prints the letters DD, MM and YYYY between its date dropdowns, so its row reads "20 DD 8 MM 2006 YYYY". The app now reads only the three selected values there, and never that row's text.
+- **A placeholder can no longer survive an update.** A record saved by an older version is checked field by field when it is read back, so DD/MM/YYYY, DD, NILL or NA can never come back as a value.
+
+### New
+- **Your photograph and your signature.** Both are read from the college portal after you sign in, kept on your phone, and shown in your identity area. A student who has uploaded neither sees neither, and the app says nothing about it, because a picture that was never uploaded is not a problem.
+
+### Changed
+- **Your record reads like a record.** Fields the portal fills are shown in full words; a field you have not filled says "Not given" instead of showing the portal's own token, and it is still there because another student may have it. Each section keeps what you open it for, and the rest sits under "Show details that are not filled".
+- **Every screen says when its information was fetched.** One line under the title gives the time of the last fetch from the portal, or says that what you see is saved data from a given time and has not been fetched since. A passing message uses that same line for a few seconds instead of covering a card.
+- **A certificate problem is its own state.** If the college site's security certificate cannot be trusted, the app says so in one calm line, keeps the saved data with its own fetch time, and fetches nothing new. Your password and your session are never sent over plain HTTP; only a picture, which holds no secret, can still arrive that way.
+- **The app no longer tells you not to trust it.** It said the app's information could be out of date and to check the college's own pages instead, while that information comes from those pages. It now says where the information comes from, and who runs the app: built by a student at ARSD, and the college does not run it.
+
 ## [2.5.8] - 2026-12-15 (The Right Paper, the Right Time)
 
 ### Fixed

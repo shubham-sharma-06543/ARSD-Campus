@@ -30,6 +30,14 @@ class PortalUnavailableException(
 class NetworkUnavailableException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /**
+ * The college site's certificate could not be trusted: expired, issued for another name, or from
+ * a chain the phone does not know. It is its own state, because it is neither being offline nor a
+ * wrong password, and it is the one failure that must never be worked around with a plain request
+ * for anything that carries a secret.
+ */
+class CertificateProblemException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/**
  * The student pressed Cancel. A blocking HttpURLConnection cannot be interrupted by
  * cancelling the coroutine, so the client carries a flag that is checked between
  * requests and after the response headers arrive, and the request gives up there.
@@ -139,6 +147,10 @@ class NetworkClient(
         for (attempt in 0..retries) {
             try {
                 return executeRequest("GET", url, null, referer, forceClose = attempt > 0)
+            } catch (e: javax.net.ssl.SSLException) {
+                throw CertificateProblemException("The college site's certificate has a problem.", e)
+            } catch (e: java.security.cert.CertificateException) {
+                throw CertificateProblemException("The college site's certificate has a problem.", e)
             } catch (e: IOException) {
                 lastErr = e
                 if (attempt < retries) {
@@ -164,6 +176,8 @@ class NetworkClient(
         for (attempt in 0..retries) {
             try {
                 return executeRequest("POST", url, encoded, referer, forceClose = attempt > 0)
+            } catch (e: javax.net.ssl.SSLException) {
+                throw CertificateProblemException("The college site's certificate has a problem.", e)
             } catch (e: TransientGatewayException) {
                 lastErr = e
                 if (attempt < retries) {
