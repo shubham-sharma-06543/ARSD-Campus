@@ -383,7 +383,9 @@ fun MainAppScaffold(
                     onMessage = onMessage,
                     onOpenSocieties = { navigateOnce(AppRoute.Societies) },
                     onRefresh = onRefreshPortal,
-                    onSignInAgain = onSignInAgain
+                    onSignInAgain = onSignInAgain,
+                    onCheckForUpdates = onCheckForUpdates,
+                    onOpenUpdateDialog = onOpenUpdateDialog
                 )
                 AppRoute.Settings -> SettingsScreen(
                     state = state,
@@ -397,8 +399,6 @@ fun MainAppScaffold(
                     onSetUpdateAlerts = onSetUpdateAlerts,
                     onRefreshNow = onRefreshPortal,
                     onClearPublicCache = onClearPublicCache,
-                    onCheckForUpdates = onCheckForUpdates,
-                    onOpenUpdateDialog = onOpenUpdateDialog,
                     onSignInAgain = onSignInAgain
                 )
                 AppRoute.CampusLinks -> CampusLinksScreen(
