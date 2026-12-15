@@ -118,7 +118,7 @@ internal fun AutoTimetableBetaTab(
     ) {
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize()
         ) {
             if (state.autoTimetableLoading) {

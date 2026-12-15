@@ -430,7 +430,7 @@ fun LoginScreen(
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     body.split("\n\n", "\n").map { it.trim() }.filter { it.isNotEmpty() }.forEach { para ->
                         Text(

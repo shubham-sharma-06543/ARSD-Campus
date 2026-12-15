@@ -90,7 +90,7 @@ internal fun SlotEditorDialog(
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (knownSubjects.isNotEmpty()) {
                     val activeSub = knownSubjects.firstOrNull { it.equals(subject, true) }
