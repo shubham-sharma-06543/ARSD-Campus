@@ -466,6 +466,54 @@ class RenderDirect {
     }
 
     @Test
+    fun academicsLargeText() = render("academics-large-text", fontScale = 1.5f) {
+        AppFrame("Academics", PrimaryTab.ACADEMICS) {
+            ExamsTab(
+                state = demoState,
+                onRefreshExams = {},
+                onOpenDocument = {},
+                onOpenWebPortal = { _, _, _ -> }
+            )
+        }
+    }
+
+    @Test
+    fun youLargeText() = render("you-large-text", fontScale = 1.5f) {
+        AppFrame("You", PrimaryTab.PROFILE) {
+            ProfileScreen(
+                state = demoState,
+                onOpenSettings = {},
+                onOpenCampusLinks = {},
+                onOpenCalendar = {},
+                onOpenHelpDesk = {},
+                onOpenScholarships = {},
+                onOpenAbout = {},
+                onExportPdf = { PdfExportOutcome.NoRecord },
+                onSignOut = {},
+                onMessage = {}
+            )
+        }
+    }
+
+    @Test
+    fun youLargeTextDark() = render("you-large-text-dark", ThemeMode.DARK, fontScale = 1.5f) {
+        AppFrame("You", PrimaryTab.PROFILE) {
+            ProfileScreen(
+                state = demoState,
+                onOpenSettings = {},
+                onOpenCampusLinks = {},
+                onOpenCalendar = {},
+                onOpenHelpDesk = {},
+                onOpenScholarships = {},
+                onOpenAbout = {},
+                onExportPdf = { PdfExportOutcome.NoRecord },
+                onSignOut = {},
+                onMessage = {}
+            )
+        }
+    }
+
+    @Test
     fun exams() = render("exams") {
         AppFrame("Academics", PrimaryTab.ACADEMICS) {
             ExamsTab(
@@ -608,7 +656,7 @@ class RenderDirect {
             background?.setBounds(0, 0, size, size)
             background?.draw(canvas)
             val foreground = androidx.core.content.ContextCompat.getDrawable(
-                context, com.arsdportal.R.drawable.ic_launcher_foreground
+                context, com.arsdportal.R.mipmap.ic_launcher_foreground
             )
             foreground?.setBounds(0, 0, size, size)
             foreground?.draw(canvas)
