@@ -1383,6 +1383,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Portal Sync ----
 
+    /**
+     * Every page that reads something online, refreshed from one Refresh. Each loader keeps its
+     * own saved copy, so a page whose host is down stays readable instead of emptying.
+     */
+    private fun refreshEveryPage() {
+        loadNotices(force = true)
+        loadEvents(force = true)
+        loadFeed(force = true)
+        loadScholarships(force = true)
+        loadCalendar(force = true)
+        loadHelpDesk(force = true)
+        loadSocieties(force = true)
+        loadDepartments(force = true)
+        loadDuQBank()
+        loadDepartmentTimetables(force = true)
+        loadExams(force = true)
+        loadSyllabi(force = true)
+        if (_state.value.academicsTab == AcademicsTab.AUTO_TIMETABLE) {
+            loadAutoTimetable(force = true)
+        }
+    }
+
     fun refreshIfStale() {
         // Background auto-sync only runs when credentials exist; saved offline records stay visible until user taps Refresh.
         if (store.hasLogin() && repo.isSyncNeeded()) {
@@ -1390,7 +1412,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * The one Refresh. Every page that reads something online is refreshed from it, on every tab,
+     * and the portal record follows. One line is announced either way, so a tap is never silent.
+     */
+    fun refreshEverything() {
+        refresh(force = true, userInitiated = true)
+    }
+
     fun refresh(force: Boolean = true, userInitiated: Boolean = true) {
+        // Every page first, before the sign-in guards: a reader who is signed out still gets the
+        // public pages refreshed, which is what the old per-tab buttons did for their own page.
+        if (userInitiated) {
+            refreshEveryPage()
+            showTransient("Updating from the portal and every page.")
+        }
         if (!_state.value.signedIn || syncJob?.isActive == true) return
         if (!store.hasLogin()) {
             if (userInitiated && store.loadSnapshot() != null) {
@@ -1402,8 +1438,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val previousSnap = _state.value.snapshot
             _state.update { it.copy(syncing = true, syncStage = "Connecting to portal...", syncError = null) }
             // The one status channel: a plain line on screen, announced as it changes. Every
-            // refresh control ends up here, so a student never taps and hears nothing.
-            showTransient("Updating from the portal.")
+            // refresh control ends up here, so a student never taps and hears nothing. The line
+            // that starts the refresh is announced before this, so it is not stated twice.
             // The certificate is checked before anything is sent, so a bad certificate is never
             // mistaken for a wrong password or for being offline.
             if (PortalCertificate.check() == PortalCertificateState.PROBLEM) {
@@ -1470,14 +1506,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     } else if (_state.value.syllabi.isEmpty()) {
                         loadSyllabi(force = false)
                     }
-                    if (userInitiated) {
-                        loadNotices(force = true)
-                        loadEvents(force = true)
-                    }
                     if (semChanged) {
                         showTransient("Semester updated to Sem ${snap.profile.semester} — syncing new exams & syllabi.")
                     } else if (userInitiated) {
-                        showTransient("Updated from the portal at " + clockTime())
+                        showTransient("Updated from the portal and every page at " + clockTime())
                     }
                 } else {
                     _state.update { it.copy(syncing = false, syncStage = null) }
