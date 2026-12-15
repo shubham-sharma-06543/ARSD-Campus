@@ -63,6 +63,7 @@ import com.arsdportal.data.UpdateInstallState
 import com.arsdportal.data.UpdateInstallStatus
 import com.arsdportal.notifications.ArsdAlerts
 import com.arsdportal.notifications.ArsdSyncWorker
+import com.arsdportal.notifications.UpdateCheckWorker
 import com.arsdportal.widget.AttendanceWidget
 import com.arsdportal.widget.NextClassWidget
 import kotlinx.coroutines.CancellationException
@@ -243,6 +244,7 @@ data class AppUiState(
     val highContrast: Boolean = false,
     val alertsEnabled: Boolean = true,
     val examRemindersEnabled: Boolean = true,
+    val updateAlertsEnabled: Boolean = false,
     val targetAttendancePercent: Int = 67,
     val transientMessage: String? = null,
     val updateState: AppUpdateUiState = AppUpdateUiState(),
@@ -323,6 +325,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             highContrast = store.highContrast,
             alertsEnabled = store.shortageAlerts,
             examRemindersEnabled = store.examReminders,
+            updateAlertsEnabled = store.updateAlerts,
             targetAttendancePercent = store.targetAttendancePercent,
             whatsNew = ChangelogNotes.installed(app, BuildConfig.VERSION_NAME),
             updateState = restoredPendingUpdate
@@ -336,6 +339,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             store.biometricLock = false
         }
         observeInstallStatus()
+        if (store.updateAlerts) {
+            UpdateCheckWorker.schedule(app)
+        }
         if (initialSignedIn) {
             ArsdSyncWorker.schedule(app)
             refreshIfStale()
@@ -1277,6 +1283,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     highContrast = store.highContrast,
                     alertsEnabled = store.shortageAlerts,
                     examRemindersEnabled = store.examReminders,
+                    updateAlertsEnabled = store.updateAlerts,
                     targetAttendancePercent = store.targetAttendancePercent,
                     whatsNew = prev.whatsNew,
                     updateState = prev.updateState
@@ -1769,6 +1776,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setExamRemindersEnabled(enabled: Boolean) {
         store.examReminders = enabled
         _state.update { it.copy(examRemindersEnabled = enabled) }
+    }
+
+    /**
+     * The update-alert switch. Turning it on is the only moment the app asks for the notification
+     * permission, and the background check starts only once it is on.
+     */
+    fun setUpdateAlertsEnabled(enabled: Boolean) {
+        store.updateAlerts = enabled
+        _state.update { it.copy(updateAlertsEnabled = enabled) }
+        if (enabled) {
+            UpdateCheckWorker.schedule(getApplication())
+        } else {
+            UpdateCheckWorker.cancel(getApplication())
+        }
     }
 
     fun setAlertsEnabled(enabled: Boolean) {

@@ -162,6 +162,7 @@ class MainActivity : FragmentActivity() {
                                 savedName = state.savedName,
                                 rememberIdentity = state.rememberIdentity,
                                 onSetRememberIdentity = vm::setRememberIdentity,
+                                onSetUpdateAlerts = vm::setUpdateAlertsEnabled,
                                 themeMode = state.themeMode,
                                 highContrast = state.highContrast,
                                 onSetThemeMode = vm::setThemeMode,

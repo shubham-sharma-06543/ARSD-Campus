@@ -62,6 +62,7 @@ fun SettingsScreen(
     onSetExamReminders: (Boolean) -> Unit,
     onSetTargetPercent: (Int) -> Unit,
     onSetRememberIdentity: (Boolean) -> Unit,
+    onSetUpdateAlerts: (Boolean) -> Unit = {},
     onRefreshNow: () -> Unit,
     onClearPublicCache: () -> Unit,
     onCheckForUpdates: () -> Unit,
@@ -85,6 +86,13 @@ fun SettingsScreen(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         onSetAlerts(granted)
+        permissionDenied = !granted
+    }
+    // Its own request too, so allowing update alerts cannot switch the other two on.
+    val updateAlertsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        onSetUpdateAlerts(granted)
         permissionDenied = !granted
     }
     // Its own request, so granting from the exam row cannot flip the attendance switch.
@@ -188,6 +196,27 @@ fun SettingsScreen(
                     }
                 }
             )
+            // Offered only once a sync has worked, so a permission is never asked for before
+            // the app has anything to talk about.
+            if (state.snapshot != null) {
+                SubtleDivider()
+                AccessibleSwitchRow(
+                    title = "Update alerts",
+                    subtitle = "A notification when a newer version of the app is ready. Nothing is asked of you until you turn this on.",
+                    checked = state.updateAlertsEnabled,
+                    onCheckedChange = { enable ->
+                        if (!enable) {
+                            permissionDenied = false
+                            onSetUpdateAlerts(false)
+                        } else if (!notificationsGranted) {
+                            updateAlertsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            permissionDenied = false
+                            onSetUpdateAlerts(true)
+                        }
+                    }
+                )
+            }
             if (permissionDenied) {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                     Text(
