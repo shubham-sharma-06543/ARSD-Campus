@@ -382,7 +382,7 @@ fun LoginScreen(
             }
 
             Text(
-                text = "This is an independent student project developed by Shubham Sharma, not operated by the college. Credentials never go to any developer server — requests connect directly to arsdcollege.in over HTTPS.",
+                text = "An independent student project by Shubham Sharma, not run by the college. Your password goes only to the college own sign-in page, never to the developer.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
