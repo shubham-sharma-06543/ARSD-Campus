@@ -28,6 +28,10 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
+androidx.compose.material.icons.filled.AccountBalance
+androidx.compose.material.icons.filled.Description
+androidx.compose.material.icons.filled.Groups
+androidx.compose.material.icons.filled.School
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -246,7 +250,7 @@ fun ProfileScreen(
                     CompactActionRow(
                         title = "Campus services & portal forms",
                         subtitle = "Departments, library, fee payment, FAQs & grievances",
-                        painter = painterResource(R.drawable.ic_account_balance),
+                        icon = Icons.Filled.AccountBalance,
                         onClick = onOpenCampusLinks
                     )
                     SubtleDivider()
@@ -260,14 +264,14 @@ fun ProfileScreen(
                     CompactActionRow(
                         title = "Scholarships & awards",
                         subtitle = "ARSD prizes, NSP & E-District portals",
-                        painter = painterResource(R.drawable.ic_school),
+                        icon = Icons.Filled.School,
                         onClick = onOpenScholarships
                     )
                     SubtleDivider()
                     CompactActionRow(
                         title = "Student societies & clubs",
                         subtitle = "Directory of official ARSD societies",
-                        painter = painterResource(R.drawable.ic_groups),
+                        icon = Icons.Filled.Groups,
                         onClick = onOpenSocieties
                     )
                 }
@@ -306,7 +310,7 @@ fun ProfileScreen(
                     CompactActionRow(
                         title = "About, privacy policy & terms",
                         subtitle = "Who built it, what changed, privacy, terms & diagnostics",
-                        painter = painterResource(R.drawable.ic_description),
+                        icon = Icons.Filled.Description,
                         onClick = onOpenAbout
                     )
                     SubtleDivider()
