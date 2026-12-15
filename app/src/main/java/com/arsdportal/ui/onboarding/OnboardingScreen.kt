@@ -141,34 +141,12 @@ fun FirstLaunchOnboardingScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = "• Simple, fast, uncluttered Material 3 interface\n" +
-                            "• Large text and high contrast support\n" +
-                            "• Connects straight to the college pages, with nothing in between",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                CleanSurfaceCard {
-                    Text(
-                        text = "Why this app was created",
-                        style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = LegalContent.whyCreated,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                     Spacer(Modifier.height(6.dp))
                     TextButton(
                         onClick = { openLegalName = LegalDialogKind.DEVELOPER.name },
                         modifier = Modifier.padding(top = 2.dp)
                     ) {
-                        Text("About Developer (Shubham Sharma)")
+                        Text("Who made it")
                     }
                 }
 
