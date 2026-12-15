@@ -656,7 +656,7 @@ class RenderDirect {
             background?.setBounds(0, 0, size, size)
             background?.draw(canvas)
             val foreground = androidx.core.content.ContextCompat.getDrawable(
-                context, com.arsdportal.R.drawable.ic_launcher_foreground
+                context, com.arsdportal.R.mipmap.ic_launcher_foreground
             )
             foreground?.setBounds(0, 0, size, size)
             foreground?.draw(canvas)
