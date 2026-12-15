@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.3] - 2026-12-15 (Updates From Where You Look For Them)
+
+### Changed
+- **Check for updates moved to the You tab,** under App, between Settings and About. The row says when a newer version is ready and opens it; otherwise it asks and answers plainly, in the row and in a short message: you are on the newest version, or what went wrong. The copy in Settings is gone.
+- **Home stops repeating the record.** It greets you and says how fresh the data is; your roll number, course and semester stay on the You tab.
+- **The notice search box says what it searches** instead of naming a file format.
+
 ## [2.5.2] - 2026-12-15 (The Small Print, Properly)
 
 ### Changed
