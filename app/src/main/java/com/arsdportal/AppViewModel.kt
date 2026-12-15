@@ -89,7 +89,7 @@ enum class PrimaryTab(val label: String) {
 
 enum class AcademicsTab(val label: String) {
     TIMETABLE("Timetable"),
-    AUTO_TIMETABLE("Auto (Beta)"),
+    AUTO_TIMETABLE("Auto"),
     MARKS("Marks"),
     PAPERS("Papers & Faculty"),
     SYLLABI("Syllabus"),
