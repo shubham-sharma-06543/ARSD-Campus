@@ -44,4 +44,9 @@ jobs:
             exit 0
           fi
           git commit -m "feed: update $(date -u +%Y-%m-%dT%H:%MZ)"
-          git push origin HEAD:feed-data
+          git push origin HEAD:feed-data || {
+            echo "the branch moved while we worked, rebasing onto it"
+            git fetch origin feed-data
+            git rebase -X theirs origin/feed-data
+            git push origin HEAD:feed-data
+          }
