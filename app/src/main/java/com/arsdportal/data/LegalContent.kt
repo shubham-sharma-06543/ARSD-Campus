@@ -64,3 +64,4 @@ object LegalContent {
             "## Good faith\n" +
             "The app is built to help students reach information the college already publishes. It does not intend to harm, misrepresent or compete with the college, and it will be changed or withdrawn if the college asks."
 
+}
