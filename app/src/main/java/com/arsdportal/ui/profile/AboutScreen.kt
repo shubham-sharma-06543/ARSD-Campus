@@ -35,6 +35,8 @@ import com.arsdportal.BuildConfig
 import com.arsdportal.data.AppUpdater
 import com.arsdportal.data.LegalContent
 import com.arsdportal.ui.components.CleanSurfaceCard
+import com.arsdportal.ui.components.CompactActionRow
+import com.arsdportal.ui.components.SubtleDivider
 
 @Composable
 private fun MultiParagraphBody(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
@@ -98,15 +100,15 @@ private fun CollapsibleCard(
 @Composable
 fun AboutScreen(
     state: AppUiState,
-    onOpenWebPortal: (String, String, Boolean) -> Unit = { _, _, _ -> }
+    onOpenWebPortal: (String, String, Boolean) -> Unit = { _, _, _ -> },
+    onOpenTerms: () -> Unit = {},
+    onOpenPrivacy: () -> Unit = {},
+    onOpenDisclaimer: () -> Unit = {}
 ) {
     val uriHandler = LocalUriHandler.current
     var showWhatsNew by rememberSaveable { mutableStateOf(false) }
-    var showTerms by rememberSaveable { mutableStateOf(false) }
     var showWhy by rememberSaveable { mutableStateOf(false) }
-    var showPurpose by rememberSaveable { mutableStateOf(false) }
     var showNotice by rememberSaveable { mutableStateOf(false) }
-    var showPrivacy by rememberSaveable { mutableStateOf(false) }
     var showDiagnostics by rememberSaveable { mutableStateOf(false) }
     val running = state.whatsNew.firstOrNull()
 
@@ -205,14 +207,37 @@ fun AboutScreen(
             MultiParagraphBody(LegalContent.whyCreated)
         }
 
-        CollapsibleCard(
-            title = "Not an official app",
-            expanded = showPurpose,
-            onToggle = { showPurpose = !showPurpose },
-            initiallyHiddenNote = "This is an independent student project. Tap Show for the full statement."
-        ) {
-            MultiParagraphBody(LegalContent.disclaimerAndPurpose)
-            Spacer(Modifier.height(8.dp))
+        CleanSurfaceCard {
+            Text(
+                text = "The small print",
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.semantics { heading() }
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Each of these opens on its own screen and reads top to bottom.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(6.dp))
+            CompactActionRow(
+                title = "Terms and Conditions",
+                subtitle = "What this app is, what it does not promise, and your account",
+                onClick = onOpenTerms
+            )
+            SubtleDivider()
+            CompactActionRow(
+                title = "Privacy Policy",
+                subtitle = "What stays on your phone, what leaves it, and how to delete it",
+                onClick = onOpenPrivacy
+            )
+            SubtleDivider()
+            CompactActionRow(
+                title = "Disclaimer",
+                subtitle = "Not an official college app, and where the official record is",
+                onClick = onOpenDisclaimer
+            )
+            Spacer(Modifier.height(6.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = { onOpenWebPortal("ARSD Official Website", LegalContent.OFFICIAL_WEBSITE, false) }) {
                     Text("Official Website")
@@ -234,24 +259,6 @@ fun AboutScreen(
             TextButton(onClick = { runCatching { uriHandler.openUri(LegalContent.DEVELOPER_EMAIL) } }) {
                 Text("Email the developer")
             }
-        }
-
-        CollapsibleCard(
-            title = "Privacy",
-            expanded = showPrivacy,
-            onToggle = { showPrivacy = !showPrivacy },
-            initiallyHiddenNote = "What stays on the phone, and what never leaves it. Tap Show."
-        ) {
-            MultiParagraphBody(LegalContent.privacyPolicy)
-        }
-
-        CollapsibleCard(
-            title = "Terms of Use",
-            expanded = showTerms,
-            onToggle = { showTerms = !showTerms },
-            initiallyHiddenNote = "Tap Show to read the terms."
-        ) {
-            MultiParagraphBody(LegalContent.termsOfUse)
         }
 
         HelpAndFeedbackCard()

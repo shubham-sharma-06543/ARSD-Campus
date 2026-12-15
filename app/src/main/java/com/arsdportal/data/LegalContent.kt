@@ -37,15 +37,36 @@ object LegalContent {
             "If the college administration has any concerns, objections, or suggestions regarding this project, the developer welcomes direct discussion and is willing to cooperate, modify features, or discontinue components where requested."
 
     val privacyPolicy: String =
-        "1. Direct Connection Only: ARSD Campus has zero intermediary developer servers, zero analytics, and zero advertising SDKs. All requests connect over HTTPS directly from your device to arsdcollege.in, arsdcollege.ac.in, exam.du.ac.in, misc.exam.du.ac.in, durslt.du.ac.in, slc.uod.ac.in, egyankosh.ac.in, library.ramanujancollege.ac.in, and GitHub (only for optional app update checks and downloads).\n\n" +
-            "2. Credentials & Local Encryption: Your college credentials and portal session cookies are never collected, viewed, or transmitted to the developer or any third party. On your device, session cookies and cached sign-in credentials (kept only while signed in so your portal session can refresh without constant re-typing) are stored inside Android Keystore AES-256 EncryptedSharedPreferences.\n\n" +
-            "3. Complete Removal on Log Out: Tapping Log Out wipes your saved password, active session cookies, cached attendance, marks, timetable, auto-timetable, exams, faculty directory, PYQ cache, offline PDF exports, and home-screen widget data from the device.\n\n" +
-            "4. Optional Identity Memory & Permissions: You may optionally keep only your Roll Number and Name prefilled on the login screen for faster re-login (passwords are always cleared on logout). Device lock uses Android BiometricPrompt locally; notifications are optional and offline PDF/timetable exports stay on your device unless you explicitly share them."
+        "## What the app keeps on your phone\n" +
+            "Your roll number, your name, and the session the college portal gives you after you sign in. The session and your saved sign-in are encrypted on the phone with Android's own keystore. Attendance, marks, timetable, notices, syllabus and question papers the app has fetched are saved on the phone so they open without a connection.\n" +
+            "## What leaves your phone\n" +
+            "Requests to the college website, the college portal, the University of Delhi pages, and to GitHub when the app looks for a new version. Nothing else. The developer never receives your password, your session, your attendance, your marks or your name.\n" +
+            "## What the app does not do\n" +
+            "No analytics, no advertising, no crash reporting off the phone, no account with the developer, no third-party trackers. The last crash is written to a file on the phone and stays there unless you copy it or send it yourself from Help and feedback.\n" +
+            "## Permissions it can ask for\n" +
+            "Notifications, only if you turn on alerts or exam reminders, and only at the moment you turn them on. Your screen lock or fingerprint, only if you turn on the device lock. Installing an update, only when you tap install. Each can be refused and the app carries on without it.\n" +
+            "## How to delete what it keeps\n" +
+            "Log out. That removes your saved sign-in, the portal session and everything the app fetched. Clearing saved college pages from Settings removes the fetched pages and downloads but keeps your sign-in and your exported PDF."
 
     val termsOfUse: String =
-        "• ARSD Campus is an unofficial, independent student-built companion intended solely for convenience.\n" +
-            "• You agree to sign in using only your own authorized ARSD student account and to respect official ARSD College and University of Delhi portal rules.\n" +
-            "• Sensitive actions that alter records (exam forms, fee payments, portal passwords, or profile updates) intentionally redirect to official college or university websites.\n" +
-            "• Portal schedules, exam date sheets, internal marks, and notices are parsed from official pages on a best-effort basis; always cross-check critical academic dates and shortages with official college announcements.\n" +
-            "• Provided 'as-is' without warranty; the developer may update or remove features to preserve compatibility or respond to institutional requests."
-}
+        "## What this app is\n" +
+            "An independent student project that reads the college's public pages and your own portal pages so you can see them in one place, on your phone.\n" +
+            "## Your account\n" +
+            "Sign in with your own student account and nobody else's, and keep your password to yourself. The app keeps it encrypted on your phone only so the portal session can be renewed, and removes it when you log out.\n" +
+            "## What it does not promise\n" +
+            "The college can change its pages at any time. When that happens a list can be out of date or unreadable, and the app says so instead of inventing an answer. Attendance, marks and dates shown here are a copy of what the college last published, so check anything that matters against the college's own page before you act on it.\n" +
+            "## Changes that touch your record\n" +
+            "Exam forms, marks confirmation, your details and your password are changed on the college's own page, opened inside the app. The app never sends those changes itself.\n" +
+            "## Changes to the app\n" +
+            "Features may be added, changed or removed to keep the app working, or at the college's request."
+
+    val disclaimerAndPurpose: String =
+        "## Not an official app\n" +
+            "ARSD Campus is an independent student project. It is not made, approved or endorsed by Atma Ram Sanatan Dharma College or the University of Delhi, and it does not speak for either.\n" +
+            "## The official sources come first\n" +
+            "The college website, the student portal and the University's own pages are the authoritative record. Where this app and an official page disagree, the official page is right.\n" +
+            "## No warranty\n" +
+            "The app is provided as it is. It can stop working when a page changes, and it can be unavailable. The developer is not responsible for a decision taken on a copy of data shown here.\n" +
+            "## Good faith\n" +
+            "The app is built to help students reach information the college already publishes. It does not intend to harm, misrepresent or compete with the college, and it will be changed or withdrawn if the college asks."
+

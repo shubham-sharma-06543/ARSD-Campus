@@ -64,6 +64,7 @@ import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.home.HomeScreen
 import com.arsdportal.ui.notices.NoticesScreen
 import com.arsdportal.ui.profile.AboutScreen
+import com.arsdportal.ui.profile.LegalScreen
 import com.arsdportal.ui.profile.AcademicCalendarScreen
 import com.arsdportal.ui.profile.CampusLinksScreen
 import com.arsdportal.ui.profile.HelpDeskScreen
@@ -442,7 +443,22 @@ fun MainAppScaffold(
                 )
                 AppRoute.About -> AboutScreen(
                     state = state,
-                    onOpenWebPortal = onOpenWebPortal
+                    onOpenWebPortal = onOpenWebPortal,
+                    onOpenTerms = { navigateOnce(AppRoute.Terms) },
+                    onOpenPrivacy = { navigateOnce(AppRoute.Privacy) },
+                    onOpenDisclaimer = { navigateOnce(AppRoute.Disclaimer) }
+                )
+                AppRoute.Terms -> LegalScreen(
+                    title = "Terms and Conditions",
+                    body = com.arsdportal.data.LegalContent.termsOfUse
+                )
+                AppRoute.Privacy -> LegalScreen(
+                    title = "Privacy Policy",
+                    body = com.arsdportal.data.LegalContent.privacyPolicy
+                )
+                AppRoute.Disclaimer -> LegalScreen(
+                    title = "Disclaimer",
+                    body = com.arsdportal.data.LegalContent.disclaimerAndPurpose
                 )
                 is AppRoute.DocumentViewer -> DocumentViewerScreen(
                     document = route.document,
