@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.graphics.Color
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.arsdportal.MainActivity
@@ -41,6 +42,27 @@ object ChannelPush {
             }
         )
     }
+
+    /** The colour of the post's category, for the ones that have one. */
+    fun colorFor(type: ChannelPostType): Int = when (type) {
+        ChannelPostType.URGENT -> Color.parseColor("#B3261E")
+        ChannelPostType.EXAM -> Color.parseColor("#1F5FAF")
+        ChannelPostType.HOLIDAY -> Color.parseColor("#1E6B3A")
+        else -> Color.parseColor("#3F4A5A")
+    }
+
+    /** The word that says what kind of post this is, so the category is never colour alone. */
+    fun categoryWord(type: ChannelPostType): String? = when (type) {
+        ChannelPostType.URGENT -> "Urgent"
+        ChannelPostType.EXAM -> "Exam"
+        ChannelPostType.HOLIDAY -> "Holiday"
+        ChannelPostType.NOTICE -> "Notice"
+        ChannelPostType.NORMAL -> null
+    }
+
+    /** A raw address in the body is read aloud one letter at a time, so it is taken out. */
+    internal fun withoutRawLinks(text: String): String =
+        text.replace(Regex("https?://\\S+"), " ").replace(Regex("[ \\t]+"), " ").trim()
 
     /** The status-bar icon for a post: its type, drawn as one flat shape. */
     fun smallIconFor(type: ChannelPostType): Int = when (type) {
@@ -89,9 +111,14 @@ object ChannelPush {
         val count = prefs.getInt(KEY_COUNT, 0) + 1
         prefs.edit().putInt(KEY_COUNT, count).apply()
 
-        val body = note.body.ifBlank { note.title }
+        // The body carries the category as a word and never a raw address: the address a tap
+        // opens is the Open action, not something read out letter by letter.
+        val said = withoutRawLinks(note.body).ifBlank { withoutRawLinks(note.title) }
+        val word = categoryWord(note.type)
+        val body = if (word != null && !said.startsWith(word, ignoreCase = true)) "$word: $said" else said
         val builder = NotificationCompat.Builder(context, channelOf(note))
             .setSmallIcon(smallIconFor(note.type))
+            .setColor(colorFor(note.type))
             .setContentTitle(note.title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
