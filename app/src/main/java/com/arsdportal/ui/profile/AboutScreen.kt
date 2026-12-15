@@ -103,6 +103,10 @@ fun AboutScreen(
     val uriHandler = LocalUriHandler.current
     var showWhatsNew by rememberSaveable { mutableStateOf(false) }
     var showTerms by rememberSaveable { mutableStateOf(false) }
+    var showWhy by rememberSaveable { mutableStateOf(false) }
+    var showPurpose by rememberSaveable { mutableStateOf(false) }
+    var showNotice by rememberSaveable { mutableStateOf(false) }
+    var showPrivacy by rememberSaveable { mutableStateOf(false) }
     var showDiagnostics by rememberSaveable { mutableStateOf(false) }
     val running = state.whatsNew.firstOrNull()
 
@@ -192,15 +196,21 @@ fun AboutScreen(
             }
         }
 
-        CleanSurfaceCard {
-            Text("Why This App Was Created", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
-            Spacer(Modifier.height(8.dp))
+        CollapsibleCard(
+            title = "Why this app was created",
+            expanded = showWhy,
+            onToggle = { showWhy = !showWhy },
+            initiallyHiddenNote = "Tap Show to read why it exists."
+        ) {
             MultiParagraphBody(LegalContent.whyCreated)
         }
 
-        CleanSurfaceCard {
-            Text("Purpose & Official Disclaimer", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
-            Spacer(Modifier.height(8.dp))
+        CollapsibleCard(
+            title = "Not an official app",
+            expanded = showPurpose,
+            onToggle = { showPurpose = !showPurpose },
+            initiallyHiddenNote = "This is an independent student project. Tap Show for the full statement."
+        ) {
             MultiParagraphBody(LegalContent.disclaimerAndPurpose)
             Spacer(Modifier.height(8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -213,19 +223,25 @@ fun AboutScreen(
             }
         }
 
-        CleanSurfaceCard {
-            Text("Notice to College Administration", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
-            Spacer(Modifier.height(8.dp))
+        CollapsibleCard(
+            title = "Notice to the college",
+            expanded = showNotice,
+            onToggle = { showNotice = !showNotice },
+            initiallyHiddenNote = "Tap Show to read it."
+        ) {
             MultiParagraphBody(LegalContent.noticeToAdministration)
             Spacer(Modifier.height(8.dp))
             TextButton(onClick = { runCatching { uriHandler.openUri(LegalContent.DEVELOPER_EMAIL) } }) {
-                Text("Contact Developer (shubham.ss06543@gmail.com)")
+                Text("Email the developer")
             }
         }
 
-        CleanSurfaceCard {
-            Text("Privacy Policy & Security", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
-            Spacer(Modifier.height(8.dp))
+        CollapsibleCard(
+            title = "Privacy",
+            expanded = showPrivacy,
+            onToggle = { showPrivacy = !showPrivacy },
+            initiallyHiddenNote = "What stays on the phone, and what never leaves it. Tap Show."
+        ) {
             MultiParagraphBody(LegalContent.privacyPolicy)
         }
 
