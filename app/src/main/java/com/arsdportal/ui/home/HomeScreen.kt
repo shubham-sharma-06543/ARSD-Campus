@@ -205,12 +205,9 @@ fun HomeScreen(
 
         // Clean institutional ARSD header (no external photo download or decorative gradient scrim)
         item {
-            val meta = listOfNotNull(
-                snap.profile.collegeRoll.takeIf { it.isNotBlank() },
-                snap.profile.courseName.takeIf { it.isNotBlank() },
-                snap.profile.semester.takeIf { it.isNotBlank() }?.let { "Sem $it" },
-                formatRelativeSyncTime(snap.fetchedAt)
-            ).joinToString(" · ")
+            // The header greets and says how old the data is. Roll number, course and semester
+            // belong to the You tab, so they are not repeated here.
+            val meta = formatRelativeSyncTime(snap.fetchedAt)
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.large,
