@@ -12,7 +12,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,7 +45,6 @@ fun NoticesWithChannel(
     onCategoryChange: (NoticeCategory) -> Unit,
     onOpenNotice: (CollegeNotice) -> Unit,
     onMarkAllRead: () -> Unit,
-    onLoadMoreFeed: () -> Unit = {},
     onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)? = null
 ) {
     val profile = state.snapshot?.profile
@@ -88,8 +86,6 @@ fun NoticesWithChannel(
                 feed = feed,
                 problem = state.feedProblem,
                 fetchedAt = state.feedFetchedAt,
-                loading = state.feedLoading,
-                onLoadMore = onLoadMoreFeed,
                 onOpenPost = { openPost = it },
                 onDownloadBytes = onDownloadBytes
             )
@@ -106,16 +102,15 @@ fun NoticesWithChannel(
 }
 
 /**
- * The channel's posts, newest first, each with the exact date and time it was posted. The list is
- * the whole history the app has read; older posts are added as the student scrolls back.
+ * The channel's posts, newest first, each with the exact date and time it was posted. The feed
+ * carries the channel's whole history in one document, so the list is complete as it stands and
+ * there is nothing left to fetch at the end of it.
  */
 @Composable
 fun ChannelTab(
     feed: CollegeFeed?,
     problem: String?,
     fetchedAt: Long,
-    loading: Boolean,
-    onLoadMore: () -> Unit,
     onOpenPost: (FeedPost) -> Unit,
     onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)? = null
 ) {
@@ -151,15 +146,6 @@ fun ChannelTab(
         }
         item {
             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                if (loading) {
-                    Text(
-                        text = "Reading more posts.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    TextButton(onClick = onLoadMore) { Text("Load more") }
-                }
                 if (fetchedAt > 0L) {
                     Text(
                         text = "Read ${clockLine(fetchedAt)}",
