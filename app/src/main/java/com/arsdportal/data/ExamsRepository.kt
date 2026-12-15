@@ -453,6 +453,12 @@ object ExamsRepository {
         var headerTime: String? = null
         var pendingDate: String? = null
         var pendingTime: String? = null
+        // The live sheets print a row's own time in its own column, so the time and the paper
+        // code land on different lines: "23-12-   02:30   COMPUTER" then the code underneath.
+        // The time is carried to the code that follows it in the same section, and a section
+        // change clears it, so one paper's time can never land on another paper.
+        var carryTime: String? = null
+        var sectionMeridiem: String? = null
 
         // A date belongs to the paper codes printed on its own line, or to the codes below a
         // line that printed nothing but a date. It is never carried over from the previous
@@ -471,8 +477,17 @@ object ExamsRepository {
                 val rest = m.groupValues[1]
                 headerDate = parseInlineDate(rest)
                 headerTime = timeRe.find(rest)?.value?.uppercase(Locale.US)
+                // Each section states its own session and time, so both are read fresh here. A
+                // morning time from an earlier section must never be carried into an evening one.
+                sectionMeridiem = when {
+                    rest.contains("EVENING", true) -> "PM"
+                    rest.contains("MORNING", true) -> "AM"
+                    headerTime != null -> headerTime?.takeLast(2)
+                    else -> null
+                }
                 pendingDate = null
                 pendingTime = null
+                carryTime = null
                 announcedDate = null
             }
             val timed = timeRe.find(line)
@@ -484,7 +499,14 @@ object ExamsRepository {
                 pendingTime = null
             } else {
                 pendingTime = bareTimeRe.find(line)?.value
+                // A bare "02:30" on the row's own line takes its AM or PM from the section it
+                // sits in, which the sheet states as SESSION: MORNING or EVENING.
+                if (pendingTime != null && sectionMeridiem != null) {
+                    rowTime = "$pendingTime $sectionMeridiem"
+                    pendingTime = null
+                }
             }
+            if (rowTime != null) carryTime = rowTime
             var ownDate = parseInlineDate(line)
             if (ownDate == null && pendingDate != null && yearRe.matches(line)) {
                 ownDate = pendingDate + line
@@ -497,9 +519,17 @@ object ExamsRepository {
             for (rawCode in codesOnLine) {
                 val code = rawCode.filter { it.isDigit() }
                 if (code !in targetSet) continue
-                if (out.any { it.code == code }) continue
+                // The live sheets print one paper code several times, on different dates and in
+                // different sessions (the same Generic Elective paper sits on the 19th at 9:30
+                // and on the 23rd at 2:30). Dropping every repeat after the first is what showed
+                // a morning time for a paper held in the evening, so a repeat is dropped only
+                // when it is the same paper on the same date.
                 val date = rowDate ?: announcedDate ?: headerDate ?: continue
-                val time = rowTime ?: headerTime ?: docTime ?: ""
+                if (out.any { it.code == code && it.dateText == date }) continue
+                // The row's own time first, then the time of the row it belongs to, and only
+                // then the section's time. A paper with no time anywhere keeps an empty time and
+                // the screen says the time is not published.
+                val time = rowTime ?: carryTime ?: headerTime ?: docTime ?: ""
                 out.add(ExamEntry(code, extractPaperDesc(line, rawCode), date, time, sheet, sheetUrl, millisOf(date, time)))
             }
         }

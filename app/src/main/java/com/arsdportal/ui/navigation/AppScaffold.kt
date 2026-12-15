@@ -263,13 +263,20 @@ fun MainAppScaffold(
                             {
                                 Text(
                                     text = tabLabel,
-                                    style = MaterialTheme.typography.labelSmall,
+                                    // A label must never be cut short: a truncated word is not
+                                    // a label. Ten sp with no letter spacing is what fits five
+                                    // words across the narrowest phone.
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 10.sp,
+                                        letterSpacing = 0.sp
+                                    ),
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Clip,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 2.dp)
+                                        .padding(horizontal = 1.dp)
                                 )
                             }
                         },
