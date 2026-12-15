@@ -213,13 +213,28 @@ open class AuditTapTargets {
                 }.getOrDefault(false)
                 if (!answers) continue
                 // The laid-out size, not the visible part: a card half scrolled past the edge is
-                // still the size a finger has to hit when it is fully on screen.
-                val size = runCatching { node.javaClass.getMethod("getSize").invoke(node) }
-                    .getOrNull() ?: continue
-                val w = runCatching { size.javaClass.getMethod("getWidth").invoke(size) as Int }
-                    .getOrDefault(0)
-                val h = runCatching { size.javaClass.getMethod("getHeight").invoke(size) as Int }
-                    .getOrDefault(0)
+                // still the size a finger has to hit when it is fully on screen. IntSize is a value
+                // class, so the getter's name carries a hash and is matched by prefix.
+                val sizeGetter = node.javaClass.methods.firstOrNull {
+                    it.name.startsWith("getSize") && it.parameterTypes.isEmpty()
+                }
+                val size = sizeGetter?.let { runCatching { it.invoke(node) }.getOrNull() }
+                val w: Int
+                val h: Int
+                if (size != null) {
+                    w = runCatching { size.javaClass.getMethod("getWidth").invoke(size) as Int }
+                        .getOrDefault(0)
+                    h = runCatching { size.javaClass.getMethod("getHeight").invoke(size) as Int }
+                        .getOrDefault(0)
+                } else {
+                    val rect = runCatching {
+                        node.javaClass.getMethod("getBoundsInRoot").invoke(node)
+                    }.getOrNull() ?: continue
+                    w = runCatching { rect.javaClass.getMethod("getWidth").invoke(rect) as Float }
+                        .getOrDefault(0f).toInt()
+                    h = runCatching { rect.javaClass.getMethod("getHeight").invoke(rect) as Float }
+                        .getOrDefault(0f).toInt()
+                }
                 val wDp = Math.round(w / density)
                 val hDp = Math.round(h / density)
                 total++
