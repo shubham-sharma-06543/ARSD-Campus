@@ -1363,6 +1363,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             repo.signOut()
             ArsdSyncWorker.cancel(getApplication())
+            // Signing out leaves nothing behind that describes this student, including the local
+            // diagnostics: a crash trace can carry a page address with a roll number in it.
+            com.arsdportal.data.CrashLog.clear(getApplication())
+            com.arsdportal.data.ProfileImages.forget(getApplication())
             _state.update { prev ->
                 AppUiState(
                     onboardingComplete = store.disclaimerAccepted && store.acceptedDisclaimerVersion >= LegalContent.CURRENT_LEGAL_VERSION,

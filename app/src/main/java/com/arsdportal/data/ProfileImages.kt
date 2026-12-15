@@ -81,6 +81,13 @@ object ProfileImages {
         }
     }
 
+    /** Removes both pictures from the phone, for a sign-out. */
+    fun forget(ctx: Context) {
+        for (signature in listOf(false, true)) {
+            runCatching { fileFor(ctx, signature).delete() }
+        }
+    }
+
     fun has(ctx: Context, signature: Boolean): Boolean = fileFor(ctx, signature).let {
         it.exists() && it.length() > 0L
     }
