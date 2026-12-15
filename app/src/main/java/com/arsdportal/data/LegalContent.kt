@@ -24,12 +24,6 @@ object LegalContent {
             "This app is not intended to replace, compete with, or negatively affect any official college platform. The official college website, portal, and application remain the primary sources of college information and services.\n\n" +
             "This project is simply an effort to improve the everyday digital experience of students."
 
-    val disclaimerAndPurpose: String =
-        "This app is an independent student project created with the intention of helping students. It is not intended to harm, criticise, mislead, or negatively affect the college, its management, staff, students, or reputation in any way.\n\n" +
-            "The official college website (arsdcollege.ac.in), student portal (arsdcollege.in), and official university platforms remain the primary and authorised sources of college information and services. This app is not intended to replace or compete with any official college platform. Its purpose is simply to make information and services already available on the portal easier to access and use.\n\n" +
-            "This is NOT an official application of Atma Ram Sanatan Dharma College (ARSD) or the University of Delhi and does not claim any official affiliation, approval, or endorsement.\n\n" +
-            "The project aims to respect the college's policies, applicable laws, privacy, security, and intellectual property rights. For important academic decisions, exams, attendance undertakings, or fee deadlines, students should always verify against official college records."
-
     val noticeToAdministration: String =
         "This application was developed as a personal student project with the sole intention of making the college's information and services easier to use for students.\n\n" +
             "There is no intention to harm the college, misuse its services, misrepresent its identity, or interfere with its official platforms.\n\n" +
