@@ -113,6 +113,7 @@ fun MainAppScaffold(
     onSetBiometricLock: (Boolean) -> Unit,
     onSetRememberIdentity: (Boolean) -> Unit = {},
     onSetUpdateAlerts: (Boolean) -> Unit = {},
+    onSetRecordSyncMinutes: (Int) -> Unit = {},
     onSetAlerts: (Boolean) -> Unit,
     onSetExamReminders: (Boolean) -> Unit,
     onSetTargetPercent: (Int) -> Unit,
@@ -440,6 +441,7 @@ fun MainAppScaffold(
                     onSetTargetPercent = onSetTargetPercent,
                     onSetRememberIdentity = onSetRememberIdentity,
                     onSetUpdateAlerts = onSetUpdateAlerts,
+                    onSetRecordSyncMinutes = onSetRecordSyncMinutes,
                     onRefreshNow = onRefreshPortal,
                     onClearPublicCache = onClearPublicCache,
                     onSignInAgain = onSignInAgain

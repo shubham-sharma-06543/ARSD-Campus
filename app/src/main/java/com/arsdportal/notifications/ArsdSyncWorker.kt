@@ -20,8 +20,9 @@ import com.arsdportal.widget.NextClassWidget
 import java.util.concurrent.TimeUnit
 
 /**
- * Single periodic background worker (every 12 hours when online) that keeps attendance alerts,
- * weekly attendance digest, exam reminders, and home-screen widgets fresh even while closed.
+ * The background check of his record, on the clock the student set in Settings (an hour by default,
+ * never, or anything up to eight hours). It keeps attendance alerts, the weekly digest, exam
+ * reminders and the home-screen widgets fresh while the app is closed.
  */
 class ArsdSyncWorker(
     appContext: Context,
@@ -40,7 +41,7 @@ class ArsdSyncWorker(
         // asked for it: one of the two notification switches is on, or a widget is on the home
         // screen. With both switches off and no widget placed, this run does nothing at all.
         if (!shouldRefreshInBackground(
-                alertsOn = store.shortageAlerts || store.examReminders,
+                alertsOn = store.shortageAlerts || store.examReminders || store.recordSyncMinutes > 0,
                 widgetPlaced = hasHomeScreenWidget(ctx)
             )
         ) {
@@ -49,9 +50,11 @@ class ArsdSyncWorker(
 
         ExamsRepository.init(ctx)
         val repo = PortalRepository(store)
-        val snapshot = if (store.hasLogin() && repo.isSyncNeeded()) {
+        // This worker only runs on the clock the student set, so it signs in each time it runs
+        // rather than waiting out the six hour rule meant for app opens.
+        val snapshot = if (store.hasLogin()) {
             try {
-                repo.refresh(force = false)
+                repo.refresh(force = true)
             } catch (_: SessionExpiredException) {
                 repo.clearAuthOnly()
                 store.loadSnapshot()
@@ -98,10 +101,16 @@ class ArsdSyncWorker(
             val wm = runCatching { WorkManager.getInstance(context.applicationContext) }.getOrNull() ?: return
             // Cancel any legacy duplicate worker from earlier releases.
             runCatching { wm.cancelUniqueWork(LEGACY_ATTENDANCE_WORK) }
+            val minutes = runCatching { SecureStore(context.applicationContext).recordSyncMinutes }
+                .getOrDefault(60)
+            if (minutes <= 0) {
+                runCatching { wm.cancelUniqueWork(WORK_NAME) }
+                return
+            }
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build()
-            val req = PeriodicWorkRequestBuilder<ArsdSyncWorker>(12, TimeUnit.HOURS)
+            val req = PeriodicWorkRequestBuilder<ArsdSyncWorker>(minutes.toLong(), TimeUnit.MINUTES)
                 .setConstraints(constraints)
                 .build()
             runCatching {

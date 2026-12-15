@@ -12,8 +12,12 @@ package com.arsdportal.data
  */
 object OpenRefresh {
 
-    /** The smallest gap between two reads of the public pages on coming to the front. */
-    const val FLOOR_MS = 5 * 60 * 1000L
+    /**
+     * The smallest gap between two reads on coming to the front. It is short because opening the
+     * app now reads the student's own record as well, and a student who closes and reopens the app
+     * a moment later must not sign in to the portal again.
+     */
+    const val FLOOR_MS = 2 * 60 * 1000L
 
     /**
      * True when the public pages are due to be read again. [lastReadAt] is the moment of the last

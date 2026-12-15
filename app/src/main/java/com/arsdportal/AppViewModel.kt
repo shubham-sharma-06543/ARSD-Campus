@@ -279,6 +279,8 @@ data class AppUiState(
     val examRemindersEnabled: Boolean = true,
     val updateAlertsEnabled: Boolean = false,
     val targetAttendancePercent: Int = 67,
+    /** How often the record is checked in the background, in minutes; 0 means never. */
+    val recordSyncMinutes: Int = 60,
     val transientMessage: String? = null,
     val updateState: AppUpdateUiState = AppUpdateUiState(),
     /** What the running version changed, and the few before it, from the app's own list. */
@@ -365,6 +367,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             examRemindersEnabled = store.examReminders,
             updateAlertsEnabled = store.updateAlerts,
             targetAttendancePercent = store.targetAttendancePercent,
+            recordSyncMinutes = store.recordSyncMinutes,
             whatsNew = ChangelogNotes.installed(app, BuildConfig.VERSION_NAME),
             updateState = restoredPendingUpdate
         )
@@ -382,7 +385,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (initialSignedIn) {
             ArsdSyncWorker.schedule(app)
-            refreshIfStale()
             loadExams(force = false)
             loadSyllabi(force = false)
             loadDepartmentTimetables(force = false)
@@ -391,7 +393,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 searchStudyNotes(defaultStudyQuery())
             }
         }
-        refreshPublicOnOpen()
+        refreshOnOpen()
         checkForUpdates(manual = false)
         registerConnectivityObserver(app)
     }
@@ -1376,6 +1378,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     examRemindersEnabled = store.examReminders,
                     updateAlertsEnabled = store.updateAlerts,
                     targetAttendancePercent = store.targetAttendancePercent,
+                    recordSyncMinutes = store.recordSyncMinutes,
                     whatsNew = prev.whatsNew,
                     updateState = prev.updateState
                 )
@@ -1416,15 +1419,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * What the college has published, read again because the app came to the front. A student who
-     * opens the app is asking what is new, not for the copy he read this morning, so these pages
-     * are read from the network rather than served from their cache.
+     * Everything, read again because the app came to the front: what the college has published and
+     * the student's own record. Opening the app is him asking what is true now, not for the copy he
+     * read this morning.
      *
-     * The saved copy is on screen the whole time: every loader keeps its own copy and only replaces
-     * it when a real answer arrives, so a slow host or a failed read leaves the page readable.
-     * The portal record is not part of this; a full sign-in sync stays on its own clock.
+     * The saved copy is on screen the whole time. Every loader keeps its own copy and replaces it
+     * only when a real answer arrives, and the record does the same, so a slow college site leaves
+     * the screen readable and says in one line what happened.
+     *
+     * A floor of a couple of minutes stops a student who closes and reopens the app from signing in
+     * to the portal again for nothing.
      */
-    fun refreshPublicOnOpen() {
+    fun refreshOnOpen() {
         val now = System.currentTimeMillis()
         if (!OpenRefresh.due(lastPublicReadAt, now)) return
         lastPublicReadAt = now
@@ -1435,6 +1441,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // The channel is only for a batch it belongs to, so it is read once there is a record to
         // decide that from.
         if (_state.value.snapshot != null) loadFeed(force = true)
+        // His own record too. The sign-in itself is what the student asked for; a saved record with
+        // no credentials still opens the app, and the pages above are already being read.
+        if (_state.value.signedIn && store.hasLogin() && syncJob?.isActive != true) {
+            refresh(force = true, userInitiated = false)
+        }
+    }
+
+    /**
+     * How often the phone checks his record while the app is closed. 0 turns the check off without
+     * touching the other notifications.
+     */
+    fun setRecordSyncMinutes(minutes: Int) {
+        val clean = minutes.coerceIn(0, 480)
+        store.recordSyncMinutes = clean
+        _state.update { it.copy(recordSyncMinutes = clean) }
+        if (clean <= 0) {
+            ArsdSyncWorker.cancel(getApplication())
+        } else {
+            ArsdSyncWorker.schedule(getApplication())
+        }
     }
 
     /**

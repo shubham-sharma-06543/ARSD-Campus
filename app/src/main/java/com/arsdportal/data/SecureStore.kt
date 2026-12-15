@@ -192,6 +192,15 @@ class SecureStore(context: Context) {
         get() = prefs.getBoolean("updateAlerts", false)
         set(v) = prefs.edit().putBoolean("updateAlerts", v).apply()
 
+    /**
+     * How often the phone checks the portal for a change in his record while the app is closed,
+     * in minutes. 0 means never. One setting, so it can be slowed down or stopped without losing
+     * the other notifications.
+     */
+    var recordSyncMinutes: Int
+        get() = prefs.getInt("recordSyncMinutes", 60).coerceIn(0, 480)
+        set(v) = prefs.edit().putInt("recordSyncMinutes", v.coerceIn(0, 480)).apply()
+
     var targetAttendancePercent: Int
         get() = prefs.getInt("targetAttendancePercent", 67).coerceIn(50, 95)
         set(v) = prefs.edit().putInt("targetAttendancePercent", v.coerceIn(50, 95)).apply()
