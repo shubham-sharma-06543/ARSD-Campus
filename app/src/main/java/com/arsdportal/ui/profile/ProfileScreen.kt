@@ -359,49 +359,95 @@ fun ProfileScreen(
  * always shown: an empty one says it is not provided rather than disappearing, because another
  * student's record may have it filled.
  */
-internal fun recordSections(p: com.arsdportal.data.Profile?): List<Pair<String, List<Pair<String, String>>>> {
+/** One section of the record: what a student needs first, and the rest under a second group. */
+internal data class RecordSection(
+    val title: String,
+    val rows: List<Pair<String, String>>,
+    val more: List<Pair<String, String>>
+)
+
+/**
+ * A portal token is not a value a person should read. The parser already refuses these, and this
+ * is the second line of defence where the record is drawn: a field the student has not filled
+ * says so in plain English, and the field itself stays visible because another student may have
+ * a real value there.
+ */
+internal fun recordValue(raw: String): String =
+    if (raw.isBlank() || com.arsdportal.data.PortalParser.isPlaceholder(raw)) "Not given" else raw.trim()
+
+internal const val NOT_GIVEN = "Not given"
+
+internal fun recordSections(p: com.arsdportal.data.Profile?): List<RecordSection> {
     if (p == null) return emptyList()
-    fun row(label: String, value: String): Pair<String, String> =
-        label to value.trim().ifBlank { "Not provided" }
-    val identity = listOf(
-        row("College name", "Atma Ram Sanatan Dharma College"),
-        row("Student name", p.name),
-        row("Student name in Hindi", p.nameHindi),
-        row("College roll number", p.collegeRoll),
-        row("Exam roll number", p.examRoll),
-        row("Enrolment number", p.enrolment),
-        row("Course", p.courseName),
-        row("Course code", p.courseCode),
-        row("Part", p.part),
-        row("Semester", p.semester),
-        row("Exam type", p.examType),
-        row("Date of birth", p.dateOfBirth),
-        row("Gender", p.gender)
-    )
-    val family = listOf(
-        row("Father's name", p.fathersName),
-        row("Father's name in Hindi", p.fatherNameHindi),
-        row("Mother's name", p.motherName),
-        row("Mother's name in Hindi", p.motherNameHindi)
-    )
-    val contact = listOf(
-        row("Student mobile number", p.studentMobile.ifBlank { p.mobile }),
-        row("Student email address", p.studentEmailPersonal.ifBlank { p.email }),
-        row("College email address", p.collegeEmail),
-        row("Father's mobile number", p.fatherMobile),
-        row("Father's email address", p.fatherEmail)
-    )
-    val address = listOf(
-        row("Local address", p.address),
-        row("Correspondence address", p.correspondenceAddress),
-        row("Home state", p.homeState),
-        row("Admission category", p.admissionCategory.ifBlank { p.category })
-    )
+    // The fields a student opens this for stay on the section even when one is empty: a missing
+    // name or roll is something to notice, not something to tuck away.
+    fun primary(label: String, value: String): Pair<String, String> = label to recordValue(value)
+    fun secondary(label: String, value: String): Pair<String, String> = label to recordValue(value)
+
+    fun section(
+        title: String,
+        primaryRows: List<Pair<String, String>>,
+        rest: List<Pair<String, String>>
+    ): RecordSection {
+        // A field that carries nothing moves to the second group; one that carries something
+        // stays where a student looks for it.
+        val (filled, empty) = rest.partition { it.second != NOT_GIVEN }
+        return RecordSection(title, primaryRows + filled, empty)
+    }
+
     return listOf(
-        "Identity" to identity,
-        "Family" to family,
-        "Contact" to contact,
-        "Address" to address
+        section(
+            "Identity",
+            listOf(
+                primary("College name", "Atma Ram Sanatan Dharma College"),
+                primary("Student name", p.name),
+                primary("College roll number", p.collegeRoll),
+                primary("Course", p.courseName),
+                primary("Semester", p.semester),
+                primary("Date of birth", p.dateOfBirth)
+            ),
+            listOf(
+                secondary("Student name in Hindi", p.nameHindi),
+                secondary("Exam roll number", p.examRoll),
+                secondary("Enrolment number", p.enrolment),
+                secondary("Course code", p.courseCode),
+                secondary("Part", p.part),
+                secondary("Exam type", p.examType),
+                secondary("Gender", p.gender)
+            )
+        ),
+        section(
+            "Family",
+            emptyList(),
+            listOf(
+                secondary("Father's name", p.fathersName),
+                secondary("Father's name in Hindi", p.fatherNameHindi),
+                secondary("Mother's name", p.motherName),
+                secondary("Mother's name in Hindi", p.motherNameHindi)
+            )
+        ),
+        section(
+            "Contact",
+            listOf(
+                primary("Student mobile number", p.studentMobile.ifBlank { p.mobile }),
+                primary("Student email address", p.studentEmailPersonal.ifBlank { p.email })
+            ),
+            listOf(
+                secondary("College email address", p.collegeEmail),
+                secondary("Father's mobile number", p.fatherMobile),
+                secondary("Father's email address", p.fatherEmail)
+            )
+        ),
+        section(
+            "Address",
+            emptyList(),
+            listOf(
+                secondary("Local address", p.address),
+                secondary("Correspondence address", p.correspondenceAddress),
+                secondary("Home state", p.homeState),
+                secondary("Admission category", p.admissionCategory.ifBlank { p.category })
+            )
+        )
     )
 }
 
@@ -411,7 +457,7 @@ internal fun recordSections(p: com.arsdportal.data.Profile?): List<Pair<String, 
  */
 @Composable
 internal fun RecordDialog(
-    sections: List<Pair<String, List<Pair<String, String>>>>,
+    sections: List<RecordSection>,
     onDismiss: () -> Unit
 ) {
     AlertDialog(
@@ -426,33 +472,26 @@ internal fun RecordDialog(
                         .heightIn(max = 420.dp)
                         .verticalScroll(rememberScrollState())
                 ) {
-                    sections.forEachIndexed { sectionIdx, (title, rows) ->
+                    sections.forEachIndexed { sectionIdx, section ->
                         if (sectionIdx > 0) Spacer(Modifier.height(12.dp))
                         Text(
-                            text = title,
+                            text = section.title,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.semantics { heading() }
                         )
                         Spacer(Modifier.height(4.dp))
-                        rows.forEachIndexed { idx, (label, value) ->
-                            if (idx > 0) SubtleDivider()
-                            Column(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 8.dp)
-                            ) {
+                        RecordRows(section.rows)
+                        if (section.more.isNotEmpty()) {
+                            var open by remember { mutableStateOf(false) }
+                            Spacer(Modifier.height(6.dp))
+                            TextButton(onClick = { open = !open }) {
                                 Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = value,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = if (value == "Not provided") MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                                    if (open) "Hide details that are not filled"
+                                    else "Show details that are not filled (${section.more.size})"
                                 )
                             }
+                            if (open) RecordRows(section.more)
                         }
                     }
                 }
@@ -462,4 +501,28 @@ internal fun RecordDialog(
             TextButton(onClick = onDismiss) { Text("Close") }
         }
     )
+}
+
+@Composable
+private fun RecordRows(rows: List<Pair<String, String>>) {
+    rows.forEachIndexed { idx, (label, value) ->
+        if (idx > 0) SubtleDivider()
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (value == NOT_GIVEN) MaterialTheme.colorScheme.onSurfaceVariant
+                else MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
 }
