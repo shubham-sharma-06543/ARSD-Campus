@@ -305,6 +305,32 @@ object PortalParser {
             byLabel("IA & TU Confirm Date", "Confirm Date", "IA Confirm Date")
     }
 
+    // The mandatory details page holds the date in three dropdowns and prints the placeholder
+    // letters DD, MM and YYYY beside them, so its row text reads "20 DD 8 MM 2006 YYYY". Only the
+    // three selected option values are the date; the row's text is never used for it.
+    private fun selectedOption(doc: Document, id: String): String {
+        val select = doc.selectFirst("#$id") ?: return ""
+        val option = select.selectFirst("option[selected]") ?: return ""
+        return clean(option.text())
+    }
+
+    private fun dobFromSelects(doc: Document): String {
+        val day = selectedOption(doc, "ddldd")
+        val month = selectedOption(doc, "ddlmm")
+        val year = selectedOption(doc, "ddlyy")
+        if (isPlaceholder(day) || isPlaceholder(month) || isPlaceholder(year)) return ""
+        val monthNumber = month.toIntOrNull()
+        val monthName = if (monthNumber != null && monthNumber in 1..12) {
+            listOf(
+                "January", "February", "March", "April", "May", "June",
+                "July", "August", "September", "October", "November", "December"
+            )[monthNumber - 1]
+        } else {
+            month
+        }
+        return "$day $monthName $year"
+    }
+
     fun profile(doc: Document): Profile {
         fun byId(id: String): String = clean(doc.selectFirst("#$id, [id$=_$id]")?.text())
         fun byLabel(vararg labels: String): String {
@@ -323,32 +349,6 @@ object PortalParser {
         fun pick(id: String, vararg labels: String): String =
             byId(id).ifBlank { byLabel(*labels) }.let { if (isPlaceholder(it)) "" else it }
 
-        // The mandatory details page holds the date in three dropdowns and prints the placeholder
-        // letters beside them. If the basic details span is missing, the dropdowns are read as
-        // their own selected values, never as that row's text.
-        fun selectedOption(id: String): String {
-            val select = doc.selectFirst("#$id") ?: return ""
-            val option = select.selectFirst("option[selected]") ?: return ""
-            return clean(option.text())
-        }
-
-        fun dobFromSelects(): String {
-            val day = selectedOption("ddldd")
-            val month = selectedOption("ddlmm")
-            val year = selectedOption("ddlyy")
-            if (isPlaceholder(day) || isPlaceholder(month) || isPlaceholder(year)) return ""
-            val monthNumber = month.toIntOrNull()
-            val monthName = if (monthNumber != null && monthNumber in 1..12) {
-                listOf(
-                    "January", "February", "March", "April", "May", "June",
-                    "July", "August", "September", "October", "November", "December"
-                )[monthNumber - 1]
-            } else {
-                month
-            }
-            return "$day $monthName $year"
-        }
-
         return Profile(
             collegeRoll = pick("lblrollno", "College Rollno", "College Roll No."),
             examRoll = pick("lblexamrollno", "Exam Rollno.", "Univ. Rollno"),
@@ -363,7 +363,7 @@ object PortalParser {
             mobile = pick("lblmobileno", "Mobile No."),
             email = pick("lblemail", "Email Id"),
             address = pick("lbladdress_local", "Local Address", "Correspondence Address"),
-            dateOfBirth = pick("lbldob", "Date of Birth", "DOB").ifBlank { dobFromSelects() },
+            dateOfBirth = pick("lbldob", "Date of Birth", "DOB").ifBlank { dobFromSelects(doc) },
             collegeEmail = pick("lblemail_alt", "College Email", "Email Id (College)", "Alternate Email")
         )
     }
@@ -646,7 +646,10 @@ object PortalParser {
             fatherEmail = byId("lblfemail").ifBlank { byLabel("Father's Email Id", "Father Email Id") },
             address = byId("lbladdress_local").ifBlank { byLabel("Local Address") },
             correspondenceAddress = byId("lbladdress_corr").ifBlank { byLabel("Correspondence Address") },
-            dateOfBirth = byId("lbldob").ifBlank { byLabel("Date of Birth", "DOB") }
+            // The mandatory row prints the letters DD, MM and YYYY between its three date
+            // dropdowns, so its row text reads "20 DD 8 MM 2006 YYYY". Only the three selected
+            // option values are the date; the row text is never used for it.
+            dateOfBirth = dobFromSelects(doc)
         )
     }
 
