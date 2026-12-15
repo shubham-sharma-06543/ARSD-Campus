@@ -24,6 +24,7 @@ class ActivationGuard(
     private var lastAcceptedX = 0f
     private var lastAcceptedY = 0f
     private var lastAcceptedHadPoint = false
+    private var lastAcceptedKey: Any? = null
     private var pointerX = 0f
     private var pointerY = 0f
     private var pointerSeen = false
@@ -35,8 +36,14 @@ class ActivationGuard(
         pointerSeen = true
     }
 
-    /** True when this activation may go ahead. */
-    fun allow(nowMillis: Long = System.currentTimeMillis()): Boolean {
+    /**
+     * True when this activation may go ahead.
+     *
+     * [key] is what the tap asks for: a tab, a route, a notice. Only a repeat of the same request
+     * at the same place inside the window is refused, because that is one gesture arriving twice.
+     * A different request is always allowed, however quickly it follows.
+     */
+    fun allow(nowMillis: Long = System.currentTimeMillis(), key: Any? = null): Boolean {
         // A finger-down is spent by the activation it belongs to. An activation that arrives
         // without a fresh one of its own, such as a tap on the tab bar while the pointer listener
         // only covers the content area, is then position-unknown and is let through rather than
@@ -46,12 +53,13 @@ class ActivationGuard(
         pointerSeen = false
         val last = lastAcceptedAtMillis
         val withinWindow = last != null && nowMillis - last < windowMillis
-        if (withinWindow && hadPointer && lastAcceptedHadPoint &&
+        if (withinWindow && key == lastAcceptedKey && hadPointer && lastAcceptedHadPoint &&
             distanceSquared(pointerX, pointerY, lastAcceptedX, lastAcceptedY) <= slopPx * slopPx
         ) {
             return false
         }
         lastAcceptedAtMillis = nowMillis
+        lastAcceptedKey = key
         lastAcceptedHadPoint = hadPointer
         if (hadPointer) {
             lastAcceptedX = pointerX
