@@ -99,6 +99,12 @@ android {
                 // The design renders run only when a render pass asks for them, so an ordinary
                 // test run and a release build skip them instead of failing on them.
                 test.systemProperty("arsd.render.screens", System.getenv("ARSD_RENDER_SCREENS") ?: "0")
+                // A render needs Robolectric's runtime jars from the network, and a design picture
+                // must never be the reason a test run or a release goes red. The renders therefore
+                // run only in their own task, never in the ordinary unit test task.
+                if (name != "renderScreens") {
+                    test.filter { excludeTestsMatching("com.arsdportal.screenshots.*") }
+                }
             }
         }
     }
@@ -112,6 +118,20 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
+}
+
+// The design renders, for looking at screens while building them. Not part of CI, not part of
+// a release: run it with ARSD_RENDER_SCREENS=1 and read the PNGs it writes.
+tasks.register<Test>("renderScreens") {
+    group = "verification"
+    description = "Renders the app's screens to PNGs for design review."
+    val debugUnitTest = tasks.named<Test>("testDebugUnitTest")
+    testClassesDirs = debugUnitTest.get().testClassesDirs
+    classpath = debugUnitTest.get().classpath
+    systemProperty("roborazzi.test.record", "true")
+    systemProperty("arsd.render.screens", "1")
+    filter { includeTestsMatching("com.arsdportal.screenshots.*") }
+    outputs.upToDateWhen { false }
 }
 
 dependencies {
