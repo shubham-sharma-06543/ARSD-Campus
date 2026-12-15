@@ -7,7 +7,8 @@
 - **All three sections fit on one row.** The tab names are short, "College channel", "Updates" and "Notices", so nothing sits off the edge waiting to be swiped to.
 
 ### Fixed
-- **A swipe moves one section and stays there.** Switching sections used to hang, and a swipe could land on a section nobody asked for. A swipe now moves exactly one section, and tapping a tab goes straight to that tab.
+- **A swipe moves one section and stays there.** Switching sections used to hang, and a swipe could land on a section nobody asked for. A swipe now moves exactly one section.
+- **One tap switches the section.** Tapping a tab sometimes needed a second tap before it took; the tab now changes on the first one.
 
 ## [2.5.15] - 2026-12-15 (Updates, In Four Parts)
 
