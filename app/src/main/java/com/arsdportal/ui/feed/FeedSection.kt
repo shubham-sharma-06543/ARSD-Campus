@@ -36,7 +36,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * The college's own channel, on Home. It says which channel it is, because a student has to be
+ * A channel the student's batch belongs to, on Home. It says which channel it is, because a
  * able to tell the college's posts apart from the app's own words, and it shows the newest few
  * posts with the exact date and time each was posted.
  */
@@ -109,7 +109,7 @@ fun FeedSection(
                 if (fetchedAt > 0L) {
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "From the college's channel, read ${clockOf(fetchedAt)}",
+                        text = "From ${feed?.channel?.title ?: "the channel"}, read ${clockOf(fetchedAt)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -155,7 +155,7 @@ fun FeedPostRow(post: FeedPost, onClick: () -> Unit) {
                 }
                 if (fields.pinned) {
                     Text(
-                        text = "Pinned by the college",
+                        text = "Pinned",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary
                     )

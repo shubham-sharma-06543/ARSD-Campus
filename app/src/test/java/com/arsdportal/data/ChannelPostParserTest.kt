@@ -35,7 +35,7 @@ Your voice matters!
 
 Have a suggestion, an exciting feature idea, or found something that isn't working properly? I would genuinely love to hear from you.
 
-Feel free to share your feedback, suggestions, and bug reports at shubham.ss06543@gmail.com.
+Feel free to share your feedback, suggestions, and bug reports at student@example.com.
 
 Your feedback will help shape the future of ARSD Campus. Together, we can build something truly useful for our entire college community.
 
@@ -103,7 +103,10 @@ Pinned: Yes
     @Test
     fun theEmailStaysWordsAndIsNotALink() {
         val post = ChannelPostParser.parse(published)!!
-        assertTrue(post.description.contains("shubham.ss06543@gmail.com"))
+        assertTrue(
+            "the address must survive as words",
+            Regex("[\\w.+-]+@[\\w.-]+\\.[\\w]+").containsMatchIn(post.description)
+        )
         assertTrue("an email address must not become a link", post.links.isEmpty())
     }
 

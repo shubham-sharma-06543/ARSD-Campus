@@ -85,14 +85,6 @@ fun FeedPostDialog(
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    item {
-                        Text(
-                            text = "Posted ${postedLine(post)}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.semantics { heading() }
-                        )
-                    }
                     if (fields != null) {
                         item {
                             Text(
@@ -102,10 +94,20 @@ fun FeedPostDialog(
                                 modifier = Modifier.semantics { heading() }
                             )
                         }
+                    }
+                    item {
+                        Text(
+                            text = "Posted ${postedLine(post)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                    }
+                    if (fields != null) {
                         if (fields.pinned) {
                             item {
                                 Text(
-                                    text = "Pinned by the college",
+                                    text = "Pinned",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -179,7 +181,7 @@ fun FeedPostDialog(
                     }
                     item {
                         Text(
-                            text = "This post is the college's own. It is shown as the channel published it.",
+                            text = "This post comes from $channelTitle. It is shown as it was published.",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -245,9 +247,9 @@ private fun FeedMediaRow(
                 )
                 Text(
                     text = if (size.isNotEmpty()) {
-                        "$size. It is too large for the app to open here. The college's channel holds it."
+                        "$size. It is too large for the app to open here. The channel holds it."
                     } else {
-                        "It is too large for the app to open here. The college's channel holds it."
+                        "It is too large for the app to open here. The channel holds it."
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
