@@ -119,6 +119,8 @@ class RenderDirect {
         fontScale: Float = 1f,
         content: @Composable () -> Unit
     ) {
+        // The app's own rule, mirrored here so the picture cannot flatter the layout: above 1.3
+        // the bar shows icons only, and each icon carries its tab name.
         try {
             val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
             activity.setContent {
@@ -277,16 +279,17 @@ class RenderDirect {
                             onClick = {},
                             icon = {
                                 Icon(
+                                    contentDescription = tab.label,
                                     imageVector = when (tab) {
                                         PrimaryTab.HOME -> Icons.Filled.Home
                                         PrimaryTab.ATTENDANCE -> Icons.Filled.CheckCircle
                                         PrimaryTab.ACADEMICS -> Icons.Filled.DateRange
                                         PrimaryTab.NOTICES -> Icons.Filled.Notifications
                                         PrimaryTab.PROFILE -> Icons.Filled.Person
-                                    },
-                                    contentDescription = null
+                                    }
                                 )
                             },
+                            alwaysShowLabel = fontScale < 1.3f,
                             label = {
                                 Text(
                                     text = if (tab == PrimaryTab.NOTICES) {

@@ -82,10 +82,20 @@ class SecureStore(context: Context) {
         set(v) = prefs.edit().putLong("lastUpdateCheckAt", v).apply()
 
     /** The college's staff list, cached as name and code lines so it survives a failed fetch. */
-    /** The push token this phone was given, kept until the pipeline has somewhere to accept it. */
+    /** The push token this phone was given, kept in the same encrypted store as everything else. */
     var pushToken: String
         get() = prefs.getString("pushToken", "") ?: ""
         set(v) = prefs.edit().putString("pushToken", v).apply()
+
+    /** When this phone last told the endpoint where it is, so it does not say it again daily. */
+    var pushRegisteredAt: Long
+        get() = prefs.getLong("pushRegisteredAt", 0L)
+        set(v) = prefs.edit().putLong("pushRegisteredAt", v).apply()
+
+    /** When it last tried, so a failed attempt waits before trying again. */
+    var pushAttemptedAt: Long
+        get() = prefs.getLong("pushAttemptedAt", 0L)
+        set(v) = prefs.edit().putLong("pushAttemptedAt", v).apply()
 
     var teacherDirectory: String
         get() = prefs.getString("teacherDirectory", "") ?: ""

@@ -167,12 +167,11 @@ fun NoticesWithChannel(
 enum class UpdatesSection { BATCH, OWN, WEBSITE }
 
 /**
- * The tab label. It is short so that all four sections are visible at once without sideways
- * scrolling; the full channel name is the heading of the section itself, where there is room for
- * it and where it is read out on arriving.
+ * The tab label: one word, so it never breaks in the middle on a narrow phone at a large font
+ * scale. The full channel name is the heading of the section itself, where there is room for it.
  */
 private fun labelOf(section: UpdatesSection, feed: CollegeFeed?): String = when (section) {
-    UpdatesSection.BATCH -> "College channel"
+    UpdatesSection.BATCH -> "College"
     UpdatesSection.OWN -> "Updates"
     UpdatesSection.WEBSITE -> "Notices"
 }
