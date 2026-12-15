@@ -289,7 +289,7 @@ class RenderDirect {
                                     }
                                 )
                             },
-                            alwaysShowLabel = fontScale < 1.3f,
+                            alwaysShowLabel = androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.3f,
                             label = {
                                 Text(
                                     text = if (tab == PrimaryTab.NOTICES) {
