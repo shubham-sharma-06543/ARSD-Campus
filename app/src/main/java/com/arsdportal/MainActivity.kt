@@ -45,6 +45,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.arsdportal.data.CrashLog
 import com.arsdportal.data.InAppDocument
 import com.arsdportal.notifications.ArsdAlerts
+import com.arsdportal.ui.components.PermissionAsks
 import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.UpdateDialog
 import com.arsdportal.ui.login.LoginScreen
@@ -109,6 +110,17 @@ class MainActivity : FragmentActivity() {
         setContent {
             val state by vm.state.collectAsState()
             val lifecycleOwner = LocalLifecycleOwner.current
+
+            val lifecycleOwner = LocalLifecycleOwner.current
+
+            // The three things this app actually needs, asked where they belong: after signing
+            // in, one at a time, each with its reason said in plain words before the system's own
+            // screen, and asked again on a later open while it is still missing. Declining costs
+            // only what the line says it costs; the app keeps working.
+            PermissionAsks(
+                signedIn = state.signedIn && state.onboardingComplete,
+                onAskNotifications = { askForNotificationsOnce() }
+            )
 
             // The notification permission, asked where it belongs: after signing in, with the
             // reason said in plain words before the system's own dialog, and asked again on a
