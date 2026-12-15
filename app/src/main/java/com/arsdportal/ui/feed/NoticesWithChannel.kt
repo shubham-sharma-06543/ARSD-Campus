@@ -64,7 +64,9 @@ fun NoticesWithChannel(
         return
     }
 
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    // The channel is the tab this screen opens on: it is the college's own words, and the reason a
+    // student comes here. A batch the channel is not for never reaches this line.
+    var tab by rememberSaveable { mutableIntStateOf(1) }
     var openPost by remember { mutableStateOf<FeedPost?>(null) }
     val channelName = feed?.channel?.title ?: "College channel"
     Column(Modifier.fillMaxSize()) {

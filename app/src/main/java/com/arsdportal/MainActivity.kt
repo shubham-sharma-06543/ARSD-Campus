@@ -115,6 +115,9 @@ class MainActivity : FragmentActivity() {
                     when (event) {
                         Lifecycle.Event.ON_RESUME -> {
                             ignoreNextStopLock = false
+                            // Coming back is a reason to ask the college what is new, with a floor
+                            // so a quick app switch is not a request.
+                            vm.refreshPublicOnOpen()
                             vm.refreshIfStale()
                             vm.refreshInstallPermissionFlagIfGranted()
                             vm.refreshBiometricAvailability()

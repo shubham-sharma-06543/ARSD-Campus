@@ -20,6 +20,7 @@ import com.arsdportal.core.PortalUnavailableException
 import com.arsdportal.core.RequestCancelledException
 import com.arsdportal.core.SessionExpiredException
 import com.arsdportal.data.AcademicCalendarItem
+import com.arsdportal.data.OpenRefresh
 import com.arsdportal.data.ProfileImages
 import com.arsdportal.data.AppUpdateInfo
 import com.arsdportal.data.AppUpdateUiState
@@ -312,6 +313,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val updateDownloadCancelled = AtomicBoolean(false)
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
+    /** When the public pages were last read because the app came to the front. */
+    private var lastPublicReadAt = 0L
+
     private val biometricAvailable: Boolean = checkBiometricSupport(app)
     private val initialSnap = store.loadSnapshot()
     private val initialNotices = store.loadNotices()
@@ -387,8 +391,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 searchStudyNotes(defaultStudyQuery())
             }
         }
-        loadNotices(force = false)
-        loadEvents(force = false)
+        refreshPublicOnOpen()
         checkForUpdates(manual = false)
         registerConnectivityObserver(app)
     }
@@ -1410,6 +1413,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (store.hasLogin() && repo.isSyncNeeded()) {
             refresh(force = false, userInitiated = false)
         }
+    }
+
+    /**
+     * What the college has published, read again because the app came to the front. A student who
+     * opens the app is asking what is new, not for the copy he read this morning, so these pages
+     * are read from the network rather than served from their cache.
+     *
+     * The saved copy is on screen the whole time: every loader keeps its own copy and only replaces
+     * it when a real answer arrives, so a slow host or a failed read leaves the page readable.
+     * The portal record is not part of this; a full sign-in sync stays on its own clock.
+     */
+    fun refreshPublicOnOpen() {
+        val now = System.currentTimeMillis()
+        if (!OpenRefresh.due(lastPublicReadAt, now)) return
+        lastPublicReadAt = now
+        loadNotices(force = true)
+        loadEvents(force = true)
+        loadCalendar(force = true)
+        loadScholarships(force = true)
+        // The channel is only for a batch it belongs to, so it is read once there is a record to
+        // decide that from.
+        if (_state.value.snapshot != null) loadFeed(force = true)
     }
 
     /**

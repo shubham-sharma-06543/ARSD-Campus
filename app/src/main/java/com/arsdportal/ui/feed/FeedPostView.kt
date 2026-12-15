@@ -271,6 +271,52 @@ private fun FeedMediaRow(
                 }
             }
         }
+        FeedMediaKind.VIDEO, FeedMediaKind.AUDIO -> {
+            // A recording is handed to whichever app on the phone plays it, the same way a
+            // document is handed to the app that reads it. The app does not play it itself.
+            CleanSurfaceCard(onClick = {
+                val read = onDownloadBytes
+                if (!busy && read != null) {
+                    busy = true
+                    scope.launch {
+                        val bytes = runCatching { read(mediaUrl, false) }.getOrNull()
+                        busy = false
+                        if (bytes == null || bytes.isEmpty()) {
+                            onMessage("The recording could not be read. Check your internet connection.")
+                        } else if (!openDocument(context, name, media.mimeType, bytes)) {
+                            onMessage("No app on this phone can play this recording.")
+                        }
+                    }
+                }
+            }) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = if (busy) {
+                            "Opening $label"
+                        } else if (media.kind == FeedMediaKind.VIDEO) {
+                            "Play $label: $name"
+                        } else {
+                            "Listen to $label: $name"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = buildString {
+                            if (size.isNotEmpty()) append(size)
+                            media.durationSeconds?.let { d ->
+                                if (isNotEmpty()) append(" · ")
+                                append(if (d >= 60) "${d / 60} min ${d % 60} sec" else "$d sec")
+                            }
+                            if (isNotEmpty()) append(" · ")
+                            append("opens in the app on your phone that plays it")
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
         else -> {
             CleanSurfaceCard(onClick = {
                 val duration = media.durationSeconds?.let { d ->
