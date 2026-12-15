@@ -161,8 +161,9 @@ open class AuditTapTargets {
         return found
     }
 
+    // The device density the harness is drawing at, so a measured pixel size becomes a dp size.
     private fun densityOf(host: android.view.View): Float =
-        runCatching { host.javaClass.getMethod("getDensity").invoke(host) as Float }.getOrDefault(1f)
+        host.resources.displayMetrics.density
 
     private fun label(config: Any): String =
         config.toString().replace('|', '/').take(90)
