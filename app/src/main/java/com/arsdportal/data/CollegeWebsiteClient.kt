@@ -20,16 +20,12 @@ import java.util.Locale
 class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
 
     /**
-     * A page from the college's public site. It holds nothing of the student's, so when the
-     * college's certificate cannot be trusted it is the one kind of page that may still arrive
-     * over plain HTTP. Everything the portal client reads keeps refusing non-HTTPS.
+     * A page from the college's public site, over HTTPS. There is no plain-HTTP fallback left
+     * anywhere in the app: a certificate the phone will not accept is reported as a problem with
+     * the college's site, not worked around by sending the request in the open.
      */
     private fun publicPage(url: String, retries: Int = 1): com.arsdportal.core.HttpResponse =
-        try {
-            http.get(url, retries = retries)
-        } catch (e: com.arsdportal.core.CertificateProblemException) {
-            http.getPublicOverPlainHttp(url)
-        }
+        http.get(url, retries = retries)
 
     suspend fun fetchNotices(): List<CollegeNotice> = withContext(Dispatchers.IO) {
         val res = publicPage(ANNOUNCEMENTS_URL, retries = 1)
