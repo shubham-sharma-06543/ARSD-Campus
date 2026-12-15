@@ -244,6 +244,44 @@ object PortalParser {
         return Regex("^[DMY/.-]+$").matches(v)
     }
 
+    private fun String.withoutPlaceholder(): String = if (isPlaceholder(this)) "" else this
+
+    /**
+     * A record saved by an earlier build can still carry a value the parser now refuses, such as
+     * the date of birth written as DD/MM/YYYY. Every field goes through the same guard the parser
+     * uses, so a placeholder cannot survive an update and be shown as if it were a value.
+     */
+    fun sanitizeProfile(p: Profile): Profile = p.copy(
+        collegeRoll = p.collegeRoll.withoutPlaceholder(),
+        examRoll = p.examRoll.withoutPlaceholder(),
+        enrolment = p.enrolment.withoutPlaceholder(),
+        name = p.name.withoutPlaceholder(),
+        fathersName = p.fathersName.withoutPlaceholder(),
+        courseCode = p.courseCode.withoutPlaceholder(),
+        courseName = p.courseName.withoutPlaceholder(),
+        part = p.part.withoutPlaceholder(),
+        semester = p.semester.withoutPlaceholder(),
+        category = p.category.withoutPlaceholder(),
+        mobile = p.mobile.withoutPlaceholder(),
+        email = p.email.withoutPlaceholder(),
+        address = p.address.withoutPlaceholder(),
+        dateOfBirth = p.dateOfBirth.withoutPlaceholder(),
+        collegeEmail = p.collegeEmail.withoutPlaceholder(),
+        gender = p.gender.withoutPlaceholder(),
+        admissionCategory = p.admissionCategory.withoutPlaceholder(),
+        homeState = p.homeState.withoutPlaceholder(),
+        nameHindi = p.nameHindi.withoutPlaceholder(),
+        fatherNameHindi = p.fatherNameHindi.withoutPlaceholder(),
+        motherName = p.motherName.withoutPlaceholder(),
+        motherNameHindi = p.motherNameHindi.withoutPlaceholder(),
+        studentMobile = p.studentMobile.withoutPlaceholder(),
+        studentEmailPersonal = p.studentEmailPersonal.withoutPlaceholder(),
+        fatherMobile = p.fatherMobile.withoutPlaceholder(),
+        fatherEmail = p.fatherEmail.withoutPlaceholder(),
+        correspondenceAddress = p.correspondenceAddress.withoutPlaceholder(),
+        examType = p.examType.withoutPlaceholder()
+    )
+
     /**
      * The marks page prints "IA & TU Confirm Status" and "IA & TU Confirm Date" in its header.
      * He was told not to press Submit Confirmation until the marks are uploaded, so these two

@@ -223,6 +223,10 @@ class SecureStore(context: Context) {
 
     fun loadSnapshot(): Snapshot? = prefs.getString("snapshot", null)?.let {
         runCatching { SnapshotJson.decode(it) }.getOrNull()
+    }?.let { saved ->
+        // A record written by an earlier build can hold a placeholder the parser now refuses, so
+        // the saved profile is put through the same guard on the way in.
+        saved.copy(profile = PortalParser.sanitizeProfile(saved.profile))
     }
 
     // ---- Public Cached Website Data ----
@@ -749,6 +753,19 @@ object SnapshotJson {
             put("email", s.profile.email)
             put("address", s.profile.address)
             put("dateOfBirth", s.profile.dateOfBirth)
+            put("gender", s.profile.gender)
+            put("admissionCategory", s.profile.admissionCategory)
+            put("homeState", s.profile.homeState)
+            put("nameHindi", s.profile.nameHindi)
+            put("fatherNameHindi", s.profile.fatherNameHindi)
+            put("motherName", s.profile.motherName)
+            put("motherNameHindi", s.profile.motherNameHindi)
+            put("studentMobile", s.profile.studentMobile)
+            put("studentEmailPersonal", s.profile.studentEmailPersonal)
+            put("fatherMobile", s.profile.fatherMobile)
+            put("fatherEmail", s.profile.fatherEmail)
+            put("correspondenceAddress", s.profile.correspondenceAddress)
+            put("examType", s.profile.examType)
             put("collegeEmail", s.profile.collegeEmail)
         })
         o.put("attendance", JSONArray().apply {
@@ -868,7 +885,20 @@ object SnapshotJson {
             email = pr.optString("email"),
             address = pr.optString("address"),
             dateOfBirth = pr.optString("dateOfBirth"),
-            collegeEmail = pr.optString("collegeEmail")
+            collegeEmail = pr.optString("collegeEmail"),
+            gender = pr.optString("gender"),
+            admissionCategory = pr.optString("admissionCategory"),
+            homeState = pr.optString("homeState"),
+            nameHindi = pr.optString("nameHindi"),
+            fatherNameHindi = pr.optString("fatherNameHindi"),
+            motherName = pr.optString("motherName"),
+            motherNameHindi = pr.optString("motherNameHindi"),
+            studentMobile = pr.optString("studentMobile"),
+            studentEmailPersonal = pr.optString("studentEmailPersonal"),
+            fatherMobile = pr.optString("fatherMobile"),
+            fatherEmail = pr.optString("fatherEmail"),
+            correspondenceAddress = pr.optString("correspondenceAddress"),
+            examType = pr.optString("examType")
         )
         val att = ArrayList<PaperAttendance>()
         o.optJSONArray("attendance")?.let { arr ->

@@ -384,4 +384,23 @@ class PortalParserTest {
         assertEquals("", PortalParser.cleanPaperCode("#FRAG01"))
         assertEquals("2322101101", PortalParser.cleanPaperCode("2322101101#section"))
     }
+
+    @Test
+    fun aSavedProfileFromAnOlderBuildLosesItsPlaceholders() {
+        val saved = Profile(
+            name = "Shubham Sharma",
+            fathersName = "NILL",
+            dateOfBirth = "DD/MM/YYYY",
+            category = "DD",
+            semester = "I",
+            homeState = "Delhi"
+        )
+        val clean = PortalParser.sanitizeProfile(saved)
+        assertEquals("Shubham Sharma", clean.name)
+        assertEquals("", clean.fathersName)
+        assertEquals("", clean.dateOfBirth)
+        assertEquals("", clean.category)
+        assertEquals("I", clean.semester)
+        assertEquals("Delhi", clean.homeState)
+    }
 }
