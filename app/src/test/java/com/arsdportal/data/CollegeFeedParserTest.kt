@@ -1,5 +1,7 @@
 package com.arsdportal.data
 
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -141,5 +143,37 @@ class CollegeFeedParserTest {
         assertTrue(FeedGate.visible("", "I"))
         assertTrue(FeedGate.visible("", "1"))
         assertFalse(FeedGate.visible("", "III"))
+    }
+
+    @Test
+    fun theAppOwnChannelIsReadBesideTheCollegesAndNeverMixedIn() {
+        val withOwn = """
+        {
+          "schema": 1,
+          "generated_at": "2026-12-15T14:03:11+05:30",
+          "channel": {"id": 1, "title": "ARSD College 1st Year (2026-2030 Batch)", "post_count": 1},
+          "posts": [{"id": 11, "date": "2026-12-15T10:00:00+05:30", "text": "College post", "media": []}],
+          "announcements": {
+            "generated_at": "2026-12-15T14:00:00+05:30",
+            "channel": {"id": 2, "title": "ARSD Campus Updates", "post_count": 1},
+            "posts": [{"id": 21, "date": "2026-12-15T12:00:00+05:30", "text": "Our own post", "media": []}]
+          }
+        }
+        """.trimIndent()
+        val read = CollegeFeedParser.parse(withOwn) as FeedRead.Read
+        assertEquals("ARSD College 1st Year (2026-2030 Batch)", read.feed.channel.title)
+        assertEquals(listOf("College post"), read.feed.posts.map { it.text })
+        val own = read.feed.own
+        assertNotNull(own)
+        assertEquals("ARSD Campus Updates", own!!.channel.title)
+        assertEquals(listOf("Our own post"), own.posts.map { it.text })
+        // The two channels are separate lists: a post from one is never in the other.
+        assertTrue(read.feed.posts.none { it.text == "Our own post" })
+        assertTrue(own.posts.none { it.text == "College post" })
+    }
+
+    @Test
+    fun aFeedWithoutTheAppOwnChannelSimplyHasNoSecondChannel() {
+        assertNull(feed().own)
     }
 }
