@@ -1,0 +1,112 @@
+package com.arsdportal.notifications
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import com.arsdportal.MainActivity
+import com.arsdportal.PrimaryTab
+import com.arsdportal.R
+import com.arsdportal.data.ChannelNotification
+import com.arsdportal.data.ChannelPostType
+
+/**
+ * Posts the notification for a channel post.
+ *
+ * It draws nothing itself: what to say was decided in [ChannelNotification], so this file only
+ * has to put the right icon in the status bar, put an urgent post on its own louder channel, and
+ * give the student Open and Share. The small icon is the type of post, because that is the one
+ * thing a glance at the status bar can tell him.
+ */
+object ChannelPush {
+    const val CHANNEL_POSTS = "channel-posts"
+    const val CHANNEL_URGENT = "channel-urgent"
+    private const val KEY_COUNT = "channelPushCount"
+
+    fun ensureChannels(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_POSTS, "Channel posts", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Posts from the channels you follow."
+            }
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_URGENT, "Urgent channel posts", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Posts the channel marked urgent."
+            }
+        )
+    }
+
+    /** The status-bar icon for a post: its type, drawn as one flat shape. */
+    fun smallIconFor(type: ChannelPostType): Int = when (type) {
+        ChannelPostType.URGENT -> R.drawable.ic_post_urgent
+        ChannelPostType.EXAM -> R.drawable.ic_post_exam
+        ChannelPostType.HOLIDAY -> R.drawable.ic_post_holiday
+        else -> R.drawable.ic_post_normal
+    }
+
+    /** Where a tap goes: the post's own link, or the app on the channel tab when it has none. */
+    private fun openIntent(context: Context, note: ChannelNotification): PendingIntent {
+        val intent = note.tapUrl?.let { url ->
+            Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        } ?: Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(ArsdAlerts.EXTRA_OPEN_TAB, PrimaryTab.NOTICES.name)
+        }
+        return PendingIntent.getActivity(
+            context,
+            note.postId.hashCode() and 0xFFFF,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    private fun shareIntent(context: Context, note: ChannelNotification): PendingIntent {
+        val shared = note.tapUrl ?: note.title
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, if (note.tapUrl != null) "$shared" else note.title)
+        }
+        return PendingIntent.getActivity(
+            context,
+            (note.postId.hashCode() and 0xFFFF) + 1,
+            Intent.createChooser(send, "Share this post"),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    fun notify(context: Context, note: ChannelNotification, channelTitle: String) {
+        if (!ArsdAlerts.canPostNotifications(context)) return
+        ensureChannels(context)
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+
+        val prefs = context.getSharedPreferences("channel_push", Context.MODE_PRIVATE)
+        val count = prefs.getInt(KEY_COUNT, 0) + 1
+        prefs.edit().putInt(KEY_COUNT, count).apply()
+
+        val body = note.body.ifBlank { note.title }
+        val builder = NotificationCompat.Builder(context, channelOf(note))
+            .setSmallIcon(smallIconFor(note.type))
+            .setContentTitle(note.title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(openIntent(context, note))
+            .setGroup(note.groupKey)
+            .setAutoCancel(true)
+            .addAction(0, "Open", openIntent(context, note))
+            .addAction(0, "Share", shareIntent(context, note))
+        if (count > 1) builder.setSubText("$count new posts")
+        if (note.channel == ChannelNotification.Channel.URGENT) {
+            builder.setPriority(NotificationCompat.PRIORITY_HIGH)
+        }
+        runCatching { manager.notify(note.postId.ifBlank { "post" }.hashCode(), builder.build()) }
+    }
+
+    private fun channelOf(note: ChannelNotification): String =
+        if (note.channel == ChannelNotification.Channel.URGENT) CHANNEL_URGENT else CHANNEL_POSTS
+}

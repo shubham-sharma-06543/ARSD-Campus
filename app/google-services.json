@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "118079339102",
+    "project_id": "project-1273005849766658925",
+    "storage_bucket": "project-1273005849766658925.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:118079339102:android:d628fadcdb742b611352cf",
+        "android_client_info": {
+          "package_name": "com.arsdportal"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "118079339102-mfcp777d84pb79iu6strorn585f565l6.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBf5hJlwp7ZCyeYx_24yVNyV-3o_ggKeeU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "118079339102-mfcp777d84pb79iu6strorn585f565l6.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

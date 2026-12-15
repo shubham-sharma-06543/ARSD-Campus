@@ -43,7 +43,7 @@ data class ChannelNotification(
                 val rest = lines.drop(1).joinToString("\n").trim()
                 return ChannelNotification(
                     channel = Channel.POSTS,
-                    title = cap(first.ifBlank { "New post in the college's channel" }),
+                    title = cap(first.ifBlank { "New post" }),
                     body = rest.ifBlank { first },
                     tapUrl = post.links.firstOrNull(),
                     postId = post.id,
