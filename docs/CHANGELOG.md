@@ -2,6 +2,9 @@
 
 ## [2.5.19] - 2026-12-15 (Notifications, Answered)
 
+### New
+- **The three things the app needs are asked for after you sign in, one at a time, each with its reason:** notifications, so it can tell you when the college posts something new; keeping the background check running, so you are not left with old data; and installing the next version for you. Saying no costs only that, and the app keeps working. Anything still missing is asked again next time you open the app.
+
 ### Fixed
 - **The app now actually asks Firebase for its push token.** It used to wait to be told one, which never happened, so the endpoint was never told where this phone is. It asks on start, and the endpoint hears about the phone on the first launch.
 - **A new version now raises its own notification,** once per version, not on every check. Tapping it opens the update screen.
