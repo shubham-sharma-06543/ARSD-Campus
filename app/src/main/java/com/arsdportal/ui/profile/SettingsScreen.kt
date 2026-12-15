@@ -65,6 +65,7 @@ fun SettingsScreen(
     onSetRememberIdentity: (Boolean) -> Unit,
     onSetUpdateAlerts: (Boolean) -> Unit = {},
     onSetRecordSyncMinutes: (Int) -> Unit = {},
+    onSetRecordNotifications: (Boolean) -> Unit = {},
     onRefreshNow: () -> Unit,
     onClearPublicCache: () -> Unit,
     onSignInAgain: () -> Unit = {}
@@ -97,6 +98,13 @@ fun SettingsScreen(
         permissionDenied = !granted
     }
     // Its own request, so granting from the exam row cannot flip the attendance switch.
+    val recordNotificationLauncher = rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        permissionDenied = !granted
+        if (granted) onSetRecordNotifications(true)
+    }
+
     val examNotificationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -194,6 +202,23 @@ fun SettingsScreen(
                     } else {
                         permissionDenied = false
                         onSetExamReminders(true)
+                    }
+                }
+            )
+            SubtleDivider()
+            AccessibleSwitchRow(
+                title = "Changes to my record",
+                subtitle = "One quiet note when a check finds a change in your attendance, marks or exams. Never for a check that found nothing.",
+                checked = state.recordNotifications,
+                onCheckedChange = { enable ->
+                    if (!enable) {
+                        permissionDenied = false
+                        onSetRecordNotifications(false)
+                    } else if (!notificationsGranted) {
+                        recordNotificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        permissionDenied = false
+                        onSetRecordNotifications(true)
                     }
                 }
             )

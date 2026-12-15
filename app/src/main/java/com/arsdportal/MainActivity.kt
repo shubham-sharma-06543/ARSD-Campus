@@ -233,6 +233,7 @@ class MainActivity : FragmentActivity() {
                                 onSetBiometricLock = { enabled -> setDeviceLock(enabled) },
                                 onSetUpdateAlerts = vm::setUpdateAlertsEnabled,
                                 onSetRecordSyncMinutes = vm::setRecordSyncMinutes,
+                                onSetRecordNotifications = vm::setRecordNotifications,
                                 onSetRememberIdentity = vm::setRememberIdentity,
                                 onSetAlerts = vm::setAlertsEnabled,
                                 onSetExamReminders = vm::setExamRemindersEnabled,

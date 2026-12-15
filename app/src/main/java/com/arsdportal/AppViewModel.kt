@@ -282,6 +282,8 @@ data class AppUiState(
     val targetAttendancePercent: Int = 67,
     /** How often the record is checked in the background, in minutes; 0 means never. */
     val recordSyncMinutes: Int = 60,
+    /** A quiet note when a sync finds a real change in his own record. */
+    val recordNotifications: Boolean = true,
     val transientMessage: String? = null,
     val updateState: AppUpdateUiState = AppUpdateUiState(),
     /** What the running version changed, and the few before it, from the app's own list. */
@@ -369,6 +371,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             updateAlertsEnabled = store.updateAlerts,
             targetAttendancePercent = store.targetAttendancePercent,
             recordSyncMinutes = store.recordSyncMinutes,
+            recordNotifications = store.recordNotifications,
             whatsNew = ChangelogNotes.installed(app, BuildConfig.VERSION_NAME),
             updateState = restoredPendingUpdate
         )
@@ -1380,6 +1383,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     updateAlertsEnabled = store.updateAlerts,
                     targetAttendancePercent = store.targetAttendancePercent,
                     recordSyncMinutes = store.recordSyncMinutes,
+                    recordNotifications = store.recordNotifications,
                     whatsNew = prev.whatsNew,
                     updateState = prev.updateState
                 )
@@ -1453,6 +1457,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * How often the phone checks his record while the app is closed. 0 turns the check off without
      * touching the other notifications.
      */
+    fun setRecordNotifications(enabled: Boolean) {
+        store.recordNotifications = enabled
+        _state.update { it.copy(recordNotifications = enabled) }
+    }
+
     fun setRecordSyncMinutes(minutes: Int) {
         val clean = minutes.coerceIn(0, 480)
         store.recordSyncMinutes = clean
