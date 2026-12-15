@@ -1526,7 +1526,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(examBusy = true, examProblem = null) }
             val courseLabel = snap.profile.courseName.ifBlank { snap.profile.courseCode }
             val result = try {
-                ExamsRepository.read(courseLabel, papers, forceRefresh = force)
+                ExamsRepository.read(
+                    courseLabel,
+                    papers,
+                    forceRefresh = force,
+                    semester = snap.profile.semester
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

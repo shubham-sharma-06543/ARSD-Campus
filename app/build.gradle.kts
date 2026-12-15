@@ -96,6 +96,9 @@ android {
             all { test ->
                 // Write the PNGs rather than comparing them, so CI always has pictures to publish.
                 test.systemProperty("roborazzi.test.record", "true")
+                // The design renders run only when a render pass asks for them, so an ordinary
+                // test run and a release build skip them instead of failing on them.
+                test.systemProperty("arsd.render.screens", System.getenv("ARSD_RENDER_SCREENS") ?: "0")
             }
         }
     }

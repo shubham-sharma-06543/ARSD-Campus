@@ -164,7 +164,7 @@ class ScreenShots {
         // them against, so they are skipped unless a render run asks for them by name.
         Assume.assumeTrue(
             "Screenshot renders run only when ARSD_RENDER_SCREENS=1 is set.",
-            System.getenv("ARSD_RENDER_SCREENS") == "1"
+            System.getProperty("arsd.render.screens") == "1"
         )
         compose.setContent {
             CompositionLocalProvider(
@@ -207,6 +207,50 @@ class ScreenShots {
         )
         }
     }
+
+    @Test
+    fun record() = render("record") {
+        com.arsdportal.ui.profile.RecordDialog(
+            sections = com.arsdportal.ui.profile.recordSections(sampleProfile()),
+            onDismiss = {}
+        )
+    }
+
+    @Test
+    fun recordLargeText() = render("record-large-text", fontScale = 2f) {
+        com.arsdportal.ui.profile.RecordDialog(
+            sections = com.arsdportal.ui.profile.recordSections(sampleProfile()),
+            onDismiss = {}
+        )
+    }
+
+    private fun sampleProfile() = com.arsdportal.data.Profile(
+        collegeRoll = "24/10001",
+        examRoll = "2400100101",
+        enrolment = "24ARSDBHPS000101",
+        name = "AARAV MEHTA",
+        nameHindi = "आरव मेहता",
+        fathersName = "MOHAN MEHTA",
+        fatherNameHindi = "मोहन मेहता",
+        motherName = "KAVITA MEHTA",
+        motherNameHindi = "कविता मेहता",
+        courseCode = "22527",
+        courseName = "(NEP) B.A.(HONS.) POLITICAL SCIENCE",
+        part = "I",
+        semester = "I",
+        examType = "CBCS_NEP",
+        gender = "Male",
+        admissionCategory = "PH",
+        homeState = "Delhi",
+        studentMobile = "0000000000",
+        studentEmailPersonal = "shubham.ss06543@gmail.com",
+        collegeEmail = "10001@EXAMPLE.COM",
+        fatherMobile = "0000000001",
+        fatherEmail = "",
+        address = "FLAT 1, EXAMPLE NAGAR, SAMPLE CITY - 000000",
+        correspondenceAddress = "",
+        dateOfBirth = "14 Feb 2001"
+    )
 
     @Test
     fun youLargeText() = render("you-large-text", fontScale = 2f) {
