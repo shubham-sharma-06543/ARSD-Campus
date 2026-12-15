@@ -135,6 +135,26 @@ fun HomeScreen(
     val shortPapers = remember(snap, target) {
         if (snap != null) AttendancePlanner.shortPapers(snap, target) else emptyList()
     }
+    val nextExams = remember(state.exams) {
+        state.exams?.entries?.let { ExamsRepository.upcomingExams(it).take(2) }.orEmpty()
+    }
+    // What the Exams tile says, from the same list the Exams tab shows. It answers "when is the
+    // next exam" in one line, and says plainly when no date has been published.
+    val examTileSubtitle = remember(state.exams) {
+        val next = state.exams?.entries?.let { ExamsRepository.upcomingExams(it).firstOrNull() }
+        if (next == null) {
+            "No dates yet"
+        } else {
+            val days = if (next.whenMillis > 0L) ExamsRepository.istDaysUntil(next.whenMillis) else null
+            val date = if (next.whenMillis > 0L) examDateFormatter.format(Date(next.whenMillis)) else next.dateText
+            when {
+                days == null -> date
+                days <= 0 -> "$date · Today"
+                days == 1 -> "$date · Tomorrow"
+                else -> "$date · In $days days"
+            }
+        }
+    }
     val upcomingExam = remember(state.exams) {
         state.exams?.entries?.let { ExamsRepository.upcomingExams(it).firstOrNull() }
     }
@@ -348,25 +368,6 @@ fun HomeScreen(
                     actionLabel = "Open timetable",
                     onClick = { onOpenAcademicsTab(AcademicsTab.TIMETABLE) }
                 )
-            } else if (upcomingExam != null) {
-                val days = if (upcomingExam.whenMillis > 0L) ExamsRepository.istDaysUntil(upcomingExam.whenMillis) else null
-                NextUpCard(
-                    label = "Next exam",
-                    title = upcomingExam.paperName.ifBlank { "Paper ${upcomingExam.code}" },
-                    detail = listOfNotNull(
-                        if (upcomingExam.whenMillis > 0L) examDateFormatter.format(Date(upcomingExam.whenMillis)) else upcomingExam.dateText.takeIf { it.isNotBlank() },
-                        upcomingExam.timeText.takeIf { it.isNotBlank() }
-                    ).joinToString(" · "),
-                    trailing = when {
-                        days == null -> null
-                        days <= 0 -> "Today"
-                        days == 1 -> "Tomorrow"
-                        else -> "In $days days"
-                    },
-                    running = false,
-                    actionLabel = "Open exams",
-                    onClick = { onOpenAcademicsTab(AcademicsTab.EXAMS) }
-                )
             } else {
                 NextUpCard(
                     label = "Today",
@@ -484,6 +485,39 @@ fun HomeScreen(
             }
         }
 
+        // His next two exams, in one row that reads as a sentence. The Today card is about
+        // today, so the exam dates live here and are not stated twice.
+        if (nextExams.isNotEmpty()) {
+            item {
+                CleanSurfaceCard(onClick = { onOpenAcademicsTab(AcademicsTab.EXAMS) }) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = if (nextExams.size == 1) "Upcoming exam" else "Upcoming exams",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        nextExams.forEach { exam ->
+                            val days = if (exam.whenMillis > 0L) ExamsRepository.istDaysUntil(exam.whenMillis) else null
+                            val date = if (exam.whenMillis > 0L) examDateFormatter.format(Date(exam.whenMillis)) else exam.dateText
+                            val countdown = when {
+                                days == null -> ""
+                                days <= 0 -> "Today"
+                                days == 1 -> "Tomorrow"
+                                else -> "In $days days"
+                            }
+                            Text(
+                                text = listOf(
+                                    exam.paperName.ifBlank { "Paper ${exam.code}" },
+                                    listOfNotNull(date, exam.timeText.takeIf { it.isNotBlank() }, countdown.ifBlank { null }).joinToString(", ")
+                                ).joinToString(" · "),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // Balanced 2x2 quick-access strip (never truncates on compact phones)
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -495,15 +529,17 @@ fun HomeScreen(
                         .height(IntrinsicSize.Min),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    // The Timetable tile is gone: the Today card above already answers that
+                    // question, and showing both was the duplicate he saw twice on one screen.
                     QuickTile(
-                        title = "Timetable",
-                        subtitle = "${todayClasses.size} today",
+                        title = "Exams",
+                        subtitle = examTileSubtitle,
                         icon = Icons.Filled.DateRange,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
                     ) {
-                        onOpenAcademicsTab(AcademicsTab.TIMETABLE)
+                        onOpenAcademicsTab(AcademicsTab.EXAMS)
                     }
                     QuickTile(
                         title = "Syllabus",

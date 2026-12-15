@@ -227,7 +227,18 @@ object ExamsRepository {
     }
 
     /** The portal prints the semester as a Roman numeral; the sheets print it as a number. */
-    internal enum class NameVerdict { SAME, DIFFERENT, UNKNOWN }
+    internal enum class NameVerdict {
+        SAME,
+        DIFFERENT,
+        /** One side names no paper at all, so there is nothing to check the row against. */
+        UNKNOWN,
+        /**
+         * The two names are written in different scripts: the portal transliterates a Hindi paper
+         * into Latin letters while the sheet prints it in Devanagari. The names cannot be compared,
+         * which is not the same news as a different name.
+         */
+        UNVERIFIABLE
+    }
 
     private fun nameWords(raw: String): List<String> =
         raw.lowercase(Locale.US).map { if (it.isLetterOrDigit()) it else ' ' }
@@ -243,12 +254,78 @@ object ExamsRepository {
         val b = nameWords(portalName)
         if (a.isEmpty() || b.isEmpty()) return NameVerdict.UNKNOWN
         if (a == b) return NameVerdict.SAME
+        // A paper the portal transliterates and the sheet prints in Devanagari cannot be compared
+        // by its words at all, so the row is neither confirmed nor rejected on the name.
+        if (devanagariRe.containsMatchIn(rowName) != devanagariRe.containsMatchIn(portalName)) {
+            return NameVerdict.UNVERIFIABLE
+        }
         // A name broken by a line wrap or cut short is the same paper: it is a prefix of the
         // other one. A name that merely shares some words with it is not.
         val (short, long) = if (a.size <= b.size) a to b else b to a
         if (long.subList(0, short.size) == short) return NameVerdict.SAME
         if (short.size >= 2 && long.containsAll(short)) return NameVerdict.SAME
+        // The portal misspells its own paper names ("INSTITUTAION" for "INSTITUTION"). One word
+        // that differs by a letter or two, in names of the same length, is a spelling of the same
+        // paper. Two different words, or a different word count, is a different paper.
+        if (a.size == b.size) {
+            val differing = a.indices.filter { a[it] != b[it] }
+            if (differing.size == 1) {
+                val x = a[differing[0]]
+                val y = b[differing[0]]
+                if (x.length >= 5 && y.length >= 5 && editDistance(x, y) <= 2) return NameVerdict.SAME
+            }
+        }
+        // The sheet prints a subject column and the semester before the paper name, and a long
+        // name wraps onto the next line, so the row's own words are the name's beginning with
+        // something in front of it. Find where the portal's name starts in the row and compare
+        // from there, allowing one misspelled word. A row that stops early because of a line wrap
+        // is still the same paper; a row that disagrees on a word is not.
+        val start = a.indexOfFirst { word ->
+            word == b.first() || (word.length >= 5 && editDistance(word, b.first()) <= 2)
+        }
+        if (start >= 0) {
+            var i = start
+            var j = 0
+            var agrees = true
+            while (j < b.size && i < a.size) {
+                val x = a[i]
+                val y = b[j]
+                val match = x == y || (x.length >= 5 && y.length >= 5 && editDistance(x, y) <= 2)
+                if (!match) {
+                    agrees = false
+                    break
+                }
+                i++
+                j++
+            }
+            if (agrees) return NameVerdict.SAME
+        }
         return NameVerdict.DIFFERENT
+    }
+
+    private val devanagariRe = Regex("[\\u0900-\\u097F]")
+
+    /**
+     * Whether a row whose paper name cannot be compared across scripts may still be shown, on its
+     * code, semester and printed time alone. His Hindi AEC paper is the case: the portal prints
+     * "HINDI OPCHARIK LEKHAN - HINDI-B" and the sheet prints the same code in Devanagari, so the
+     * names cannot be checked against each other. It is a switch rather than a rule because the
+     * owner decides the trade, and the rest of the fail-closed rule does not move either way.
+     */
+    internal var acceptUnverifiableNames: Boolean = true
+
+    private fun editDistance(x: String, y: String): Int {
+        var prev = IntArray(y.length + 1) { it }
+        var cur = IntArray(y.length + 1)
+        for (i in 1..x.length) {
+            cur[0] = i
+            for (j in 1..y.length) {
+                val cost = if (x[i - 1] == y[j - 1]) 0 else 1
+                cur[j] = minOf(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost)
+            }
+            val t = prev; prev = cur; cur = t
+        }
+        return prev[y.length]
     }
 
     internal fun arabicSemester(raw: String): String {
@@ -533,7 +610,7 @@ object ExamsRepository {
         // line that printed nothing but a date. It is never carried over from the previous
         // paper row: that is how one paper's date ended up on another paper.
         var announcedDate: String? = null
-        for (rawLine in lines) {
+        for ((lineIdx, rawLine) in lines.withIndex()) {
             val line = stripUrlFragments(rawLine)
             if (line.isEmpty()) continue
             var rowDate: String? = null
@@ -615,12 +692,36 @@ object ExamsRepository {
                 // for the same code stays visible instead of one of them being picked.
                 // The name has to agree too. When the portal gives no name for the code there is
                 // nothing to check against, and an unchecked row is not shown.
+                // The sheet prints a long paper name in its own column, and that column wraps:
+                // the first half sits on the line above the code and the rest on the line below.
+                // When the code's own line carries no name, the name is read from those lines, and
+                // only from a line that holds no paper code of its own, so one paper's name can
+                // never be attached to another paper.
+                var rowName = extractPaperDesc(line, rawCode)
+                if (rowName.length < 4) {
+                    val neighbours = listOf(
+                        if (lineIdx > 0) lines[lineIdx - 1] else "",
+                        if (lineIdx + 1 < lines.size) lines[lineIdx + 1] else ""
+                    )
+                    for (candidate in neighbours) {
+                        if (candidate.isEmpty() || codeRe.containsMatchIn(candidate)) continue
+                        val cleaned = extractPaperDesc(candidate, "")
+                        if (cleaned.length >= 4) {
+                            rowName = cleaned
+                            break
+                        }
+                    }
+                }
                 val verdict = samePaperName(
-                    extractPaperDesc(line, rawCode),
+                    rowName,
                     expectedNames[code].orEmpty()
                 )
-                if (verdict != NameVerdict.SAME) continue
-                val nameUnverified = false
+                val nameAcceptable = verdict == NameVerdict.SAME ||
+                    (acceptUnverifiableNames && verdict == NameVerdict.UNVERIFIABLE)
+                if (!nameAcceptable) continue
+                // The name could not be checked across scripts, so the row is kept on the checks
+                // that did run and the screen says the name was not confirmed.
+                val nameUnverified = verdict == NameVerdict.UNVERIFIABLE
                 // Only the time printed with this row or with the heading it sits under is used.
                 // A time stated once for the whole document is not any one paper's time, and
                 // using it is how a morning default reached an evening paper. A row with no
@@ -696,8 +797,10 @@ object ExamsRepository {
     }
 
     private fun extractPaperDesc(line: String, rawCode: String): String {
-        val stripped = line
-            .replace(rawCode, " ")
+        // An empty needle would put a space between every letter, so a line with no code of its
+        // own is stripped of its date and time only.
+        val withoutCode = if (rawCode.isEmpty()) line else line.replace(rawCode, " ")
+        val stripped = withoutCode
             .replace(fullDateRe, " ")
             .replace(timeRe, " ")
             .replace(Regex("\\s+"), " ")

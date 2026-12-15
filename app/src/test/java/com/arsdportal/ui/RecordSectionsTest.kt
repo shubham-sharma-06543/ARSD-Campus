@@ -26,7 +26,9 @@ class RecordSectionsTest {
     fun aFieldWithAValueStaysInTheSectionAndAnEmptyOneMovesToTheSecondGroup() {
         val identity = recordSections(full).first { it.title == "Identity" }
         assertTrue(identity.rows.any { it.first == "Student name" && it.second == "AARAV MEHTA" })
-        assertTrue(identity.rows.any { it.first == "Student name in Hindi" })
+        // He asked for English only: the portal's Hindi-script copies of the same three names are
+        // not shown, so the record has one name per person rather than two.
+        assertTrue(identity.rows.none { it.first.contains("in Hindi") })
         assertTrue(identity.more.any { it.first == "Exam roll number" })
         assertTrue(identity.more.none { it.first == "Student name" })
     }

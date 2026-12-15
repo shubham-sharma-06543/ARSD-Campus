@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -57,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -154,7 +157,10 @@ fun ProfileScreen(
                         if (photo != null) {
                             Image(
                                 bitmap = photo,
-                                contentDescription = stringResource(R.string.you_photo_description),
+                                // The row is one stop that says where it goes. A description on
+                                // the picture made the reader hear "your photograph" before the
+                                // row itself, on a screen where the picture is only decoration.
+                                contentDescription = null,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .size(54.dp)
@@ -180,44 +186,19 @@ fun ProfileScreen(
                             Spacer(Modifier.width(14.dp))
                         }
                         Column(Modifier.weight(1f)) {
-                            // The name the portal printed, or nothing. The app does not fill a
-                            // blank name with one of its own.
-                            if (!p?.name.isNullOrBlank()) {
-                                Text(
-                                    text = p?.name.orEmpty(),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                            val sub = listOfNotNull(
-                                p?.collegeRoll?.takeIf { it.isNotBlank() },
-                                p?.courseName?.takeIf { it.isNotBlank() },
-                                p?.semester?.takeIf { it.isNotBlank() }?.let { "Sem $it" }
-                            ).joinToString(" · ")
+                            // The tab carries one entry, not his name and course read out on a
+                            // screen that is a list of places to go. The details live one tap in,
+                            // in the record itself.
                             Text(
-                                text = sub.ifBlank {
-                                    if (p == null) "No record synced yet" else "Tap to open your record"
-                                },
+                                text = "My basic details",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (p == null) "No record synced yet" else "Your record from the college portal",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            val signature = rememberProfileBitmap(state.hasSignature, signature = true)
-                            if (signature != null) {
-                                Spacer(Modifier.height(8.dp))
-                                Text(
-                                    text = stringResource(R.string.you_signature),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Image(
-                                    bitmap = signature,
-                                    contentDescription = stringResource(R.string.you_signature_description),
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier
-                                        .height(35.dp)
-                                        .width(100.dp)
-                                )
-                            }
                         }
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -360,6 +341,8 @@ fun ProfileScreen(
     if (showRecord) {
         RecordDialog(
             sections = recordSections(p),
+            hasPhoto = state.hasPhoto,
+            hasSignature = state.hasSignature,
             onDismiss = { showRecord = false }
         )
     }
@@ -434,7 +417,6 @@ internal fun recordSections(p: com.arsdportal.data.Profile?): List<RecordSection
                 primary("Date of birth", p.dateOfBirth)
             ),
             listOf(
-                secondary("Student name in Hindi", p.nameHindi),
                 secondary("Exam roll number", p.examRoll),
                 secondary("Enrolment number", p.enrolment),
                 secondary("Course code", p.courseCode),
@@ -448,9 +430,7 @@ internal fun recordSections(p: com.arsdportal.data.Profile?): List<RecordSection
             emptyList(),
             listOf(
                 secondary("Father's name", p.fathersName),
-                secondary("Father's name in Hindi", p.fatherNameHindi),
                 secondary("Mother's name", p.motherName),
-                secondary("Mother's name in Hindi", p.motherNameHindi)
             )
         ),
         section(
@@ -485,13 +465,28 @@ internal fun recordSections(p: com.arsdportal.data.Profile?): List<RecordSection
 @Composable
 internal fun RecordDialog(
     sections: List<RecordSection>,
+    hasPhoto: Boolean,
+    hasSignature: Boolean,
     onDismiss: () -> Unit
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.you_record_title)) },
+        // The way out sits where a reader looks for it first, at the top left, instead of a
+        // button at the bottom after the whole record has been read out.
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = stringResource(R.string.you_close)
+                    )
+                }
+                Spacer(Modifier.width(4.dp))
+                Text(stringResource(R.string.you_record_title))
+            }
+        },
         text = {
-            if (sections.isEmpty()) {
+            if (sections.isEmpty() && !hasPhoto && !hasSignature) {
                 Text(stringResource(R.string.you_record_empty))
             } else {
                 Column(
@@ -499,13 +494,48 @@ internal fun RecordDialog(
                         .heightIn(max = 420.dp)
                         .verticalScroll(rememberScrollState())
                 ) {
+                    // The picture and the signature belong to the record, each under its own
+                    // heading, so a reader meets them in order with the rest of the fields.
+                    val photo = rememberProfileBitmap(hasPhoto, signature = false)
+                    if (photo != null) {
+                        RecordPictureHeading("Photograph")
+                        Image(
+                            bitmap = photo,
+                            contentDescription = stringResource(R.string.you_photo_description),
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.height(96.dp)
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    val signature = rememberProfileBitmap(hasSignature, signature = true)
+                    if (signature != null) {
+                        RecordPictureHeading("Signature")
+                        Image(
+                            bitmap = signature,
+                            contentDescription = stringResource(R.string.you_signature_description),
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.height(56.dp)
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    }
                     RecordContent(sections)
                 }
             }
         },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.you_close)) }
-        }
+        confirmButton = {}
+    )
+}
+
+/** A heading inside the record dialog, read as a heading by a screen reader. */
+@Composable
+private fun RecordPictureHeading(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier
+            .padding(bottom = 6.dp)
+            .semantics { heading() }
     )
 }
 
@@ -548,6 +578,10 @@ private fun RecordRows(rows: List<Pair<String, String>>) {
             Modifier
                 .fillMaxWidth()
                 .padding(vertical = 8.dp)
+                // One stop per field. Drawn as two texts, a screen reader read the label and then
+                // the value as two separate swipes, and the field felt repeated. It is one fact,
+                // so it is one node, read as "Name, Shubham Sharma".
+                .clearAndSetSemantics { contentDescription = "$label, $value" }
         ) {
             Text(
                 text = label,

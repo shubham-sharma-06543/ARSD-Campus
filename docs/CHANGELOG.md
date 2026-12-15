@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.5.10.1] - 2026-12-15 (Your Papers, in Your Own Words)
+
+### Fixed
+- **Your Hindi AEC paper is on the date sheet again.** The portal prints the paper as "HINDI OPCHARIK LEKHAN - HINDI-B" and the sheet prints the same code in Devanagari, so the app could not compare the two names and dropped the row. When a name cannot be compared across scripts, the row is now held to the checks that do apply: the code, the semester, the printed time, the regular exam type and a paper that is not practical only. A name that differs in the same script is still dropped.
+- **A paper the portal misspells is still your paper.** The portal prints "IDEAS AND INSTITUTAION" where the sheet prints "INSTITUTION", and a name that wraps onto the next line was read as no name at all. One misspelled word, or a name cut short by a line wrap, is now the same paper. Two different words are not.
+- **Your next exams are on Home again.** They sit in their own row, above the shortcuts, with the date, the time and the days to go. The Today card no longer answers with an exam, so one date is stated once.
+- **The timetable is on Home once.** The Timetable tile in the shortcuts is gone, because the Today card above it already answers that question.
+- **A profile field is one stop for a screen reader.** It read the label and then the value as two separate swipes, which felt like the same field twice. Each field is now one stop that reads "Name, Shubham Sharma".
+- **The record shows your name once.** The portal's Hindi-script copies of your name, your father's name and your mother's name are no longer shown beside the English ones.
+- **Your photograph and signature belong to the record.** The signature was drawn on the You tab itself; it is now inside the record dialog, under its own heading, beside the photograph.
+- **The You tab opens with one entry.** Instead of your name and course read out on a screen that is a list of places to go, it shows your picture and one row, "My basic details", which opens the record.
+- **The record closes from the top left,** where a reader looks for it, instead of a button after the whole record has been read out.
+- **A tab's name is no longer announced as the page title.** It was read out over the visible heading and kept being announced inside a full-screen document.
+
 ## [2.5.10] - 2026-12-15 (It Says What It Is Doing)
 
 ### Fixed

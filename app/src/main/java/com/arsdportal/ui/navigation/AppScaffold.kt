@@ -321,7 +321,11 @@ fun MainAppScaffold(
         Box(
             Modifier
                 .padding(innerPadding)
-                .semantics { paneTitle = route.title }
+                // No pane title here. It was read out as the screen's name on top of the visible
+                // heading, and it kept being announced inside a full-screen document, where the
+                // tab's name is not what the reader is looking at. The title Text above carries
+                // the heading semantics instead.
+                .semantics { }
                 // Where the finger went down, so the activation guard can tell a double tap on one
                 // row from two quick taps on two different ones. The initial pass runs before a
                 // row consumes the tap, so nothing hides it from here.
