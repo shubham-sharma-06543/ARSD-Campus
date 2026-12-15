@@ -248,3 +248,59 @@ object FeedGate {
         return s == "1" || s.equals("I", ignoreCase = true)
     }
 }
+
+/**
+ * Where the channel feed comes from and where its last good copy lives. A copy the host serves
+ * from its own cache is still a real copy, so an unchanged feed is not treated as no answer: the
+ * post list is the channel's, and the line under the section says when it was fetched.
+ */
+object CollegeFeedRepository {
+
+    const val FEED_URL =
+        "https://raw.githubusercontent.com/shubham-sharma-06543/ARSD-Campus/feed-data/feed/feed.json"
+
+    fun cacheFile(ctx: android.content.Context): java.io.File =
+        java.io.File(java.io.File(ctx.filesDir, "feed"), "feed.json")
+
+    fun stampFile(ctx: android.content.Context): java.io.File =
+        java.io.File(java.io.File(ctx.filesDir, "feed"), "fetched_at")
+
+    /** The last copy read from the host, or null when this phone has never read one. */
+    fun readCached(ctx: android.content.Context): CollegeFeed? {
+        val f = cacheFile(ctx)
+        if (!f.exists() || f.length() == 0L) return null
+        val raw = runCatching { f.readText() }.getOrNull() ?: return null
+        return (CollegeFeedParser.parse(raw) as? FeedRead.Read)?.feed
+    }
+
+    fun cachedAtMillis(ctx: android.content.Context): Long =
+        runCatching { stampFile(ctx).readText().trim().toLong() }.getOrDefault(0L)
+
+    /**
+     * Reads the feed from the host and keeps a copy. A host that cannot be reached is not an empty
+     * channel: the last good copy is returned, and with no copy at all the reason is a plain one.
+     */
+    private val http = com.arsdportal.core.NetworkClient()
+
+    suspend fun refresh(ctx: android.content.Context): FeedRead =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val fresh = runCatching { http.get(FEED_URL).body }.getOrNull()
+        if (fresh.isNullOrBlank()) {
+            val cached = readCached(ctx)
+            return@withContext if (cached != null) {
+                FeedRead.Read(cached)
+            } else {
+                FeedRead.Unreadable("The channel could not be read. Check your internet connection.")
+            }
+        }
+        val read = CollegeFeedParser.parse(fresh)
+        if (read is FeedRead.Read) {
+            runCatching {
+                cacheFile(ctx).parentFile?.mkdirs()
+                cacheFile(ctx).writeText(fresh)
+                stampFile(ctx).writeText(System.currentTimeMillis().toString())
+            }
+        }
+        read
+    }
+}

@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.5.11] - 2026-12-15 (The College's Own Channel)
+
+### New
+- **The college's channel sits beside the notices.** Notices now has a second tab, and the tab carries the channel's own name, "ARSD College 1st Year (2026-2030 Batch)", so a post is never mistaken for the app's own words. A batch the channel is not for sees the single tab it had before, with no empty second one.
+- **Home shows the channel's newest posts.** The channel's picture, its name and the three latest posts, with View all opening the tab. Each row says the exact date and time the college posted it.
+- **A post opens in full.** Its date and time, its whole caption, the links it carries as their own stops with the address in words, and what came with it, one row each.
+- **A photo opens on its own,** as large as the screen allows, with the picture described for a screen reader.
+- **A document opens in whichever app on the phone reads that kind of file,** read from the channel and handed over as a file.
+- **A file the channel could not host says so.** Its name and size are shown, and the row states that it is too large for the app to open, instead of offering a button that cannot work.
+- **The channel's whole history is in the list.** Every post the college has published is
+  there, newest first, and the line under the last one says when the channel was last read.
+- **The channel is read once and kept.** A copy stays on the phone, so the posts a student has already read are still there when the network is not, and the line under them says when they were read.
+
+### Fixed
+- **Refresh refreshes everything.** Every page that reads something online now refreshes from the one Refresh control on every tab: the college's notices, the channel, the calendar, the events row, scholarships, the help desk, the societies, the departments, the question bank, the department timetables, the exams and the syllabi, and then the portal record. Eight of those pages used to be left behind by it.
+- **The refresh is announced once,** as "Updating from the portal and every page", and the line it ends on says when that happened.
+
 ## [2.5.10.3] - 2026-12-15 (Every Sheet, Every Language)
 
 ### Fixed

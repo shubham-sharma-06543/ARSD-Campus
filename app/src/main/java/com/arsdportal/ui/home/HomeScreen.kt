@@ -76,6 +76,7 @@ import com.arsdportal.data.InAppDocument
 import com.arsdportal.data.QBankMatcher
 import com.arsdportal.data.TimetableCodec
 import com.arsdportal.ui.components.CleanSurfaceCard
+import com.arsdportal.ui.feed.FeedSection
 import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.PortalStatusBanners
 import com.arsdportal.ui.components.PullRefreshHost
@@ -482,6 +483,21 @@ fun HomeScreen(
                         color = sem.warning
                     )
                 }
+            }
+        }
+
+        // The college's own channel, right beside the attendance and the notices. It is drawn only
+        // for the batch the enrollment names, because the app never asks for a feed it will hide.
+        if (state.feed != null || state.feedProblem != null || state.feedLoading) {
+            item {
+                FeedSection(
+                    feed = state.feed,
+                    problem = state.feedProblem,
+                    fetchedAt = state.feedFetchedAt,
+                    loading = state.feedLoading,
+                    onViewAll = { onSelectTab(PrimaryTab.NOTICES) },
+                    onDownloadBytes = onDownloadBytes
+                )
             }
         }
 

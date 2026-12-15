@@ -30,6 +30,10 @@ import com.arsdportal.data.CampusEventItem
 import com.arsdportal.data.ChangelogNotes
 import com.arsdportal.data.CrashLog
 import com.arsdportal.data.ClassSlot
+import com.arsdportal.data.CollegeFeed
+import com.arsdportal.data.CollegeFeedRepository
+import com.arsdportal.data.FeedGate
+import com.arsdportal.data.FeedRead
 import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.CollegeSocietyItem
 import com.arsdportal.data.CollegeWebsiteClient
@@ -248,6 +252,11 @@ data class AppUiState(
     val calendarItems: List<AcademicCalendarItem> = emptyList(),
     val calendarLoading: Boolean = false,
     val events: List<CampusEventItem> = emptyList(),
+    /** The college's own channel, for the batch the enrollment names. */
+    val feed: CollegeFeed? = null,
+    val feedLoading: Boolean = false,
+    val feedProblem: String? = null,
+    val feedFetchedAt: Long = 0L,
     val eventsLoading: Boolean = false,
     val helpDeskContacts: List<HelpDeskContact> = emptyList(),
     /** One sentence per public screen when its list is not simply current. */
@@ -759,6 +768,41 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 _state.update { it.copy(calendarLoading = false) }
             }
+        }
+    }
+
+    /**
+     * Reads the college channel. It is shown to the batch the enrollment names and to nobody else,
+     * and it is read from the saved copy first so a student with no network still sees the posts
+     * that were already read, with the line saying when they were fetched.
+     */
+    fun loadFeed(force: Boolean = false) {
+        if (_state.value.feedLoading) return
+        if (!force && _state.value.feed != null) return
+        val profile = _state.value.snapshot?.profile
+        if (profile != null && !FeedGate.visible(profile.enrolment, profile.semester)) {
+            _state.update { it.copy(feed = null, feedProblem = null, feedFetchedAt = 0L) }
+            return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(feedLoading = true) }
+            val cached = CollegeFeedRepository.readCached(getApplication())
+            if (cached != null && _state.value.feed == null) {
+                _state.update {
+                    it.copy(
+                        feed = cached,
+                        feedFetchedAt = CollegeFeedRepository.cachedAtMillis(getApplication())
+                    )
+                }
+            }
+            when (val read = runCatching { CollegeFeedRepository.refresh(getApplication()) }.getOrNull()) {
+                is FeedRead.Read -> _state.update {
+                    it.copy(feed = read.feed, feedProblem = null, feedFetchedAt = System.currentTimeMillis())
+                }
+                is FeedRead.Unreadable -> _state.update { it.copy(feedProblem = read.reason) }
+                null -> _state.update { it.copy(feedProblem = "The channel could not be read just now.") }
+            }
+            _state.update { it.copy(feedLoading = false) }
         }
     }
 
@@ -1339,6 +1383,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Portal Sync ----
 
+    /**
+     * Every page that reads something online, refreshed from one Refresh. Each loader keeps its
+     * own saved copy, so a page whose host is down stays readable instead of emptying.
+     */
+    private fun refreshEveryPage() {
+        loadNotices(force = true)
+        loadEvents(force = true)
+        loadFeed(force = true)
+        loadScholarships(force = true)
+        loadCalendar(force = true)
+        loadHelpDesk(force = true)
+        loadSocieties(force = true)
+        loadDepartments(force = true)
+        loadDuQBank()
+        loadDepartmentTimetables(force = true)
+        loadExams(force = true)
+        loadSyllabi(force = true)
+        if (_state.value.academicsTab == AcademicsTab.AUTO_TIMETABLE) {
+            loadAutoTimetable(force = true)
+        }
+    }
+
     fun refreshIfStale() {
         // Background auto-sync only runs when credentials exist; saved offline records stay visible until user taps Refresh.
         if (store.hasLogin() && repo.isSyncNeeded()) {
@@ -1346,7 +1412,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * The one Refresh. Every page that reads something online is refreshed from it, on every tab,
+     * and the portal record follows. One line is announced either way, so a tap is never silent.
+     */
+    fun refreshEverything() {
+        refresh(force = true, userInitiated = true)
+    }
+
     fun refresh(force: Boolean = true, userInitiated: Boolean = true) {
+        // Every page first, before the sign-in guards: a reader who is signed out still gets the
+        // public pages refreshed, which is what the old per-tab buttons did for their own page.
+        if (userInitiated) {
+            refreshEveryPage()
+            showTransient("Updating from the portal and every page.")
+        }
         if (!_state.value.signedIn || syncJob?.isActive == true) return
         if (!store.hasLogin()) {
             if (userInitiated && store.loadSnapshot() != null) {
@@ -1358,8 +1438,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val previousSnap = _state.value.snapshot
             _state.update { it.copy(syncing = true, syncStage = "Connecting to portal...", syncError = null) }
             // The one status channel: a plain line on screen, announced as it changes. Every
-            // refresh control ends up here, so a student never taps and hears nothing.
-            showTransient("Updating from the portal.")
+            // refresh control ends up here, so a student never taps and hears nothing. The line
+            // that starts the refresh is announced before this, so it is not stated twice.
             // The certificate is checked before anything is sent, so a bad certificate is never
             // mistaken for a wrong password or for being offline.
             if (PortalCertificate.check() == PortalCertificateState.PROBLEM) {
@@ -1426,14 +1506,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     } else if (_state.value.syllabi.isEmpty()) {
                         loadSyllabi(force = false)
                     }
-                    if (userInitiated) {
-                        loadNotices(force = true)
-                        loadEvents(force = true)
-                    }
                     if (semChanged) {
                         showTransient("Semester updated to Sem ${snap.profile.semester} — syncing new exams & syllabi.")
                     } else if (userInitiated) {
-                        showTransient("Updated from the portal at " + clockTime())
+                        showTransient("Updated from the portal and every page at " + clockTime())
                     }
                 } else {
                     _state.update { it.copy(syncing = false, syncStage = null) }

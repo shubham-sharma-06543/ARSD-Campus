@@ -1,0 +1,195 @@
+package com.arsdportal.ui.feed
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.arsdportal.data.CollegeFeed
+import com.arsdportal.data.FeedMediaKind
+import com.arsdportal.data.FeedPost
+import com.arsdportal.ui.components.CleanSurfaceCard
+import com.arsdportal.ui.components.RemoteThumbnailImage
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * The college's own channel, on Home. It says which channel it is, because a student has to be
+ * able to tell the college's posts apart from the app's own words, and it shows the newest few
+ * posts with the exact date and time each was posted.
+ */
+@Composable
+fun FeedSection(
+    feed: CollegeFeed?,
+    problem: String?,
+    fetchedAt: Long,
+    loading: Boolean,
+    onViewAll: () -> Unit,
+    onOpenPost: (FeedPost) -> Unit = {},
+    onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)? = null,
+    modifier: Modifier = Modifier
+) {
+    if (feed == null && problem == null && !loading) return
+    var openPost by remember { mutableStateOf<FeedPost?>(null) }
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val photo = feed?.channel?.photoUrl
+            if (!photo.isNullOrBlank()) {
+                RemoteThumbnailImage(
+                    url = photo,
+                    contentDescription = null,
+                    onDownloadBytes = onDownloadBytes,
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                )
+                Spacer(Modifier.width(10.dp))
+            }
+            Text(
+                text = feed?.channel?.title ?: "College channel",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() }
+            )
+            if (feed != null) {
+                TextButton(onClick = onViewAll) { Text("View all") }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        when {
+            feed == null && !problem.isNullOrBlank() -> {
+                Text(
+                    text = problem,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            feed == null -> {
+                Text(
+                    text = "Reading the channel.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            feed.posts.isEmpty() -> {
+                Text(
+                    text = "The channel has no posts the app can read.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            else -> {
+                feed.posts.take(3).forEach { post ->
+                    FeedPostRow(post = post, onClick = { openPost = post })
+                }
+                if (fetchedAt > 0L) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "From the college's channel, read ${clockOf(fetchedAt)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+    openPost?.let { post ->
+        FeedPostDialog(
+            post = post,
+            channelTitle = feed?.channel?.title ?: "College channel",
+            onClose = { openPost = null },
+            onDownloadBytes = onDownloadBytes
+        )
+    }
+}
+
+/** One post as it appears in a list: when it was posted, what it says, and what came with it. */
+@Composable
+fun FeedPostRow(post: FeedPost, onClick: () -> Unit) {
+    CleanSurfaceCard(onClick = onClick) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = postedLine(post),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (post.text.isNotBlank()) {
+                Text(
+                    text = post.text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            val mediaLine = mediaSummary(post)
+            if (mediaLine != null) {
+                Text(
+                    text = mediaLine,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The exact moment a post was made, in the words a student reads: the day, the month and the time,
+ * in the timezone the college keeps.
+ */
+fun postedLine(post: FeedPost): String {
+    val millis = post.postedAtMillis
+    if (millis <= 0L) return post.postedAtText
+    val format = SimpleDateFormat("d MMM yyyy, h:mm a", Locale.US)
+    format.timeZone = java.util.TimeZone.getTimeZone("Asia/Kolkata")
+    return format.format(Date(millis))
+}
+
+/** What came with a post, in words, so a reader knows what opens before they open it. */
+fun mediaSummary(post: FeedPost): String? {
+    if (post.media.isEmpty()) return null
+    val counts = post.media.groupingBy { it.kind }.eachCount()
+    val parts = counts.map { (kind, n) ->
+        val name = when (kind) {
+            FeedMediaKind.PHOTO -> if (n == 1) "1 photo" else "$n photos"
+            FeedMediaKind.DOCUMENT -> if (n == 1) "1 document" else "$n documents"
+            FeedMediaKind.VIDEO -> if (n == 1) "1 video" else "$n videos"
+            FeedMediaKind.AUDIO -> if (n == 1) "1 audio" else "$n audio"
+            FeedMediaKind.OTHER -> if (n == 1) "1 file" else "$n files"
+        }
+        name
+    }
+    val notHosted = post.media.count { !it.hosted }
+    val suffix = if (notHosted > 0) " · $notHosted too large to open here" else ""
+    return parts.joinToString(", ") + suffix
+}
+
+private fun clockOf(millis: Long): String {
+    val format = SimpleDateFormat("d MMM, h:mm a", Locale.US)
+    format.timeZone = java.util.TimeZone.getTimeZone("Asia/Kolkata")
+    return format.format(Date(millis))
+}
