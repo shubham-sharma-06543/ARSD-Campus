@@ -15,7 +15,12 @@ import java.net.URL
  */
 object ProfileImages {
 
-    private const val BASE = "https://arsdcollege.in/Internet/Photo/"
+    // The mandatory details page writes the picture as "../../Photo/<roll>_Photo.jpg", which
+    // resolves against /Internet/Student/ to https://arsdcollege.in/Photo/... . Read from the
+    // portal on 15 Dec 2026: /Photo/24_10001_Photo.jpg answered 200 image/jpeg, while the same
+    // name under /Internet/Photo/ answered 404, which is why a student who had uploaded both saw
+    // neither in the app.
+    private const val BASE = "https://arsdcollege.in/Photo/"
 
     /** The file name the portal uses: the roll number with the slash written as an underscore. */
     fun urlFor(roll: String, signature: Boolean): String {
