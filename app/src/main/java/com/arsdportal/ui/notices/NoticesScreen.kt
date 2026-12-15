@@ -257,7 +257,7 @@ fun NoticesScreen(
                         ) {
                             val syncText = if (state.noticesFetchedAt > 0L) {
                                 "${filtered.size} notices · ${formatRelativeSyncTime(state.noticesFetchedAt)}"
-                            } else "Source: arsdcollege.ac.in & exam.du.ac.in"
+                            } else "From the college website and Delhi University notices"
                             Text(
                                 text = syncText,
                                 style = MaterialTheme.typography.bodySmall,
