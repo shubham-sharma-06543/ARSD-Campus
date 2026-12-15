@@ -39,8 +39,10 @@ import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,10 +55,12 @@ import com.arsdportal.R
 import com.arsdportal.data.ActivationGuard
 import com.arsdportal.data.ArticleDetail
 import com.arsdportal.data.CollegeNotice
+import com.arsdportal.data.DataFreshness
 import com.arsdportal.data.InAppDocument
 import com.arsdportal.PdfExportOutcome
 import com.arsdportal.data.QuestionPaperItem
 import com.arsdportal.data.StudyNoteItem
+import com.arsdportal.data.syncStatusText
 import com.arsdportal.ui.academics.AcademicsScreen
 import com.arsdportal.ui.attendance.AttendanceListScreen
 import com.arsdportal.ui.attendance.SubjectDetailScreen
@@ -160,10 +164,12 @@ fun MainAppScaffold(
     val openDocumentOnce: (InAppDocument) -> Unit = { document ->
         if (activation.allow()) onOpenDocument(document)
     }
-    val snackbarHost = remember { SnackbarHostState() }
+    // A passing message is a moment, not a place for a fact. It uses the same fixed line as the
+    // sync status for a few seconds and then gives the line back, so nothing ever floats over a
+    // card and nothing that matters exists only while a message is up.
     LaunchedEffect(state.transientMessage) {
-        val msg = state.transientMessage ?: return@LaunchedEffect
-        snackbarHost.showSnackbar(msg)
+        if (state.transientMessage == null) return@LaunchedEffect
+        kotlinx.coroutines.delay(4000)
         onClearMessage()
     }
 
@@ -181,7 +187,6 @@ fun MainAppScaffold(
     val showBack = state.isSecondaryRoute
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHost) },
         topBar = {
             Column {
                 TopAppBar(
@@ -209,6 +214,11 @@ fun MainAppScaffold(
                     },
                 )
                 SubtleDivider()
+                SyncStatusRow(
+                    message = state.transientMessage,
+                    fetchedAt = state.snapshot?.fetchedAt ?: 0L,
+                    freshness = state.freshness
+                )
             }
         },
         bottomBar = {
@@ -488,4 +498,30 @@ fun MainAppScaffold(
             }
         }
     }
+}
+
+/**
+ * One fixed line under the title that never covers the content. It carries what a student needs
+ * to be able to read at any moment: when the information on screen was last fetched from the
+ * portal, and whether it is live or saved.
+ */
+@Composable
+private fun SyncStatusRow(message: String?, fetchedAt: Long, freshness: DataFreshness) {
+    val liveFormat = remember { java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()) }
+    val savedFormat = remember { java.text.SimpleDateFormat("d MMM, h:mm a", java.util.Locale.getDefault()) }
+    val text = message ?: syncStatusText(
+        fetchedAt = fetchedAt,
+        freshness = freshness,
+        liveClock = liveFormat.format(java.util.Date(fetchedAt)),
+        savedClock = savedFormat.format(java.util.Date(fetchedAt))
+    )
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite }
+    )
 }
