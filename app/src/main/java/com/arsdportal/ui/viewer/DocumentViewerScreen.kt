@@ -622,8 +622,8 @@ private fun PdfContentView(
             }
         } else if (handle == null) {
             EmptyOrErrorState(
-                title = "Cannot render PDF",
-                body = "This PDF file could not be opened by Android's renderer. Try Web above."
+                title = "This page could not be drawn",
+                body = "The phone could not draw this page. Try opening it in the page view above."
             )
         } else {
             val horizScroll = rememberScrollState()
