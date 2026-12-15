@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.5.16] - 2026-12-15 (All Four In One Row)
+
+### Changed
+- **The four sections of Updates fit on one row.** The tab names are short now, "College channel", "Website", "Updates" and "Events", so nothing sits off the edge waiting to be swiped to. Each section still carries its full name as its own heading when you arrive on it.
+
 ## [2.5.15] - 2026-12-15 (Updates, In Four Parts)
 
 ### New

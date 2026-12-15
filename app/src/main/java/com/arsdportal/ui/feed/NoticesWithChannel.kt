@@ -16,7 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -91,7 +91,7 @@ fun NoticesWithChannel(
     var openPostChannel by remember { mutableStateOf("") }
 
     Column(Modifier.fillMaxSize()) {
-        ScrollableTabRow(selectedTabIndex = pagerState.currentPage, edgePadding = 8.dp) {
+        TabRow(selectedTabIndex = pagerState.currentPage) {
             sections.forEachIndexed { index, section ->
                 Tab(
                     selected = pagerState.currentPage == index,
@@ -148,10 +148,15 @@ fun NoticesWithChannel(
 /** The four sections of Updates, in the order they are offered. */
 enum class UpdatesSection { BATCH, WEBSITE, OWN, EVENTS }
 
+/**
+ * The tab label. It is short so that all four sections are visible at once without sideways
+ * scrolling; the full channel name is the heading of the section itself, where there is room for
+ * it and where it is read out on arriving.
+ */
 private fun labelOf(section: UpdatesSection, feed: CollegeFeed?): String = when (section) {
-    UpdatesSection.BATCH -> feed?.channel?.title ?: "College channel"
-    UpdatesSection.WEBSITE -> "College website"
-    UpdatesSection.OWN -> feed?.own?.channel?.title ?: "ARSD Campus Updates"
+    UpdatesSection.BATCH -> "College channel"
+    UpdatesSection.WEBSITE -> "Website"
+    UpdatesSection.OWN -> "Updates"
     UpdatesSection.EVENTS -> "Events"
 }
 
