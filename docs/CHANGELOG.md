@@ -9,7 +9,8 @@
 - **A photo opens on its own,** as large as the screen allows, with the picture described for a screen reader.
 - **A document opens in whichever app on the phone reads that kind of file,** read from the channel and handed over as a file.
 - **A file the channel could not host says so.** Its name and size are shown, and the row states that it is too large for the app to open, instead of offering a button that cannot work.
-- **Load more walks back through the channel's history,** and the list says when it was last read.
+- **The channel's whole history is in the list.** Every post the college has published is
+  there, newest first, and the line under the last one says when the channel was last read.
 - **The channel is read once and kept.** A copy stays on the phone, so the posts a student has already read are still there when the network is not, and the line under them says when they were read.
 
 ### Fixed
