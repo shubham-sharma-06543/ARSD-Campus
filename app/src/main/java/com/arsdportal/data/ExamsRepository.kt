@@ -737,8 +737,17 @@ object ExamsRepository {
         return ((targetCal.timeInMillis - nowCal.timeInMillis) / (24L * 60 * 60 * 1000L)).toInt()
     }
 
+    /**
+     * The shape of a saved date sheet. A saved sheet is only usable when it was produced by the
+     * parser that is running now: an older copy can hold a sitting that today's rules reject, such
+     * as another semester's row, and showing it after an update is how a paper moved to the wrong
+     * date on his phone.
+     */
+    internal const val SHEET_CACHE_SCHEMA = 2
+
     fun encode(r: ExamResult): String {
         val o = JSONObject()
+        o.put("schema", SHEET_CACHE_SCHEMA)
         o.put("fetchedAt", r.fetchedAt)
         o.put("problem", r.problem)
         o.put("sourceIndexUrl", r.sourceIndexUrl)
@@ -784,6 +793,9 @@ object ExamsRepository {
 
     fun decode(s: String): ExamResult? = runCatching {
         val o = JSONObject(s)
+        // A sheet saved by an older parser is dropped rather than shown, so the app reads the
+        // sheets again with the rules it has now.
+        if (o.optInt("schema", 0) < SHEET_CACHE_SCHEMA) return null
         val arr = o.optJSONArray("entries") ?: JSONArray()
         val entries = ArrayList<ExamEntry>()
         for (i in 0 until arr.length()) {

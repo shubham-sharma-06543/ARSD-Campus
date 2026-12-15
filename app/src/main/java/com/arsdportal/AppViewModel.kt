@@ -1222,6 +1222,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: LoginFailedException) {
                 _state.update { it.copy(loginBusy = false, loginStage = null, loginError = e.message) }
             } catch (_: CertificateProblemException) {
+                showTransient(
+                    "The college site's security certificate has a problem, so nothing new could be fetched."
+                )
                 // Never continue a session over plain HTTP. The session is closed and what is on
                 // screen stays as saved data with its own fetch time.
                 repo.clearAuthOnly()
@@ -1236,6 +1239,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             } catch (_: NetworkUnavailableException) {
+                showTransient("No connection, so nothing new was fetched. Showing saved data.")
                 _state.update {
                     it.copy(
                         loginBusy = false,
@@ -1289,6 +1293,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun signOut() {
+        showTransient("Signed out. Saved portal data has been cleared from this phone.")
         loginJob?.cancel()
         syncJob?.cancel()
         examJob?.cancel()
@@ -1352,6 +1357,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         syncJob = viewModelScope.launch {
             val previousSnap = _state.value.snapshot
             _state.update { it.copy(syncing = true, syncStage = "Connecting to portal...", syncError = null) }
+            // The one status channel: a plain line on screen, announced as it changes. Every
+            // refresh control ends up here, so a student never taps and hears nothing.
+            showTransient("Updating from the portal.")
             // The certificate is checked before anything is sent, so a bad certificate is never
             // mistaken for a wrong password or for being offline.
             if (PortalCertificate.check() == PortalCertificateState.PROBLEM) {
@@ -1425,7 +1433,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     if (semChanged) {
                         showTransient("Semester updated to Sem ${snap.profile.semester} — syncing new exams & syllabi.")
                     } else if (userInitiated) {
-                        showTransient("Portal data updated.")
+                        showTransient("Updated from the portal at " + clockTime())
                     }
                 } else {
                     _state.update { it.copy(syncing = false, syncStage = null) }
@@ -1931,6 +1939,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun clearTransientMessage() {
         _state.update { it.copy(transientMessage = null) }
     }
+
+    /** The time as a student reads it, used in the status line and its announcement. */
+    private fun clockTime(): String =
+        java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault())
+            .format(java.util.Date(System.currentTimeMillis()))
 
     fun showTransient(msg: String) {
         _state.update { it.copy(transientMessage = msg) }
