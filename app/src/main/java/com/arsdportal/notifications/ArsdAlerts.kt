@@ -346,6 +346,11 @@ object ArsdAlerts {
         val body = "Version $label is ready. Tap to read what changed and install it."
         val notif = NotificationCompat.Builder(context, CHANNEL_UPDATES)
             .setSmallIcon(R.drawable.ic_school)
+            .setLargeIcon(
+                androidx.core.graphics.drawable.toBitmap(
+                    androidx.core.content.ContextCompat.getDrawable(context, R.mipmap.ic_launcher)!!
+                )
+            )
             .setContentTitle("A new version is ready")
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))

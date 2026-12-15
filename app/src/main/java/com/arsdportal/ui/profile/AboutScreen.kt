@@ -1,5 +1,7 @@
 package com.arsdportal.ui.profile
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -123,6 +125,23 @@ fun AboutScreen(
             // The mark and the name, drawn rather than pictured, so the name grows with the
             // phone's font size and can be read out.
             BrandLockup()
+            Spacer(Modifier.height(10.dp))
+            // The college's own crest, at a size where the motto can be read. It is the college's
+            // mark, and this screen says plainly that the app is not the college's.
+            Image(
+                painter = androidx.compose.ui.res.painterResource(id = com.arsdportal.R.drawable.arsd_college_crest),
+                contentDescription = "The crest of Atma Ram Sanatan Dharma College",
+                modifier = Modifier
+                    .size(120.dp)
+                    .align(androidx.compose.ui.Alignment.CenterHorizontally)
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Student-made app. Not an official ARSD College app.",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(androidx.compose.ui.Alignment.CenterHorizontally)
+            )
             Spacer(Modifier.height(2.dp))
             Text(
                 text = "Version ${BuildConfig.VERSION_NAME} · Independent Student Project",
