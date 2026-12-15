@@ -164,7 +164,7 @@ class ScreenShots {
         // them against, so they are skipped unless a render run asks for them by name.
         Assume.assumeTrue(
             "Screenshot renders run only when ARSD_RENDER_SCREENS=1 is set.",
-            System.getenv("ARSD_RENDER_SCREENS") == "1"
+            System.getProperty("arsd.render.screens") == "1"
         )
         compose.setContent {
             CompositionLocalProvider(
@@ -207,6 +207,50 @@ class ScreenShots {
         )
         }
     }
+
+    @Test
+    fun record() = render("record") {
+        com.arsdportal.ui.profile.RecordDialog(
+            sections = com.arsdportal.ui.profile.recordSections(sampleProfile()),
+            onDismiss = {}
+        )
+    }
+
+    @Test
+    fun recordLargeText() = render("record-large-text", fontScale = 2f) {
+        com.arsdportal.ui.profile.RecordDialog(
+            sections = com.arsdportal.ui.profile.recordSections(sampleProfile()),
+            onDismiss = {}
+        )
+    }
+
+    private fun sampleProfile() = com.arsdportal.data.Profile(
+        collegeRoll = "26/62590",
+        examRoll = "26003527104",
+        enrolment = "26ARSDBHPS000104",
+        name = "SHUBHAM SHARMA",
+        nameHindi = "शुभम शर्मा",
+        fathersName = "RAKESH KUMAR SHARMA",
+        fatherNameHindi = "राकेश कुमार शर्मा",
+        motherName = "SUNITA SHARMA",
+        motherNameHindi = "सुनीता शर्मा",
+        courseCode = "22527",
+        courseName = "(NEP) B.A.(HONS.) POLITICAL SCIENCE",
+        part = "I",
+        semester = "I",
+        examType = "CBCS_NEP",
+        gender = "Male",
+        admissionCategory = "PH",
+        homeState = "Delhi",
+        studentMobile = "7683070806",
+        studentEmailPersonal = "shubham.ss06543@gmail.com",
+        collegeEmail = "62590@ARSD.DU.AC.IN",
+        fatherMobile = "9812345678",
+        fatherEmail = "",
+        address = "HOUSE NO. 20, A-1 BLOCK, GALI NO. 12, NEAR BY VASHISHT STORE, SANT NAGAR, North Delhi, Delhi - 110084",
+        correspondenceAddress = "",
+        dateOfBirth = "20 Aug 2006"
+    )
 
     @Test
     fun youLargeText() = render("you-large-text", fontScale = 2f) {

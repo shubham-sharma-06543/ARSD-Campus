@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -331,9 +332,7 @@ fun ProfileScreen(
 
     if (showRecord) {
         RecordDialog(
-            fields = recordFields(p),
-            clipboard = clipboard,
-            onCopy = { label -> onMessage("Copied $label") },
+            sections = recordSections(p),
             onDismiss = { showRecord = false }
         )
     }
@@ -355,44 +354,71 @@ fun ProfileScreen(
     }
 }
 
-/** The record the portal printed, in the order it reads best. Blank lines are left out. */
-private fun recordFields(p: com.arsdportal.data.Profile?): List<Pair<String, String>> {
+/**
+ * The record the portal printed, grouped the way a person reads it. A field the portal carries is
+ * always shown: an empty one says it is not provided rather than disappearing, because another
+ * student's record may have it filled.
+ */
+internal fun recordSections(p: com.arsdportal.data.Profile?): List<Pair<String, List<Pair<String, String>>>> {
     if (p == null) return emptyList()
+    fun row(label: String, value: String): Pair<String, String> =
+        label to value.trim().ifBlank { "Not provided" }
+    val identity = listOf(
+        row("College name", "Atma Ram Sanatan Dharma College"),
+        row("Student name", p.name),
+        row("Student name in Hindi", p.nameHindi),
+        row("College roll number", p.collegeRoll),
+        row("Exam roll number", p.examRoll),
+        row("Enrolment number", p.enrolment),
+        row("Course", p.courseName),
+        row("Course code", p.courseCode),
+        row("Part", p.part),
+        row("Semester", p.semester),
+        row("Exam type", p.examType),
+        row("Date of birth", p.dateOfBirth),
+        row("Gender", p.gender)
+    )
+    val family = listOf(
+        row("Father's name", p.fathersName),
+        row("Father's name in Hindi", p.fatherNameHindi),
+        row("Mother's name", p.motherName),
+        row("Mother's name in Hindi", p.motherNameHindi)
+    )
+    val contact = listOf(
+        row("Student mobile number", p.studentMobile.ifBlank { p.mobile }),
+        row("Student email address", p.studentEmailPersonal.ifBlank { p.email }),
+        row("College email address", p.collegeEmail),
+        row("Father's mobile number", p.fatherMobile),
+        row("Father's email address", p.fatherEmail)
+    )
+    val address = listOf(
+        row("Local address", p.address),
+        row("Correspondence address", p.correspondenceAddress),
+        row("Home state", p.homeState),
+        row("Admission category", p.admissionCategory.ifBlank { p.category })
+    )
     return listOf(
-        "College roll number" to p.collegeRoll,
-        "Exam roll number" to p.examRoll,
-        "Course" to p.courseName,
-        "Date of birth" to p.dateOfBirth,
-        "College email" to p.collegeEmail,
-        "Part & semester" to listOfNotNull(
-            p.part.takeIf { it.isNotBlank() }?.let { "Part $it" },
-            p.semester.takeIf { it.isNotBlank() }?.let { "Semester $it" }
-        ).joinToString(", "),
-        "Enrolment number" to p.enrolment,
-        "Category" to p.category,
-        "Father's name" to p.fathersName,
-        "Email" to p.email,
-        "Mobile" to p.mobile,
-        "Address" to p.address
-    ).filter { it.second.isNotBlank() }
+        "Identity" to identity,
+        "Family" to family,
+        "Contact" to contact,
+        "Address" to address
+    )
 }
 
 /**
- * The full record, in a dialog, so opening it does not move him off the tab he was on.
- * Every line copies itself when tapped.
+ * The full record, in a dialog, so opening it does not move him off the tab he was on. The rows
+ * are for reading: there is no copy action and no hint about copying.
  */
 @Composable
-private fun RecordDialog(
-    fields: List<Pair<String, String>>,
-    clipboard: androidx.compose.ui.platform.ClipboardManager,
-    onCopy: (String) -> Unit,
+internal fun RecordDialog(
+    sections: List<Pair<String, List<Pair<String, String>>>>,
     onDismiss: () -> Unit
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Your record") },
         text = {
-            if (fields.isEmpty()) {
+            if (sections.isEmpty()) {
                 Text("Nothing has been synced yet, so there is no record to show.")
             } else {
                 Column(
@@ -400,33 +426,33 @@ private fun RecordDialog(
                         .heightIn(max = 420.dp)
                         .verticalScroll(rememberScrollState())
                 ) {
-                    Text(
-                        text = "Tap a line to copy it.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    fields.forEachIndexed { idx, (label, value) ->
-                        if (idx > 0) SubtleDivider()
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable(onClickLabel = "Copy $label") {
-                                    clipboard.setText(AnnotatedString(value))
-                                    onCopy(label)
-                                }
-                                .padding(vertical = 8.dp)
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = value,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                    sections.forEachIndexed { sectionIdx, (title, rows) ->
+                        if (sectionIdx > 0) Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        rows.forEachIndexed { idx, (label, value) ->
+                            if (idx > 0) SubtleDivider()
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = value,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = if (value == "Not provided") MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
                         }
                     }
                 }

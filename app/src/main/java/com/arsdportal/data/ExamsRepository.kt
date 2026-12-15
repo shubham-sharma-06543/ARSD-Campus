@@ -62,7 +62,14 @@ object ExamsRepository {
         }
     }
 
-    suspend fun read(course: String, papers: Map<String, String>, forceRefresh: Boolean = false): ExamResult = withContext(Dispatchers.IO) {
+    suspend fun read(
+        course: String,
+        papers: Map<String, String>,
+        forceRefresh: Boolean = false,
+        // His own semester, as the portal states it. The university prints one paper code for
+        // several semesters, so a sitting can only be his if the semester agrees.
+        semester: String = ""
+    ): ExamResult = withContext(Dispatchers.IO) {
         val normalizedPapers = LinkedHashMap<String, String>()
         papers.forEach { (rawCode, name) ->
             val digits = cleanPaperCodeDigits(rawCode)
@@ -71,6 +78,7 @@ object ExamsRepository {
             }
         }
         val targets = normalizedPapers.keys.toList()
+        val hisSemester = arabicSemester(semester)
         val preferCbcs = targets.isNotEmpty() && targets.all { it.length == 8 }
         val indexUrl = discoverActiveDatesheetIndex(course)
         val html = runCatching { http.get(indexUrl, retries = 2).body }.getOrNull()
@@ -126,8 +134,11 @@ object ExamsRepository {
             read.add(sheet.label)
 
             if (targets.isNotEmpty()) {
-                for (e in parsePdfText(text, sheet.label, sheet.url, targets)) {
-                    if (!found.containsKey(e.code)) found[e.code] = e
+                for (e in parsePdfText(text, sheet.label, sheet.url, targets, hisSemester)) {
+                    // Keyed by paper and date: the same paper really does sit on more than one
+                    // date in these sheets, and keeping only the first hid the right one.
+                    val key = "${e.code}|${e.dateText}"
+                    if (!found.containsKey(key)) found[key] = e
                 }
             }
             if (catalog.size < 450) {
@@ -211,6 +222,18 @@ object ExamsRepository {
             }
         }
         return if (wantPg) FALLBACK_PG_INDEX else FALLBACK_INDEX
+    }
+
+    /** The portal prints the semester as a Roman numeral; the sheets print it as a number. */
+    internal fun arabicSemester(raw: String): String {
+        val v = raw.trim().uppercase(Locale.US)
+        if (v.isEmpty()) return ""
+        v.toIntOrNull()?.let { return it.toString() }
+        return when (v) {
+            "I" -> "1"; "II" -> "2"; "III" -> "3"; "IV" -> "4"
+            "V" -> "5"; "VI" -> "6"; "VII" -> "7"; "VIII" -> "8"
+            else -> ""
+        }
     }
 
     internal fun isPostgraduateCourse(course: String): Boolean {
@@ -443,7 +466,8 @@ object ExamsRepository {
         text: String,
         sheet: String,
         sheetUrl: String,
-        targets: List<String>
+        targets: List<String>,
+        hisSemester: String = ""
     ): List<ExamEntry> {
         val targetSet = targets.toSet()
         val out = ArrayList<ExamEntry>()
@@ -526,11 +550,26 @@ object ExamsRepository {
                 // when it is the same paper on the same date.
                 val date = rowDate ?: announcedDate ?: headerDate ?: continue
                 if (out.any { it.code == code && it.dateText == date }) continue
+                // The same paper code is printed for several semesters on these sheets, so the
+                // number printed just before the code on the row decides whether it is his
+                // sitting at all.
+                val beforeCode = line.substring(0, line.indexOf(rawCode).coerceAtLeast(0))
+                val rowSemester = Regex("(?:^|\\s)(\\d{1,2})\\s*$").find(beforeCode)?.groupValues?.get(1).orEmpty()
+                if (hisSemester.isNotBlank() && rowSemester.isNotBlank() &&
+                    rowSemester.trimStart('0') != hisSemester.trimStart('0')
+                ) continue
+                // A row that names no semester cannot be shown as certainly his.
+                val unverified = hisSemester.isNotBlank() && rowSemester.isBlank()
                 // The row's own time first, then the time of the row it belongs to, and only
                 // then the section's time. A paper with no time anywhere keeps an empty time and
                 // the screen says the time is not published.
                 val time = rowTime ?: carryTime ?: headerTime ?: docTime ?: ""
-                out.add(ExamEntry(code, extractPaperDesc(line, rawCode), date, time, sheet, sheetUrl, millisOf(date, time)))
+                out.add(
+                    ExamEntry(
+                        code, extractPaperDesc(line, rawCode), date, time, sheet, sheetUrl,
+                        millisOf(date, time), rowSemester, unverified
+                    )
+                )
             }
         }
         return out

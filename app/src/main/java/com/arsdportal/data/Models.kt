@@ -201,7 +201,11 @@ data class ExamEntry(
     val timeText: String,
     val sheet: String,
     val sheetUrl: String = "",
-    val whenMillis: Long = 0L
+    val whenMillis: Long = 0L,
+    // The semester the sheet prints on this row, and whether the sheet said it at all. When it
+    // did not, the app says so on screen instead of guessing that the row is his.
+    val semesterText: String = "",
+    val semesterUnverified: Boolean = false
 )
 
 data class ExamSheetLink(
