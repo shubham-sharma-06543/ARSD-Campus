@@ -51,6 +51,7 @@ import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.formatRelativeSyncTime
 import java.util.Locale
 import com.arsdportal.ui.components.TappableIconButton
+import androidx.compose.foundation.layout.heightIn
 
 @Composable
 internal fun AutoTimetableBetaTab(
@@ -342,6 +343,7 @@ internal fun AutoTimetableBetaTab(
                             modifier = Modifier.weight(1f)
                         )
                         FilterChip(
+                            modifier = Modifier.heightIn(min = 48.dp),
                             selected = weekView,
                             onClick = { weekView = !weekView },
                             label = { Text("Week") }

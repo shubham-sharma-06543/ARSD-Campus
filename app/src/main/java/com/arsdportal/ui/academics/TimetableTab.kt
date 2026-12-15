@@ -207,6 +207,7 @@ internal fun TimetableTab(
                         modifier = Modifier.weight(1f)
                     )
                     FilterChip(
+                        modifier = Modifier.heightIn(min = 48.dp),
                         selected = weekView,
                         onClick = { weekView = !weekView },
                         label = { Text("Week") }

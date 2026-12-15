@@ -31,6 +31,7 @@ import com.arsdportal.data.ClassSlot
 import com.arsdportal.data.TimetableCodec
 import com.arsdportal.ui.components.CompactDropdownSelector
 import java.util.Locale
+import androidx.compose.foundation.layout.heightIn
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -237,6 +238,7 @@ internal fun SlotEditorDialog(
                 ) {
                     TimetableCodec.classTypes.forEach { t ->
                         FilterChip(
+                            modifier = Modifier.heightIn(min = 48.dp),
                             selected = classType == t,
                             onClick = { classType = t },
                             label = { Text(t) }

@@ -113,6 +113,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 import com.arsdportal.ui.components.TappableIconButton
+import androidx.compose.foundation.layout.heightIn
 
 internal object DocumentViewerLogic {
     const val SCANNED_PDF_NOTICE =
@@ -456,12 +457,14 @@ private fun PdfContentView(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FilterChip(
+                    modifier = Modifier.heightIn(min = 48.dp),
                     selected = !textMode || !hasReadableText,
                     onClick = { textMode = false },
                     label = { Text("Pages (${state.pageCount})") }
                 )
                 if (hasReadableText) {
                     FilterChip(
+                        modifier = Modifier.heightIn(min = 48.dp),
                         selected = textMode,
                         onClick = { textMode = true },
                         label = { Text("Page text") }
@@ -470,6 +473,7 @@ private fun PdfContentView(
             }
             if (!textMode && initialSearchQuery.isNotBlank() && hasReadableText) {
                 FilterChip(
+                    modifier = Modifier.heightIn(min = 48.dp),
                     selected = false,
                     onClick = {
                         textQuery = initialSearchQuery
@@ -828,6 +832,7 @@ private fun XlsxContentView(
                 workbook.sheets.forEachIndexed { idx, item ->
                     val selected = idx == selectedSheetIdx
                     FilterChip(
+                        modifier = Modifier.heightIn(min = 48.dp),
                         selected = selected,
                         onClick = { selectedSheetIdx = idx },
                         label = { Text(item.name) }
@@ -858,6 +863,7 @@ private fun XlsxContentView(
                     sheet.daySchedules.forEachIndexed { idx, d ->
                         val selected = idx == selectedDayIdx
                         FilterChip(
+                            modifier = Modifier.heightIn(min = 48.dp),
                             selected = selected,
                             onClick = { selectedDayIdx = idx },
                             label = { Text(d.dayName.take(3)) }
