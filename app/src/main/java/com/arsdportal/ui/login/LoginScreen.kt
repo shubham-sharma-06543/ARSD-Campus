@@ -166,7 +166,7 @@ fun LoginScreen(
                         modifier = Modifier.semantics { heading() }
                     )
                     Text(
-                        text = "Independent student project · Not an official ARSD College or DU app",
+                        text = "Sign in with your college roll number",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary
                     )

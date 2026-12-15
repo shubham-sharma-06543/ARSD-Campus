@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,10 +12,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -22,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
@@ -30,10 +39,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 /**
- * The first thing a student sees: what the app is for, and one way in.
+ * The first thing a student sees: what the app does, what it needs from them, and one way on.
  *
- * There is no legal text here. Terms, privacy and the disclaimer live on their own screens under
- * About, for whoever goes looking for them.
+ * No legal text lives here. Terms, privacy and the disclaimer are their own screens under About,
+ * for whoever goes looking for them.
  */
 @Composable
 fun FirstLaunchOnboardingScreen(
@@ -48,44 +57,86 @@ fun FirstLaunchOnboardingScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 24.dp)
                 .semantics { paneTitle = "Welcome to ARSD Campus" },
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.Top
         ) {
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(MaterialTheme.colorScheme.primary)
-                    .clearAndSetSemantics { },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "AR",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimary
-                )
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.primary)
+                        .clearAndSetSemantics { },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "AR",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                }
+                Spacer(Modifier.width(14.dp))
+                Column {
+                    Text(
+                        text = "ARSD Campus",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Text(
+                        text = "For students of Atma Ram Sanatan Dharma College",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
-            Spacer(Modifier.height(18.dp))
+
+            Spacer(Modifier.height(28.dp))
             Text(
-                text = "ARSD Campus",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
+                text = "Everything from the student portal, in one place",
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.semantics { heading() }
             )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "Your attendance, timetable, marks, date sheets and college notices, together on your phone.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            Spacer(Modifier.height(12.dp))
+            FeatureRow(
+                icon = Icons.Filled.CheckCircle,
+                title = "Attendance",
+                body = "Your percentage, subject by subject, and how many classes you can still miss."
             )
-            Spacer(Modifier.height(8.dp))
+            FeatureRow(
+                icon = Icons.Filled.DateRange,
+                title = "Timetable and marks",
+                body = "Your classes for today, your internal marks, and the date sheets as they come."
+            )
+            FeatureRow(
+                icon = Icons.Filled.Notifications,
+                title = "Notices",
+                body = "College notices and University notices, newest first, searchable."
+            )
+            FeatureRow(
+                icon = Icons.Filled.Description,
+                title = "Syllabus and past papers",
+                body = "Course syllabi and previous year papers, opened inside the app."
+            )
+
+            Spacer(Modifier.height(24.dp))
             Text(
-                text = "Sign in with your own college roll number and password. What you see is kept on this phone.",
+                text = "What you need to sign in",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.semantics { heading() }
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Your college roll number and the password you use on the student portal. The app keeps what it reads on this phone, so it opens without waiting next time.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(Modifier.height(24.dp))
+
+            Spacer(Modifier.height(28.dp))
             Button(
                 onClick = onAgreeAndContinue,
                 modifier = Modifier
@@ -94,7 +145,45 @@ fun FirstLaunchOnboardingScreen(
             ) {
                 Text("Continue")
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "An independent student project, not an official college app.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun FeatureRow(icon: ImageVector, title: String, body: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp)
+            .semantics(mergeDescendants = true) {}
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .padding(top = 2.dp)
+                .size(20.dp)
+        )
+        Spacer(Modifier.width(14.dp))
+        Column {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
