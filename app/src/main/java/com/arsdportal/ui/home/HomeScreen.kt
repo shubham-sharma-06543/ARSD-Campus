@@ -488,15 +488,16 @@ fun HomeScreen(
             }
         }
 
-        // The college's own channel, right beside the attendance and the notices. It is drawn only
-        // for the batch the enrollment names, because the app never asks for a feed it will hide.
-        if (state.feed != null || state.feedProblem != null || state.feedLoading) {
+        // What is new, in the order he asked for and each in its own block: his own channel first,
+        // then his exams, then the college's first-year channel. A post from one channel is never
+        // shown inside the other's block.
+        if (state.feed?.own != null) {
             item {
                 FeedSection(
-                    feed = state.feed,
-                    problem = state.feedProblem,
+                    feed = state.feed?.own,
+                    problem = null,
                     fetchedAt = state.feedFetchedAt,
-                    loading = state.feedLoading,
+                    loading = false,
                     onViewAll = { onOpenUpdates("OWN") },
                     onDownloadBytes = onDownloadBytes
                 )
@@ -507,6 +508,7 @@ fun HomeScreen(
         // today, so the exam dates live here and are not stated twice.
         if (nextExams.isNotEmpty()) {
             item {
+                SectionHeader("Exam")
                 CleanSurfaceCard(onClick = { onOpenAcademicsTab(AcademicsTab.EXAMS) }) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
@@ -533,6 +535,21 @@ fun HomeScreen(
                         }
                     }
                 }
+            }
+        }
+
+        // The college's first-year channel, drawn only for the batch the enrollment names, because
+        // the app never asks for a feed it will hide.
+        if (state.feed != null || state.feedProblem != null || state.feedLoading) {
+            item {
+                FeedSection(
+                    feed = state.feed,
+                    problem = state.feedProblem,
+                    fetchedAt = state.feedFetchedAt,
+                    loading = state.feedLoading,
+                    onViewAll = { onOpenUpdates("BATCH") },
+                    onDownloadBytes = onDownloadBytes
+                )
             }
         }
 
@@ -762,7 +779,7 @@ fun HomeScreen(
             }
         }
 
-        // The newest circular, with a count of the rest. The full list lives in Notices.
+        // The newest circular, with a count of the rest. The full list lives in Updates.
         item {
             SectionHeader("Official notices")
             val latest = state.notices.firstOrNull { it.id in state.newNoticeIds } ?: state.notices.firstOrNull()
