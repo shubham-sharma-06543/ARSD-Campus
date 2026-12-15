@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.5.2] - 2026-12-15 (The Small Print, Properly)
+
+### Changed
+- **Terms and Conditions, Privacy Policy and the Disclaimer are their own screens.** Each opens from its own row on About and reads top to bottom, written for this app: what it keeps on the phone, what leaves it, what it does not promise, and where the official record lives.
+- **About keeps its content,** including the plain statement that this is an independent student project and not an official college product.
+- **Home greets you and says how fresh the data is,** and no longer repeats your roll number, course and semester, which are on the You tab.
+- **Shorter notes in Settings** where two sentences were saying one thing.
+
 ## [2.5.1] - 2026-12-15 (A Word When an Update Is Ready)
 
 ### New
