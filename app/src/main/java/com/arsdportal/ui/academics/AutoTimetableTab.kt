@@ -297,7 +297,7 @@ internal fun AutoTimetableBetaTab(
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Open source Excel sheet")
+                                Text("Open the college sheet")
                             }
                         }
                     }

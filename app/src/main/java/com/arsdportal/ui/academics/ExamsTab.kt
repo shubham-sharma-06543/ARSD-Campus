@@ -339,7 +339,7 @@ internal fun ExamsTab(
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = "Unmatched codes: ${exams.missing.joinToString(", ")}. Open an official PDF below or verify on exam.du.ac.in.",
+                                    text = "These papers are not on a date sheet the app could read: ${exams.missing.joinToString(", ")}. Check the official date sheets below.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
