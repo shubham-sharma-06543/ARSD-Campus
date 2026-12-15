@@ -8,6 +8,7 @@
 ### Changed
 - **The app asks the college what is new when you open it.** Notices, the events row, the calendar, the scholarships and the channel are read again when the app comes to the front, instead of being served from a copy that can be hours old. The saved copy stays on screen while the new one arrives, so nothing opens blank, and coming back within five minutes does not fetch again.
 - **The channel is read when the app opens,** not only when Refresh is pressed. It used to be read only from that button, which left the Home section empty until it was tapped.
+- **Notices opens on the college's channel.** The tab named after the channel is the one already selected when Notices is opened, instead of the notices list beside it. A batch the channel is not for sees no such tab and the screen it had before.
 - **Your record keeps its own clock.** Attendance, marks and your profile are not signed in again on every open; they follow the schedule they already had.
 
 ## [2.5.11] - 2026-12-15 (The College's Own Channel)
