@@ -21,17 +21,11 @@ class SecureStore(context: Context) {
     private val docCacheLock = Any()
     private val prefs: SharedPreferences = createEncryptedPrefs(appCtx)
 
-    companion object {
-        /** The one key this app uses at rest: the private store and the encrypted files share it. */
-        fun masterKey(context: Context): MasterKey =
-            MasterKey.Builder(context.applicationContext)
-                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                .build()
-    }
-
     private fun createEncryptedPrefs(appCtx: Context): SharedPreferences {
         fun open(): SharedPreferences {
-            val key = masterKey(appCtx)
+            val key = MasterKey.Builder(appCtx)
+                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                .build()
             return EncryptedSharedPreferences.create(
                 appCtx,
                 "arsd_portal_secure",
