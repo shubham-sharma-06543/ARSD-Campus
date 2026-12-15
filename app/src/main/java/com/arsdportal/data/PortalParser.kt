@@ -363,6 +363,7 @@ object PortalParser {
         val iSports = indexOf(header, "Bft. Sports")
         val iNcc = indexOf(header, "Bft. NCC")
         val iNss = indexOf(header, "Bft. NSS")
+        val iTotalBft = indexOf(header, "Total Attd. Bft.", "Total Attd Bft", "Total Benefit")
 
         return rows.mapNotNull { r ->
             val code = cleanPaperCode(cell(r, iCode))
@@ -389,7 +390,8 @@ object PortalParser {
                 eca = strictInt(cell(r, iEca)) ?: 0,
                 sports = strictInt(cell(r, iSports)) ?: 0,
                 ncc = strictInt(cell(r, iNcc)) ?: 0,
-                nss = strictInt(cell(r, iNss)) ?: 0
+                nss = strictInt(cell(r, iNss)) ?: 0,
+                totalAttendedWithBenefit = strictInt(cell(r, iTotalBft)) ?: 0
             )
         }
     }

@@ -531,7 +531,7 @@ fun SubjectDetailScreen(
                         if (paper.hasClasses) {
                             Text(
                                 text = if (paper.totalBenefit > 0) {
-                                    "${paper.effectiveAttended} of ${paper.effectiveHeld} counted, ${paper.totalBenefit} benefit"
+                                    "${paper.effectiveAttended} of ${paper.effectiveHeld} lectures counted, ${paper.totalBenefit} benefit lectures"
                                 } else {
                                     "${paper.effectiveAttended} of ${paper.effectiveHeld} counted"
                                 },
@@ -696,17 +696,20 @@ fun SubjectDetailScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                            // The portal prints these as Bft. Med., Bft. ECA and so on. Here they
+                            // are written out, because a shortened heading is not a word.
                             val benefits = buildList {
-                                if (m.medical > 0) add("Medical +${m.medical}")
-                                if (m.eca > 0) add("ECA +${m.eca}")
-                                if (m.sports > 0) add("Sports +${m.sports}")
-                                if (m.ncc > 0) add("NCC +${m.ncc}")
-                                if (m.nss > 0) add("NSS +${m.nss}")
+                                if (m.medical > 0) add("medical ${m.medical}")
+                                if (m.eca > 0) add("extra-curricular activities ${m.eca}")
+                                if (m.sports > 0) add("sports ${m.sports}")
+                                if (m.ncc > 0) add("National Cadet Corps ${m.ncc}")
+                                if (m.nss > 0) add("National Service Scheme ${m.nss}")
                             }
                             if (benefits.isNotEmpty()) {
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = "Raw: ${m.attended}/${m.held} · Benefit: ${benefits.joinToString(", ")}",
+                                    text = "Lectures attended ${m.attended} of ${m.held} · benefit lectures: ${benefits.joinToString(", ")}" +
+                                        if (m.totalAttendedWithBenefit > 0) " · total attended with benefit ${m.totalAttendedWithBenefit}" else "",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
