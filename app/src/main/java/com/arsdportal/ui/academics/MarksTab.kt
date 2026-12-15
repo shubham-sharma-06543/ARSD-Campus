@@ -207,12 +207,14 @@ internal fun MarksTab(
                             style = MaterialTheme.typography.titleSmall,
                             color = if (confirmed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = "The portal says: $confirmStatus" + if (confirmDate.isNotBlank()) ", $confirmDate" else "",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        if (!confirmed) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = "Open the college page to confirm them once your teachers have entered the marks.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
