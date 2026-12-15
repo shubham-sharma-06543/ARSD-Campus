@@ -70,16 +70,21 @@ class CollegeWebsiteAndExamsTest {
     fun examPdfTextParserExtractsUpcomingOnly() {
         val sampleText = """
             TIME OF COMMENCEMENT: 09:30 AM
-            DATE OF EXAM: 20TH DECEMBER, 2026
-            2322101101 Understanding Political Theory
-            DATE OF EXAM: 05TH DECEMBER, 2025
-            2322101102 Constitutional Government
+            DATE OF EXAM: 20TH DECEMBER, 2026 09:30 AM
+            1          2322101101 Understanding Political Theory
+            DATE OF EXAM: 05TH DECEMBER, 2025 09:30 AM
+            1          2322101102 Constitutional Government
         """.trimIndent()
         val parsed = ExamsRepository.parsePdfText(
             sampleText,
             "B.A. (Hons)",
             "https://misc.exam.du.ac.in/datesheetnd26/assets/NEP/ba.pdf",
-            listOf("2322101101", "2322101102")
+            listOf("2322101101", "2322101102"),
+            hisSemester = "1",
+            expectedNames = mapOf(
+                "2322101101" to "Understanding Political Theory",
+                "2322101102" to "Constitutional Government"
+            )
         )
         assertEquals(2, parsed.size)
         val nowDec2026 = ExamsRepository.millisOf("13-12-2026", "09:30 AM")
@@ -393,22 +398,26 @@ class CollegeWebsiteAndExamsTest {
 
         val pdfText = """
             TIME OF COMMENCEMENT: 9:30 AM TO 12:30 PM
-            15/12/2026
-            232-210-1101 Ideas and Institutions in Indian Political Thought
+            15/12/2026 09:30 AM
+            1          232-210-1101 Ideas and Institutions in Indian Political Thought
             18.12.2026
-            2181002001 Environmental Science Theory into Practice I 02:30 PM
+            1          2181002001 Environmental Science Theory into Practice I 02:30 PM
         """.trimIndent()
         val matched = ExamsRepository.parsePdfText(
             pdfText,
             "B.A. (Hons) · December 2026",
             "https://misc.exam.du.ac.in/datesheetnd26/assets/NEP/ba.pdf",
-            listOf("2322101101", "2181002001")
+            listOf("2322101101", "2181002001"),
+            hisSemester = "1",
+            expectedNames = mapOf(
+                "2322101101" to "Ideas and Institutions in Indian Political Thought",
+                "2181002001" to "Environmental Science Theory into Practice I"
+            )
         )
         assertEquals(2, matched.size)
         assertEquals("15-12-2026", matched[0].dateText)
-        // The only time in this text is stated once for the whole document, so it is not this
-        // paper's time and the paper keeps no time rather than borrowing the document's.
-        assertEquals("", matched[0].timeText)
+        // The time printed on the row's own date line is that paper's time.
+        assertEquals("09:30 AM", matched[0].timeText)
         assertEquals("18-12-2026", matched[1].dateText)
         assertEquals("02:30 PM", matched[1].timeText)
 
@@ -573,10 +582,17 @@ class ExamDateRuleTest {
     private val sheet = "Sheet"
     private val url = "https://example.test/date-sheet.pdf"
 
+    private val names = mapOf(
+        "2322101101" to "Understanding Political Theory",
+        "2322101102" to "Ideas and Institutions in Indian Political Thought"
+    )
+
     @Test
     fun aCodeWithItsOwnDateKeepsThatDate() {
-        val text = "12-05-2026 2322101101 UNDERSTANDING POLITICAL THEORY"
-        val entries = ExamsRepository.parsePdfText(text, sheet, url, listOf("2322101101"))
+        val text = "12-05-2026 09:30 AM 1 2322101101 UNDERSTANDING POLITICAL THEORY"
+        val entries = ExamsRepository.parsePdfText(
+            text, sheet, url, listOf("2322101101"), "1", names
+        )
         assertEquals("12-05-2026", entries.single().dateText)
     }
 
@@ -584,10 +600,12 @@ class ExamDateRuleTest {
     fun aCodeOnItsOwnLineDoesNotBorrowTheDateOfTheRowAbove() {
         // This is the bug: the second paper has no date of its own, and the row above had one.
         val text = """
-            12-05-2026 2322101101 UNDERSTANDING POLITICAL THEORY
+            12-05-2026 09:30 AM 1 2322101101 UNDERSTANDING POLITICAL THEORY
             2322101102 IDEAS AND INSTITUTIONS IN INDIAN POLITICAL THOUGHT
         """.trimIndent()
-        val entries = ExamsRepository.parsePdfText(text, sheet, url, listOf("2322101101", "2322101102"))
+        val entries = ExamsRepository.parsePdfText(
+            text, sheet, url, listOf("2322101101", "2322101102"), "1", names
+        )
         assertEquals(1, entries.size)
         assertEquals("2322101101", entries.single().code)
     }
@@ -595,11 +613,13 @@ class ExamDateRuleTest {
     @Test
     fun aDatePrintedOnItsOwnLineAppliesToThePapersBelowIt() {
         val text = """
-            14-05-2026
-            2322101101 UNDERSTANDING POLITICAL THEORY
-            2322101102 IDEAS AND INSTITUTIONS IN INDIAN POLITICAL THOUGHT
+            14-05-2026 09:30 AM
+            1          2322101101 UNDERSTANDING POLITICAL THEORY
+            1          2322101102 IDEAS AND INSTITUTIONS IN INDIAN POLITICAL THOUGHT
         """.trimIndent()
-        val entries = ExamsRepository.parsePdfText(text, sheet, url, listOf("2322101101", "2322101102"))
+        val entries = ExamsRepository.parsePdfText(
+            text, sheet, url, listOf("2322101101", "2322101102"), "1", names
+        )
         assertEquals(2, entries.size)
         assertTrue(entries.all { it.dateText == "14-05-2026" })
     }

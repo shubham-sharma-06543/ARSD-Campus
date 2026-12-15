@@ -26,3 +26,48 @@ fun certificateStatusText(savedClock: String, hasSavedData: Boolean): String =
     } else {
         "The college site's security certificate has a problem, so new data cannot be fetched until it is fixed."
     }
+
+/**
+ * What is happening right now, in one line, from the app's own state. Every load and every failure
+ * ends up here, so a student who cannot see a spinner still hears that something started, that it
+ * finished, or that it failed, and the same words are on screen at the same time.
+ *
+ * One mechanism, not a message per screen: the line under the title is drawn on every screen and
+ * announced as it changes.
+ */
+fun backgroundStatusText(
+    loginBusy: Boolean,
+    syncing: Boolean,
+    examBusy: Boolean,
+    noticesLoading: Boolean,
+    studyNotesLoading: Boolean,
+    pyqLoading: Boolean,
+    syllabiLoading: Boolean,
+    calendarLoading: Boolean,
+    eventsLoading: Boolean,
+    scholarshipsLoading: Boolean,
+    helpDeskLoading: Boolean,
+    deptTimetablesLoading: Boolean,
+    autoTimetableLoading: Boolean,
+    qbankLoading: Boolean,
+    noticesError: String?,
+    examProblem: String?
+): String? = when {
+    loginBusy -> "Signing in."
+    syncing -> "Updating from the portal."
+    examBusy -> "Reading the date sheet."
+    noticesLoading -> "Loading notices."
+    studyNotesLoading -> "Loading study notes."
+    pyqLoading -> "Loading past papers."
+    qbankLoading -> "Loading the question bank."
+    syllabiLoading -> "Loading the syllabus."
+    calendarLoading -> "Loading the academic calendar."
+    eventsLoading -> "Loading campus events."
+    scholarshipsLoading -> "Loading scholarships."
+    helpDeskLoading -> "Loading college contacts."
+    deptTimetablesLoading -> "Loading department timetables."
+    autoTimetableLoading -> "Building the timetable."
+    !noticesError.isNullOrBlank() -> noticesError
+    !examProblem.isNullOrBlank() -> examProblem
+    else -> null
+}

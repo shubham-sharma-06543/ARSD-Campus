@@ -314,6 +314,8 @@ fun SettingsScreen(
                         sessionExpired = state.sessionExpired,
                         isOffline = state.isOffline,
                         syncError = state.syncError,
+                        // The same facts as Home, so one fault cannot read differently by tab.
+                        partialWarnings = state.snapshot?.partialWarnings.orEmpty(),
                         onRefresh = null,
                         onSignInAgain = onSignInAgain
                     )
