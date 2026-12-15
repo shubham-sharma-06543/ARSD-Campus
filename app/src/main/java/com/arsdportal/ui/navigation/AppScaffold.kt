@@ -158,19 +158,20 @@ fun MainAppScaffold(
     val tapSlopPx = with(LocalDensity.current) { 40.dp.toPx() }
     val activation = remember(tapSlopPx) { ActivationGuard(slopPx = tapSlopPx) }
     val selectTabOnce: (PrimaryTab) -> Unit = { tab ->
-        if (activation.allow()) onSelectPrimaryTab(tab)
+        // The tab is the key: a different tab straight after another is allowed.
+        if (activation.allow(key = "tab:" + tab.name)) onSelectPrimaryTab(tab)
     }
     // Which section of Updates a "View all" asked for. It is used once, then dropped, so opening
     // the tab by hand lands on its own default rather than on the last thing a card asked for.
     var requestedUpdatesSection by rememberSaveable { mutableStateOf<String?>(null) }
     val selectAcademicsTabOnce: (AcademicsTab) -> Unit = { tab ->
-        if (activation.allow()) onSelectAcademicsTab(tab)
+        if (activation.allow(key = "academics:" + tab.name)) onSelectAcademicsTab(tab)
     }
     val navigateOnce: (AppRoute) -> Unit = { target ->
-        if (activation.allow()) onNavigate(target)
+        if (activation.allow(key = "route:" + target.toString())) onNavigate(target)
     }
     val openNoticeOnce: (CollegeNotice) -> Unit = { notice ->
-        if (activation.allow()) onOpenNotice(notice)
+        if (activation.allow(key = "notice:" + notice.id)) onOpenNotice(notice)
     }
     val openDocumentOnce: (InAppDocument) -> Unit = { document ->
         if (activation.allow()) onOpenDocument(document)
