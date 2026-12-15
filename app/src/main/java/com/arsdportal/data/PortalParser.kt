@@ -558,6 +558,92 @@ object PortalParser {
         )
     }
 
+    /**
+     * The mandatory details page. It carries fields the basic details page does not: the Hindi
+     * names, the mother's name, the parents' phone numbers and emails, the home state and the
+     * correspondence address. Only the fields this page answers are returned, so a page that
+     * refuses can never blank out what the basic details page gave.
+     */
+    fun mandatoryDetails(doc: Document): Profile {
+        fun byLabel(vararg labels: String): String {
+            doc.select("tr").forEach { tr ->
+                val cells = tr.select("td")
+                if (cells.size >= 2) {
+                    val label = clean(cells[0].text()).trimEnd(':').trim()
+                    if (labels.any { label.equals(it, ignoreCase = true) }) {
+                        val value = clean(cells[1].text()).trimStart(':', '-').trim()
+                        if (value.isNotEmpty() && !isPlaceholder(value)) return value
+                    }
+                }
+            }
+            return ""
+        }
+        fun byId(id: String): String =
+            clean(doc.selectFirst("#$id")?.text()).takeIf { !isPlaceholder(it) }.orEmpty()
+
+        return Profile(
+            collegeRoll = byId("lblrollno").ifBlank { byLabel("College Roll No.", "College Rollno") },
+            examRoll = byId("lblexamrollno").ifBlank { byLabel("Exam Roll No.", "Exam Rollno.") },
+            enrolment = byId("lbleno").ifBlank { byLabel("Enrollment No.", "Enorllment No.") },
+            name = byId("lblname").ifBlank { byLabel("Student Name", "Name") },
+            nameHindi = byId("lblnamehindi").ifBlank { byLabel("Student Name in Hindi", "Student Name (Hindi)") },
+            fathersName = byId("lblfname").ifBlank { byLabel("Father's Name", "Father Name") },
+            fatherNameHindi = byId("lblfnamehindi").ifBlank { byLabel("Father's Name in Hindi", "Father Name (Hindi)") },
+            motherName = byId("lblmname").ifBlank { byLabel("Mother's Name", "Mother Name") },
+            motherNameHindi = byId("lblmnamehindi").ifBlank { byLabel("Mother's Name in Hindi", "Mother Name (Hindi)") },
+            courseCode = byId("lblcoursecode").ifBlank { byLabel("Course Code") },
+            courseName = byId("lblcoursename").ifBlank { byLabel("Course Name") },
+            part = byId("lblpart").ifBlank { byLabel("Part") },
+            semester = byId("lblsem").ifBlank { byLabel("Semester") },
+            examType = byId("lblexamtype").ifBlank { byLabel("Exam Type") },
+            gender = byId("lblgender").ifBlank { byLabel("Gender") },
+            admissionCategory = byId("lblcategory").ifBlank { byLabel("Admission Category", "Category") },
+            homeState = byId("lblhomestate").ifBlank { byLabel("Home State") },
+            mobile = byId("lblmobileno").ifBlank { byLabel("Student Mobile No.", "Mobile No.") },
+            studentMobile = byId("lblmobileno").ifBlank { byLabel("Student Mobile No.", "Mobile No.") },
+            email = byId("lblemail").ifBlank { byLabel("Student Email Id (Personal)", "Email Id") },
+            studentEmailPersonal = byLabel("Student Email Id (Personal)", "Personal Email Id"),
+            collegeEmail = byId("lblemail_alt").ifBlank { byLabel("Student Email Id (College)", "College Email") },
+            fatherMobile = byId("lblfmobileno").ifBlank { byLabel("Father's Mobile No.", "Father Mobile No.") },
+            fatherEmail = byId("lblfemail").ifBlank { byLabel("Father's Email Id", "Father Email Id") },
+            address = byId("lbladdress_local").ifBlank { byLabel("Local Address") },
+            correspondenceAddress = byId("lbladdress_corr").ifBlank { byLabel("Correspondence Address") },
+            dateOfBirth = byId("lbldob").ifBlank { byLabel("Date of Birth", "DOB") }
+        )
+    }
+
+    /** Fills the blanks on [base] from [extra] and never overwrites a value that is already there. */
+    fun mergeProfile(base: Profile, extra: Profile): Profile = base.copy(
+        collegeRoll = base.collegeRoll.ifBlank { extra.collegeRoll },
+        examRoll = base.examRoll.ifBlank { extra.examRoll },
+        enrolment = base.enrolment.ifBlank { extra.enrolment },
+        name = base.name.ifBlank { extra.name },
+        nameHindi = base.nameHindi.ifBlank { extra.nameHindi },
+        fathersName = base.fathersName.ifBlank { extra.fathersName },
+        fatherNameHindi = base.fatherNameHindi.ifBlank { extra.fatherNameHindi },
+        motherName = base.motherName.ifBlank { extra.motherName },
+        motherNameHindi = base.motherNameHindi.ifBlank { extra.motherNameHindi },
+        courseCode = base.courseCode.ifBlank { extra.courseCode },
+        courseName = base.courseName.ifBlank { extra.courseName },
+        part = base.part.ifBlank { extra.part },
+        semester = base.semester.ifBlank { extra.semester },
+        examType = base.examType.ifBlank { extra.examType },
+        gender = base.gender.ifBlank { extra.gender },
+        category = base.category.ifBlank { extra.admissionCategory },
+        admissionCategory = base.admissionCategory.ifBlank { extra.admissionCategory },
+        homeState = base.homeState.ifBlank { extra.homeState },
+        mobile = base.mobile.ifBlank { extra.mobile },
+        studentMobile = base.studentMobile.ifBlank { extra.studentMobile },
+        email = base.email.ifBlank { extra.email },
+        studentEmailPersonal = base.studentEmailPersonal.ifBlank { extra.studentEmailPersonal },
+        collegeEmail = base.collegeEmail.ifBlank { extra.collegeEmail },
+        fatherMobile = base.fatherMobile.ifBlank { extra.fatherMobile },
+        fatherEmail = base.fatherEmail.ifBlank { extra.fatherEmail },
+        address = base.address.ifBlank { extra.address },
+        correspondenceAddress = base.correspondenceAddress.ifBlank { extra.correspondenceAddress },
+        dateOfBirth = base.dateOfBirth.ifBlank { extra.dateOfBirth }
+    )
+
     fun papers(doc: Document): List<PaperDetail> {
         val (header, rows) = tableData(doc, "Course Code")
         if (header.isEmpty()) return emptyList()
