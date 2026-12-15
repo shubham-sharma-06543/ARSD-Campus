@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -84,7 +85,9 @@ fun ProfileScreen(
     onMessage: (String) -> Unit,
     onOpenSocieties: () -> Unit = {},
     onRefresh: () -> Unit = {},
-    onSignInAgain: () -> Unit = {}
+    onSignInAgain: () -> Unit = {},
+    onCheckForUpdates: () -> Unit = {},
+    onOpenUpdateDialog: () -> Unit = {}
 ) {
     val snap = state.snapshot
     val p = snap?.profile
@@ -278,6 +281,26 @@ fun ProfileScreen(
                         subtitle = "Appearance, notifications, target, privacy & sync",
                         icon = Icons.Filled.Settings,
                         onClick = onOpenSettings
+                    )
+                    SubtleDivider()
+                    val availableUpdate = state.updateState.available
+                    CompactActionRow(
+                        title = if (availableUpdate != null) {
+                            "Update ready (version ${availableUpdate.versionName})"
+                        } else {
+                            "Check for updates"
+                        },
+                        subtitle = when {
+                            state.updateState.checking -> "Checking..."
+                            availableUpdate != null -> "Read what changed and install it"
+                            !state.updateState.error.isNullOrBlank() -> state.updateState.error
+                            state.updateState.upToDate -> "You are on the newest version."
+                            else -> "Ask whether a newer version is ready"
+                        },
+                        icon = Icons.Filled.Refresh,
+                        onClick = {
+                            if (availableUpdate != null) onOpenUpdateDialog() else onCheckForUpdates()
+                        }
                     )
                     SubtleDivider()
                     CompactActionRow(

@@ -65,8 +65,6 @@ fun SettingsScreen(
     onSetUpdateAlerts: (Boolean) -> Unit = {},
     onRefreshNow: () -> Unit,
     onClearPublicCache: () -> Unit,
-    onCheckForUpdates: () -> Unit,
-    onOpenUpdateDialog: () -> Unit,
     onSignInAgain: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -321,21 +319,6 @@ fun SettingsScreen(
                 Text(if (state.syncing) "Syncing..." else "Sync now")
             }
             Spacer(Modifier.height(10.dp))
-            SubtleDivider()
-            val available = state.updateState.available
-            CompactActionRow(
-                title = if (available != null) "Update ready (version ${available.versionName})" else "Check for updates",
-                subtitle = when {
-                    state.updateState.checking -> "Checking for a newer version..."
-                    available != null -> "Tap to read the notes and install it"
-                    !state.updateState.error.isNullOrBlank() -> state.updateState.error
-                    state.updateState.upToDate -> "You are on the latest version (${BuildConfig.VERSION_NAME})"
-                    else -> "Look for a newer version now"
-                },
-                onClick = {
-                    if (available != null) onOpenUpdateDialog() else onCheckForUpdates()
-                }
-            )
             SubtleDivider()
             CompactActionRow(
                 title = "Clear saved college pages & downloads",
