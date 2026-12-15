@@ -101,7 +101,6 @@ fun HomeScreen(
     onOpenAcademicsTab: (AcademicsTab) -> Unit,
     onOpenDocument: (InAppDocument) -> Unit,
     onSignInAgain: () -> Unit = {},
-    onOpenCampusLinks: () -> Unit = {},
     onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)? = null,
     onOpenNotice: ((CollegeNotice) -> Unit)? = null,
     onOpenUpdateDialog: () -> Unit = {},
@@ -782,14 +781,10 @@ fun HomeScreen(
                     .padding(top = 8.dp, bottom = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                // The version and the plain statement that this is an independent project live
+                // on About, so Home closes on something About does not already say.
                 Text(
-                    text = "ARSD Campus ${BuildConfig.VERSION_NAME}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(Spacing.hairline))
-                Text(
-                    text = "An independent student project, not an official college app",
+                    text = "Everything above is saved on this phone",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center

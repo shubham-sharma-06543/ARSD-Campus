@@ -323,7 +323,6 @@ fun MainAppScaffold(
                     },
                     onOpenDocument = openDocumentOnce,
                     onSignInAgain = onSignInAgain,
-                    onOpenCampusLinks = onOpenCampusLinks,
                     onDownloadBytes = onDownloadDocumentBytes,
                     onOpenNotice = openNoticeOnce,
                     onOpenUpdateDialog = onOpenUpdateDialog,

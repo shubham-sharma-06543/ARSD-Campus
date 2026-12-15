@@ -318,6 +318,10 @@ fun ProfileScreen(
                         title = "Log out",
                         subtitle = "Clears your saved sign-in and everything synced on this phone",
                         icon = Icons.AutoMirrored.Filled.ExitToApp,
+                        // Logging out does not open a screen, and it is not an ordinary action:
+                        // it keeps the red treatment and loses the chevron.
+                        showsChevron = false,
+                        titleColor = MaterialTheme.colorScheme.error,
                         onClick = { confirmLogout = true }
                     )
                 }
