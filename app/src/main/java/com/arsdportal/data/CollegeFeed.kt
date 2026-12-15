@@ -2,7 +2,6 @@ package com.arsdportal.data
 
 import org.json.JSONArray
 import org.json.JSONObject
-import java.text.SimpleDateFormat
 import java.util.Locale
 
 /**
@@ -87,7 +86,37 @@ object CollegeFeedParser {
     /** The schema this build understands. A newer feed is not guessed at. */
     const val SCHEMA = 1
 
-    private val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US)
+    // The phone this runs on can be as old as Android 6, where neither the "XXX" offset pattern
+    // nor java.time exists, so the timestamp is read by hand: the parts come out of a fixed
+    // pattern and the offset is subtracted as minutes.
+    private val isoRe = Regex(
+        "^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.\\d+)?(Z|[+-]\\d{2}:?\\d{2})$"
+    )
+
+    internal fun parseTimestamp(raw: String): Long {
+        val m = isoRe.find(raw.trim()) ?: return 0L
+        val g = m.groupValues
+        // Groups: year, month, day, hour, minute, second, then the zone (the fraction group is
+        // non-capturing, so it does not count).
+        val zone = g[7]
+        val offsetMinutes = if (zone == "Z") {
+            0
+        } else {
+            val digits = zone.replace(":", "")
+            val sign = if (digits.startsWith("-")) -1 else 1
+            val hh = digits.substring(1, 3).toIntOrNull() ?: return 0L
+            val mm = digits.substring(3, 5).toIntOrNull() ?: return 0L
+            sign * (hh * 60 + mm)
+        }
+        val calendar = java.util.GregorianCalendar(java.util.TimeZone.getTimeZone("UTC")).apply {
+            clear()
+            set(
+                g[1].toInt(), g[2].toInt() - 1, g[3].toInt(),
+                g[4].toInt(), g[5].toInt(), g[6].toInt()
+            )
+        }
+        return calendar.timeInMillis - offsetMinutes * 60_000L
+    }
 
     fun parse(raw: String): FeedRead {
         val root = runCatching { JSONObject(raw) }.getOrNull()
@@ -129,7 +158,7 @@ object CollegeFeedParser {
         val id = json.opt("id")?.toString()?.trim().orEmpty()
         val dateText = json.optString("date").trim()
         if (id.isEmpty() || dateText.isEmpty()) return null
-        val millis = runCatching { iso.parse(dateText)?.time ?: 0L }.getOrDefault(0L)
+        val millis = parseTimestamp(dateText)
         // A post with no readable date is not shown: a post without its time is not the post the
         // channel published.
         if (millis <= 0L) return null

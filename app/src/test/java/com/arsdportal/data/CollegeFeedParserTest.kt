@@ -102,6 +102,16 @@ class CollegeFeedParserTest {
     }
 
     @Test
+    fun theTimestampIsReadOnEveryAndroidVersion() {
+        // The +05:30 offset is read without the "XXX" pattern, which needs Android 7.
+        val a = CollegeFeedParser.parseTimestamp("2026-12-15T14:03:11+05:30")
+        val b = CollegeFeedParser.parseTimestamp("2026-12-15T08:33:11Z")
+        assertTrue(a > 0L)
+        assertEquals(a, b)
+        assertEquals(0L, CollegeFeedParser.parseTimestamp("15-12-2026 14:03"))
+    }
+
+    @Test
     fun aNewerSchemaIsNotGuessedAt() {
         val newer = sample.replace("\"schema\": 1", "\"schema\": 2")
         val result = CollegeFeedParser.parse(newer)
