@@ -208,7 +208,7 @@ fun AcademicCalendarScreen(
             } else {
                 LazyColumn(
                     contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
                     item {
@@ -288,7 +288,7 @@ fun HelpDeskScreen(
     PullRefreshHost(isRefreshing = loading, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize()
         ) {
             if (loading) {
@@ -401,7 +401,7 @@ fun ScholarshipsScreen(
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             LazyColumn(
                 contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
                 item {

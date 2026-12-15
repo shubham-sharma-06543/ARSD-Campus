@@ -217,7 +217,7 @@ fun UpdateDialog(
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (!updateState.manualInstallNeeded && readyFile == null &&
                     !updateState.installing
@@ -287,7 +287,7 @@ fun UpdateDialog(
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
                         .animateContentSize(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Surface(
                         shape = MaterialTheme.shapes.small,

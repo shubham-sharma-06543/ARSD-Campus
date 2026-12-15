@@ -812,7 +812,7 @@ private fun XlsxContentView(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             SectionHeader("Section / semester sheets (${workbook.sheets.size})")
