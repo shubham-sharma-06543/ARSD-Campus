@@ -20,18 +20,20 @@ class ExamSemesterRowTest {
     // The date heading and the row under it, as the sheet prints them. The semester is the
     // number between the paper name and the paper code.
     private val officialSheet = """
-        19-12-2026 09:30
+        19-12-2026 09:30 AM
         COMPUTER SCIENCE    7          2344001101   PROGRAMMING USING C++
-        23-12-2026 02:30
+        23-12-2026 02:30 PM
         1          2344001101   PROGRAMMING USING C++
-        24-12-2026 02:30
+        24-12-2026 02:30 PM
         5          2344001101    PROGRAMMING USING C++
-        26-12-2026 02:30
+        26-12-2026 02:30 PM
         COMPUTER SCIENCE    7          2344001101   PROGRAMMING USING C++
     """.trimIndent()
 
+    private val names = mapOf("2344001101" to "Programming Using C++")
+
     private fun rowsFor(semester: String) = ExamsRepository.parsePdfText(
-        officialSheet, sheet, url, listOf("2344001101"), semester
+        officialSheet, sheet, url, listOf("2344001101"), semester, names
     )
 
     @Test
@@ -64,20 +66,19 @@ class ExamSemesterRowTest {
     }
 
     @Test
-    fun aRowThatNamesNoSemesterStaysVisibleButMarkedUnverified() {
+    fun aRowThatNamesNoSemesterIsDropped() {
         val text = """
-            23-12-2026 02:30
+            23-12-2026 02:30 PM
             2344001101   PROGRAMMING USING C++
         """.trimIndent()
-        val rows = ExamsRepository.parsePdfText(text, sheet, url, listOf("2344001101"), "1")
-        assertEquals(1, rows.size)
-        assertTrue(rows.single().semesterUnverified)
+        val rows = ExamsRepository.parsePdfText(text, sheet, url, listOf("2344001101"), "1", names)
+        assertTrue(rows.isEmpty())
     }
 
     @Test
-    fun withNoKnownSemesterEveryOfficialRowIsKept() {
-        // Until the portal tells us his semester, the app must not pick one of the four.
-        assertEquals(4, rowsFor("").size)
+    fun withNoKnownSemesterNothingIsShown() {
+        // Fail closed: with no semester to check against, no row can be shown.
+        assertTrue(rowsFor("").isEmpty())
     }
 
     @Test
@@ -113,24 +114,22 @@ class ExamSemesterRowTest {
     }
 
     @Test
-    fun aRowWithAnotherPapersNameStaysVisibleAndIsMarked() {
+    fun aRowWithAnotherPapersNameIsDropped() {
         val text = """
-            23-12-2026 02:30
+            23-12-2026 02:30 PM
             1          2344001101   DATA STRUCTURES
         """.trimIndent()
         val rows = ExamsRepository.parsePdfText(
             text, sheet, url, listOf("2344001101"), "1",
             mapOf("2344001101" to "Programming Using C++")
         )
-        assertEquals(1, rows.size)
-        assertTrue(rows.single().nameUnverified)
-        assertTrue(rows.single().unsettled)
+        assertTrue(rows.isEmpty())
     }
 
     @Test
     fun aRowWithThePortalsOwnNameIsSettled() {
         val text = """
-            23-12-2026 02:30
+            23-12-2026 02:30 PM
             1          2344001101   PROGRAMMING USING C++
         """.trimIndent()
         val rows = ExamsRepository.parsePdfText(
@@ -142,7 +141,7 @@ class ExamSemesterRowTest {
     }
 
     @Test
-    fun aTimePrintedOnceForTheWholeDocumentIsNotUsedAsAPapersTime() {
+    fun aPaperWithNoPrintedTimeOfItsOwnIsDropped() {
         val text = """
             COMMENCEMENT OF EXAMINATIONS 09:30 AM
             23-12-2026
@@ -152,7 +151,6 @@ class ExamSemesterRowTest {
             text, sheet, url, listOf("2344001101"), "1",
             mapOf("2344001101" to "Programming Using C++")
         )
-        assertEquals(1, rows.size)
-        assertEquals("", rows.single().timeText)
+        assertTrue(rows.isEmpty())
     }
 }

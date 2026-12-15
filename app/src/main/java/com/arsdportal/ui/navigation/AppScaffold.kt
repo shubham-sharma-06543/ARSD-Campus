@@ -60,6 +60,7 @@ import com.arsdportal.data.InAppDocument
 import com.arsdportal.PdfExportOutcome
 import com.arsdportal.data.QuestionPaperItem
 import com.arsdportal.data.StudyNoteItem
+import com.arsdportal.data.backgroundStatusText
 import com.arsdportal.data.certificateStatusText
 import com.arsdportal.data.syncStatusText
 import com.arsdportal.ui.academics.AcademicsScreen
@@ -216,7 +217,26 @@ fun MainAppScaffold(
                 )
                 SubtleDivider()
                 SyncStatusRow(
-                    message = state.transientMessage,
+                    // A message the student's own tap produced wins for a few seconds; otherwise
+                    // the line says what the app is doing right now, or when it last fetched.
+                    message = state.transientMessage ?: backgroundStatusText(
+                        loginBusy = state.loginBusy,
+                        syncing = state.syncing,
+                        examBusy = state.examBusy,
+                        noticesLoading = state.noticesLoading,
+                        studyNotesLoading = state.studyNotesLoading,
+                        pyqLoading = state.pyqLoading,
+                        syllabiLoading = state.syllabiLoading,
+                        calendarLoading = state.calendarLoading,
+                        eventsLoading = state.eventsLoading,
+                        scholarshipsLoading = state.scholarshipsLoading,
+                        helpDeskLoading = state.helpDeskLoading,
+                        deptTimetablesLoading = state.deptTimetablesLoading,
+                        autoTimetableLoading = state.autoTimetableLoading,
+                        qbankLoading = state.qbankLoading,
+                        noticesError = state.noticesError,
+                        examProblem = state.examProblem
+                    ),
                     fetchedAt = state.snapshot?.fetchedAt ?: 0L,
                     freshness = state.freshness,
                     certificateProblem = state.certificateProblem

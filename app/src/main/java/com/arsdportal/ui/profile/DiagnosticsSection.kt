@@ -72,7 +72,7 @@ fun DiagnosticsSection() {
         Spacer(Modifier.height(10.dp))
         if (crashSummary.isNullOrBlank()) {
             Text(
-                text = "No crash recorded since this version was installed.",
+                text = "No crash recorded on this phone.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )

@@ -3,6 +3,7 @@ package com.arsdportal.screenshots
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -15,6 +16,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -25,6 +27,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.arsdportal.AppUiState
 import com.arsdportal.PdfExportOutcome
 import com.arsdportal.data.PaperAttendance
@@ -266,20 +269,28 @@ class ScreenShots {
         bitmap.recycle()
     }
 
+    // The record as it reads inside its window. A dialog lives in its own window, so a picture of
+    // it cannot be taken from the screen's own root; the content is what has to be looked at.
     @Test
     fun record() = render("record") {
-        com.arsdportal.ui.profile.RecordDialog(
-            sections = com.arsdportal.ui.profile.recordSections(sampleProfile()),
-            onDismiss = {}
-        )
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.padding(20.dp)) {
+                com.arsdportal.ui.profile.RecordContent(
+                    sections = com.arsdportal.ui.profile.recordSections(sampleProfile())
+                )
+            }
+        }
     }
 
     @Test
     fun recordLargeText() = render("record-large-text", fontScale = 2f) {
-        com.arsdportal.ui.profile.RecordDialog(
-            sections = com.arsdportal.ui.profile.recordSections(sampleProfile()),
-            onDismiss = {}
-        )
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.padding(20.dp)) {
+                com.arsdportal.ui.profile.RecordContent(
+                    sections = com.arsdportal.ui.profile.recordSections(sampleProfile())
+                )
+            }
+        }
     }
 
     private fun sampleProfile() = com.arsdportal.data.Profile(

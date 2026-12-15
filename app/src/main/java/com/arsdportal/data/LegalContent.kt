@@ -13,8 +13,11 @@ object LegalContent {
     const val OFFICIAL_WEBSITE = "https://arsdcollege.ac.in/"
     const val OFFICIAL_PORTAL = "https://arsdcollege.in/Internet/Student/Login.aspx"
 
+    // The same paragraph is used on the sign-in dialog and on About, so it has to stand on its own.
+    // It deliberately does not name the developer: the one sentence that names him belongs on About
+    // and on the welcome screen, and nowhere else, and About prints it directly above this.
     val aboutDeveloper: String =
-        "He found several parts of the existing college portal slow and awkward to work through, and that experience is what led him to build this app as a personal student project.\n\n" +
+        "This app was built as a personal student project by a student at Atma Ram Sanatan Dharma College.\n\n" +
             "The app is for every student of the college. The aim is to make college information and services simpler to reach through one clear, reliable interface."
 
     val whyCreated: String =

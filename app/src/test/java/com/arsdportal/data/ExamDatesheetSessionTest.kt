@@ -24,8 +24,12 @@ class ExamDatesheetSessionTest {
         timeZone = TimeZone.getTimeZone("Asia/Kolkata")
     }
 
+    private val names = mapOf(code to "PROGRAMMING USING C++")
+
+    // A row is shown only when every check passes, so these fixtures carry the semester the sheet
+    // prints and the name the portal gives for the code.
     private fun parse(text: String): List<ExamEntry> =
-        ExamsRepository.parsePdfText(text.trimIndent(), sheet, url, listOf(code))
+        ExamsRepository.parsePdfText(text.trimIndent(), sheet, url, listOf(code), "1", names)
 
     @Test
     fun `the same paper keeps its own date and session when the sheet prints it twice`() {
@@ -44,10 +48,12 @@ class ExamDatesheetSessionTest {
 
         val entries = parse(text)
 
-        assertEquals("the paper is held on two different dates, so both must survive", 2, entries.size)
-        val morning = entries.single { it.dateText == "19-12-2026" }
-        val evening = entries.single { it.dateText == "23-12-2026" }
-        assertEquals("09:30 AM", morning.timeText)
+        // The sheet prints this paper twice: the 19th belongs to semester 7 and the 23rd to
+        // semester 1. He is semester 1, so only the evening sitting is his, and it keeps its own
+        // session rather than borrowing the morning one above it.
+        assertEquals(1, entries.size)
+        val evening = entries.single()
+        assertEquals("23-12-2026", evening.dateText)
         assertEquals("the 23rd is the evening session, not the morning one", "02:30 PM", evening.timeText)
         assertEquals("14:30", istHourMinute.format(java.util.Date(evening.whenMillis)))
     }
@@ -67,16 +73,14 @@ class ExamDatesheetSessionTest {
     }
 
     @Test
-    fun `a paper with no time printed anywhere keeps an empty time instead of a guess`() {
+    fun `a paper with no time printed anywhere is not shown at all`() {
         val text = """
              DATE OF EXAM: 24TH DECEMBER, 2026 (THURSDAY)
-             24-12-        2344001101   PROGRAMMING USING C++
+             24-12-        1          2344001101   PROGRAMMING USING C++
         """
 
-        val entry = parse(text).single()
-
-        assertEquals("24-12-2026", entry.dateText)
-        assertTrue("no time on the page means no time on the screen", entry.timeText.isBlank())
+        // Fail closed: a sitting with no time cannot be sat, so it is not offered.
+        assertTrue(parse(text).isEmpty())
     }
 
     @Test
@@ -89,7 +93,8 @@ class ExamDatesheetSessionTest {
         """
 
         val entries = ExamsRepository.parsePdfText(
-            text.trimIndent(), sheet, url, listOf("2344009999")
+            text.trimIndent(), sheet, url, listOf("2344009999"), "1",
+            mapOf("2344009999" to "SOME OTHER PAPER")
         )
 
         assertEquals(1, entries.size)

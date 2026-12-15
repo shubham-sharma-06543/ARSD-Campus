@@ -1,5 +1,24 @@
 # Changelog
 
+## [2.5.10] - 2026-12-15 (It Says What It Is Doing)
+
+### Fixed
+- **The app tells you what it is doing, in words.** Every load, every failure and every finished sync goes through one line under the title, and that line is announced as it changes: signing in, updating from the portal, reading the date sheet, loading notices, past papers, the syllabus and the rest. Tapping Update used to say nothing at all; the download, its progress and its result are announced now, and signing out says so too.
+- **A saved date sheet is used only by the version that made it.** The app kept a saved copy that outlived a fix to the rules, which is how a 9:30 morning time came back for a 2:30 paper. A saved copy now carries the rules that produced it, and one made by older rules is thrown away instead of shown.
+- **A date sheet row counts only when every part of it agrees.** The semester in digits or roman, the printed time, the paper code, the paper name, the exam type and the kind of paper all have to match. Ex-student, reappear and improvement sheets never contribute, a practical or lab paper is never shown as a written exam, and a row that fails any check shows nothing rather than something wrong.
+- **Your photograph and signature are read from where the portal keeps them.** The app asked for them under a path that answers 404 and treated that as "you never uploaded one", so a student who had uploaded both saw neither. It now reads the address the portal prints for them.
+- **A saved date of birth that is only the shape of a date is dropped.** The placeholder guard now catches DD/08/YYYY as well as DD/MM/YYYY, so a value saved by an older version cannot keep showing over the real one.
+- **The About paragraph on the sign-in screen reads on its own.** It began "He found several parts...", and nothing on that screen said who he was.
+
+### Changed
+- **One banner, one set of facts.** Home and Settings take the sync banner from the same decision, so one fault cannot read one way on one screen and another way on the other. The You tab keeps none, because it is about your record rather than about syncing.
+- **Settings says when Android is blocking notifications,** with a button that opens the app's own settings, instead of three switches that read on while nothing can arrive.
+- **One refresh button on the sync card.** When a sync has failed the button itself says "Try again", and the message above it carries only the sentence.
+- **The You tab spins once while refreshing,** and the clear-storage row says in full words what it removes, with the list of what stays in the confirmation.
+- **Question papers and office contacts each have one home:** papers under Academics beside their subject, contacts in the help desk screen.
+- **A new app mark,** and the identity line on the welcome screen, in the two places it belongs.
+- **The You tab reads the same in Hindi.**
+
 ## [2.5.9] - 2026-12-15 (The Right Sitting, and a Record You Can Read)
 
 ### Fixed

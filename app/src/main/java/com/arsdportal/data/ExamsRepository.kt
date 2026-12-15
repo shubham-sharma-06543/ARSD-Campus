@@ -353,6 +353,20 @@ object ExamsRepository {
     private fun norm(s: String): String =
         s.lowercase(Locale.US).replace("&", "and").filter { it.isLetterOrDigit() }
 
+    /**
+     * Words that mark a sheet as belonging to another kind of candidate than a regular student of
+     * this semester: an ex-student, a reappear or improvement paper. A regular sheet may say
+     * "Regular" and is welcome; it is the absence of these words that matters.
+     */
+    /**
+     * A paper that is only practical has no written sitting in these sheets. "Practical" and "lab"
+     * in a row's own words mark it; nothing here names a subject.
+     */
+    private val PRACTICAL_ONLY_RE = Regex("practical|\\blab\\b", RegexOption.IGNORE_CASE)
+
+    private val EXAM_TYPE_OTHER_RE =
+        Regex("ex[- ]?student|exstudent|re-?appear|improvement|erstwhile")
+
     internal fun scoreSheet(
         label: String,
         course: String,
@@ -364,6 +378,9 @@ object ExamsRepository {
         val p = path.lowercase(Locale.US)
         val c = norm(course)
         if (solWordRe.containsMatchIn(label) && !solWordRe.containsMatchIn(course)) return 0
+        // His sitting is the regular one. A sheet for ex-students, reappear or improvement
+        // candidates is a different exam for the same paper, so it scores nothing at all.
+        if (EXAM_TYPE_OTHER_RE.containsMatchIn(l) || EXAM_TYPE_OTHER_RE.containsMatchIn(p)) return 0
         if (ncwebWordRe.containsMatchIn(label) && !ncwebWordRe.containsMatchIn(course)) return 0
 
         var s = 0
@@ -585,23 +602,33 @@ object ExamsRepository {
                 // sitting at all.
                 val beforeCode = line.substring(0, line.indexOf(rawCode).coerceAtLeast(0))
                 val rowSemester = Regex("(?:^|\\s)(\\d{1,2})\\s*$").find(beforeCode)?.groupValues?.get(1).orEmpty()
-                if (hisSemester.isNotBlank() && rowSemester.isNotBlank() &&
-                    rowSemester.trimStart('0') != hisSemester.trimStart('0')
-                ) continue
-                // A row that names no semester cannot be shown as certainly his.
-                val unverified = hisSemester.isNotBlank() && rowSemester.isBlank()
+                // Fail closed: a row is shown only when every check passes. A row with no
+                // semester printed, or with a semester that is not his, is dropped rather than
+                // shown with a caveat, because a wrong exam date costs him an exam.
+                if (hisSemester.isBlank() || rowSemester.isBlank()) continue
+                if (rowSemester.trimStart('0') != hisSemester.trimStart('0')) continue
+                // A subject that has no written paper has no sitting to show.
+                if (PRACTICAL_ONLY_RE.containsMatchIn(line)) continue
+                val unverified = false
                 // The name on the sheet has to be this paper's name too. Case, spacing,
                 // punctuation and a line wrap are not a difference; a genuinely different name
                 // for the same code stays visible instead of one of them being picked.
-                val nameUnverified = samePaperName(
+                // The name has to agree too. When the portal gives no name for the code there is
+                // nothing to check against, and an unchecked row is not shown.
+                val verdict = samePaperName(
                     extractPaperDesc(line, rawCode),
                     expectedNames[code].orEmpty()
-                ) == NameVerdict.DIFFERENT
+                )
+                if (verdict != NameVerdict.SAME) continue
+                val nameUnverified = false
                 // Only the time printed with this row or with the heading it sits under is used.
                 // A time stated once for the whole document is not any one paper's time, and
                 // using it is how a morning default reached an evening paper. A row with no
                 // printed time keeps an empty time and the screen says it is not published.
                 val time = rowTime ?: carryTime ?: headerTime ?: ""
+                // No printed time means no sitting to show: a paper without a time would put an
+                // exam in his calendar that he cannot sit.
+                if (time.isBlank()) continue
                 out.add(
                     ExamEntry(
                         code, extractPaperDesc(line, rawCode), date, time, sheet, sheetUrl,
@@ -737,8 +764,17 @@ object ExamsRepository {
         return ((targetCal.timeInMillis - nowCal.timeInMillis) / (24L * 60 * 60 * 1000L)).toInt()
     }
 
+    /**
+     * The shape of a saved date sheet. A saved sheet is only usable when it was produced by the
+     * parser that is running now: an older copy can hold a sitting that today's rules reject, such
+     * as another semester's row, and showing it after an update is how a paper moved to the wrong
+     * date on his phone.
+     */
+    internal const val SHEET_CACHE_SCHEMA = 2
+
     fun encode(r: ExamResult): String {
         val o = JSONObject()
+        o.put("schema", SHEET_CACHE_SCHEMA)
         o.put("fetchedAt", r.fetchedAt)
         o.put("problem", r.problem)
         o.put("sourceIndexUrl", r.sourceIndexUrl)
@@ -784,6 +820,9 @@ object ExamsRepository {
 
     fun decode(s: String): ExamResult? = runCatching {
         val o = JSONObject(s)
+        // A sheet saved by an older parser is dropped rather than shown, so the app reads the
+        // sheets again with the rules it has now.
+        if (o.optInt("schema", 0) < SHEET_CACHE_SCHEMA) return null
         val arr = o.optJSONArray("entries") ?: JSONArray()
         val entries = ArrayList<ExamEntry>()
         for (i in 0 until arr.length()) {

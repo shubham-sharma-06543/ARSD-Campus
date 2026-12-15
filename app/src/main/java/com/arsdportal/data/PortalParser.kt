@@ -241,6 +241,18 @@ object PortalParser {
         val v = raw.trim().uppercase(Locale.US).replace(" ", "")
         if (v.isEmpty()) return true
         if (v in setOf("NILL", "NIL", "NA", "N/A", "-", "--", "DD/MM/YYYY", "MM/YYYY", "YYYY")) return true
+        // The same shape with some parts already filled in, as an earlier build wrote it:
+        // "DD/08/YYYY" and "DD/08/YY" are the shape of a date, not a date, and they survived the
+        // older guard because they contain digits. A placeholder token anywhere makes the whole
+        // value a placeholder.
+        val tokens = v.split('/', '-', '.', ' ', ':').filter { it.isNotEmpty() }
+        if (tokens.any { it in setOf("DD", "MM", "YY", "YYY", "YYYY") }) return true
+        // The same shape with the spaces removed, as the row reads when the dropdowns sit inside
+        // it: "14DD2MM2001YYYY". Only a value that already holds a digit can be this, so a name
+        // that happens to contain MM or DD is not caught by it.
+        if (Regex("[0-9]").containsMatchIn(v) &&
+            (v.contains("YYYY") || (v.contains("DD") && v.contains("MM")))
+        ) return true
         return Regex("^[DMY/.-]+$").matches(v)
     }
 

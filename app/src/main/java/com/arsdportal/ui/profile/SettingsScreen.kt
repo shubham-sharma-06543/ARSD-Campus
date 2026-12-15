@@ -37,6 +37,7 @@ import androidx.core.content.ContextCompat
 import com.arsdportal.AppUiState
 import com.arsdportal.BuildConfig
 import com.arsdportal.data.ThemeMode
+import com.arsdportal.data.portalStatusFacts
 import com.arsdportal.ui.components.AccessibleSwitchRow
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.CompactActionRow
@@ -215,7 +216,11 @@ fun SettingsScreen(
                     }
                 )
             }
-            if (permissionDenied) {
+            // Android can take the permission back at any time, not only when a switch is flipped.
+            // While it is missing and any of these switches is on, the card says so, because
+            // otherwise three switches read on and nothing can ever arrive.
+            val anyNotificationOn = state.alertsEnabled || state.examRemindersEnabled || state.updateAlertsEnabled
+            if (!notificationsGranted && anyNotificationOn) {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                     Text(
                         text = "Android did not allow notifications, so these switches cannot send anything. You can allow them in the phone's app settings.",
@@ -278,6 +283,8 @@ fun SettingsScreen(
                 },
                 checked = state.biometricLock,
                 enabled = state.biometricAvailable,
+                // This already asks for the phone's own credential before the switch moves,
+                // because the screen's caller routes it through the device-lock prompt.
                 onCheckedChange = onSetBiometricLock
             )
             SubtleDivider()
@@ -298,14 +305,26 @@ fun SettingsScreen(
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             )
-            if (state.sessionExpired || state.isOffline || !state.syncError.isNullOrBlank()) {
+            // The same decision Home makes, from the same function, so a fault reads identically
+            // on both screens.
+            val statusFacts = portalStatusFacts(
+                sessionExpired = state.sessionExpired,
+                isOffline = state.isOffline,
+                freshness = state.freshness,
+                syncError = state.syncError,
+                partialWarnings = state.snapshot?.partialWarnings.orEmpty()
+            )
+            if (statusFacts != null) {
                 Spacer(Modifier.height(8.dp))
                 Column(Modifier.padding(horizontal = 16.dp)) {
+                    // The banner states the fact. The one button below is the one action, so a
+                    // failure does not put a second, identical tap inside its own message.
                     PortalStatusBanners(
-                        sessionExpired = state.sessionExpired,
-                        isOffline = state.isOffline,
-                        syncError = state.syncError,
-                        onRefresh = onRefreshNow,
+                        sessionExpired = statusFacts.sessionExpired,
+                        isOffline = statusFacts.isOffline,
+                        syncError = statusFacts.syncError,
+                        partialWarnings = statusFacts.partialWarnings,
+                        onRefresh = null,
                         onSignInAgain = onSignInAgain
                     )
                 }
@@ -316,13 +335,22 @@ fun SettingsScreen(
                 enabled = !state.syncing && !state.sessionExpired,
                 modifier = Modifier.padding(horizontal = 16.dp)
             ) {
-                Text(if (state.syncing) "Syncing..." else "Sync now")
+                Text(
+                    when {
+                        state.syncing -> "Syncing..."
+                        statusFacts != null -> "Try again"
+                        else -> "Sync now"
+                    }
+                )
             }
             Spacer(Modifier.height(10.dp))
             SubtleDivider()
             CompactActionRow(
                 title = "Clear saved college pages & downloads",
-                subtitle = "Removes saved notices, syllabi, societies, departments, calendar, events, help desk and scholarship pages, and downloaded documents. Your exported PDF, your sign-in and your settings stay.",
+                // The long list was clipped at four lines on a 360 dp phone, and the part cut
+                // off is the part that reassures him: what stays. The row says the short truth
+                // and the confirm dialog, which has room, carries the whole list.
+                subtitle = "Removes saved college pages and downloaded documents.",
                 onClick = { confirmClear = true }
             )
         }

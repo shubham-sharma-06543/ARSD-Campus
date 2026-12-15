@@ -66,6 +66,7 @@ import com.arsdportal.AppUiState
 import com.arsdportal.PrimaryTab
 import com.arsdportal.R
 import com.arsdportal.data.AttendancePlanner
+import com.arsdportal.data.portalStatusFacts
 import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.CollegeWebsiteClient
 import com.arsdportal.data.DataFreshness
@@ -286,14 +287,23 @@ fun HomeScreen(
             }
         }
 
-        if (state.sessionExpired || state.isOffline || state.freshness == DataFreshness.OFFLINE || !state.syncError.isNullOrBlank() || partialWarnings.isNotEmpty()) {
+        // One decision, taken in one place, so Settings cannot say something different about the
+        // same fault.
+        val statusFacts = portalStatusFacts(
+            sessionExpired = state.sessionExpired,
+            isOffline = state.isOffline,
+            freshness = state.freshness,
+            syncError = state.syncError,
+            partialWarnings = partialWarnings
+        )
+        if (statusFacts != null) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PortalStatusBanners(
-                        sessionExpired = state.sessionExpired,
-                        isOffline = state.isOffline || state.freshness == DataFreshness.OFFLINE,
-                        syncError = state.syncError,
-                        partialWarnings = partialWarnings,
+                        sessionExpired = statusFacts.sessionExpired,
+                        isOffline = statusFacts.isOffline,
+                        syncError = statusFacts.syncError,
+                        partialWarnings = statusFacts.partialWarnings,
                         onRefresh = onRefresh,
                         onSignInAgain = onSignInAgain
                     )

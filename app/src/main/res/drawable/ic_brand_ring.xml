@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp"
+    android:height="40dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Same artwork as the launcher, scaled to fill the box: the launcher carries
+         18 dp of safe-zone padding on each side that an in-app mark must not. -->
+    <group android:scaleX="1.5" android:scaleY="1.5" android:pivotX="54" android:pivotY="54">
+        <path
+            android:pathData="M 31.5,54 a 22.5,22.5 0 1,1 45,0 a 22.5,22.5 0 1,1 -45,0"
+            android:strokeColor="#FF000000"
+            android:strokeWidth="9.0"
+            android:fillColor="@android:color/transparent" />
+    </group>
+</vector>
