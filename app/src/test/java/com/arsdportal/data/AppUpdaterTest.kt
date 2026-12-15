@@ -155,8 +155,14 @@ class AppUpdaterTest {
     }
 
     @Test
-    fun saysWhenAReleasePublishedNoChecksum() {
-        assertTrue(AppUpdater.checksumSentence(true).contains("SHA-256"))
-        assertTrue(AppUpdater.checksumSentence(false).contains("no SHA-256"))
+    fun theCheckingSentenceSaysWhatHappensAndNoTechnicalWord() {
+        val published = AppUpdater.checksumSentence(true)
+        val unpublished = AppUpdater.checksumSentence(false)
+        assertTrue(published.contains("checks the download"))
+        assertTrue(unpublished.contains("checks the download"))
+        listOf("SHA", "checksum", "certificate", "signature").forEach { word ->
+            assertTrue("published text mentions $word", !published.contains(word, ignoreCase = true))
+            assertTrue("unpublished text mentions $word", !unpublished.contains(word, ignoreCase = true))
+        }
     }
 }
