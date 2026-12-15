@@ -62,4 +62,44 @@ class MandatoryDetailsParseTest {
         assertEquals("आरव मेहता", merged.nameHindi)
         assertEquals("Male", merged.gender)
     }
+
+    // The markup the portal really sends on the mandatory page: three label spans holding DD, MM
+    // and YYYY, malformed with a stray closing b tag, between the three dropdowns. Any reading of
+    // the row's text produces "14 DD 2 MM 2001 YYYY", which is not a date.
+    private val realDateRow = """
+        <html><body><table>
+          <tr><td>
+            <span id="lbldate">Date of Birth (DOB) *</span>
+            <select id="ddldd"><option>1</option><option selected="selected">20</option></select>
+            <span id="lblmsg20">DD</b></span>
+            <select id="ddlmm"><option>1</option><option selected="selected">8</option></select>
+            <span id="lblmsg21">MM</b></span>
+            <select id="ddlyy"><option>2006</option><option selected="selected">2006</option></select>
+            <span id="lblmsg22">YYYY</b></span>
+          </td></tr>
+        </table></body></html>
+    """.trimIndent()
+
+    @Test
+    fun `the date of birth is the three selected values and never the row text`() {
+        val p = PortalParser.mandatoryDetails(Jsoup.parse(realDateRow))
+        assertEquals("14 February 2001", p.dateOfBirth)
+    }
+
+    @Test
+    fun `the basic page's own date of birth is never replaced by the mandatory row`() {
+        val basic = PortalParser.profile(
+            Jsoup.parse(
+                """<html><body><table>
+                     <tr><td><span id="lblname">AARAV MEHTA</span></td></tr>
+                     <tr><td><span id="lbldob">14 Feb 2001</span></td></tr>
+                   </table></body></html>"""
+            )
+        )
+        val merged = PortalParser.mergeProfile(
+            basic,
+            PortalParser.mandatoryDetails(Jsoup.parse(realDateRow))
+        )
+        assertEquals("14 Feb 2001", merged.dateOfBirth)
+    }
 }
