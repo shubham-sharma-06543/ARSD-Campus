@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.5.5] - 2026-12-15 (A Welcome, Not a Warning)
+
+### Changed
+- **The first screen welcomes you.** It says what the app does in four short lines, what you need to sign in, and gives one way forward. The legal text is gone from it and lives under About.
+- **Terms, privacy and the disclaimer read properly now:** short sections with headings, what stays on the phone, what is sent to the college, that nothing is sold or shared, and how to delete it.
+- **One icon set.** Every row and button icon is a Material icon, so nothing looks hand-drawn next to the rest.
+- **Home's shortcuts are four, in two even rows** (Timetable, Syllabus, Marks, Notes and PYQs), and each tile keeps its height at any text size.
+- **Sign-in fields behave like fields:** the roll number and name no longer autocorrect, the password keeps its show and hide control, and each error stays attached to its field.
+- **No jargon, no "companion":** About says plainly what the app is, and the empty timetable says what to do next.
+
 ## [2.5.4] - 2026-12-15 (Quieter Screens)
 
 ### Changed
