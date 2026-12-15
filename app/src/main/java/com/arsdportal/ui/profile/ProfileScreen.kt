@@ -47,6 +47,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -101,6 +102,8 @@ fun ProfileScreen(
     val snap = state.snapshot
     val p = snap?.profile
     val context = LocalContext.current
+    val shareTitle = stringResource(R.string.you_share_summary)
+    val openRecordLabel = stringResource(R.string.you_open_record)
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     var exporting by remember { mutableStateOf(false) }
@@ -151,7 +154,7 @@ fun ProfileScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 64.dp)
-                            .clickable(onClickLabel = "Open your full record") { showRecord = true }
+                            .clickable(onClickLabel = openRecordLabel) { showRecord = true }
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -159,7 +162,7 @@ fun ProfileScreen(
                         if (photo != null) {
                             Image(
                                 bitmap = photo,
-                                contentDescription = "Your photograph",
+                                contentDescription = stringResource(R.string.you_photo_description),
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .size(54.dp)
@@ -210,13 +213,13 @@ fun ProfileScreen(
                             if (signature != null) {
                                 Spacer(Modifier.height(8.dp))
                                 Text(
-                                    text = "Signature",
+                                    text = stringResource(R.string.you_signature),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Image(
                                     bitmap = signature,
-                                    contentDescription = "Your signature",
+                                    contentDescription = stringResource(R.string.you_signature_description),
                                     contentScale = ContentScale.Fit,
                                     modifier = Modifier
                                         .height(35.dp)
@@ -234,11 +237,11 @@ fun ProfileScreen(
             }
 
             item {
-                SectionHeader("Your studies")
+                SectionHeader(stringResource(R.string.you_section_studies))
                 CleanSurfaceCard {
                     CompactActionRow(
-                        title = if (exporting) "Exporting PDF..." else "Export attendance & marks PDF",
-                        subtitle = "Generate an offline academic summary",
+                        title = if (exporting) stringResource(R.string.you_export_busy) else stringResource(R.string.you_export_title),
+                        subtitle = stringResource(R.string.you_export_subtitle),
                         icon = Icons.Filled.Share,
                         onClick = {
                             if (exporting) return@CompactActionRow
@@ -258,7 +261,7 @@ fun ProfileScreen(
                                             putExtra(Intent.EXTRA_STREAM, uri)
                                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                         }
-                                        context.startActivity(Intent.createChooser(send, "Share academic summary"))
+                                        context.startActivity(Intent.createChooser(send, shareTitle))
                                     }.onFailure { onMessage("Could not share exported PDF.") }
                                     PdfExportOutcome.NoRecord ->
                                         onMessage("Nothing has been synced yet, so there is no record to export.")
@@ -269,8 +272,8 @@ fun ProfileScreen(
                     )
                     SubtleDivider()
                     CompactActionRow(
-                        title = "Academic calendar & holiday list",
-                        subtitle = "Session calendars, semester & holiday PDFs",
+                        title = stringResource(R.string.you_calendar_title),
+                        subtitle = stringResource(R.string.you_calendar_subtitle),
                         icon = Icons.Filled.DateRange,
                         onClick = onOpenCalendar
                     )
@@ -278,32 +281,32 @@ fun ProfileScreen(
             }
 
             item {
-                SectionHeader("Campus")
+                SectionHeader(stringResource(R.string.you_section_campus))
                 CleanSurfaceCard {
                     CompactActionRow(
-                        title = "Campus services & portal forms",
-                        subtitle = "Departments, library, fee payment, FAQs & grievances",
+                        title = stringResource(R.string.you_services_title),
+                        subtitle = stringResource(R.string.you_services_subtitle),
                         icon = Icons.Filled.AccountBalance,
                         onClick = onOpenCampusLinks
                     )
                     SubtleDivider()
                     CompactActionRow(
-                        title = "College help desk & office contacts",
-                        subtitle = "Stream help desk, Principal office & email",
+                        title = stringResource(R.string.you_helpdesk_title),
+                        subtitle = stringResource(R.string.you_helpdesk_subtitle),
                         icon = Icons.Filled.Call,
                         onClick = onOpenHelpDesk
                     )
                     SubtleDivider()
                     CompactActionRow(
-                        title = "Scholarships & awards",
-                        subtitle = "ARSD prizes, NSP & E-District portals",
+                        title = stringResource(R.string.you_scholarships_title),
+                        subtitle = stringResource(R.string.you_scholarships_subtitle),
                         icon = Icons.Filled.School,
                         onClick = onOpenScholarships
                     )
                     SubtleDivider()
                     CompactActionRow(
-                        title = "Student societies & clubs",
-                        subtitle = "Directory of official ARSD societies",
+                        title = stringResource(R.string.you_societies_title),
+                        subtitle = stringResource(R.string.you_societies_subtitle),
                         icon = Icons.Filled.Groups,
                         onClick = onOpenSocieties
                     )
@@ -311,11 +314,11 @@ fun ProfileScreen(
             }
 
             item {
-                SectionHeader("App")
+                SectionHeader(stringResource(R.string.you_section_app))
                 CleanSurfaceCard {
                     CompactActionRow(
-                        title = "Settings",
-                        subtitle = "Appearance, notifications, target, privacy & sync",
+                        title = stringResource(R.string.you_settings_title),
+                        subtitle = stringResource(R.string.you_settings_subtitle),
                         icon = Icons.Filled.Settings,
                         onClick = onOpenSettings
                     )
@@ -323,16 +326,16 @@ fun ProfileScreen(
                     val availableUpdate = state.updateState.available
                     CompactActionRow(
                         title = if (availableUpdate != null) {
-                            "Update ready (version ${availableUpdate.versionName})"
+                            stringResource(R.string.you_update_ready, availableUpdate.versionName)
                         } else {
-                            "Check for updates"
+                            stringResource(R.string.you_check_updates)
                         },
                         subtitle = when {
-                            state.updateState.checking -> "Checking..."
-                            availableUpdate != null -> "Read what changed and install it"
+                            state.updateState.checking -> stringResource(R.string.you_checking)
+                            availableUpdate != null -> stringResource(R.string.you_update_subtitle_ready)
                             !state.updateState.error.isNullOrBlank() -> state.updateState.error
-                            state.updateState.upToDate -> "You are on the newest version."
-                            else -> "Ask whether a newer version is ready"
+                            state.updateState.upToDate -> stringResource(R.string.you_update_subtitle_newest)
+                            else -> stringResource(R.string.you_update_subtitle_ask)
                         },
                         icon = Icons.Filled.Refresh,
                         onClick = {
@@ -341,15 +344,15 @@ fun ProfileScreen(
                     )
                     SubtleDivider()
                     CompactActionRow(
-                        title = "About, privacy policy & terms",
-                        subtitle = "Who built it, what changed, privacy, terms & diagnostics",
+                        title = stringResource(R.string.you_about_title),
+                        subtitle = stringResource(R.string.you_about_subtitle),
                         icon = Icons.Filled.Description,
                         onClick = onOpenAbout
                     )
                     SubtleDivider()
                     CompactActionRow(
-                        title = "Log out",
-                        subtitle = "Clears your saved sign-in and everything synced on this phone",
+                        title = stringResource(R.string.you_logout_title),
+                        subtitle = stringResource(R.string.you_logout_subtitle),
                         icon = Icons.AutoMirrored.Filled.ExitToApp,
                         // Logging out does not open a screen, and it is not an ordinary action:
                         // it keeps the red treatment and loses the chevron.
@@ -372,15 +375,15 @@ fun ProfileScreen(
     if (confirmLogout) {
         AlertDialog(
             onDismissRequest = { confirmLogout = false },
-            title = { Text("Log out of ARSD Campus?") },
-            text = { Text("This clears your saved credentials, portal session, cached attendance, marks, and timetable from this device.") },
+            title = { Text(stringResource(R.string.you_logout_confirm_title)) },
+            text = { Text(stringResource(R.string.you_logout_confirm_body)) },
             confirmButton = {
                 TextButton(onClick = { confirmLogout = false; onSignOut() }) {
-                    Text("Log out", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.you_logout_title), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmLogout = false }) { Text("Cancel") }
+                TextButton(onClick = { confirmLogout = false }) { Text(stringResource(R.string.you_cancel)) }
             }
         )
     }
@@ -494,10 +497,10 @@ internal fun RecordDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Your record") },
+        title = { Text(stringResource(R.string.you_record_title)) },
         text = {
             if (sections.isEmpty()) {
-                Text("Nothing has been synced yet, so there is no record to show.")
+                Text(stringResource(R.string.you_record_empty))
             } else {
                 Column(
                     modifier = Modifier
@@ -509,7 +512,7 @@ internal fun RecordDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.you_close)) }
         }
     )
 }
@@ -536,8 +539,8 @@ internal fun RecordContent(sections: List<RecordSection>) {
             Spacer(Modifier.height(6.dp))
             TextButton(onClick = { open = !open }) {
                 Text(
-                    if (open) "Hide details that are not filled"
-                    else "Show details that are not filled (${section.more.size})"
+                    if (open) stringResource(R.string.you_hide_more)
+                    else stringResource(R.string.you_show_more, section.more.size)
                 )
             }
             if (open) RecordRows(section.more)
