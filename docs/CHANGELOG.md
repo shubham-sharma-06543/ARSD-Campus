@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.5.23] - 2026-12-16 (Nothing Left Behind)
+
+### Changed
+- **The documents the app saves for you are stored encrypted on the phone.** Portal documents kept for offline reading used to sit as plain files. They are now sealed with a key that lives in the phone's own keystore, like the photograph and the signature.
+- **Signing out removes them.** The saved documents now go with the rest when you sign out, instead of staying on the phone.
+
 ## [2.5.22] - 2026-12-15 (Locked Down)
 
 ### Changed
