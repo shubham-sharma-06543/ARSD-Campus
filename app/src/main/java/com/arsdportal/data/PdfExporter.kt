@@ -147,7 +147,7 @@ object PdfExporter {
                 canvas.drawText("Generated locally for personal reference. Not an official college document.", margin, y, faint)
 
                 doc.finishPage(page)
-                val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+                val dir = ExportCache.dir(context)
                 val file = File(dir, "arsd-campus-record.pdf")
                 FileOutputStream(file).use { doc.writeTo(it) }
                 file
