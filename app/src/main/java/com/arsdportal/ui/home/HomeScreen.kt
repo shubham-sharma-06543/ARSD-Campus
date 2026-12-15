@@ -329,12 +329,8 @@ fun HomeScreen(
                             strokeWidth = 6.dp,
                             modifier = Modifier.fillMaxSize()
                         )
-                        Text(
-                            text = if (hasClasses) "${snap.overallPercentExact.toInt()}%" else "--",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        // The ring is a shape, not a second reading: the percentage is stated
+                        // once, in the card's own text beside it.
                     }
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
