@@ -64,24 +64,34 @@ class PortalClient(private val http: NetworkClient = NetworkClient()) {
             throw e
         }
         val html = result.body
-        val finalUrl = result.finalUrl.lowercase(Locale.US)
+        if (!loginSucceeded(result.finalUrl, html)) {
+            throw LoginFailedException(loginFailureReason(result.finalUrl, html))
+        }
+    }
 
-        val loggedIn = html.contains("StudentHeader1_btnlogout", ignoreCase = true) ||
-            finalUrl.contains("home.aspx") ||
-            finalUrl.contains("update_mandatory_basic_details.aspx")
+    /**
+     * Whether the page that came back is the signed-in portal. Read on its own so the rule can be
+     * tested against the portal's own answers without a network.
+     */
+    internal fun loginSucceeded(finalUrl: String, html: String): Boolean {
+        val url = finalUrl.lowercase(Locale.US)
+        return html.contains("StudentHeader1_btnlogout", ignoreCase = true) ||
+            url.contains("home.aspx") ||
+            url.contains("update_mandatory_basic_details.aspx")
+    }
 
-        if (!loggedIn) {
-            val reason = when {
-                finalUrl.contains("generate_std_password") ->
-                    "Invalid roll number, name, or password. Check your details or generate your password on the portal."
-                html.contains("invalid", ignoreCase = true) || html.contains("incorrect", ignoreCase = true) ->
-                    "Invalid roll number, name, or password."
-                html.contains("txtpassword", ignoreCase = true) ->
-                    "Invalid roll number, name, or password."
-                else ->
-                    "The college portal did not accept your login. Please verify your details and try again."
-            }
-            throw LoginFailedException(reason)
+    /** What to tell a student when the login did not go through, in the plainest terms the page allows. */
+    internal fun loginFailureReason(finalUrl: String, html: String): String {
+        val url = finalUrl.lowercase(Locale.US)
+        return when {
+            url.contains("generate_std_password") ->
+                "Invalid roll number, name, or password. Check your details or generate your password on the portal."
+            html.contains("invalid", ignoreCase = true) || html.contains("incorrect", ignoreCase = true) ->
+                "Invalid roll number, name, or password."
+            html.contains("txtpassword", ignoreCase = true) ->
+                "Invalid roll number, name, or password."
+            else ->
+                "The college portal did not accept your login. Please verify your details and try again."
         }
     }
 
@@ -129,7 +139,7 @@ class PortalClient(private val http: NetworkClient = NetworkClient()) {
         http.clearCookies()
     }
 
-    private fun isLoginPage(html: String, finalUrl: String): Boolean {
+    internal fun isLoginPage(html: String, finalUrl: String): Boolean {
         val lowerUrl = finalUrl.lowercase(Locale.US)
         if (lowerUrl.contains("login.aspx")) return true
         return html.contains("txtpassword", ignoreCase = true) &&
