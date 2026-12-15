@@ -28,6 +28,8 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
+androidx.compose.material.icons.automirrored.filled.MenuBook
+androidx.compose.material.icons.filled.School
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -427,7 +429,7 @@ fun HomeScreen(
                     QuickTile(
                         title = "Syllabus",
                         subtitle = if (mySyllabusCount > 0) "$mySyllabusCount for course" else "Course & subjects",
-                        painter = painterResource(R.drawable.ic_school),
+                        icon = Icons.Filled.School,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -454,7 +456,7 @@ fun HomeScreen(
                     QuickTile(
                         title = "Notes & PYQs",
                         subtitle = if (myPyqCount > 0) "$myPyqCount papers from past exams" else "Notes and past papers",
-                        painter = painterResource(R.drawable.ic_menu_book),
+                        icon = Icons.AutoMirrored.Filled.MenuBook,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()

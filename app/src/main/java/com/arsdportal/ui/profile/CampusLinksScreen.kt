@@ -9,6 +9,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
+androidx.compose.material.icons.automirrored.filled.MenuBook
+androidx.compose.material.icons.filled.AccountBalance
+androidx.compose.material.icons.filled.Description
+androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -221,7 +225,7 @@ fun CampusLinksScreen(
                     CompactActionRow(
                         title = link.title,
                         subtitle = link.detail,
-                        painter = painterResource(R.drawable.ic_account_balance),
+                        icon = Icons.Filled.AccountBalance,
                         onClick = { openLink(link) }
                     )
                 }
@@ -235,7 +239,7 @@ fun CampusLinksScreen(
                     CompactActionRow(
                         title = link.title,
                         subtitle = link.detail,
-                        painter = painterResource(R.drawable.ic_menu_book),
+                        icon = Icons.AutoMirrored.Filled.MenuBook,
                         onClick = { openLink(link) }
                     )
                 }
@@ -249,7 +253,7 @@ fun CampusLinksScreen(
                     CompactActionRow(
                         title = link.title,
                         subtitle = link.detail,
-                        painter = painterResource(R.drawable.ic_description),
+                        icon = Icons.Filled.Description,
                         onClick = { openLink(link) }
                     )
                 }
@@ -293,7 +297,7 @@ fun CampusLinksScreen(
                         CompactActionRow(
                             title = "Load department directory",
                             subtitle = "Checks the college website for a published list",
-                            painter = painterResource(R.drawable.ic_school),
+                            icon = Icons.Filled.School,
                             onClick = onRefreshDepartments
                         )
                     }
@@ -312,7 +316,7 @@ fun CampusLinksScreen(
                         CompactActionRow(
                             title = if (isMine) "Department of ${dept.name} (My course)" else "Department of ${dept.name}",
                             subtitle = "Open department overview in app",
-                            painter = painterResource(R.drawable.ic_school),
+                            icon = Icons.Filled.School,
                             onClick = {
                                 onOpenDocument(
                                     InAppDocument(
