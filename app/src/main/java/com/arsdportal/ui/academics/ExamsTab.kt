@@ -61,6 +61,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import com.arsdportal.ui.components.TappableIconButton
 
 @Composable
 internal fun ExamsTab(
@@ -154,7 +155,7 @@ internal fun ExamsTab(
                                 )
                             }
                         }
-                        IconButton(onClick = onRefreshExams, enabled = !state.examBusy) {
+                        TappableIconButton(onClick = onRefreshExams, enabled = !state.examBusy) {
                             Icon(Icons.Filled.Refresh, contentDescription = "Refresh exam dates")
                         }
                     }
@@ -525,7 +526,7 @@ private fun ExamEntryCard(
             // A row the sheet leaves unsettled could be another semester's sitting or another
             // paper, so it is not offered for the calendar.
             if (onAddToCalendar != null && !entry.unsettled) {
-                IconButton(onClick = onAddToCalendar) {
+                TappableIconButton(onClick = onAddToCalendar) {
                     Icon(
                         imageVector = Icons.Filled.DateRange,
                         contentDescription = "Add ${entry.paperName.ifBlank { entry.code }} exam to calendar"

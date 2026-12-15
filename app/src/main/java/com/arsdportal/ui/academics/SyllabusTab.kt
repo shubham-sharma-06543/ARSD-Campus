@@ -43,6 +43,7 @@ import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.SearchBarField
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.StatusBanner
+import com.arsdportal.ui.components.TappableIconButton
 
 @Composable
 internal fun SyllabusTab(
@@ -155,7 +156,7 @@ internal fun SyllabusTab(
                         clearDescription = "Clear syllabus search",
                         modifier = Modifier.weight(1f)
                     )
-                    IconButton(onClick = onRefreshSyllabi, enabled = !state.syllabiLoading) {
+                    TappableIconButton(onClick = onRefreshSyllabi, enabled = !state.syllabiLoading) {
                         Icon(Icons.Filled.Refresh, contentDescription = "Refresh syllabus")
                     }
                 }

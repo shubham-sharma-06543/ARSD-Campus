@@ -44,6 +44,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -77,8 +78,11 @@ import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.formatRelativeSyncTime
 import com.arsdportal.ui.components.SubtleDivider
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
+import com.arsdportal.ui.components.TappableIconButton
 
 /**
  * The You tab: his own record, in one place, and nothing else competing with it.
@@ -560,7 +564,7 @@ internal fun RecordDialog(
         // button at the bottom after the whole record has been read out.
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onDismiss) {
+                TappableIconButton(onClick = onDismiss) {
                     Icon(
                         imageVector = Icons.Filled.Close,
                         contentDescription = stringResource(R.string.you_close)
@@ -690,20 +694,25 @@ private fun RecordRows(rows: List<Pair<String, String>>) {
 @Composable
 private fun rememberProfileBitmap(has: Boolean, signature: Boolean): ImageBitmap? {
     val context = LocalContext.current
-    return remember(has, signature) {
-        if (!has) {
+    // Reading the picture means opening a sealed file and decoding a JPEG. Neither belongs on the
+    // thread that draws the screen, so it happens off it and the picture appears when it is ready.
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, has, signature) {
+        value = if (!has) {
             null
         } else {
-            runCatching {
-                val bytes = com.arsdportal.data.ProfileImages.readBytes(context, signature)
-                if (bytes == null) {
-                    null
-                } else {
-                    android.graphics.BitmapFactory
-                        .decodeByteArray(bytes, 0, bytes.size)
-                        ?.asImageBitmap()
-                }
-            }.getOrNull()
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val bytes = com.arsdportal.data.ProfileImages.readBytes(context, signature)
+                    if (bytes == null) {
+                        null
+                    } else {
+                        android.graphics.BitmapFactory
+                            .decodeByteArray(bytes, 0, bytes.size)
+                            ?.asImageBitmap()
+                    }
+                }.getOrNull()
+            }
         }
     }
+    return bitmap
 }

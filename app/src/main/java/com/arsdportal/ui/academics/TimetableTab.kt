@@ -73,7 +73,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
+import com.arsdportal.ui.components.TappableIconButton
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun TimetableTab(
     state: AppUiState,
@@ -206,6 +208,7 @@ internal fun TimetableTab(
                         modifier = Modifier.weight(1f)
                     )
                     FilterChip(
+                        modifier = Modifier.heightIn(min = 48.dp),
                         selected = weekView,
                         onClick = { weekView = !weekView },
                         label = { Text("Week") }
@@ -240,7 +243,7 @@ internal fun TimetableTab(
                         Text(if (state.classes.isEmpty()) "Import" else "Share / QR")
                     }
                     if (state.classes.isNotEmpty()) {
-                        IconButton(onClick = { showImportDialog = true }) {
+                        TappableIconButton(onClick = { showImportDialog = true }) {
                             Icon(Icons.Filled.QrCodeScanner, contentDescription = "Import a shared timetable")
                         }
                     }
@@ -338,10 +341,10 @@ internal fun TimetableTab(
                                 )
                             }
                             Row {
-                                IconButton(onClick = { editingSlot = slot; showEditDialog = true }) {
+                                TappableIconButton(onClick = { editingSlot = slot; showEditDialog = true }) {
                                     Icon(Icons.Filled.Edit, contentDescription = "Edit ${slot.subject}")
                                 }
-                                IconButton(onClick = { onDeleteSlot(slot.id) }) {
+                                TappableIconButton(onClick = { onDeleteSlot(slot.id) }) {
                                     Icon(Icons.Filled.Delete, contentDescription = "Delete ${slot.subject}")
                                 }
                             }
@@ -359,7 +362,13 @@ internal fun TimetableTab(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Two long labels side by side do not fit a narrow screen at large text, and a
+                    // Row squeezed the second button to nothing: it was laid out zero wide, so it
+                    // could not be seen or tapped. FlowRow lets it drop to its own line instead.
+                    androidx.compose.foundation.layout.FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         OutlinedButton(onClick = {
                             if (!showOfficialSheets && state.deptTimetables.isEmpty()) onRefreshDeptTimetables()
                             showOfficialSheets = !showOfficialSheets

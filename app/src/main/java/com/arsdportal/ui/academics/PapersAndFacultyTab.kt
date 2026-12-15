@@ -34,6 +34,7 @@ import com.arsdportal.ui.components.PortalStatusBanners
 import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.safeOpenExternalUri
+import com.arsdportal.ui.components.TappableIconButton
 
 @Composable
 internal fun PapersAndFacultyTab(
@@ -141,7 +142,7 @@ internal fun PapersAndFacultyTab(
                                 }
                             }
                             if (snap.mentor.email.isNotBlank()) {
-                                IconButton(onClick = {
+                                TappableIconButton(onClick = {
                                     safeOpenExternalUri(context, "mailto:${snap.mentor.email}", onError = onMessage)
                                 }) {
                                     Icon(Icons.Filled.Email, contentDescription = "Email mentor ${snap.mentor.name}")

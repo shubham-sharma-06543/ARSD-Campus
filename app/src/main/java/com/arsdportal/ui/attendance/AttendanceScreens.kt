@@ -70,6 +70,7 @@ import com.arsdportal.ui.components.formatPercent
 import com.arsdportal.ui.components.formatRelativeSyncTime
 import com.arsdportal.ui.theme.LocalSemanticColors
 import java.util.Locale
+import com.arsdportal.ui.components.TappableIconButton
 
 @Composable
 fun AttendanceListScreen(
@@ -266,7 +267,7 @@ fun AttendanceListScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    IconButton(onClick = onRefresh, enabled = !state.syncing) {
+                    TappableIconButton(onClick = onRefresh, enabled = !state.syncing) {
                         Icon(Icons.Filled.Refresh, contentDescription = "Refresh attendance")
                     }
                 }
