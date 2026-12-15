@@ -253,8 +253,8 @@ class MainActivity : FragmentActivity() {
                                     title = { Text("Welcome to ARSD Campus!") },
                                     text = {
                                         Text(
-                                            "Thank you for using this independent student project created by Shubham Sharma.\n\n" +
-                                                "Our goal is to make your college experience simpler and clearer. Please remember that this is not an official ARSD College or DU application — always refer to official college sources for important academic updates."
+                                            "Everything in ARSD Campus comes from the ARSD student portal, so it is the same information the portal shows, in a form that is easier to read.\n\n" +
+                                                "It is built by a student at ARSD, and the college does not run it. If something looks wrong, check the portal and tell us."
                                         )
                                     },
                                     confirmButton = {

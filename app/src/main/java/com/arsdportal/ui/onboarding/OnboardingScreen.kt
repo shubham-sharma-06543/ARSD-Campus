@@ -147,7 +147,7 @@ fun FirstLaunchOnboardingScreen(
             }
             Spacer(Modifier.height(10.dp))
             Text(
-                text = "An independent student project, not an official college app.",
+                text = "Your attendance, marks, timetable and papers, straight from the ARSD student portal. Built by a student at ARSD; the college does not run it.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
