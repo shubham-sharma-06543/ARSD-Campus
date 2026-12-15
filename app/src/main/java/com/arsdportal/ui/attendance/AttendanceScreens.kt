@@ -534,7 +534,11 @@ fun SubjectDetailScreen(
                         )
                         if (paper.hasClasses) {
                             Text(
-                                text = "${paper.effectiveAttended} of ${paper.effectiveHeld} counted",
+                                text = if (paper.totalBenefit > 0) {
+                                    "${paper.effectiveAttended} of ${paper.effectiveHeld} counted, ${paper.totalBenefit} benefit"
+                                } else {
+                                    "${paper.effectiveAttended} of ${paper.effectiveHeld} counted"
+                                },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -556,14 +560,6 @@ fun SubjectDetailScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (isShort) sem.warning else sem.success
                         )
-                        if (paper.totalBenefit > 0 || paper.finalHeld != paper.held || paper.finalAttended != paper.attended) {
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = "Raw: ${paper.attended}/${paper.held} · Benefit lectures: ${paper.totalBenefit}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                     }
                 }
                 Spacer(Modifier.height(10.dp))
