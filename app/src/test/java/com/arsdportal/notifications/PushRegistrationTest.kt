@@ -31,6 +31,32 @@ class PushRegistrationTest {
     }
 
     @Test
+    fun aTokenTheEndpointHasNotSeenIsSentAtOnce() {
+        assertTrue(
+            PushRegistration.shouldAttempt(
+                token = "new",
+                lastRegisteredAt = 10 * day,
+                lastAttemptAt = 10 * day,
+                now = 10 * day + hour,
+                registeredToken = "old"
+            )
+        )
+    }
+
+    @Test
+    fun theSameTokenAlreadyAcceptedIsNotSentAgainToday() {
+        assertFalse(
+            PushRegistration.shouldAttempt(
+                token = "same",
+                lastRegisteredAt = 10 * day,
+                lastAttemptAt = 10 * day,
+                now = 10 * day + hour,
+                registeredToken = "same"
+            )
+        )
+    }
+
+    @Test
     fun aNewTokenIsSentAtOnceEvenIfTodaySucceeded() {
         assertTrue(PushRegistration.shouldAttempt("t", 10 * day, 10 * day, 10 * day + hour, force = true))
     }

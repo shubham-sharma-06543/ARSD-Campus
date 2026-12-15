@@ -38,24 +38,74 @@ object PushRegistration {
         lastRegisteredAt: Long,
         lastAttemptAt: Long,
         now: Long,
-        force: Boolean = false
+        force: Boolean = false,
+        registeredToken: String = token
     ): Boolean {
         if (token.isBlank()) return false
         if (force) return true
+        // The endpoint has never seen this exact token, so it is told at once: a launch must not
+        // wait a day because a different token was accepted yesterday.
+        if (registeredToken != token) return true
         if (lastRegisteredAt > 0L && now - lastRegisteredAt < FRESH_MILLIS) return false
         if (lastAttemptAt > 0L && now - lastAttemptAt < RETRY_MILLIS) return false
         return true
+    }
+
+    /**
+     * Asks Firebase for this phone's token and then tells the endpoint.
+     *
+     * This is the step that was missing: the token was only stored when Firebase chose to call
+     * onNewToken, and nothing asked for the token, so nothing was stored and the endpoint was
+     * never told. Asking here makes the first launch do the work.
+     */
+    fun start(context: Context, store: SecureStore) {
+        val app = context.applicationContext
+        runCatching {
+            com.google.firebase.messaging.FirebaseMessaging.getInstance().token
+                .addOnCompleteListener { task ->
+                    if (task.isSuccessful) {
+                        val token = task.result.orEmpty()
+                        if (token.isNotBlank()) {
+                            store.pushToken = token
+                            store.pushLastError = ""
+                            maybeRegister(app, store, force = store.pushRegisteredToken != token)
+                        } else {
+                            store.pushLastError = "Firebase gave no token"
+                        }
+                    } else {
+                        store.pushLastError = task.exception?.javaClass?.simpleName ?: "Firebase failed"
+                    }
+                }
+        }.onFailure { store.pushLastError = it.javaClass.simpleName }
+        maybeRegister(app, store)
     }
 
     fun maybeRegister(context: Context, store: SecureStore, force: Boolean = false) {
         val app = context.applicationContext
         val token = store.pushToken
         val now = System.currentTimeMillis()
-        if (!shouldAttempt(token, store.pushRegisteredAt, store.pushAttemptedAt, now, force)) return
+        if (!shouldAttempt(
+                token = token,
+                lastRegisteredAt = store.pushRegisteredAt,
+                lastAttemptAt = store.pushAttemptedAt,
+                now = now,
+                force = force,
+                registeredToken = store.pushRegisteredToken
+            )
+        ) {
+            return
+        }
         store.pushAttemptedAt = now
         scope.launch {
-            val ok = runCatching { post(token) }.getOrDefault(false)
-            if (ok) store.pushRegisteredAt = System.currentTimeMillis()
+            val result = runCatching { post(token) }
+            if (result.getOrDefault(false)) {
+                store.pushRegisteredAt = System.currentTimeMillis()
+                store.pushRegisteredToken = token
+                store.pushLastError = ""
+            } else {
+                store.pushLastError = result.exceptionOrNull()?.javaClass?.simpleName
+                    ?: "the endpoint did not accept the token"
+            }
         }
     }
 
