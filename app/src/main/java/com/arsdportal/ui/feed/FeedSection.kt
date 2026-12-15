@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.arsdportal.data.CollegeFeed
+import com.arsdportal.data.ChannelPostParser
 import com.arsdportal.data.FeedMediaKind
 import com.arsdportal.data.FeedPost
 import com.arsdportal.ui.components.CleanSurfaceCard
@@ -136,7 +137,30 @@ fun FeedPostRow(post: FeedPost, onClick: () -> Unit) {
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            if (post.text.isNotBlank()) {
+            val fields = remember(post.id, post.text) { ChannelPostParser.parse(post.text) }
+            if (fields != null) {
+                Text(
+                    text = fields.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (fields.preview.isNotBlank()) {
+                    Text(
+                        text = fields.preview,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (fields.pinned) {
+                    Text(
+                        text = "Pinned by the college",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            } else if (post.text.isNotBlank()) {
                 Text(
                     text = post.text,
                     style = MaterialTheme.typography.bodyMedium,

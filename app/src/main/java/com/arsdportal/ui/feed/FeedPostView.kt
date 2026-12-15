@@ -38,6 +38,7 @@ import androidx.core.content.FileProvider
 import com.arsdportal.data.FeedMedia
 import com.arsdportal.data.FeedMediaKind
 import com.arsdportal.data.FeedPost
+import com.arsdportal.data.ChannelPostParser
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.RemoteThumbnailImage
 import com.arsdportal.ui.components.openInCustomTabOrBrowser
@@ -57,6 +58,7 @@ fun FeedPostDialog(
     onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)? = null,
     onMessage: (String) -> Unit = {}
 ) {
+    val fields = remember(post.id, post.text) { ChannelPostParser.parse(post.text) }
     Dialog(
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -91,7 +93,42 @@ fun FeedPostDialog(
                             modifier = Modifier.semantics { heading() }
                         )
                     }
-                    if (post.text.isNotBlank()) {
+                    if (fields != null) {
+                        item {
+                            Text(
+                                text = fields.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.semantics { heading() }
+                            )
+                        }
+                        if (fields.pinned) {
+                            item {
+                                Text(
+                                    text = "Pinned by the college",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                        if (fields.description.isNotBlank()) {
+                            item {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    fields.descriptionLines.forEach { line ->
+                                        if (line.isBlank()) {
+                                            Spacer(Modifier.height(2.dp))
+                                        } else {
+                                            Text(
+                                                text = line,
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else if (post.text.isNotBlank()) {
                         item {
                             Text(
                                 text = post.text,
