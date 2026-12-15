@@ -205,8 +205,13 @@ data class ExamEntry(
     // The semester the sheet prints on this row, and whether the sheet said it at all. When it
     // did not, the app says so on screen instead of guessing that the row is his.
     val semesterText: String = "",
-    val semesterUnverified: Boolean = false
-)
+    val semesterUnverified: Boolean = false,
+    // The sheet prints a different paper name for this code, so the row may not be this paper.
+    val nameUnverified: Boolean = false
+) {
+    /** True when the sheet does not settle that this sitting is his. */
+    val unsettled: Boolean get() = semesterUnverified || nameUnverified
+}
 
 data class ExamSheetLink(
     val label: String,

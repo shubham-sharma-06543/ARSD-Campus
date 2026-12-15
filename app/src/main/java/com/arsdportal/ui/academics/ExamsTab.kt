@@ -513,8 +513,22 @@ private fun ExamEntryCard(
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (isPast) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
                 )
+                if (entry.unsettled) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = if (entry.semesterUnverified) {
+                            "The date sheet does not print a semester on this row, so this sitting may belong to another semester. Check it on the college date sheet before you rely on it."
+                        } else {
+                            "The date sheet prints a different paper name for this paper code, so this row may be a different paper. Check it on the college date sheet before you rely on it."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
-            if (onAddToCalendar != null) {
+            // A row the sheet leaves unsettled could be another semester's sitting or another
+            // paper, so it is not offered for the calendar.
+            if (onAddToCalendar != null && !entry.unsettled) {
                 IconButton(onClick = onAddToCalendar) {
                     Icon(
                         imageVector = Icons.Filled.DateRange,
