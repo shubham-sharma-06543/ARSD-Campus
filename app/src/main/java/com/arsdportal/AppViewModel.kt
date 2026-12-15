@@ -2127,6 +2127,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     _state.update { cur ->
                         val prevInfo = cur.updateState.available
                         val sameRelease = prevInfo?.tagName == result.info.tagName
+                        // One notification per release, not one per check.
+                        if (!sameRelease) {
+                            runCatching {
+                                ArsdAlerts.notifyUpdateAvailable(
+                                    getApplication(),
+                                    result.info.versionName,
+                                    result.info.tagName
+                                )
+                            }
+                        }
                         if (!sameRelease) {
                             store.pendingUpdateJson = ""
                         }

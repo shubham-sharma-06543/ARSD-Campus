@@ -299,7 +299,12 @@ fun ProfileScreen(
                 }
                 val (hasToken, registeredAt, pushError) = pushState
                 val ready = hasToken && registeredAt > 0L
+                // A push that arrives while notifications are off in Android itself looks exactly
+                // like a broken push, so that case says so and offers the system page.
+                val blocked = !com.arsdportal.notifications.ArsdAlerts.canPostNotifications(ctx) ||
+                    !androidx.core.app.NotificationManagerCompat.from(ctx).areNotificationsEnabled()
                 val line = when {
+                    blocked -> "Notifications: blocked in system settings"
                     ready -> "Notifications: on"
                     hasToken && pushError.isNotBlank() -> "Notifications: off, tap to retry. Last try failed: $pushError"
                     hasToken -> "Notifications: off, tap to retry"
@@ -307,8 +312,21 @@ fun ProfileScreen(
                 }
                 CleanSurfaceCard(
                     onClick = {
-                        com.arsdportal.notifications.PushRegistration.start(ctx, com.arsdportal.data.SecureStore(ctx))
-                        pushTick++
+                        if (blocked) {
+                            val intent = android.content.Intent(
+                                android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS
+                            ).apply {
+                                putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+                                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            runCatching { ctx.startActivity(intent) }
+                        } else {
+                            com.arsdportal.notifications.PushRegistration.start(
+                                ctx,
+                                com.arsdportal.data.SecureStore(ctx)
+                            )
+                            pushTick++
+                        }
                     }
                 ) {
                     Column {
@@ -320,6 +338,7 @@ fun ProfileScreen(
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = when {
+                                blocked -> "Tap to open the notification settings for this app"
                                 registeredAt > 0L -> "Last registered ${formatRelativeSyncTime(registeredAt)}"
                                 else -> "Not registered yet"
                             },
