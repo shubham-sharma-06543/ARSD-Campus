@@ -153,7 +153,7 @@ class PortalParserTest {
     }
 
     @Test
-    fun mergeLeavesFacultyEmptyWhenTwoTeachersMatchOnePaper() {
+    fun mergeKeepsBothTeachersOnOnePaper() {
         val papers = listOf(PaperDetail("2322101101", "Political Theory"))
         val faculty = listOf(
             PaperDetail("2322101101", "Political Theory", faculty = "Dr. One"),
@@ -161,7 +161,10 @@ class PortalParserTest {
         )
         val merged = PortalParser.mergePapersAndFaculty(papers, faculty)
         assertEquals(1, merged.size)
-        assertEquals("Two teachers listed", merged[0].faculty)
+        // Both teachers belong to the one paper, so both are kept on its card. Collapsing them
+        // into a note hid a teacher the portal had given him.
+        assertEquals(setOf("Dr. One", "Dr. Two"), merged[0].teachers.map { it.name }.toSet())
+        assertEquals("Dr. One, Dr. Two", merged[0].faculty)
     }
 
     @Test
@@ -243,7 +246,12 @@ class PortalParserTest {
             PaperDetail("6967000027", "DIGITAL EMPOWERMENT", faculty = "Ms. Saruchi Tandon", facultyCode = "ELST")
         )
         val merged = PortalParser.mergePapersAndFaculty(papers, faculty)
-        assertEquals("MS. SARUCHI TANDON", merged.single().faculty)
+        assertEquals(
+            setOf("MS. SARUCHI TANDON", "Mrs. Anju Rustogi"),
+            merged.single().teachers.map { it.name }.toSet()
+        )
+        assertTrue(merged.single().faculty.contains("MS. SARUCHI TANDON"))
+        assertTrue(merged.single().faculty.contains("Mrs. Anju Rustogi"))
     }
 
     @Test
@@ -256,7 +264,11 @@ class PortalParserTest {
             PaperDetail("6967000027", "DIGITAL EMPOWERMENT", faculty = "Ms. Saruchi Tandon", facultyCode = "ELST")
         )
         val merged = PortalParser.mergePapersAndFaculty(papers, faculty)
-        assertEquals("Two teachers listed", merged.single().faculty)
+        assertEquals(
+            setOf("Mrs. Anju Rustogi", "Ms. Saruchi Tandon"),
+            merged.single().teachers.map { it.name }.toSet()
+        )
+        assertEquals("Mrs. Anju Rustogi, Ms. Saruchi Tandon", merged.single().faculty)
     }
 
     @Test
@@ -352,7 +364,7 @@ class PortalParserTest {
             PaperDetail("2322101101", "Political Theory", faculty = "Dr. Sharma", facultyCode = "PLSP"),
             PaperDetail("2322101101", "Political Theory", faculty = "Dr. Verma", facultyCode = "PLSV")
         )
-        assertEquals("Two teachers listed", PortalParser.mergePapersAndFaculty(papers, twoTeachers).single().faculty)
+        assertEquals("Dr. Sharma, Dr. Verma", PortalParser.mergePapersAndFaculty(papers, twoTeachers).single().faculty)
     }
 
     @Test

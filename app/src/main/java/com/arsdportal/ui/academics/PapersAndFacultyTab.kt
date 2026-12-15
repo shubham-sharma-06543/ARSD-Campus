@@ -178,11 +178,13 @@ internal fun PapersAndFacultyTab(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Spacer(Modifier.height(4.dp))
+                            // Every field the portal carries for the paper, in words rather
+                            // than the portal's own short headings, and a field the portal does
+                            // not carry is left out instead of being printed blank.
                             val codeMeta = listOfNotNull(
-                                p.paperCode.takeIf { it.isNotBlank() }?.let { "Code $it" },
-                                p.section.takeIf { it.isNotBlank() }?.let { "Section $it" },
-                                p.maxTheory.takeIf { it.isNotBlank() }?.let { "Max TH $it" },
-                                p.maxIa.takeIf { it.isNotBlank() }?.let { "Max IA $it" }
+                                p.paperCode.takeIf { it.isNotBlank() }?.let { "Paper code $it" },
+                                p.section.takeIf { it.isNotBlank() }?.let { "Class section $it" },
+                                p.discipline.takeIf { it.isNotBlank() }?.let { "Discipline $it" }
                             ).joinToString(" · ")
                             if (codeMeta.isNotBlank()) {
                                 Text(
@@ -191,12 +193,41 @@ internal fun PapersAndFacultyTab(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                            val marks = listOfNotNull(
+                                p.maxTheory.takeIf { it.isNotBlank() }?.let { "Maximum theory $it" },
+                                p.maxIa.takeIf { it.isNotBlank() }?.let { "Maximum internal assessment $it" },
+                                p.maxPractical.takeIf { it.isNotBlank() }?.let { "Maximum practical $it" }
+                            ).joinToString(" · ")
+                            if (marks.isNotBlank()) {
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = marks,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                             Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = "Faculty: ${p.faculty.ifBlank { "Not listed" }}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                            val teacherLines = p.teachers.ifEmpty {
+                                listOf(com.arsdportal.data.PaperTeacher(p.faculty, p.paperSection))
+                            }.filter { it.name.isNotBlank() }
+                            if (teacherLines.isEmpty()) {
+                                Text(
+                                    text = "Teacher: not listed",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                teacherLines.forEach { teacher ->
+                                    Text(
+                                        text = listOfNotNull(
+                                            "Teacher: ${teacher.name}",
+                                            teacher.section.takeIf { it.isNotBlank() }?.let { "paper section $it" }
+                                        ).joinToString(" · "),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
                         }
                         Spacer(Modifier.height(4.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
