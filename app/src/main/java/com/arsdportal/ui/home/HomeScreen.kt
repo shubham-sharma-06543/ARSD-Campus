@@ -847,7 +847,9 @@ private fun QuickTile(
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier,
+        // A tile keeps the same height whether its label is one line or two, so the strip of
+        // shortcuts stays level at any text size.
+        modifier = modifier.heightIn(min = 76.dp),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
