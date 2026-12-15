@@ -212,12 +212,14 @@ open class AuditTapTargets {
                     config.javaClass.getMethod("contains", keyClass).invoke(config, onClick) as Boolean
                 }.getOrDefault(false)
                 if (!answers) continue
-                val rect = runCatching { node.javaClass.getMethod("getBoundsInRoot").invoke(node) }
+                // The laid-out size, not the visible part: a card half scrolled past the edge is
+                // still the size a finger has to hit when it is fully on screen.
+                val size = runCatching { node.javaClass.getMethod("getSize").invoke(node) }
                     .getOrNull() ?: continue
-                val w = runCatching { rect.javaClass.getMethod("getWidth").invoke(rect) as Float }
-                    .getOrDefault(0f)
-                val h = runCatching { rect.javaClass.getMethod("getHeight").invoke(rect) as Float }
-                    .getOrDefault(0f)
+                val w = runCatching { size.javaClass.getMethod("getWidth").invoke(size) as Int }
+                    .getOrDefault(0)
+                val h = runCatching { size.javaClass.getMethod("getHeight").invoke(size) as Int }
+                    .getOrDefault(0)
                 val wDp = Math.round(w / density)
                 val hDp = Math.round(h / density)
                 total++
