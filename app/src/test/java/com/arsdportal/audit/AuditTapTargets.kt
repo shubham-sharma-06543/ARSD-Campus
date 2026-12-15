@@ -166,7 +166,11 @@ open class AuditTapTargets {
         host.resources.displayMetrics.density
 
     private fun label(config: Any): String =
-        config.toString().replace('|', '/').take(90)
+        config.toString()
+            .replace('|', '/')
+            .replace(Regex("SemanticsConfiguration@[0-9a-f]+"), "")
+            .replace(Regex("AccessibilityAction\\([^)]*\\)"), "")
+            .take(300)
 
     /**
      * Every surface that answers a tap, and how big it actually laid out, read from the semantics
