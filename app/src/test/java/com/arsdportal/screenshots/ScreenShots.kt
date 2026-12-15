@@ -60,7 +60,9 @@ class ScreenShots {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun state(): AppUiState = AppUiState(
+    private fun state(hasPhoto: Boolean = false, hasSignature: Boolean = false): AppUiState = AppUiState(
+        hasPhoto = hasPhoto,
+        hasSignature = hasSignature,
         signedIn = true,
         snapshot = Snapshot(
             profile = Profile(
@@ -206,6 +208,62 @@ class ScreenShots {
             onMessage = {}
         )
         }
+    }
+
+    // The identity area with a photograph and a signature, so the pictures can be looked at and
+    // not only compiled: a squashed face or a signature over the name is invisible to a build.
+    @Test
+    fun youWithPhoto() = render("you-with-photo") {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        writeSamplePicture(context, signature = false)
+        writeSamplePicture(context, signature = true)
+        AppFrame("You", PrimaryTab.PROFILE) {
+            ProfileScreen(
+                state = state(hasPhoto = true, hasSignature = true),
+                onOpenSettings = {},
+                onOpenCampusLinks = {},
+                onOpenCalendar = {},
+                onOpenHelpDesk = {},
+                onOpenScholarships = {},
+                onOpenAbout = {},
+                onExportPdf = { PdfExportOutcome.NoRecord },
+                onSignOut = {},
+                onMessage = {}
+            )
+        }
+    }
+
+    /**
+     * A stand-in picture with a known shape, so a crop or a stretch is obvious in the render: a
+     * border, both diagonals, and a filled square in the middle. Drawn pixel by pixel because a
+     * unit test here compiles against the Android SDK, which has no java.awt.
+     */
+    private fun writeSamplePicture(context: android.content.Context, signature: Boolean) {
+        val width = if (signature) 300 else 200
+        val height = if (signature) 105 else 200
+        val background = if (signature) 0xFFFFFFFF.toInt() else 0xFF2E5C8A.toInt()
+        val ink = if (signature) 0xFF333333.toInt() else 0xFFFFFFFF.toInt()
+        val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(background)
+        for (x in 0 until width) {
+            for (y in 0 until height) {
+                val border = x < 3 || y < 3 || x >= width - 3 || y >= height - 3
+                val diagonal = kotlin.math.abs(x * height - y * width) < height * 3
+                val middle = if (signature) {
+                    // A signature-like stroke: a thick horizontal line with two tails.
+                    y in height / 2 - 4..height / 2 + 4 && x in width / 6..width * 5 / 6
+                } else {
+                    x in width / 4..width * 3 / 4 && y in height / 4..height * 3 / 4
+                }
+                if (border || diagonal || middle) bitmap.setPixel(x, y, ink)
+            }
+        }
+        val target = com.arsdportal.data.ProfileImages.fileFor(context, signature)
+        target.parentFile?.mkdirs()
+        target.outputStream().use { out ->
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+        }
+        bitmap.recycle()
     }
 
     @Test
