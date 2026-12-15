@@ -406,7 +406,9 @@ class CollegeWebsiteAndExamsTest {
         )
         assertEquals(2, matched.size)
         assertEquals("15-12-2026", matched[0].dateText)
-        assertEquals("9:30 AM", matched[0].timeText)
+        // The only time in this text is stated once for the whole document, so it is not this
+        // paper's time and the paper keeps no time rather than borrowing the document's.
+        assertEquals("", matched[0].timeText)
         assertEquals("18-12-2026", matched[1].dateText)
         assertEquals("02:30 PM", matched[1].timeText)
 
