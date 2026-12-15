@@ -120,21 +120,13 @@ fun ProfileScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize()
         ) {
-            if (state.syncing) {
-                item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-            }
-            if (state.sessionExpired || state.isOffline || !state.syncError.isNullOrBlank() || snap?.partialWarnings?.isNotEmpty() == true) {
-                item {
-                    PortalStatusBanners(
-                        sessionExpired = state.sessionExpired,
-                        isOffline = state.isOffline,
-                        syncError = state.syncError,
-                        partialWarnings = snap?.partialWarnings.orEmpty(),
-                        onRefresh = onRefresh,
-                        onSignInAgain = onSignInAgain
-                    )
-                }
-            }
+            // Pulling to refresh already spins its own indicator, and this tab is about his record
+            // rather than about syncing, so a second bar here would only be a duplicate spinner
+            // that pushes the content down as it appears. Sync state lives on Home and Settings.
+            // Sync state lives on Home, where it is about today, and on Settings, where it is
+            // fixed. This tab is about his record, and the fixed line above every screen already
+            // says when the information was fetched and whether it is saved, so the same fault
+            // does not have to be repeated here in a third wording.
 
             item {
                 CleanSurfaceCard(

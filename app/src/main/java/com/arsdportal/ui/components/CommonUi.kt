@@ -680,7 +680,9 @@ fun PortalStatusBanners(
     isOffline: Boolean,
     syncError: String?,
     partialWarnings: List<String> = emptyList(),
-    onRefresh: () -> Unit,
+    // A caller that already shows one refresh control passes null here, so the same action is not
+    // offered twice on one card.
+    onRefresh: (() -> Unit)?,
     onSignInAgain: () -> Unit
 ) {
     if (sessionExpired) {
@@ -700,8 +702,8 @@ fun PortalStatusBanners(
         StatusBanner(
             message = syncError,
             isError = true,
-            actionLabel = "Retry",
-            onAction = onRefresh,
+            actionLabel = if (onRefresh != null) "Retry" else null,
+            onAction = onRefresh ?: {},
             announceOnAppear = true
         )
     }

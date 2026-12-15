@@ -28,6 +28,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -37,6 +38,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.arsdportal.R
 
 /**
  * The first thing a student sees: what the app does, what it needs from them, and one way on.
@@ -146,8 +148,17 @@ fun FirstLaunchOnboardingScreen(
                 Text("Continue")
             }
             Spacer(Modifier.height(10.dp))
+            // The identity line first, then what the app is and who does not run it. The identity
+            // line is one of exactly two places in the app that says it, and he asked for it here.
             Text(
-                text = "Your attendance, marks, timetable and papers, straight from the ARSD student portal. Built by a student at ARSD; the college does not run it.",
+                text = stringResource(R.string.welcome_identity),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.welcome_what_it_is) + " " +
+                    stringResource(R.string.welcome_not_run_by_college),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

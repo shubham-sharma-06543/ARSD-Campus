@@ -120,12 +120,9 @@ fun AboutScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         CleanSurfaceCard {
-            Text(
-                text = "ARSD Campus",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.semantics { heading() }
-            )
+            // The mark and the name, drawn rather than pictured, so the name grows with the
+            // phone's font size and can be read out.
+            BrandLockup()
             Spacer(Modifier.height(2.dp))
             Text(
                 text = "Version ${BuildConfig.VERSION_NAME} · Independent Student Project",

@@ -83,4 +83,7 @@
     <string name="you_photo_description">आपकी फोटो</string>
     <string name="you_signature_description">आपका हस्ताक्षर</string>
     <string name="you_open_record">अपना पूरा रिकॉर्ड खोलें</string>
+    <string name="welcome_identity">यह ऐप आरव मेहता ने बनाया है, जो अत्मा राम सनातन धर्म कॉलेज में पढ़ने वाले दृष्टिबाधित छात्र हैं।</string>
+    <string name="welcome_what_it_is">आपकी उपस्थिति, अंक, समय-सारणी और प्रश्नपत्र सीधे ARSD छात्र पोर्टल से।</string>
+    <string name="welcome_not_run_by_college">यह ऐप कॉलेज नहीं चलाता।</string>
 </resources>
