@@ -253,7 +253,10 @@ object PortalParser {
         if (Regex("[0-9]").containsMatchIn(v) &&
             (v.contains("YYYY") || (v.contains("DD") && v.contains("MM")))
         ) return true
-        return Regex("^[DMY/.-]+$").matches(v)
+        // A value made only of the letters D, M and Y is the shape of a date, but one letter is
+        // also how the portal stores a gender ("M", "F"), so the rule needs three characters
+        // before it applies. The tokens above already catch "DD" and "MM" on their own.
+        return v.length >= 3 && Regex("^[DMY/.-]+$").matches(v)
     }
 
     private fun String.withoutPlaceholder(): String = if (isPlaceholder(this)) "" else this
@@ -614,6 +617,36 @@ object PortalParser {
      * correspondence address. Only the fields this page answers are returned, so a page that
      * refuses can never blank out what the basic details page gave.
      */
+    /**
+     * The gender dropdown stores a single letter. A student reads words, so the letter is spoken
+     * in full and an unknown letter is shown as the portal printed it.
+     */
+    internal fun plainGender(raw: String): String = when (raw.trim().uppercase(Locale.US)) {
+        "M" -> "Male"
+        "F" -> "Female"
+        "OTHER" -> "Other"
+        else -> raw.trim()
+    }
+
+    /**
+     * The admission category is a code on the portal. The codes below are the university's own and
+     * have one meaning each; anything not listed is shown exactly as the portal prints it rather
+     * than expanded into a guess.
+     */
+    internal fun plainCategory(raw: String): String {
+        val code = raw.trim().uppercase(Locale.US)
+        val words = when (code) {
+            "GE" -> "General"
+            "SC" -> "Scheduled Caste"
+            "ST" -> "Scheduled Tribe"
+            "OBC" -> "Other Backward Classes"
+            "EWS" -> "Economically Weaker Section"
+            "PH" -> "Physically Handicapped"
+            else -> null
+        }
+        return if (words == null) raw.trim() else "$code ($words)"
+    }
+
     fun mandatoryDetails(doc: Document): Profile {
         fun byLabel(vararg labels: String): String {
             doc.select("tr").forEach { tr ->
@@ -631,33 +664,55 @@ object PortalParser {
         fun byId(id: String): String =
             clean(doc.selectFirst("#$id")?.text()).takeIf { !isPlaceholder(it) }.orEmpty()
 
+        /**
+         * The value a form control holds, which is where this page actually keeps its facts. The
+         * labels on the page are the printable version and are blank until the student submits;
+         * the values live in the inputs, the textarea and the three dropdowns. Read from the live
+         * page on 15 Dec 2026: txtfname, txtmname, txtmobileno, txtemail, txtemail_alt,
+         * txtfmobileno, txtfemail, txtaddress_local, and the selects ddlgendar, ddlcat, ddlstate.
+         */
+        fun control(id: String): String {
+            val el = doc.selectFirst("#$id") ?: return ""
+            val raw = when (el.tagName().lowercase(Locale.US)) {
+                "select" -> {
+                    val options = el.select("option")
+                    val chosen = options.firstOrNull { it.hasAttr("selected") } ?: options.firstOrNull()
+                    chosen?.text().orEmpty()
+                }
+                "textarea" -> el.text().ifBlank { el.attr("value") }
+                else -> el.attr("value").ifBlank { el.text() }
+            }
+            val cleaned = clean(raw)
+            return if (isPlaceholder(cleaned)) "" else cleaned
+        }
+
         return Profile(
             collegeRoll = byId("lblrollno").ifBlank { byLabel("College Roll No.", "College Rollno") },
             examRoll = byId("lblexamrollno").ifBlank { byLabel("Exam Roll No.", "Exam Rollno.") },
             enrolment = byId("lbleno").ifBlank { byLabel("Enrollment No.", "Enorllment No.") },
             name = byId("lblname").ifBlank { byLabel("Student Name", "Name") },
-            nameHindi = byId("lblnamehindi").ifBlank { byLabel("Student Name in Hindi", "Student Name (Hindi)") },
-            fathersName = byId("lblfname").ifBlank { byLabel("Father's Name", "Father Name") },
-            fatherNameHindi = byId("lblfnamehindi").ifBlank { byLabel("Father's Name in Hindi", "Father Name (Hindi)") },
-            motherName = byId("lblmname").ifBlank { byLabel("Mother's Name", "Mother Name") },
-            motherNameHindi = byId("lblmnamehindi").ifBlank { byLabel("Mother's Name in Hindi", "Mother Name (Hindi)") },
+            nameHindi = control("txtname_H").ifBlank { byId("lblnamehindi").ifBlank { byLabel("Student Name in Hindi", "Student Name (Hindi)") } },
+            fathersName = control("txtfname").ifBlank { byId("lblfname").ifBlank { byLabel("Father's Name", "Father Name") } },
+            fatherNameHindi = control("txtfname_H").ifBlank { byId("lblfnamehindi").ifBlank { byLabel("Father's Name in Hindi", "Father Name (Hindi)") } },
+            motherName = control("txtmname").ifBlank { byId("lblmname").ifBlank { byLabel("Mother's Name", "Mother Name") } },
+            motherNameHindi = control("txtmname_H").ifBlank { byId("lblmnamehindi").ifBlank { byLabel("Mother's Name in Hindi", "Mother Name (Hindi)") } },
             courseCode = byId("lblcoursecode").ifBlank { byLabel("Course Code") },
             courseName = byId("lblcoursename").ifBlank { byLabel("Course Name") },
             part = byId("lblpart").ifBlank { byLabel("Part") },
             semester = byId("lblsem").ifBlank { byLabel("Semester") },
             examType = byId("lblexamtype").ifBlank { byLabel("Exam Type") },
-            gender = byId("lblgender").ifBlank { byLabel("Gender") },
-            admissionCategory = byId("lblcategory").ifBlank { byLabel("Admission Category", "Category") },
-            homeState = byId("lblhomestate").ifBlank { byLabel("Home State") },
-            mobile = byId("lblmobileno").ifBlank { byLabel("Student Mobile No.", "Mobile No.") },
-            studentMobile = byId("lblmobileno").ifBlank { byLabel("Student Mobile No.", "Mobile No.") },
-            email = byId("lblemail").ifBlank { byLabel("Student Email Id (Personal)", "Email Id") },
-            studentEmailPersonal = byLabel("Student Email Id (Personal)", "Personal Email Id"),
-            collegeEmail = byId("lblemail_alt").ifBlank { byLabel("Student Email Id (College)", "College Email") },
-            fatherMobile = byId("lblfmobileno").ifBlank { byLabel("Father's Mobile No.", "Father Mobile No.") },
-            fatherEmail = byId("lblfemail").ifBlank { byLabel("Father's Email Id", "Father Email Id") },
-            address = byId("lbladdress_local").ifBlank { byLabel("Local Address") },
-            correspondenceAddress = byId("lbladdress_corr").ifBlank { byLabel("Correspondence Address") },
+            gender = plainGender(control("ddlgendar")).ifBlank { byId("lblgender").ifBlank { byLabel("Gender") } },
+            admissionCategory = plainCategory(control("ddlcat")).ifBlank { byId("lblcategory").ifBlank { byLabel("Admission Category", "Category") } },
+            homeState = control("ddlstate").ifBlank { byId("lblhomestate").ifBlank { byLabel("Home State") } },
+            mobile = control("txtmobileno").ifBlank { byId("lblmobileno").ifBlank { byLabel("Student Mobile No.", "Mobile No.") } },
+            studentMobile = control("txtmobileno").ifBlank { byId("lblmobileno").ifBlank { byLabel("Student Mobile No.", "Mobile No.") } },
+            email = control("txtemail").ifBlank { byId("lblemail").ifBlank { byLabel("Student Email Id (Personal)", "Email Id") } },
+            studentEmailPersonal = control("txtemail").ifBlank { byLabel("Student Email Id (Personal)", "Personal Email Id") },
+            collegeEmail = control("txtemail_alt").ifBlank { byId("lblemail_alt").ifBlank { byLabel("Student Email Id (College)", "College Email") } },
+            fatherMobile = control("txtfmobileno").ifBlank { byId("lblfmobileno").ifBlank { byLabel("Father's Mobile No.", "Father Mobile No.") } },
+            fatherEmail = control("txtfemail").ifBlank { byId("lblfemail").ifBlank { byLabel("Father's Email Id", "Father Email Id") } },
+            address = control("txtaddress_local").ifBlank { byId("lbladdress_local").ifBlank { byLabel("Local Address") } },
+            correspondenceAddress = control("txtaddress_local").ifBlank { byId("lbladdress_corr").ifBlank { byLabel("Correspondence Address") } },
             // The mandatory row prints the letters DD, MM and YYYY between its three date
             // dropdowns, so its row text reads "14 DD 2 MM 2001 YYYY". Only the three selected
             // option values are the date; the row text is never used for it.

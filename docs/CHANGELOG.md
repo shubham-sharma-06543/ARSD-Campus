@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.10.2] - 2026-12-15 (The Details You Filled In)
+
+### Fixed
+- **Your record reads the details you actually filled in.** The mandatory-details page keeps its facts in form controls, and the app was reading only the printable labels, which stay blank until you submit. So a gender you had chosen, your mother's name, the college email address, your father's mobile and email, your correspondence address and your home state all read "Not given" while the portal held every one of them. The app now reads the inputs, the textarea and the three dropdowns where those values live.
+- **Your admission category reads in plain words.** It showed a fragment of the page's own dropdown list instead of the chosen value. It now reads the selected option, so the category is what the portal says it is, with the code in words beside it.
+- **A gender letter is a gender, not a placeholder.** The guard against the date placeholder letters DD, MM and YYYY was also eating a single "M" or "F", which is how the portal stores a gender.
+
 ## [2.5.10.1] - 2026-12-15 (Your Papers, in Your Own Words)
 
 ### Fixed
