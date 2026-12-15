@@ -38,11 +38,4 @@ object PortalCertificate {
             runCatching { conn?.disconnect() }
         }
     }
-
-    /**
-     * A plain-HTTP copy of a public address, used only for resources that carry no secret. The
-     * caller decides what that means; this only rewrites the scheme.
-     */
-    fun withoutTls(url: String): String? =
-        if (url.startsWith("https://", ignoreCase = true)) "http://" + url.substring(8) else null
 }
