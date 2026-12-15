@@ -950,5 +950,5 @@ object AppUpdater {
     /** What the prompt says it checks before installing, worded for what the release published. */
     fun checksumSentence(published: Boolean): String =
         "The app checks the download before installing it, so a file that arrived broken or " +
-            "was changed on the way will not install.
+            "was changed on the way will not install."
 }
