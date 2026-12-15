@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.5.21] - 2026-12-15 (The Mark, Not A Dot)
+
+### Changed
+- **The launcher icon is the app's own mark now: ARSD, in the app's navy.** The old one read as a dot at launcher size. The wordmark is drawn at every screen density, sits inside the area no launcher shape clips, and has a single-colour layer so Android's themed icons do not turn it into a blob. The same mark appears on the splash and as the picture on the "new version" notification.
+- **The college's own crest is on the About screen,** at a size where its motto can actually be read, with the line "Student-made app. Not an official ARSD College app."
+
 ## [2.5.20] - 2026-12-15 (One Tap Is One Tap)
 
 ### Fixed
