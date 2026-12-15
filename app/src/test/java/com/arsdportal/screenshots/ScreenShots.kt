@@ -8,6 +8,7 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -107,6 +108,7 @@ class ScreenShots {
      * The app as a student sees it: the screen's title in the bar at the top, the five tabs at the
      * bottom, with the tab that owns this screen selected.
      */
+    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     private fun AppFrame(title: String, selected: PrimaryTab, content: @Composable () -> Unit) {
         Scaffold(
