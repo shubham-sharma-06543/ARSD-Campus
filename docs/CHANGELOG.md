@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.5.15] - 2026-12-15 (Updates, In Four Parts)
+
+### New
+- **The Notices tab is now Updates, and it holds four things.** The college's first-year channel, the college website's notices, the ARSD Campus Updates channel, and events each have their own section across the top, in that order. Swipe sideways between them, or tap the one you want. The college's channel is the one open when you arrive.
+- **A section with nothing in it says so,** in words, instead of showing an empty panel.
+
+### Changed
+- **Home leads with what is yours.** The ARSD Campus Updates channel comes first, then your exams, then the college's first-year channel, and the college website's notices and events are last. Each is its own block with its own heading, newest first, and every card shows its own date.
+- **"View all" opens the section it came from,** instead of always the first one.
+- **A post from a channel you write is never shown inside the college's block,** and the other way round.
+
 ## [2.5.14] - 2026-12-15 (A Post Says Where It Came From)
 
 ### Changed
