@@ -1097,7 +1097,7 @@ private suspend fun loadXlsxPayload(
     val bytes = downloadBytes(url)
         ?: return@withContext ViewerPayload.Failed("Could not download this timetable spreadsheet.")
     val workbook = runCatching { XlsxWorkbookParser.parse(bytes) }.getOrNull()
-        ?: return@withContext ViewerPayload.Failed("Could not parse this spreadsheet format.")
+        ?: return@withContext ViewerPayload.Failed("This spreadsheet could not be read.")
     if (workbook.sheets.isEmpty()) {
         return@withContext ViewerPayload.Failed("No sheets found inside this timetable file.")
     }

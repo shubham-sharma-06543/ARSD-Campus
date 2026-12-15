@@ -189,7 +189,7 @@ internal fun AutoTimetableBetaTab(
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "Auto-parsed by course, semester & section (updates every July & Jan). Cross-check against the official Excel sheet.",
+                        text = "Read from the college timetable page for your course, semester and section. It is refreshed each July and January, so cross-check it against the official sheet.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -416,7 +416,7 @@ internal fun AutoTimetableBetaTab(
             } else {
                 item(key = "beta_initial") {
                     EmptyOrErrorState(
-                        title = "Load your auto-parsed course schedule",
+                        title = "Load your course schedule",
                         body = "Automatically fetches your course workbook, current semester, section, and matched GE / SEC / VAC / AEC classes from arsdcollege.ac.in.",
                         actionLabel = "Load course timetable",
                         onAction = {

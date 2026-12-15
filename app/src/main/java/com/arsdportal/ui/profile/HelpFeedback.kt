@@ -149,7 +149,7 @@ private fun buildReport(whatHappened: String, crashSummary: String?): String {
     lines.append(whatHappened.trim().ifBlank { "(nothing written)" })
     lines.append("\n\n")
     lines.append("App version: ${BuildConfig.VERSION_NAME}\n")
-    lines.append("Android: ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})\n")
+    lines.append("Android version: ${android.os.Build.VERSION.RELEASE}\n")
     lines.append("Phone: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}\n")
     if (!crashSummary.isNullOrBlank()) {
         lines.append("\nLast time the app closed by itself:\n")

@@ -136,8 +136,8 @@ fun InAppWebScreen(
 
         if (!initialUrl.startsWith("https://", ignoreCase = true)) {
             EmptyOrErrorState(
-                title = "Unsafe URL blocked",
-                body = "ARSD Campus only opens encrypted HTTPS portal pages."
+                title = "That page was not opened",
+                body = "ARSD Campus only opens the college own secure pages."
             )
             return
         }
@@ -252,7 +252,7 @@ fun InAppWebScreen(
                                 return true
                             }
                             if (scheme != "https") {
-                                onMessage("Blocked non-HTTPS redirect for safety.")
+                                onMessage("That link led to an unsecured page, so it was not opened.")
                                 return true
                             }
                             val pathLower = urlStr.substringBefore('?').lowercase()
