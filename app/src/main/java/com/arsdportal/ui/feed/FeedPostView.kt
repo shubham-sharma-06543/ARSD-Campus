@@ -186,7 +186,6 @@ private fun FeedMediaRow(
     val scope = rememberCoroutineScope()
     var busy by remember(media.url) { mutableStateOf(false) }
     var showPhoto by remember(media.url) { mutableStateOf(false) }
-    var showPlayer by remember(media.url) { mutableStateOf(false) }
     val name = media.fileName ?: defaultName(media, position)
     val size = sizeText(media.sizeBytes)
     val kindWord = when (media.kind) {
@@ -270,39 +269,6 @@ private fun FeedMediaRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            }
-        }
-        FeedMediaKind.VIDEO, FeedMediaKind.AUDIO -> {
-            CleanSurfaceCard(onClick = { showPlayer = true }) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = if (media.kind == FeedMediaKind.VIDEO) "Play $label: $name" else "Listen to $label: $name",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = buildString {
-                            if (size.isNotEmpty()) append(size)
-                            media.durationSeconds?.let { d ->
-                                if (isNotEmpty()) append(" · ")
-                                append(if (d >= 60) "${d / 60} min ${d % 60} sec" else "$d sec")
-                            }
-                            if (isNotEmpty()) append(" · ")
-                            append("plays here")
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            if (showPlayer) {
-                MediaPlayerDialog(
-                    title = name,
-                    mediaUrl = mediaUrl,
-                    isVideo = media.kind == FeedMediaKind.VIDEO,
-                    onClose = { showPlayer = false },
-                    onMessage = onMessage
-                )
             }
         }
         else -> {
