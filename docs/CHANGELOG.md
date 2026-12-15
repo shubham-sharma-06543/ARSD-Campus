@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.5.25] - 2026-12-16 (Said In Words)
+
+### Fixed
+- **The projected attendance line says which way it is going.** On a paper's page the projected figure was coloured amber or green with nothing in words to say which, so it read as a bare number. It now ends with "below 80%" or "on track", the same way the rest of the attendance screens already do.
+
 ## [2.5.24] - 2026-12-16 (Bigger Targets)
 
 ### Fixed

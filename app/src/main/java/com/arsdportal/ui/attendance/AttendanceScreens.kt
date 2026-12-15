@@ -652,8 +652,11 @@ fun SubjectDetailScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
+                            // The colour says which way it is going; this says it in words too, so
+                            // the number is not the only thing carrying the answer.
                             text = if (projectedHeld > 0) {
-                                "${formatPercent(projectedPercent)} ($projectedAttended of $projectedHeld)"
+                                "${formatPercent(projectedPercent)} ($projectedAttended of $projectedHeld)" +
+                                    if (projLow) " · below ${state.targetAttendancePercent}%" else " · on track"
                             } else "No classes",
                             style = MaterialTheme.typography.titleMedium,
                             color = if (projLow) sem.warning else sem.success
