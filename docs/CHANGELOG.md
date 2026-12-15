@@ -4,6 +4,8 @@
 
 ### Fixed
 - **The app now actually asks Firebase for its push token.** It used to wait to be told one, which never happened, so the endpoint was never told where this phone is. It asks on start, and the endpoint hears about the phone on the first launch.
+- **A new version now raises its own notification,** once per version, not on every check. Tapping it opens the update screen.
+- **The You tab tells a system block from a retry:** "Notifications: blocked in system settings" with a tap that opens the app's notification settings, or "Notifications: off, tap to retry" when the app itself has not managed to register.
 - **The You tab says whether notifications can reach this phone:** "Notifications: on", or "Notifications: off, tap to retry" with the reason and when it last tried. Tapping it tries again. No record data is in that line.
 
 ## [2.5.18] - 2026-12-15 (A Check That Cannot Take The App Down)
