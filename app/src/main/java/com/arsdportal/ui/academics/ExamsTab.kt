@@ -465,7 +465,7 @@ internal fun ExamsTab(
                                 true
                             )
                         }) {
-                            Text("Manage tentative exam form in app")
+                            Text("Open the college exam form")
                         }
                     }
                 }
