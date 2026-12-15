@@ -146,10 +146,10 @@ class AuditTapTargets {
 
     // ---------------------------------------------------------------- the audit
 
-    private fun composeViews(view: android.view.View): List<androidx.compose.ui.platform.AndroidComposeView> {
-        val found = ArrayList<androidx.compose.ui.platform.AndroidComposeView>()
+    private fun composeViews(view: android.view.View): List<android.view.View> {
+        val found = ArrayList<android.view.View>()
         fun walk(v: android.view.View) {
-            if (v is androidx.compose.ui.platform.AndroidComposeView) found.add(v)
+            if (v.javaClass.name.contains("AndroidComposeView")) found.add(v)
             if (v is android.view.ViewGroup) {
                 for (i in 0 until v.childCount) walk(v.getChildAt(i))
             }
@@ -157,6 +157,9 @@ class AuditTapTargets {
         walk(view)
         return found
     }
+
+    private fun densityOf(host: android.view.View): Float =
+        runCatching { host.javaClass.getMethod("getDensity").invoke(host) as Float }.getOrDefault(1f)
 
     private fun label(config: Any): String =
         config.toString().replace('|', '/').take(90)
@@ -179,7 +182,7 @@ class AuditTapTargets {
         var total = 0
         var undersized = 0
         for (cv in composeViews(view)) {
-            val density = cv.density
+            val density = densityOf(cv)
             val root = runCatching {
                 val owner = cv.javaClass.getMethod("getSemanticsOwner").invoke(cv)
                 owner.javaClass.getMethod("getRootSemanticsNode").invoke(owner)
@@ -556,7 +559,7 @@ class AuditTapTargets {
             background?.setBounds(0, 0, size, size)
             background?.draw(canvas)
             val foreground = androidx.core.content.ContextCompat.getDrawable(
-                context, com.arsdportal.R.drawable.ic_launcher_foreground
+                context, com.arsdportal.R.mipmap.ic_launcher_foreground
             )
             foreground?.setBounds(0, 0, size, size)
             foreground?.draw(canvas)
