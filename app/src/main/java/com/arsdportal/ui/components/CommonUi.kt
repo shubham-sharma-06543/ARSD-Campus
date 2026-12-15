@@ -754,3 +754,39 @@ fun publicEmptyTitle(notice: PublicLoadNotice?, fallback: String): String = when
     com.arsdportal.data.PublicLoadState.CouldNotLoad -> "Could not load"
     else -> fallback
 }
+
+/**
+ * An icon button that is a full 48dp square, the size a fingertip reliably lands on.
+ *
+ * Material3's own icon button lays out at 40dp and keeps its click inside that 40dp box, so the
+ * ring around the icon answers nothing. Every icon button in the app uses this one instead, and
+ * the audit reads the size back off the screen rather than trusting this comment.
+ */
+@Composable
+fun TappableIconButton(
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(RoundedCornerShape(percent = 50))
+            .clickable(
+                enabled = enabled,
+                role = androidx.compose.ui.semantics.Role.Button,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides if (enabled) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+            }
+        ) {
+            content()
+        }
+    }
+}

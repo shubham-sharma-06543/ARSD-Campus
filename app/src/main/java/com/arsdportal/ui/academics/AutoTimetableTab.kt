@@ -50,6 +50,7 @@ import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.formatRelativeSyncTime
 import java.util.Locale
+import com.arsdportal.ui.components.TappableIconButton
 
 @Composable
 internal fun AutoTimetableBetaTab(
@@ -160,7 +161,7 @@ internal fun AutoTimetableBetaTab(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
-                        IconButton(
+                        TappableIconButton(
                             onClick = {
                                 onLoad(true, state.autoTimetableCourseOverride, state.autoTimetableSemOverride, state.autoTimetableSectionOverride)
                             },

@@ -73,6 +73,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
+import com.arsdportal.ui.components.TappableIconButton
 
 @Composable
 internal fun TimetableTab(
@@ -240,7 +241,7 @@ internal fun TimetableTab(
                         Text(if (state.classes.isEmpty()) "Import" else "Share / QR")
                     }
                     if (state.classes.isNotEmpty()) {
-                        IconButton(onClick = { showImportDialog = true }) {
+                        TappableIconButton(onClick = { showImportDialog = true }) {
                             Icon(Icons.Filled.QrCodeScanner, contentDescription = "Import a shared timetable")
                         }
                     }
@@ -338,10 +339,10 @@ internal fun TimetableTab(
                                 )
                             }
                             Row {
-                                IconButton(onClick = { editingSlot = slot; showEditDialog = true }) {
+                                TappableIconButton(onClick = { editingSlot = slot; showEditDialog = true }) {
                                     Icon(Icons.Filled.Edit, contentDescription = "Edit ${slot.subject}")
                                 }
-                                IconButton(onClick = { onDeleteSlot(slot.id) }) {
+                                TappableIconButton(onClick = { onDeleteSlot(slot.id) }) {
                                     Icon(Icons.Filled.Delete, contentDescription = "Delete ${slot.subject}")
                                 }
                             }

@@ -66,6 +66,7 @@ import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.CompactDropdownSelector
 import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.SubtleDivider
+import com.arsdportal.ui.components.TappableIconButton
 
 @Composable
 fun LoginScreen(
@@ -233,7 +234,7 @@ fun LoginScreen(
                             onDone = { attemptSignIn() }
                         ),
                         trailingIcon = {
-                            IconButton(
+                            TappableIconButton(
                                 onClick = { passwordVisible = !passwordVisible },
                                 enabled = !busy
                             ) {

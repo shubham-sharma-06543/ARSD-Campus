@@ -56,6 +56,7 @@ import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.SearchBarField
 import com.arsdportal.ui.components.SectionHeader
+import com.arsdportal.ui.components.TappableIconButton
 
 @Composable
 fun SocietiesScreen(
@@ -104,7 +105,7 @@ fun SocietiesScreen(
                         clearDescription = "Clear societies filter",
                         modifier = Modifier.weight(1f)
                     )
-                    IconButton(onClick = onRefresh, enabled = !loading) {
+                    TappableIconButton(onClick = onRefresh, enabled = !loading) {
                         Icon(Icons.Filled.Refresh, contentDescription = "Refresh societies directory")
                     }
                 }
@@ -222,7 +223,7 @@ fun AcademicCalendarScreen(
                                 style = MaterialTheme.typography.titleSmall,
                                 modifier = Modifier.weight(1f)
                             )
-                            IconButton(onClick = onRefresh, enabled = !loading) {
+                            TappableIconButton(onClick = onRefresh, enabled = !loading) {
                                 Icon(Icons.Filled.Refresh, contentDescription = "Refresh calendar")
                             }
                         }
@@ -346,7 +347,7 @@ fun HelpDeskScreen(
                         }
                         Row {
                             if (contact.phone.isNotBlank()) {
-                                IconButton(onClick = {
+                                TappableIconButton(onClick = {
                                     runCatching {
                                         context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${contact.phone}")))
                                     }
@@ -355,7 +356,7 @@ fun HelpDeskScreen(
                                 }
                             }
                                 if (contact.email.isNotBlank()) {
-                                    IconButton(onClick = {
+                                    TappableIconButton(onClick = {
                                         runCatching {
                                             context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${contact.email}")))
                                         }
@@ -415,7 +416,7 @@ fun ScholarshipsScreen(
                             style = MaterialTheme.typography.titleSmall,
                             modifier = Modifier.weight(1f)
                         )
-                        IconButton(onClick = onRefresh, enabled = !loading) {
+                        TappableIconButton(onClick = onRefresh, enabled = !loading) {
                             Icon(Icons.Filled.Refresh, contentDescription = "Refresh scholarships")
                         }
                     }

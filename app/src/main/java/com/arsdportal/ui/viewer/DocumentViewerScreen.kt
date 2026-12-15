@@ -112,6 +112,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
+import com.arsdportal.ui.components.TappableIconButton
 
 internal object DocumentViewerLogic {
     const val SCANNED_PDF_NOTICE =
@@ -367,10 +368,10 @@ private fun ViewerActionBar(
                 Text("Save")
             }
         }
-        IconButton(onClick = onReload) {
+        TappableIconButton(onClick = onReload) {
             Icon(Icons.Filled.Refresh, contentDescription = "Reload document")
         }
-        IconButton(onClick = onShare) {
+        TappableIconButton(onClick = onShare) {
             Icon(Icons.Filled.Share, contentDescription = "Share document")
         }
         TextButton(onClick = onOpenExternal) {
@@ -544,7 +545,7 @@ private fun PdfContentView(
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     trailingIcon = if (textQuery.isNotEmpty()) {
                         {
-                            IconButton(onClick = { textQuery = "" }) {
+                            TappableIconButton(onClick = { textQuery = "" }) {
                                 Icon(Icons.Filled.Clear, contentDescription = "Clear PDF search")
                             }
                         }
@@ -892,7 +893,7 @@ private fun XlsxContentView(
                             )
                         }
                         if (parsedRange != null) {
-                            IconButton(
+                            TappableIconButton(
                                 onClick = {
                                     val firstLine = entry.details.lines().firstOrNull().orEmpty()
                                     val parts = firstLine.split(',').map { it.trim() }.filter { it.isNotBlank() }

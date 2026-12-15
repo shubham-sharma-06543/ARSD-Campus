@@ -48,6 +48,7 @@ import com.arsdportal.data.InAppDocument
 import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.openInCustomTabOrBrowser
+import com.arsdportal.ui.components.TappableIconButton
 
 /**
  * Sandboxed HTTPS-only in-app portal view for interactive forms (fee payment,
@@ -95,7 +96,7 @@ fun InAppWebScreen(
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             if (canGoBack) {
-                IconButton(onClick = { webViewRef?.goBack() }) {
+                TappableIconButton(onClick = { webViewRef?.goBack() }) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back inside page")
                 }
             }
@@ -116,7 +117,7 @@ fun InAppWebScreen(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            IconButton(onClick = {
+            TappableIconButton(onClick = {
                 loadError = null
                 webViewRef?.reload()
             }) {

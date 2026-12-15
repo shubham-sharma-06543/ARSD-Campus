@@ -52,6 +52,7 @@ import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.SearchBarField
 import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.formatRelativeSyncTime
+import com.arsdportal.ui.components.TappableIconButton
 
 @Composable
 fun NoticesScreen(
@@ -156,7 +157,7 @@ fun NoticesScreen(
                         clearDescription = "Clear notices search",
                         modifier = Modifier.weight(1f)
                     )
-                    IconButton(onClick = onRefresh, enabled = !state.noticesLoading) {
+                    TappableIconButton(onClick = onRefresh, enabled = !state.noticesLoading) {
                         Icon(Icons.Filled.Refresh, contentDescription = "Refresh notices")
                     }
                 }
@@ -345,7 +346,7 @@ fun NoticesScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                IconButton(
+                                TappableIconButton(
                                     onClick = {
                                         val share = Intent(Intent.ACTION_SEND).apply {
                                             type = "text/plain"

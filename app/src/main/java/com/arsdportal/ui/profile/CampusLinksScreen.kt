@@ -47,6 +47,7 @@ import com.arsdportal.ui.components.SearchBarField
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.openInCustomTabOrBrowser
 import java.util.Locale
+import com.arsdportal.ui.components.TappableIconButton
 
 internal data class OfficialLink(
     val title: String,
@@ -265,7 +266,7 @@ fun CampusLinksScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     SectionHeader("Academic departments (${filteredDepts.size})")
-                    IconButton(onClick = onRefreshDepartments, enabled = !departmentsLoading) {
+                    TappableIconButton(onClick = onRefreshDepartments, enabled = !departmentsLoading) {
                         Icon(Icons.Filled.Refresh, contentDescription = "Refresh departments directory")
                     }
                 }

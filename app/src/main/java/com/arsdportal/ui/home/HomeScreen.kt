@@ -94,6 +94,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import com.arsdportal.ui.components.TappableIconButton
 
 @Composable
 fun HomeScreen(
@@ -283,7 +284,7 @@ fun HomeScreen(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f)
                         ) {
-                            IconButton(onClick = onRefresh, enabled = !state.syncing) {
+                            TappableIconButton(onClick = onRefresh, enabled = !state.syncing) {
                                 Icon(
                                     imageVector = Icons.Filled.Refresh,
                                     contentDescription = "Refresh college records",

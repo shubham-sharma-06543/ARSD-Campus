@@ -85,6 +85,7 @@ import com.arsdportal.ui.profile.SocietiesScreen
 import com.arsdportal.ui.viewer.DocumentViewerScreen
 import com.arsdportal.ui.viewer.InAppWebScreen
 import java.io.File
+import com.arsdportal.ui.components.TappableIconButton
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -216,7 +217,7 @@ fun MainAppScaffold(
                     },
                     navigationIcon = {
                         if (showBack) {
-                            IconButton(onClick = { onNavigateBack() }) {
+                            TappableIconButton(onClick = { onNavigateBack() }) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                     contentDescription = "Navigate back"

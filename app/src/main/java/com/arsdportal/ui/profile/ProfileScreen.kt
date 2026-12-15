@@ -82,6 +82,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.arsdportal.ui.components.TappableIconButton
 
 /**
  * The You tab: his own record, in one place, and nothing else competing with it.
@@ -563,7 +564,7 @@ internal fun RecordDialog(
         // button at the bottom after the whole record has been read out.
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onDismiss) {
+                TappableIconButton(onClick = onDismiss) {
                     Icon(
                         imageVector = Icons.Filled.Close,
                         contentDescription = stringResource(R.string.you_close)
