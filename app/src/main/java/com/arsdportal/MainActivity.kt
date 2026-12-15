@@ -111,8 +111,6 @@ class MainActivity : FragmentActivity() {
             val state by vm.state.collectAsState()
             val lifecycleOwner = LocalLifecycleOwner.current
 
-            val lifecycleOwner = LocalLifecycleOwner.current
-
             // The three things this app actually needs, asked where they belong: after signing
             // in, one at a time, each with its reason said in plain words before the system's own
             // screen, and asked again on a later open while it is still missing. Declining costs
@@ -121,42 +119,6 @@ class MainActivity : FragmentActivity() {
                 signedIn = state.signedIn && state.onboardingComplete,
                 onAskNotifications = { askForNotificationsOnce() }
             )
-
-            // The notification permission, asked where it belongs: after signing in, with the
-            // reason said in plain words before the system's own dialog, and asked again on a
-            // later open when it is still missing. A refusal costs a notification, nothing else.
-            var askedThisSession by androidx.compose.runtime.saveable.rememberSaveable {
-                androidx.compose.runtime.mutableStateOf(false)
-            }
-            val needsNotificationPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                ContextCompat.checkSelfPermission(
-                    this@MainActivity,
-                    Manifest.permission.POST_NOTIFICATIONS
-                ) != android.content.pm.PackageManager.PERMISSION_GRANTED
-            if (state.signedIn && state.onboardingComplete && needsNotificationPermission && !askedThisSession) {
-                androidx.compose.material3.AlertDialog(
-                    onDismissRequest = { askedThisSession = true },
-                    title = { androidx.compose.material3.Text("Notifications") },
-                    text = {
-                        androidx.compose.material3.Text(
-                            "So the app can tell you when the college posts something new."
-                        )
-                    },
-                    confirmButton = {
-                        androidx.compose.material3.TextButton(
-                            onClick = {
-                                askedThisSession = true
-                                askForNotificationsOnce()
-                            }
-                        ) { androidx.compose.material3.Text("Allow") }
-                    },
-                    dismissButton = {
-                        androidx.compose.material3.TextButton(onClick = { askedThisSession = true }) {
-                            androidx.compose.material3.Text("Not now")
-                        }
-                    }
-                )
-            }
 
             DisposableEffect(lifecycleOwner) {
                 val observer = LifecycleEventObserver { _, event ->
