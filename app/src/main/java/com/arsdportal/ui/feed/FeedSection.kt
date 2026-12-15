@@ -42,7 +42,7 @@ fun FeedSection(
     fetchedAt: Long,
     loading: Boolean,
     onViewAll: () -> Unit,
-    onOpenPost: (FeedPost) -> Unit,
+    onOpenPost: (FeedPost) -> Unit = {},
     onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)? = null,
     modifier: Modifier = Modifier
 ) {
