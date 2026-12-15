@@ -213,8 +213,8 @@ object PortalParser {
         var value = raw.trim()
         if (value.isEmpty()) return ""
         value = value.replace(Regex("(?i),\\s*paper\\s*sec[^,]*$"), "")
-        value = value.replace(Regex("^\\s*\\([A-Za-z0-9 .]{2,}\\)\\s*"), "")
-        value = value.replace(Regex("\\s*\\([A-Za-z0-9 .]{2,}\\)"), " ")
+        value = value.replace(Regex("^\\s*\\([A-Za-z0-9 .]{1,}\\)\\s*"), "")
+        value = value.replace(Regex("\\s*\\([A-Za-z0-9 .]{1,}\\)"), " ")
         return value.replace(Regex("\\s+"), " ").trim().trimEnd(',', '-', ':').trim()
     }
 
@@ -231,6 +231,18 @@ object PortalParser {
     /** The code the portal prints in brackets, kept separately so it is never spoken. */
     fun facultyCode(raw: String): String =
         Regex("\\(([A-Za-z0-9 .]{2,})\\)").find(raw)?.groupValues?.get(1)?.trim().orEmpty()
+
+    /**
+     * Some portal rows print the shape of a value instead of a value: the mandatory details page
+     * writes DD, MM and YYYY beside its date dropdowns. Reading those as text put "DD/08/YYYY" on
+     * his profile, so a placeholder is treated as no value at all and the row stays empty.
+     */
+    fun isPlaceholder(raw: String): Boolean {
+        val v = raw.trim().uppercase(Locale.US).replace(" ", "")
+        if (v.isEmpty()) return true
+        if (v in setOf("NILL", "NIL", "NA", "N/A", "-", "--", "DD/MM/YYYY", "MM/YYYY", "YYYY")) return true
+        return Regex("^[DMY/.-]+$").matches(v)
+    }
 
     /**
      * The marks page prints "IA & TU Confirm Status" and "IA & TU Confirm Date" in its header.
@@ -271,7 +283,33 @@ object PortalParser {
             return ""
         }
         fun pick(id: String, vararg labels: String): String =
-            byId(id).ifBlank { byLabel(*labels) }
+            byId(id).ifBlank { byLabel(*labels) }.let { if (isPlaceholder(it)) "" else it }
+
+        // The mandatory details page holds the date in three dropdowns and prints the placeholder
+        // letters beside them. If the basic details span is missing, the dropdowns are read as
+        // their own selected values, never as that row's text.
+        fun selectedOption(id: String): String {
+            val select = doc.selectFirst("#$id") ?: return ""
+            val option = select.selectFirst("option[selected]") ?: return ""
+            return clean(option.text())
+        }
+
+        fun dobFromSelects(): String {
+            val day = selectedOption("ddldd")
+            val month = selectedOption("ddlmm")
+            val year = selectedOption("ddlyy")
+            if (isPlaceholder(day) || isPlaceholder(month) || isPlaceholder(year)) return ""
+            val monthNumber = month.toIntOrNull()
+            val monthName = if (monthNumber != null && monthNumber in 1..12) {
+                listOf(
+                    "January", "February", "March", "April", "May", "June",
+                    "July", "August", "September", "October", "November", "December"
+                )[monthNumber - 1]
+            } else {
+                month
+            }
+            return "$day $monthName $year"
+        }
 
         return Profile(
             collegeRoll = pick("lblrollno", "College Rollno", "College Roll No."),
@@ -287,7 +325,7 @@ object PortalParser {
             mobile = pick("lblmobileno", "Mobile No."),
             email = pick("lblemail", "Email Id"),
             address = pick("lbladdress_local", "Local Address", "Correspondence Address"),
-            dateOfBirth = pick("lbldob", "Date of Birth", "DOB"),
+            dateOfBirth = pick("lbldob", "Date of Birth", "DOB").ifBlank { dobFromSelects() },
             collegeEmail = pick("lblemail_alt", "College Email", "Email Id (College)", "Alternate Email")
         )
     }
@@ -521,29 +559,47 @@ object PortalParser {
     fun papers(doc: Document): List<PaperDetail> {
         val (header, rows) = tableData(doc, "Course Code")
         if (header.isEmpty()) return emptyList()
-        val iCode = indexOf(header, "Course Code", "Paper Code")
-        val iName = indexOf(header, "Course Name", "Paper Name")
+        // This page carries both the programme's own code and name and the paper's, on every
+        // row: "Course Code" is 22527 and "Course Name" is the programme for all seven papers.
+        // The paper's own columns must win, or every card reads the same paper.
+        val iCode = indexOf(header, "Paper Code", "PAPER_ID", "Course Code")
+        val iName = indexOf(header, "Paper Name", "PAPER_NAME", "Course Name")
         val iType = indexOf(header, "Paper Type", "Pap Type")
         val iMaxTh = indexOf(header, "Max TH")
         val iMaxIa = indexOf(header, "MAX TH_IA", "Max IA")
+        val iMaxPr = indexOf(header, "Max PR", "Max Practical")
         val iFaculty = indexOf(header, "Faculty with Paper Section", "Faculty")
-        // "Class Section" is his section. "Paper Section" is a different column and reads NILL
-        // on every paper, which is why every row used to say Section NILL.
+        // "Class Section" is his section. "Paper Section" is the faculty's own section, which is
+        // a different thing and is read separately.
         val iSection = indexOf(header, "Class Section")
+        val iPaperSection = indexOf(header, "Paper Section")
+        val iDiscipline = indexOf(header, "Discipline")
         return rows.mapNotNull { r ->
             val code = cleanPaperCode(cell(r, iCode))
             val name = cell(r, iName)
             if (code.isBlank() || name.isBlank() || isSummaryRow(code, name)) return@mapNotNull null
             val rawFaculty = cell(r, iFaculty)
+            val teacherName = facultyName(rawFaculty)
+            val paperSection = cell(r, iPaperSection)
             PaperDetail(
                 paperCode = code,
                 paperName = name,
                 paperType = cell(r, iType),
                 maxTheory = cell(r, iMaxTh),
                 maxIa = cell(r, iMaxIa),
-                faculty = facultyName(rawFaculty),
+                maxPractical = cell(r, iMaxPr),
+                faculty = teacherName,
                 facultyCode = facultyCode(rawFaculty),
-                section = cell(r, iSection)
+                section = cell(r, iSection),
+                paperSection = paperSection,
+                discipline = cell(r, iDiscipline),
+                teachers = if (teacherName.isBlank()) emptyList() else listOf(
+                    PaperTeacher(
+                        name = teacherName,
+                        section = paperSection,
+                        code = facultyCode(rawFaculty)
+                    )
+                )
             )
         }
     }
@@ -588,21 +644,49 @@ object PortalParser {
         if (facultyList.isEmpty()) return papers
         if (papers.isEmpty()) return emptyList()
         return papers.map { p ->
-            // The papers page names his teacher. That is a fact, so it is kept even when the faculty
-            // page lists more than one code for the paper. It used to be replaced by "Two teachers listed".
-            if (p.faculty.isNotBlank()) return@map p
             val matches = facultyList.filter { f -> facultyDescribesPaper(p, f) }
+            // The papers page names his teacher, and the faculty page may name more than one for
+            // the same paper, so all of them are kept on the one card rather than one replacing
+            // the rest.
+            if (p.faculty.isNotBlank() && matches.isEmpty()) return@map p
+            // A paper may genuinely have more than one teacher (Digital Empowerment has two on
+            // the faculty page), so both are kept inside the same card instead of one being
+            // replaced by a note that two exist.
+            // A row that names a teacher in its own faculty field but carries no teacher list
+            // still has that teacher, so it seeds the list before the faculty page is folded in.
+            val namedOnThisRow = if (p.teachers.isEmpty() && p.faculty.isNotBlank()) {
+                listOf(PaperTeacher(p.faculty, p.paperSection, p.facultyCode))
+            } else {
+                p.teachers
+            }
+            val allTeachers = (namedOnThisRow + matches.map {
+                PaperTeacher(
+                    name = it.faculty.trim(),
+                    section = it.paperSection.ifBlank { it.section },
+                    code = it.facultyCode
+                )
+            })
+                .filter { it.name.isNotBlank() }
+                .distinctBy { "${it.name.uppercase(Locale.US)}|${it.code}" }
             // Identify teachers by facultyCode (case-insensitive) when coded rows exist, and never
             // compare a coded row's code against an uncoded row's display name.
             val codedKeys = matches.mapNotNull { codedTeacherKey(it) }.distinct()
             if (codedKeys.size > 1) {
-                return@map p.copy(faculty = "Two teachers listed", facultyCode = "")
+                return@map p.copy(
+                    teachers = allTeachers,
+                    faculty = allTeachers.joinToString(", ") { it.name },
+                    facultyCode = ""
+                )
             }
             if (codedKeys.isEmpty()) {
                 val uncodedNames = matches.map { it.faculty.trim().uppercase(Locale.US) }
                     .filter { it.isNotEmpty() }.distinct()
                 if (uncodedNames.size > 1) {
-                    return@map p.copy(faculty = "Two teachers listed", facultyCode = "")
+                    return@map p.copy(
+                        teachers = allTeachers,
+                        faculty = allTeachers.joinToString(", ") { it.name },
+                        facultyCode = ""
+                    )
                 }
             }
             val chosen = matches.firstOrNull { it.facultyCode.isNotBlank() && it.faculty.isNotBlank() }
@@ -611,9 +695,11 @@ object PortalParser {
             val chosenName = chosen.faculty.trim()
             if (chosenName.isEmpty()) return@map p
             p.copy(
+                teachers = allTeachers,
                 faculty = chosenName,
                 facultyCode = chosen.facultyCode.ifBlank { p.facultyCode },
-                section = p.section.ifBlank { chosen.section }
+                section = p.section.ifBlank { chosen.section },
+                paperSection = p.paperSection.ifBlank { chosen.paperSection }
             )
         }
     }

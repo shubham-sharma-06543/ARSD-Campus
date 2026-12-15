@@ -101,15 +101,28 @@ data class MarksRow(
     val maxAssignment: String = ""
 )
 
+/** One teacher of a paper, with the section that teacher marks for it. */
+data class PaperTeacher(
+    val name: String,
+    val section: String = "",
+    val code: String = ""
+)
+
 data class PaperDetail(
     val paperCode: String,
     val paperName: String,
     val paperType: String = "",
     val maxTheory: String = "",
     val maxIa: String = "",
+    val maxPractical: String = "",
     val faculty: String = "",
     val facultyCode: String = "",
-    val section: String = ""
+    /** His class section. The paper section below is the faculty's own and is a different thing. */
+    val section: String = "",
+    val paperSection: String = "",
+    val discipline: String = "",
+    /** Every teacher the portal lists for this paper, so a paper with two keeps both. */
+    val teachers: List<PaperTeacher> = emptyList()
 )
 
 data class TentativeChoice(

@@ -226,15 +226,15 @@ internal fun MarksTab(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(Modifier.height(10.dp))
-                    MarkMetricRow("Internal assessment", m.ia, m.maxIa)
+                    MarkMetricRow("Internal assessment", m.ia, m.maxIa, componentExists = m.maxIa.isNotBlank() || m.ia.isNotBlank())
                     SubtleDivider()
-                    MarkMetricRow("Tutorial", m.tu, m.maxTu)
+                    MarkMetricRow("Tutorial", m.tu, m.maxTu, componentExists = m.maxTu.isNotBlank() || m.tu.isNotBlank())
                     if (m.classTest.isNotBlank() || m.assignment.isNotBlank()) {
                         SubtleDivider()
-                        MarkMetricRow("Class test", m.classTest, m.maxClassTest)
+                        MarkMetricRow("Class test", m.classTest, m.maxClassTest, componentExists = m.maxClassTest.isNotBlank() || m.classTest.isNotBlank())
                         if (m.assignment.isNotBlank()) {
                             SubtleDivider()
-                            MarkMetricRow("Assignment", m.assignment, m.maxAssignment)
+                            MarkMetricRow("Assignment", m.assignment, m.maxAssignment, componentExists = m.maxAssignment.isNotBlank() || m.assignment.isNotBlank())
                         }
                     }
                 }
@@ -244,7 +244,15 @@ internal fun MarksTab(
 }
 
 @Composable
-private fun MarkMetricRow(label: String, value: String, max: String) {
+private fun MarkMetricRow(
+    label: String,
+    value: String,
+    max: String,
+    // A paper with no internal assessment component at all is not a paper whose marks are
+    // missing. The portal prints nothing for such a component, so "not published" would tell
+    // him the college is late with marks that will never exist.
+    componentExists: Boolean = true
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -260,6 +268,7 @@ private fun MarkMetricRow(label: String, value: String, max: String) {
         val formattedVal = PortalParser.strictDecimal(value)?.let { PortalParser.formatMark(it) } ?: value.trim()
         val formattedMax = PortalParser.strictDecimal(max)?.let { PortalParser.formatMark(it) } ?: max.trim()
         val shown = when {
+            value.isBlank() && !componentExists -> "No ${label.lowercase()} component for this paper"
             value.isBlank() -> "Not published"
             formattedMax.isNotBlank() -> "$formattedVal / $formattedMax"
             else -> formattedVal
