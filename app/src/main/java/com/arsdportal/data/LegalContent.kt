@@ -14,7 +14,7 @@ object LegalContent {
     const val OFFICIAL_PORTAL = "https://arsdcollege.in/Internet/Student/Login.aspx"
 
     val aboutDeveloper: String =
-        "Shubham Sharma is a student of B.A. (Hons.) Political Science at Atma Ram Sanatan Dharma College (ARSD), University of Delhi.\n\n" +
+        "He is a student of B.A. (Hons.) Political Science at Atma Ram Sanatan Dharma College (ARSD), University of Delhi.\n\n" +
             "He found several parts of the existing college portal slow and awkward to work through, and that experience is what led him to build this app as a personal student project.\n\n" +
             "The app is for every student of the college. The aim is to make college information and services simpler to reach through one clear, reliable interface."
 

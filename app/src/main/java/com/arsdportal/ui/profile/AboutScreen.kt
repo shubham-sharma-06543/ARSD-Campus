@@ -134,7 +134,7 @@ fun AboutScreen(
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "ARSD Campus is a fast, private Android companion built for students of Atma Ram Sanatan Dharma College (University of Delhi). It brings portal attendance, timetable, internal marks, university date sheets, syllabi, and official college notices together in one simple native experience.",
+                text = "An app for students of Atma Ram Sanatan Dharma College, University of Delhi. Your attendance, timetable, marks, date sheets, syllabus and college notices sit in one place, and what it reads is kept on your phone so it opens without waiting.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
