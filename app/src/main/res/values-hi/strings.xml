@@ -13,7 +13,7 @@
     <string name="tab_attendance">उपस्थिति</string>
     <string name="tab_academics">अकादमिक</string>
     <string name="tab_notices">सूचनाएं</string>
-    <string name="tab_profile">प्रोफ़ाइल</string>
+    <string name="tab_profile">आप</string>
 
     <!-- App lock -->
     <string name="app_locked_title">ARSD Campus लॉक है</string>
