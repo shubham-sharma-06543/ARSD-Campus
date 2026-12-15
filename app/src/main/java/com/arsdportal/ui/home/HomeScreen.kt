@@ -421,8 +421,11 @@ fun HomeScreen(
                             Text(
                                 text = "Overall attendance",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                modifier = Modifier.weight(1f)
                             )
+                            Spacer(Modifier.width(Spacing.insideCard))
                             if (hasClasses) {
                                 // The pill and the line under the card have to agree: a paper
                                 // below the target is a shortage even when the total is not.
@@ -435,6 +438,8 @@ fun HomeScreen(
                                         text = if (short) "Shortage" else "On track",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = if (short) sem.warning else sem.success,
+                                        maxLines = 1,
+                                        softWrap = false,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
                                 }

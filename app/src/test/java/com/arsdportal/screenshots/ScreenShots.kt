@@ -1,5 +1,7 @@
 package com.arsdportal.screenshots
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -131,7 +133,17 @@ class ScreenShots {
                                     contentDescription = null
                                 )
                             },
-                            label = { Text(tab.label) }
+                            label = {
+                                // The app's own tab labels never wrap mid-word at a large text
+                                // size, so the harness must not either.
+                                Text(
+                                    text = tab.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         )
                     }
                 }
