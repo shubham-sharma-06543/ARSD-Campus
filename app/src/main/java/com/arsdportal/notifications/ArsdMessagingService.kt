@@ -39,6 +39,11 @@ class ArsdMessagingService : FirebaseMessagingService() {
     }
 
     override fun onNewToken(token: String) {
-        runCatching { SecureStore(this).pushToken = token }
+        runCatching {
+            val store = SecureStore(this)
+            store.pushToken = token
+            // A new token means the endpoint's copy is wrong, so it is told at once.
+            PushRegistration.maybeRegister(this, store, force = true)
+        }
     }
 }

@@ -72,6 +72,7 @@ import com.arsdportal.data.UpdateStage
 import com.arsdportal.data.UpdateInstallState
 import com.arsdportal.data.UpdateInstallStatus
 import com.arsdportal.notifications.ArsdAlerts
+import com.arsdportal.notifications.PushRegistration
 import com.arsdportal.notifications.ArsdSyncWorker
 import com.arsdportal.notifications.UpdateCheckWorker
 import com.arsdportal.widget.AttendanceWidget
@@ -380,6 +381,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         ExamsRepository.init(app)
+        // A quiet, off-thread word to the push endpoint about where this phone is. Failure changes
+        // nothing a student sees: every post is in the app either way.
+        runCatching { PushRegistration.maybeRegister(app, store) }
         if (store.biometricLock && !biometricAvailable) {
             store.biometricLock = false
         }
@@ -1409,7 +1413,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         loadDepartments(force = true)
         loadDuQBank()
         loadDepartmentTimetables(force = true)
-        loadExams(force = true)
+        // The date sheet answers to its own three-day age, not to a refresh: it does not change
+        // between one tap and the next, and re-reading it on every refresh was pure waste.
+        loadExams(force = false)
         loadSyllabi(force = true)
         if (_state.value.academicsTab == AcademicsTab.AUTO_TIMETABLE) {
             loadAutoTimetable(force = true)

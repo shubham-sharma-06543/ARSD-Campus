@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.5.17] - 2026-12-15 (Fewer Fetches, One Word Per Tab)
+
+### New
+- **Posts can now reach the phone as notifications.** The app tells a small endpoint on the app's own site where this phone is, once a day, so a new post can arrive as a notification. Nothing else is sent: no name, no roll number, no record, and no report back about what was read. If the endpoint cannot be reached, the app says nothing and tries again later; every post is in the app either way.
+
+### Changed
+- **The version you are running is on the You tab.** The app's version and build number sit at the top of the app section, so "which build am I on" is answerable without hunting.
+- **The date sheet is read every three days, not on every refresh.** A date sheet does not change between one tap and the next. The app keeps the copy it has and shows when it was last checked, so an old sheet is never mistaken for a fresh one.
+- **The three section names are one word each** ("College", "Updates", "Notices"), so none of them breaks in the middle on a narrow phone with large text. The full channel name is the heading of the section itself.
+
 ## [2.5.16] - 2026-12-15 (Three Sections, One Swipe)
 
 ### Changed

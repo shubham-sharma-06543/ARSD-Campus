@@ -288,6 +288,28 @@ fun ProfileScreen(
 
             item {
                 SectionHeader(stringResource(R.string.you_section_app))
+                // Which build is on this phone, answered here rather than by hunting: the version
+                // a student quotes in a bug report has to be the one they are actually running.
+                val version = com.arsdportal.BuildConfig.VERSION_NAME
+                val build = com.arsdportal.BuildConfig.VERSION_CODE
+                CleanSurfaceCard {
+                    Column {
+                        Text(
+                            text = "ARSD Campus $version (build $build)",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.semantics {
+                                contentDescription = "App version $version, build number $build"
+                            }
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "This is the build on this phone.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
                 CleanSurfaceCard {
                     CompactActionRow(
                         title = stringResource(R.string.you_settings_title),

@@ -1,0 +1,81 @@
+package com.arsdportal.notifications
+
+import android.content.Context
+import com.arsdportal.data.SecureStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Tells the college's push endpoint where this phone is, so a post can reach it.
+ *
+ * It sends one thing, a delivery token, and nothing else: no name, no roll number, no record, and
+ * no report back about what was read. A failure is quiet and retried later, because a phone that
+ * cannot register still shows every post in the app.
+ */
+object PushRegistration {
+    const val ENDPOINT = "https://divyaability.org/arsd/push/register.php"
+
+    /** How long a registration is trusted before it is repeated. A token can go stale silently. */
+    private const val FRESH_MILLIS = 24 * 60 * 60 * 1000L
+
+    /** A phone that cannot reach the endpoint waits this long before trying again. */
+    private const val RETRY_MILLIS = 6 * 60 * 60 * 1000L
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /**
+     * Whether this run should try. Kept as a plain function so the rule is tested without a
+     * network: no token means nothing to send, a recent success means it is still fresh, and a
+     * recent failure means it is too soon to try again.
+     */
+    fun shouldAttempt(
+        token: String,
+        lastRegisteredAt: Long,
+        lastAttemptAt: Long,
+        now: Long,
+        force: Boolean = false
+    ): Boolean {
+        if (token.isBlank()) return false
+        if (force) return true
+        if (lastRegisteredAt > 0L && now - lastRegisteredAt < FRESH_MILLIS) return false
+        if (lastAttemptAt > 0L && now - lastAttemptAt < RETRY_MILLIS) return false
+        return true
+    }
+
+    fun maybeRegister(context: Context, store: SecureStore, force: Boolean = false) {
+        val app = context.applicationContext
+        val token = store.pushToken
+        val now = System.currentTimeMillis()
+        if (!shouldAttempt(token, store.pushRegisteredAt, store.pushAttemptedAt, now, force)) return
+        store.pushAttemptedAt = now
+        scope.launch {
+            val ok = runCatching { post(token) }.getOrDefault(false)
+            if (ok) store.pushRegisteredAt = System.currentTimeMillis()
+        }
+    }
+
+    private fun post(token: String): Boolean {
+        val connection = (URL(ENDPOINT).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15_000
+            readTimeout = 15_000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("X-Arsd-App", "com.arsdportal")
+        }
+        try {
+            OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { writer ->
+                writer.write("{\"token\":\"" + token.replace("\"", "") + "\"}")
+            }
+            val code = connection.responseCode
+            return code in 200..204
+        } finally {
+            connection.disconnect()
+        }
+    }
+}
