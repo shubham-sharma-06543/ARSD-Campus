@@ -1,0 +1,169 @@
+package com.arsdportal.data
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Locale
+
+/**
+ * The college's own channel, as the fetcher publishes it. Nothing here is written by the app: the
+ * channel's name, its picture and every post come from the feed, and a post is shown as the
+ * channel published it, with the exact date and time it was posted.
+ *
+ * See docs/feed-contract.md for the shape this reads.
+ */
+data class FeedChannel(
+    val id: String,
+    val title: String,
+    val photoUrl: String?,
+    val postCount: Int
+)
+
+enum class FeedMediaKind { PHOTO, DOCUMENT, VIDEO, AUDIO, OTHER }
+
+data class FeedMedia(
+    val kind: FeedMediaKind,
+    val url: String?,
+    val fileName: String?,
+    val sizeBytes: Long,
+    val mimeType: String,
+    val width: Int,
+    val height: Int,
+    /** False when the file is bigger than the host accepts, so the post says so instead of opening. */
+    val hosted: Boolean = true
+)
+
+data class FeedPost(
+    val id: String,
+    val postedAtMillis: Long,
+    /** The time exactly as the feed stated it, for the line under the post. */
+    val postedAtText: String,
+    val text: String,
+    val media: List<FeedMedia>,
+    val editedAtText: String? = null
+) {
+    /** The links a student can open from this post, in the order they appear in the caption. */
+    val links: List<String> get() = LINK_RE.findAll(text).map { it.value }.toList()
+
+    companion object {
+        private val LINK_RE = Regex("https?://[^\\s]+")
+    }
+}
+
+data class CollegeFeed(
+    val channel: FeedChannel,
+    val posts: List<FeedPost>,
+    val generatedAtText: String
+)
+
+/**
+ * The result of reading a feed. A feed the app cannot read is a plain fact with a reason, never an
+ * empty channel: an empty channel would read as "the college posted nothing".
+ */
+sealed class FeedRead {
+    data class Read(val feed: CollegeFeed) : FeedRead()
+    data class Unreadable(val reason: String) : FeedRead()
+}
+
+object CollegeFeedParser {
+
+    /** The schema this build understands. A newer feed is not guessed at. */
+    const val SCHEMA = 1
+
+    private val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US)
+
+    fun parse(raw: String): FeedRead {
+        val root = runCatching { JSONObject(raw) }.getOrNull()
+            ?: return FeedRead.Unreadable("The channel feed is not in a form the app can read.")
+        val schema = root.optInt("schema", -1)
+        if (schema != SCHEMA) {
+            return FeedRead.Unreadable(
+                "The channel feed is a newer version than this app reads. Updating the app will show it."
+            )
+        }
+        val channelJson = root.optJSONObject("channel")
+            ?: return FeedRead.Unreadable("The channel feed has no channel details in it.")
+        val title = channelJson.optString("title").trim()
+        if (title.isEmpty()) {
+            return FeedRead.Unreadable("The channel feed does not say which channel it is.")
+        }
+        val channel = FeedChannel(
+            id = channelJson.opt("id")?.toString().orEmpty(),
+            title = title,
+            photoUrl = channelJson.optString("photo_url").takeIf { it.isNotBlank() && it != "null" },
+            postCount = channelJson.optInt("post_count", 0)
+        )
+        val postsJson = root.optJSONArray("posts") ?: JSONArray()
+        val posts = ArrayList<FeedPost>(postsJson.length())
+        for (i in 0 until postsJson.length()) {
+            val post = postsJson.optJSONObject(i) ?: continue
+            posts.add(readPost(post) ?: continue)
+        }
+        return FeedRead.Read(
+            CollegeFeed(
+                channel = channel,
+                posts = posts,
+                generatedAtText = root.optString("generated_at")
+            )
+        )
+    }
+
+    private fun readPost(json: JSONObject): FeedPost? {
+        val id = json.opt("id")?.toString()?.trim().orEmpty()
+        val dateText = json.optString("date").trim()
+        if (id.isEmpty() || dateText.isEmpty()) return null
+        val millis = runCatching { iso.parse(dateText)?.time ?: 0L }.getOrDefault(0L)
+        // A post with no readable date is not shown: a post without its time is not the post the
+        // channel published.
+        if (millis <= 0L) return null
+        val mediaJson = json.optJSONArray("media") ?: JSONArray()
+        val media = ArrayList<FeedMedia>(mediaJson.length())
+        for (i in 0 until mediaJson.length()) {
+            val m = mediaJson.optJSONObject(i) ?: continue
+            media.add(
+                FeedMedia(
+                    kind = kindOf(m.optString("kind")),
+                    url = m.optString("url").takeIf { it.isNotBlank() && it != "null" },
+                    fileName = m.optString("file_name").takeIf { it.isNotBlank() && it != "null" },
+                    sizeBytes = m.optLong("size_bytes", 0L),
+                    mimeType = m.optString("mime_type"),
+                    width = m.optInt("width", 0),
+                    height = m.optInt("height", 0),
+                    hosted = !m.has("hosted") || m.optBoolean("hosted", true)
+                )
+            )
+        }
+        return FeedPost(
+            id = id,
+            postedAtMillis = millis,
+            postedAtText = dateText,
+            text = json.optString("text"),
+            media = media,
+            editedAtText = json.optString("edited_at").takeIf { it.isNotBlank() && it != "null" }
+        )
+    }
+
+    private fun kindOf(raw: String): FeedMediaKind = when (raw.trim().lowercase(Locale.US)) {
+        "photo" -> FeedMediaKind.PHOTO
+        "document" -> FeedMediaKind.DOCUMENT
+        "video" -> FeedMediaKind.VIDEO
+        "audio" -> FeedMediaKind.AUDIO
+        else -> FeedMediaKind.OTHER
+    }
+}
+
+/**
+ * Who sees the channel at all. It is the college's first-year batch channel, so the gate is the
+ * student, not the post: an enrollment beginning 26 is the 2026 admission batch, and when the
+ * portal has not given an enrollment yet the first semester stands in for it. Every other batch
+ * sees no channel, and no per-post filtering happens anywhere.
+ */
+object FeedGate {
+    fun visible(enrolment: String, semester: String): Boolean {
+        val e = enrolment.trim()
+        if (e.startsWith("26")) return true
+        if (e.isNotEmpty()) return false
+        val s = semester.trim().trimStart('0')
+        return s == "1" || s.equals("I", ignoreCase = true)
+    }
+}
