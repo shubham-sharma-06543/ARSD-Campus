@@ -197,6 +197,11 @@ class SecureStore(context: Context) {
      * in minutes. 0 means never. One setting, so it can be slowed down or stopped without losing
      * the other notifications.
      */
+    /** A notification when a sync finds a real change in his own record. */
+    var recordNotifications: Boolean
+        get() = prefs.getBoolean("recordNotifications", true)
+        set(v) = prefs.edit().putBoolean("recordNotifications", v).apply()
+
     var recordSyncMinutes: Int
         get() = prefs.getInt("recordSyncMinutes", 60).coerceIn(0, 480)
         set(v) = prefs.edit().putInt("recordSyncMinutes", v.coerceIn(0, 480)).apply()

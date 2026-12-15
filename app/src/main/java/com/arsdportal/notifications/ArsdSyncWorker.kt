@@ -14,6 +14,7 @@ import com.arsdportal.core.PortalUnavailableException
 import com.arsdportal.core.SessionExpiredException
 import com.arsdportal.data.ExamsRepository
 import com.arsdportal.data.PortalRepository
+import com.arsdportal.data.RecordDiff
 import com.arsdportal.data.SecureStore
 import com.arsdportal.widget.AttendanceWidget
 import com.arsdportal.widget.NextClassWidget
@@ -50,6 +51,7 @@ class ArsdSyncWorker(
 
         ExamsRepository.init(ctx)
         val repo = PortalRepository(store)
+        val before = store.loadSnapshot()
         // This worker only runs on the clock the student set, so it signs in each time it runs
         // rather than waiting out the six hour rule meant for app opens.
         val snapshot = if (store.hasLogin()) {
@@ -73,6 +75,8 @@ class ArsdSyncWorker(
         }
 
         if (snapshot != null) {
+            val changes = RecordDiff.between(previous = before, fresh = snapshot)
+            ArsdAlerts.notifyRecordChanged(ctx, store, changes)
             ArsdAlerts.notifyShortagesAndDigestIfChanged(ctx, store, snapshot)
         }
         ArsdAlerts.notifyUpcomingExams(ctx, store, store.loadExams())

@@ -21,6 +21,7 @@ import com.arsdportal.core.RequestCancelledException
 import com.arsdportal.core.SessionExpiredException
 import com.arsdportal.data.AcademicCalendarItem
 import com.arsdportal.data.OpenRefresh
+import com.arsdportal.data.RecordDiff
 import com.arsdportal.data.ProfileImages
 import com.arsdportal.data.AppUpdateInfo
 import com.arsdportal.data.AppUpdateUiState
@@ -1534,6 +1535,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             studyNotes = if (academicCycleChanged) emptyList() else cur.studyNotes,
                             autoTimetable = if (academicCycleChanged) null else cur.autoTimetable
                         )
+                    }
+                    // What actually changed, for the one notification that says so. A sync that
+                    // found nothing reports nothing.
+                    val changes = RecordDiff.between(previous = previousSnap, fresh = snap)
+                    if (!changes.isEmpty) {
+                        ArsdAlerts.notifyRecordChanged(getApplication(), store, changes)
                     }
                     // The photograph and the signature are fetched from the portal after the
                     // record, and a student who has uploaded neither keeps the quiet empty state.
