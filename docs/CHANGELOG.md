@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.5.7] - 2026-12-15 (What Is Next, and Nothing Repeated)
+
+### Changed
+- **Home answers the question you open it for.** The first card after the greeting says what is happening now or next: the class running now or the next one today, with its time, its room and how many are left after it, and tapping it opens the timetable. When no class is left, the same card answers with the next exam and the days to it.
+- **Home states each fact once.** The attendance card gives one percentage with the shortage line only when a paper is really below your target, and the pill agrees with that line. One circular is shown with how many others are waiting, instead of three rows that repeat the Notices tab.
+- **Home closes on something.** The last line names the version and says plainly that this is an independent student project, instead of ending on empty space.
+- **Attendance says the whole truth in one sentence.** It used to say "safe overall" while Home said shortage for the same record; now one line gives both, names the paper that is below target and its percentage, and the colour follows the worst fact.
+- **The bottom tabs keep their labels readable at a large text size.** Past a font scale of 1.3 the bar shows icons only, and each icon carries its tab name, rather than squeezing a word until it is cut off.
+- **Storage stays small.** Exported files are capped at the newest six and 25 MB, and a page of pictures in an article is decoded at a size a low-end phone can hold instead of four full-size images.
+
 ## [2.5.6] - 2026-12-15 (One Rhythm)
 
 ### Changed
