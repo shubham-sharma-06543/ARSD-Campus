@@ -1,6 +1,22 @@
 package com.arsdportal.screenshots
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import com.arsdportal.PrimaryTab
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -87,6 +103,42 @@ class ScreenShots {
         )
     )
 
+    /**
+     * The app as a student sees it: the screen's title in the bar at the top, the five tabs at the
+     * bottom, with the tab that owns this screen selected.
+     */
+    @Composable
+    private fun AppFrame(title: String, selected: PrimaryTab, content: @Composable () -> Unit) {
+        Scaffold(
+            topBar = { TopAppBar(title = { Text(title) }) },
+            bottomBar = {
+                NavigationBar {
+                    PrimaryTab.entries.forEach { tab ->
+                        NavigationBarItem(
+                            selected = tab == selected,
+                            onClick = {},
+                            icon = {
+                                Icon(
+                                    imageVector = when (tab) {
+                                        PrimaryTab.HOME -> Icons.Filled.Home
+                                        PrimaryTab.ATTENDANCE -> Icons.Filled.CheckCircle
+                                        PrimaryTab.ACADEMICS -> Icons.Filled.DateRange
+                                        PrimaryTab.NOTICES -> Icons.Filled.Notifications
+                                        PrimaryTab.PROFILE -> Icons.Filled.Person
+                                    },
+                                    contentDescription = null
+                                )
+                            },
+                            label = { Text(tab.label) }
+                        )
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Box(Modifier.padding(innerPadding)) { content() }
+        }
+    }
+
     private fun render(name: String, fontScale: Float = 1f, content: @Composable () -> Unit) {
         compose.setContent {
             CompositionLocalProvider(
@@ -100,16 +152,21 @@ class ScreenShots {
 
     @Test
     fun home() = render("home") {
-        HomeScreen(state = state(), onRefresh = {}, onSelectTab = {}, onOpenAcademicsTab = {}, onOpenDocument = {})
+        AppFrame("Home", PrimaryTab.HOME) {
+            HomeScreen(state = state(), onRefresh = {}, onSelectTab = {}, onOpenAcademicsTab = {}, onOpenDocument = {})
+        }
     }
 
     @Test
     fun homeLargeText() = render("home-large-text", fontScale = 2f) {
-        HomeScreen(state = state(), onRefresh = {}, onSelectTab = {}, onOpenAcademicsTab = {}, onOpenDocument = {})
+        AppFrame("Home", PrimaryTab.HOME) {
+            HomeScreen(state = state(), onRefresh = {}, onSelectTab = {}, onOpenAcademicsTab = {}, onOpenDocument = {})
+        }
     }
 
     @Test
     fun you() = render("you") {
+        AppFrame("You", PrimaryTab.PROFILE) {
         ProfileScreen(
             state = state(),
             onOpenSettings = {},
@@ -122,10 +179,12 @@ class ScreenShots {
             onSignOut = {},
             onMessage = {}
         )
+        }
     }
 
     @Test
     fun youLargeText() = render("you-large-text", fontScale = 2f) {
+        AppFrame("You", PrimaryTab.PROFILE) {
         ProfileScreen(
             state = state(),
             onOpenSettings = {},
@@ -138,26 +197,32 @@ class ScreenShots {
             onSignOut = {},
             onMessage = {}
         )
+        }
     }
 
     @Test
     fun attendance() = render("attendance") {
-        AttendanceListScreen(state = state(), onRefresh = {}, onSelectPaper = {})
+        AppFrame("Attendance", PrimaryTab.ATTENDANCE) {
+            AttendanceListScreen(state = state(), onRefresh = {}, onSelectPaper = {})
+        }
     }
 
     @Test
     fun attendanceLargeText() = render("attendance-large-text", fontScale = 2f) {
-        AttendanceListScreen(state = state(), onRefresh = {}, onSelectPaper = {})
+        AppFrame("Attendance", PrimaryTab.ATTENDANCE) {
+            AttendanceListScreen(state = state(), onRefresh = {}, onSelectPaper = {})
+        }
     }
 
     @Test
-    fun about() = render("about") { AboutScreen(state = state()) }
+    fun about() = render("about") { AppFrame("About", PrimaryTab.PROFILE) { AboutScreen(state = state()) } }
 
     @Test
-    fun aboutLargeText() = render("about-large-text", fontScale = 2f) { AboutScreen(state = state()) }
+    fun aboutLargeText() = render("about-large-text", fontScale = 2f) { AppFrame("About", PrimaryTab.PROFILE) { AboutScreen(state = state()) } }
 
     @Test
     fun settings() = render("settings") {
+        AppFrame("Settings", PrimaryTab.PROFILE) {
         SettingsScreen(
             state = state(),
             onSetThemeMode = {},
@@ -170,10 +235,12 @@ class ScreenShots {
             onRefreshNow = {},
             onClearPublicCache = {}
         )
+        }
     }
 
     @Test
     fun settingsLargeText() = render("settings-large-text", fontScale = 2f) {
+        AppFrame("Settings", PrimaryTab.PROFILE) {
         SettingsScreen(
             state = state(),
             onSetThemeMode = {},
@@ -186,6 +253,7 @@ class ScreenShots {
             onRefreshNow = {},
             onClearPublicCache = {}
         )
+        }
     }
 
     @Test
@@ -196,5 +264,19 @@ class ScreenShots {
     @Test
     fun signInLargeText() = render("signin-large-text", fontScale = 2f) {
         LoginScreen(busy = false, stage = null, error = null, onSignIn = { _, _, _ -> }, onCancel = {})
+    }
+
+    /** Filled in, so the pictures show whether a field keeps its name once it has text in it. */
+    @Test
+    fun signInFilled() = render("signin-filled") {
+        LoginScreen(
+            busy = false,
+            stage = null,
+            error = null,
+            savedRoll = "24/10001",
+            savedName = "Aarav Sharma",
+            onSignIn = { _, _, _ -> },
+            onCancel = {}
+        )
     }
 }
