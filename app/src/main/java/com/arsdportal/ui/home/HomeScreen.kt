@@ -100,6 +100,8 @@ fun HomeScreen(
     state: AppUiState,
     onRefresh: () -> Unit,
     onSelectTab: (PrimaryTab) -> Unit,
+    /** Opens Updates on the section a "View all" belongs to, instead of the default section. */
+    onOpenUpdates: (String) -> Unit = { onSelectTab(PrimaryTab.NOTICES) },
     onOpenAcademicsTab: (AcademicsTab) -> Unit,
     onOpenDocument: (InAppDocument) -> Unit,
     onSignInAgain: () -> Unit = {},
@@ -495,7 +497,7 @@ fun HomeScreen(
                     problem = state.feedProblem,
                     fetchedAt = state.feedFetchedAt,
                     loading = state.feedLoading,
-                    onViewAll = { onSelectTab(PrimaryTab.NOTICES) },
+                    onViewAll = { onOpenUpdates("OWN") },
                     onDownloadBytes = onDownloadBytes
                 )
             }
@@ -687,7 +689,14 @@ fun HomeScreen(
         }
         if (eventsSplit.hasUpcoming) {
             item {
-                SectionHeader("Campus news & events")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SectionHeader("Campus news & events", Modifier.weight(1f))
+                    TextButton(onClick = { onOpenUpdates("EVENTS") }) { Text("View all") }
+                }
                 CleanSurfaceCard {
                     eventsSplit.upcoming.take(3).forEachIndexed { idx, ev ->
                         if (idx > 0) SubtleDivider()
@@ -770,11 +779,11 @@ fun HomeScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f)
                         )
-                        TextButton(onClick = { onSelectTab(PrimaryTab.NOTICES) }) { Text("Open") }
+                        TextButton(onClick = { onOpenUpdates("WEBSITE") }) { Text("Open") }
                     }
                 }
             } else {
-                CleanSurfaceCard(onClick = { onSelectTab(PrimaryTab.NOTICES) }) {
+                CleanSurfaceCard(onClick = { onOpenUpdates("WEBSITE") }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Filled.Notifications,
