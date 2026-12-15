@@ -504,28 +504,7 @@ internal fun RecordDialog(
                         .heightIn(max = 420.dp)
                         .verticalScroll(rememberScrollState())
                 ) {
-                    sections.forEachIndexed { sectionIdx, section ->
-                        if (sectionIdx > 0) Spacer(Modifier.height(12.dp))
-                        Text(
-                            text = section.title,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.semantics { heading() }
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        RecordRows(section.rows)
-                        if (section.more.isNotEmpty()) {
-                            var open by remember { mutableStateOf(false) }
-                            Spacer(Modifier.height(6.dp))
-                            TextButton(onClick = { open = !open }) {
-                                Text(
-                                    if (open) "Hide details that are not filled"
-                                    else "Show details that are not filled (${section.more.size})"
-                                )
-                            }
-                            if (open) RecordRows(section.more)
-                        }
-                    }
+                    RecordContent(sections)
                 }
             }
         },
@@ -533,6 +512,37 @@ internal fun RecordDialog(
             TextButton(onClick = onDismiss) { Text("Close") }
         }
     )
+}
+
+/**
+ * What the record itself says, apart from the window it sits in. It is drawn inside the dialog and
+ * it is what the design renders draw, because a dialog lives in its own window and a picture of it
+ * cannot be taken from the screen's own root.
+ */
+@Composable
+internal fun RecordContent(sections: List<RecordSection>) {
+    sections.forEachIndexed { sectionIdx, section ->
+        if (sectionIdx > 0) Spacer(Modifier.height(12.dp))
+        Text(
+            text = section.title,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.semantics { heading() }
+        )
+        Spacer(Modifier.height(4.dp))
+        RecordRows(section.rows)
+        if (section.more.isNotEmpty()) {
+            var open by remember { mutableStateOf(false) }
+            Spacer(Modifier.height(6.dp))
+            TextButton(onClick = { open = !open }) {
+                Text(
+                    if (open) "Hide details that are not filled"
+                    else "Show details that are not filled (${section.more.size})"
+                )
+            }
+            if (open) RecordRows(section.more)
+        }
+    }
 }
 
 @Composable

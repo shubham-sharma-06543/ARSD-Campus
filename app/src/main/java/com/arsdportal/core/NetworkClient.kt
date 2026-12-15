@@ -200,6 +200,53 @@ class NetworkClient(
         throw NetworkUnavailableException("Could not reach server. Check your internet connection.", lastErr)
     }
 
+    /**
+     * A page that holds nothing of the student's, fetched over plain HTTP because the college's
+     * certificate cannot be trusted. This is the only place in the app where a request may leave
+     * without TLS, and it is deliberately narrow: it sends no cookie, it never posts a form, it
+     * follows no redirect, and it refuses any host that is not the college's own. Anything that
+     * carries a password or a session never comes through here.
+     */
+    fun getPublicOverPlainHttp(url: String): HttpResponse {
+        val plain = PortalCertificate.withoutTls(url)
+            ?: throw PortalUnavailableException("Blocked insecure non-HTTPS request.")
+        val host = runCatching { URL(plain).host.lowercase(Locale.US) }.getOrDefault("")
+        if (!isCollegeHost(host)) {
+            throw PortalUnavailableException("Blocked insecure non-HTTPS request.")
+        }
+        var conn: HttpURLConnection? = null
+        try {
+            conn = (URL(plain).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 15_000
+                readTimeout = 25_000
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", USER_AGENT)
+                setRequestProperty("Accept", "text/html,application/xhtml+xml")
+                setRequestProperty("Accept-Encoding", "gzip")
+                setRequestProperty("Connection", "close")
+            }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val body = stream?.let { raw ->
+                val text = if (conn.contentEncoding.orEmpty().contains("gzip", ignoreCase = true)) {
+                    GZIPInputStream(raw)
+                } else raw
+                text.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            }.orEmpty()
+            return HttpResponse(code, plain, body)
+        } catch (e: IOException) {
+            throw NetworkUnavailableException("Could not reach the college site.", e)
+        } finally {
+            runCatching { conn?.disconnect() }
+        }
+    }
+
+    private fun isCollegeHost(host: String): Boolean =
+        host == "arsdcollege.ac.in" || host.endsWith(".arsdcollege.ac.in") ||
+            host == "arsdcollege.in" || host.endsWith(".arsdcollege.in") ||
+            host == "du.ac.in" || host.endsWith(".du.ac.in")
+
     fun getBytes(
         url: String,
         maxBytes: Int,

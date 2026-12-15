@@ -19,33 +19,45 @@ import java.util.Locale
  */
 class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
 
+    /**
+     * A page from the college's public site. It holds nothing of the student's, so when the
+     * college's certificate cannot be trusted it is the one kind of page that may still arrive
+     * over plain HTTP. Everything the portal client reads keeps refusing non-HTTPS.
+     */
+    private fun publicPage(url: String, retries: Int = 1): com.arsdportal.core.HttpResponse =
+        try {
+            http.get(url, retries = retries)
+        } catch (e: com.arsdportal.core.CertificateProblemException) {
+            http.getPublicOverPlainHttp(url)
+        }
+
     suspend fun fetchNotices(): List<CollegeNotice> = withContext(Dispatchers.IO) {
-        val res = http.get(ANNOUNCEMENTS_URL, retries = 1)
+        val res = publicPage(ANNOUNCEMENTS_URL, retries = 1)
         parseNotices(Jsoup.parse(res.body, ANNOUNCEMENTS_URL))
     }
 
     suspend fun fetchDepartmentTimetables(): List<DepartmentTimetableLink> = withContext(Dispatchers.IO) {
-        val res = http.get(TIMETABLE_URL, retries = 1)
+        val res = publicPage(TIMETABLE_URL, retries = 1)
         parseDepartmentTimetables(Jsoup.parse(res.body, TIMETABLE_URL))
     }
 
     suspend fun fetchScholarships(): List<ScholarshipInfo> = withContext(Dispatchers.IO) {
-        val res = http.get(SCHOLARSHIPS_URL, retries = 1)
+        val res = publicPage(SCHOLARSHIPS_URL, retries = 1)
         parseScholarships(Jsoup.parse(res.body, SCHOLARSHIPS_URL))
     }
 
     suspend fun fetchCalendar(): List<AcademicCalendarItem> = withContext(Dispatchers.IO) {
-        val res = http.get(ACADEMIC_CALENDAR_URL, retries = 1)
+        val res = publicPage(ACADEMIC_CALENDAR_URL, retries = 1)
         parseCalendar(Jsoup.parse(res.body, ACADEMIC_CALENDAR_URL))
     }
 
     suspend fun fetchEvents(): List<CampusEventItem> = withContext(Dispatchers.IO) {
-        val res = http.get(BASE_SITE, retries = 1)
+        val res = publicPage(BASE_SITE, retries = 1)
         parseEvents(Jsoup.parse(res.body, BASE_SITE))
     }
 
     suspend fun fetchHelpDesk(): List<HelpDeskContact> = withContext(Dispatchers.IO) {
-        val res = http.get(HELP_DESK_URL, retries = 1)
+        val res = publicPage(HELP_DESK_URL, retries = 1)
         parseHelpDesk(Jsoup.parse(res.body, HELP_DESK_URL))
     }
 
@@ -53,7 +65,7 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
         coroutineScope {
             val studentDef = async {
                 runCatching {
-                    val res = http.get(DU_STUDENT_NOTIF_URL, retries = 1)
+                    val res = publicPage(DU_STUDENT_NOTIF_URL, retries = 1)
                     parseDuExamNotices(
                         Jsoup.parse(res.body, DU_STUDENT_NOTIF_URL),
                         NoticeCategory.DU_EXAMS,
@@ -63,7 +75,7 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
             }
             val resultDef = async {
                 runCatching {
-                    val res = http.get(DU_RESULT_NOTIF_URL, retries = 1)
+                    val res = publicPage(DU_RESULT_NOTIF_URL, retries = 1)
                     parseDuExamNotices(
                         Jsoup.parse(res.body, DU_RESULT_NOTIF_URL),
                         NoticeCategory.DU_RESULTS,
@@ -85,19 +97,19 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
         coroutineScope {
             val ugDef = async {
                 runCatching {
-                    val res = http.get(UG_COURSES_URL, retries = 1)
+                    val res = publicPage(UG_COURSES_URL, retries = 1)
                     parseSyllabi(Jsoup.parse(res.body, UG_COURSES_URL), UG_COURSES_URL, "Undergraduate")
                 }.onFailure { if (it is CancellationException || it is RequestCancelledException) throw it }
             }
             val pgDef = async {
                 runCatching {
-                    val res = http.get(PG_COURSES_URL, retries = 1)
+                    val res = publicPage(PG_COURSES_URL, retries = 1)
                     parseSyllabi(Jsoup.parse(res.body, PG_COURSES_URL), PG_COURSES_URL, "Postgraduate")
                 }.onFailure { if (it is CancellationException || it is RequestCancelledException) throw it }
             }
             val ugcfDef = async {
                 runCatching {
-                    val res = http.get(UGCF_URL, retries = 1)
+                    val res = publicPage(UGCF_URL, retries = 1)
                     parseSyllabi(Jsoup.parse(res.body, UGCF_URL), UGCF_URL, "UGCF 2022 Syllabus")
                 }.onFailure { if (it is CancellationException || it is RequestCancelledException) throw it }
             }
@@ -113,12 +125,12 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
     }
 
     suspend fun fetchSocieties(): List<CollegeSocietyItem> = withContext(Dispatchers.IO) {
-        val res = http.get(SOCIETIES_URL, retries = 1)
+        val res = publicPage(SOCIETIES_URL, retries = 1)
         parseSocieties(Jsoup.parse(res.body, SOCIETIES_URL))
     }
 
     suspend fun fetchDepartments(): List<DepartmentInfo> = withContext(Dispatchers.IO) {
-        val res = http.get(DEPARTMENTS_URL, retries = 1)
+        val res = publicPage(DEPARTMENTS_URL, retries = 1)
         parseDepartments(Jsoup.parse(res.body, DEPARTMENTS_URL))
     }
 
@@ -127,22 +139,22 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
         // would hand every student the same subject, so the search runs with what it was given.
         val cleanQ = query.trim()
         val url = "$EGYANKOSH_SEARCH_URL?query=${URLEncoder.encode(cleanQ, "UTF-8")}"
-        val res = http.get(url, retries = 1)
+        val res = publicPage(url, retries = 1)
         parseStudyNotes(Jsoup.parse(res.body, EGYANKOSH_BASE))
     }
 
     suspend fun resolveStudyNotePdf(detailUrl: String): String? = withContext(Dispatchers.IO) {
-        val res = http.get(detailUrl, retries = 1)
+        val res = publicPage(detailUrl, retries = 1)
         parseStudyNotePdf(Jsoup.parse(res.body, detailUrl))
     }
 
     suspend fun fetchLatestDuQBank(): List<QuestionPaperItem> = withContext(Dispatchers.IO) {
-        val res = http.get(DU_QBANK_URL, retries = 1)
+        val res = publicPage(DU_QBANK_URL, retries = 1)
         parseDuQBankList(Jsoup.parse(res.body, DU_QBANK_URL))
     }
 
     suspend fun resolveQBankPdf(detailUrl: String): String? = withContext(Dispatchers.IO) {
-        val res = http.get(detailUrl, retries = 1)
+        val res = publicPage(detailUrl, retries = 1)
         parseDuQBankPdf(Jsoup.parse(res.body, detailUrl))
     }
 
@@ -168,7 +180,7 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
         semester: Int,
         maxSessions: Int = 2
     ): PyqResult = withContext(Dispatchers.IO) {
-        val index = runCatching { http.get(PyqSource.INDEX_URL, retries = 1).body }
+        val index = runCatching { publicPage(PyqSource.INDEX_URL, retries = 1).body }
             .onFailure { if (it is CancellationException || it is RequestCancelledException) throw it }
             .getOrElse {
                 return@withContext PyqResult.Failed("The question paper library could not be reached.")
@@ -184,14 +196,14 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
         val usedSessions = ArrayList<String>()
         for (session in sessions) {
             if (usedSessions.size >= maxSessions) break
-            val sessionPage = runCatching { http.get(session.url, retries = 1).body }
+            val sessionPage = runCatching { publicPage(session.url, retries = 1).body }
                 .onFailure { if (it is CancellationException || it is RequestCancelledException) throw it }
                 .getOrNull() ?: continue
             val course = PyqSource.matchCourse(
                 PyqSource.parseCourses(sessionPage, session.url),
                 courseName
             ) ?: continue
-            val coursePage = runCatching { http.get(course.url, retries = 1).body }
+            val coursePage = runCatching { publicPage(course.url, retries = 1).body }
                 .onFailure { if (it is CancellationException || it is RequestCancelledException) throw it }
                 .getOrNull()
             if (coursePage == null) {
@@ -213,7 +225,7 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
     }
 
     suspend fun fetchArticleDetail(url: String): ArticleDetail = withContext(Dispatchers.IO) {
-        val res = http.get(url, retries = 1)
+        val res = publicPage(url, retries = 1)
         parseArticleDetail(Jsoup.parse(res.body, res.finalUrl), res.finalUrl)
     }
 
