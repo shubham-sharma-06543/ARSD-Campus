@@ -38,10 +38,14 @@ object PushRegistration {
         lastRegisteredAt: Long,
         lastAttemptAt: Long,
         now: Long,
-        force: Boolean = false
+        force: Boolean = false,
+        registeredToken: String = token
     ): Boolean {
         if (token.isBlank()) return false
         if (force) return true
+        // The endpoint has never seen this exact token, so it is told at once: a launch must not
+        // wait a day because a different token was accepted yesterday.
+        if (registeredToken != token) return true
         if (lastRegisteredAt > 0L && now - lastRegisteredAt < FRESH_MILLIS) return false
         if (lastAttemptAt > 0L && now - lastAttemptAt < RETRY_MILLIS) return false
         return true
@@ -64,7 +68,7 @@ object PushRegistration {
                         if (token.isNotBlank()) {
                             store.pushToken = token
                             store.pushLastError = ""
-                            maybeRegister(app, store, force = store.pushRegisteredAt == 0L)
+                            maybeRegister(app, store, force = store.pushRegisteredToken != token)
                         } else {
                             store.pushLastError = "Firebase gave no token"
                         }
@@ -80,12 +84,23 @@ object PushRegistration {
         val app = context.applicationContext
         val token = store.pushToken
         val now = System.currentTimeMillis()
-        if (!shouldAttempt(token, store.pushRegisteredAt, store.pushAttemptedAt, now, force)) return
+        if (!shouldAttempt(
+                token = token,
+                lastRegisteredAt = store.pushRegisteredAt,
+                lastAttemptAt = store.pushAttemptedAt,
+                now = now,
+                force = force,
+                registeredToken = store.pushRegisteredToken
+            )
+        ) {
+            return
+        }
         store.pushAttemptedAt = now
         scope.launch {
             val result = runCatching { post(token) }
             if (result.getOrDefault(false)) {
                 store.pushRegisteredAt = System.currentTimeMillis()
+                store.pushRegisteredToken = token
                 store.pushLastError = ""
             } else {
                 store.pushLastError = result.exceptionOrNull()?.javaClass?.simpleName

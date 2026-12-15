@@ -75,6 +75,7 @@ import com.arsdportal.ui.components.CompactActionRow
 import com.arsdportal.ui.components.PortalStatusBanners
 import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.SectionHeader
+import com.arsdportal.ui.components.formatRelativeSyncTime
 import com.arsdportal.ui.components.SubtleDivider
 import kotlinx.coroutines.launch
 import java.io.File
