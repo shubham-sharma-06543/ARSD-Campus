@@ -1,5 +1,6 @@
 package com.arsdportal.ui.academics
 
+import com.arsdportal.data.ExportCache
 import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -562,7 +563,7 @@ internal fun TimetableTab(
 }
 
 private fun writeTimetableIcs(cacheDir: File, slots: List<ClassSlot>): File {
-    val exportDir = File(cacheDir, "exports").apply { mkdirs() }
+    val exportDir = ExportCache.dir(cacheDir)
     val outFile = File(exportDir, "arsd-timetable.ics")
     val dayByDay = arrayOf("MO", "TU", "WE", "TH", "FR", "SA", "SU")
     val cal = java.util.Calendar.getInstance()

@@ -1,5 +1,6 @@
 package com.arsdportal.ui.viewer
 
+import com.arsdportal.data.ExportCache
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -1041,7 +1042,7 @@ private suspend fun loadPdfPayload(
     if (bytes.size < 4 || !head.contains("%PDF-")) {
         return@withContext ViewerPayload.Failed("The linked file is not a valid PDF document.")
     }
-    val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+    val dir = ExportCache.dir(context)
     cleanOldViewerFiles(dir)
     val file = File(dir, "viewer_${url.hashCode()}.pdf")
     file.writeBytes(bytes)
@@ -1082,7 +1083,7 @@ private suspend fun loadImagePayload(
         ?: return@withContext ViewerPayload.Failed("Could not download this notice image.")
     val bitmap = decodeSampledBitmap(bytes, 1600, 1600)
         ?: return@withContext ViewerPayload.Failed("The downloaded image could not be decoded.")
-    val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+    val dir = ExportCache.dir(context)
     cleanOldViewerFiles(dir)
     val ext = url.substringAfterLast('.', "jpg").substringBefore('?').lowercase(Locale.US)
         .let { if (it in setOf("jpg", "jpeg", "png", "webp")) it else "jpg" }
@@ -1113,9 +1114,11 @@ private suspend fun loadArticleOrFallback(
         ?: return@withContext ViewerPayload.Failed("Could not load this college page. Try opening it in your browser.")
     val urls = detail.imageUrls.ifEmpty {
         listOfNotNull(detail.imageUrl.takeIf { it.isNotBlank() })
-    }.take(4)
+    // Three pictures at 960 by 720 is about 2.8 MB each in memory, so the whole page stays near
+    // 8 MB rather than the 21 MB four full-size photos would take on the phone this runs on.
+    }.take(3)
     val bitmaps = urls.mapNotNull { imgUrl ->
-        downloadBytes(imgUrl)?.let { decodeSampledBitmap(it, 1280, 1024) }?.let { imgUrl to it }
+        downloadBytes(imgUrl)?.let { decodeSampledBitmap(it, 960, 720) }?.let { imgUrl to it }
     }
     ViewerPayload.ArticleReady(detail, bitmaps)
 }

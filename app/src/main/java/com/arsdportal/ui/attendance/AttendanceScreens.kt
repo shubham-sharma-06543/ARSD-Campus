@@ -278,31 +278,27 @@ fun AttendanceListScreen(
                     )
                     Spacer(Modifier.height(8.dp))
                     val overallPlan = remember(snap, target) { AttendancePlanner.overallPlan(snap, target) }
-                    val advice = if (overallPlan.safe) {
-                        "Safe overall (can miss ${overallPlan.canMiss} lectures)"
-                    } else {
-                        "Attend ${overallPlan.mustAttend} consecutive lectures for ${state.targetAttendancePercent}%"
+                    // One sentence, because the total can be safe while a paper is not. Saying
+                    // only "safe overall" here would contradict the shortage Home reports for the
+                    // same record, so both facts are stated together and the paper is named.
+                    val lowestShort = remember(snap, target) {
+                        AttendancePlanner.shortPapers(snap, target).minByOrNull { it.percent }
+                    }
+                    val advice = when {
+                        overallPlan.safe && lowestShort != null ->
+                            "Safe overall, can miss ${overallPlan.canMiss} lectures, but ${lowestShort.paperName} is at ${formatPercent(lowestShort.percent)}, below ${state.targetAttendancePercent}%"
+                        overallPlan.safe ->
+                            "Safe overall (can miss ${overallPlan.canMiss} lectures)"
+                        lowestShort != null ->
+                            "Attend ${overallPlan.mustAttend} consecutive lectures for ${state.targetAttendancePercent}%, and ${lowestShort.paperName} is lowest at ${formatPercent(lowestShort.percent)}"
+                        else ->
+                            "Attend ${overallPlan.mustAttend} consecutive lectures for ${state.targetAttendancePercent}%"
                     }
                     Text(
                         text = advice,
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (isShort) sem.warning else sem.success
+                        color = if (isShort || lowestShort != null) sem.warning else sem.success
                     )
-                    val tightestSafe = remember(snap, target) {
-                        snap.attendance
-                            .filter { it.hasClasses }
-                            .map { it to AttendancePlanner.plan(it, target) }
-                            .filter { it.second.safe }
-                            .minByOrNull { it.second.canMiss }
-                    }
-                    if (tightestSafe != null) {
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = "Weekly buffer: ${tightestSafe.first.paperName} (can miss ${tightestSafe.second.canMiss})",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
                 }
             }
         }

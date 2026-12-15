@@ -118,31 +118,35 @@ class ScreenShots {
             bottomBar = {
                 NavigationBar {
                     PrimaryTab.entries.forEach { tab ->
+                        val iconOnly = LocalDensity.current.fontScale >= 1.3f
                         NavigationBarItem(
                             selected = tab == selected,
                             onClick = {},
                             icon = {
+                                // At a large font scale the bar shows icons only, exactly as the
+                                // app's own bar does, and each icon then carries its tab name.
                                 Icon(
+                                    contentDescription = if (iconOnly) tab.label else null,
                                     imageVector = when (tab) {
                                         PrimaryTab.HOME -> Icons.Filled.Home
                                         PrimaryTab.ATTENDANCE -> Icons.Filled.CheckCircle
                                         PrimaryTab.ACADEMICS -> Icons.Filled.DateRange
                                         PrimaryTab.NOTICES -> Icons.Filled.Notifications
                                         PrimaryTab.PROFILE -> Icons.Filled.Person
-                                    },
-                                    contentDescription = null
+                                    }
                                 )
                             },
-                            label = {
-                                // The app's own tab labels never wrap mid-word at a large text
-                                // size, so the harness must not either.
-                                Text(
-                                    text = tab.label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                            label = if (iconOnly) {
+                                null
+                            } else {
+                                {
+                                    Text(
+                                        text = tab.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
                             }
                         )
                     }

@@ -1,5 +1,6 @@
 package com.arsdportal.ui.academics
 
+import com.arsdportal.data.ExportCache
 import android.content.Intent
 import android.provider.CalendarContract
 import androidx.compose.foundation.layout.Arrangement
@@ -234,7 +235,7 @@ internal fun ExamsTab(
                                             scope.launch {
                                                 val result = withContext(Dispatchers.IO) {
                                                     runCatching {
-                                                        val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
+                                                        val exportDir = ExportCache.dir(context)
                                                         val icsFile = File(exportDir, "arsd_upcoming_exams.ics")
                                                         val fmtUtc = SimpleDateFormat("yyyyMMdd'T'HHmmss'Z'", Locale.US).apply {
                                                             timeZone = TimeZone.getTimeZone("UTC")
