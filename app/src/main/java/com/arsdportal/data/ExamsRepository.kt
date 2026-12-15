@@ -46,7 +46,12 @@ object ExamsRepository {
 
     val FALLBACK_INDEX: String get() = seasonFolders().first()
     val FALLBACK_PG_INDEX: String get() = seasonFolders().first() + "pg/"
-    const val CACHE_TTL_MILLIS = 12 * 60 * 60 * 1000L
+    /**
+     * How long a date sheet is trusted before the app reads it again. A date sheet changes a few
+     * times a term, so twelve hours was waste: every refresh and every background sync fetched it
+     * again. Three days keeps it current without the repeat.
+     */
+    const val CACHE_TTL_MILLIS = 3 * 24 * 60 * 60 * 1000L
 
     private const val MAX_SHEET_BYTES = 25_000_000
     // Every Regular date sheet the university publishes for the sitting is scanned, not only the

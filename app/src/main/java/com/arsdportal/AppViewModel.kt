@@ -1409,7 +1409,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         loadDepartments(force = true)
         loadDuQBank()
         loadDepartmentTimetables(force = true)
-        loadExams(force = true)
+        // The date sheet answers to its own three-day age, not to a refresh: it does not change
+        // between one tap and the next, and re-reading it on every refresh was pure waste.
+        loadExams(force = false)
         loadSyllabi(force = true)
         if (_state.value.academicsTab == AcademicsTab.AUTO_TIMETABLE) {
             loadAutoTimetable(force = true)

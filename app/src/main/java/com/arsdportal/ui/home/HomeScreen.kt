@@ -509,6 +509,16 @@ fun HomeScreen(
         if (nextExams.isNotEmpty()) {
             item {
                 SectionHeader("Exam")
+                // The date sheet is read every few days, not on every refresh, so the card says
+                // when it was last checked: an old sheet is never mistaken for a fresh one.
+                val sheetCheckedAt = state.exams?.fetchedAt ?: 0L
+                if (sheetCheckedAt > 0L) {
+                    Text(
+                        text = "Date sheet checked ${formatRelativeSyncTime(sheetCheckedAt)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 CleanSurfaceCard(onClick = { onOpenAcademicsTab(AcademicsTab.EXAMS) }) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
