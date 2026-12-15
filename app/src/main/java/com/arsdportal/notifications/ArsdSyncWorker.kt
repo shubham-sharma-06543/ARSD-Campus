@@ -31,6 +31,21 @@ class ArsdSyncWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
+        // Nothing in a background check may take the app down or leave WorkManager retrying
+        // forever: whatever goes wrong is written to a local log and the run ends quietly. The
+        // screen keeps the last good record either way, because the record is only replaced by a
+        // refresh that succeeded.
+        return try {
+            check()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (failure: Throwable) {
+            SyncLog.record(applicationContext, "background check failed: " + failure.javaClass.simpleName)
+            Result.success()
+        }
+    }
+
+    private suspend fun check(): Result {
         val ctx = applicationContext
         val store = runCatching { SecureStore(ctx) }.getOrNull() ?: return Result.success()
         // Worker always runs for signed-in records to refresh widgets and post exam reminders;

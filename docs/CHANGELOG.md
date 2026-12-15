@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.5.18] - 2026-12-15 (A Check That Cannot Take The App Down)
+
+### Fixed
+- **A background check that fails no longer risks the app.** If the network or the college's server breaks mid-check, the check ends quietly, the last good record stays on screen, and a short note is kept on the phone for later. Nothing is sent anywhere.
+- **The attendance sort label no longer gets cut off.** It reads "Lowest %" instead of "Lowest % first", which was too long for a narrow phone with large text.
+
 ## [2.5.17] - 2026-12-15 (Fewer Fetches, One Word Per Tab)
 
 ### New

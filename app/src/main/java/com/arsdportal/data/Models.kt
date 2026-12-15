@@ -313,7 +313,8 @@ data class ArticleDetail(
 )
 
 enum class AttendanceSortOption(val label: String) {
-    LOWEST_FIRST("Lowest % first"),
+    // Two words, because the longer label was cut off on a narrow phone at a large font size.
+    LOWEST_FIRST("Lowest %"),
     NAME_AZ("A–Z"),
     HIGHEST_FIRST("Highest % first")
 }
