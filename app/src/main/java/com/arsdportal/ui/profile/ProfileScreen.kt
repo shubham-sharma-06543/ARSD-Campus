@@ -695,9 +695,14 @@ private fun rememberProfileBitmap(has: Boolean, signature: Boolean): ImageBitmap
             null
         } else {
             runCatching {
-                android.graphics.BitmapFactory
-                    .decodeFile(com.arsdportal.data.ProfileImages.fileFor(context, signature).absolutePath)
-                    ?.asImageBitmap()
+                val bytes = com.arsdportal.data.ProfileImages.readBytes(context, signature)
+                if (bytes == null) {
+                    null
+                } else {
+                    android.graphics.BitmapFactory
+                        .decodeByteArray(bytes, 0, bytes.size)
+                        ?.asImageBitmap()
+                }
             }.getOrNull()
         }
     }

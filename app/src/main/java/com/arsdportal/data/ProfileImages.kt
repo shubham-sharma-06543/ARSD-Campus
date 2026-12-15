@@ -28,8 +28,41 @@ object ProfileImages {
         return BASE + name + if (signature) "_Signature.jpg" else "_Photo.jpg"
     }
 
+    /**
+     * Where the picture lives on the phone. It is a student's face and signature, so it is stored
+     * encrypted, with the same master key the rest of the private store uses, and read back only
+     * by this app.
+     */
     fun fileFor(ctx: Context, signature: Boolean): File =
-        File(File(ctx.filesDir, "profile"), if (signature) "signature.img" else "photo.img")
+        File(File(ctx.filesDir, "profile"), if (signature) "signature.enc" else "photo.enc")
+
+    /** The picture's bytes, decrypted, or null when there is no picture. */
+    fun readBytes(ctx: Context, signature: Boolean): ByteArray? = runCatching {
+        val file = fileFor(ctx, signature)
+        if (!file.exists() || file.length() == 0L) return null
+        val key = com.arsdportal.data.SecureStore.masterKey(ctx)
+        val encrypted = androidx.security.crypto.EncryptedFile.Builder(
+            file,
+            ctx,
+            key,
+            androidx.security.crypto.EncryptedFile.FileEncryptionScheme.AES256_GCM_HKDF_4KB
+        ).build()
+        encrypted.openFileInput().use { it.readBytes() }
+    }.getOrNull()
+
+    private fun writeBytes(ctx: Context, signature: Boolean, bytes: ByteArray) {
+        val file = fileFor(ctx, signature)
+        file.parentFile?.mkdirs()
+        if (file.exists()) file.delete()
+        val key = com.arsdportal.data.SecureStore.masterKey(ctx)
+        val encrypted = androidx.security.crypto.EncryptedFile.Builder(
+            file,
+            ctx,
+            key,
+            androidx.security.crypto.EncryptedFile.FileEncryptionScheme.AES256_GCM_HKDF_4KB
+        ).build()
+        encrypted.openFileOutput().use { it.write(bytes) }
+    }
 
     /**
      * Fetches both pictures for the signed-in student. A picture that is not there is removed
@@ -40,10 +73,10 @@ object ProfileImages {
         for (signature in listOf(false, true)) {
             val target = fileFor(ctx, signature)
             val url = urlFor(roll, signature)
-            // A picture holds nothing secret, so when the college's certificate stops working the
-            // picture may still be fetched over plain HTTP. Nothing else in the app may.
-            val ok = fetch(url, target) ||
-                (com.arsdportal.core.PortalCertificate.withoutTls(url)?.let { fetch(it, target) } ?: false)
+            // TLS only: a picture is a student's face, and there is no plain-HTTP fallback left
+            // anywhere in the app. A certificate the phone will not accept means no picture, said
+            // plainly, rather than a picture fetched in the open.
+            val ok = fetch(url, ctx, signature)
             if (!ok && target.exists()) target.delete()
         }
     }
@@ -52,7 +85,7 @@ object ProfileImages {
         it.exists() && it.length() > 0L
     }
 
-    private fun fetch(url: String, target: File): Boolean {
+    private fun fetch(url: String, ctx: Context, signature: Boolean): Boolean {
         var conn: HttpURLConnection? = null
         return try {
             conn = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -67,7 +100,7 @@ object ProfileImages {
             if (conn.responseCode != HttpURLConnection.HTTP_OK) return false
             val bytes = conn.inputStream.use { it.readBytes() }
             if (bytes.isEmpty()) return false
-            target.parentFile?.mkdirs()
+            writeBytes(ctx, signature, bytes)
             target.writeBytes(bytes)
             true
         } catch (_: Exception) {
