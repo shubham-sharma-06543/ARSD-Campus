@@ -32,7 +32,11 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDown
@@ -156,6 +160,9 @@ fun MainAppScaffold(
     val selectTabOnce: (PrimaryTab) -> Unit = { tab ->
         if (activation.allow()) onSelectPrimaryTab(tab)
     }
+    // Which section of Updates a "View all" asked for. It is used once, then dropped, so opening
+    // the tab by hand lands on its own default rather than on the last thing a card asked for.
+    var requestedUpdatesSection by rememberSaveable { mutableStateOf<String?>(null) }
     val selectAcademicsTabOnce: (AcademicsTab) -> Unit = { tab ->
         if (activation.allow()) onSelectAcademicsTab(tab)
     }
@@ -352,6 +359,10 @@ fun MainAppScaffold(
                     state = state,
                     onRefresh = onRefreshPortal,
                     onSelectTab = selectTabOnce,
+                    onOpenUpdates = { section ->
+                        requestedUpdatesSection = section
+                        selectTabOnce(PrimaryTab.NOTICES)
+                    },
                     onOpenAcademicsTab = { tab ->
                         // One tap that moves tab and sub-tab is one screen change, not two.
                         if (activation.allow()) {
@@ -413,7 +424,13 @@ fun MainAppScaffold(
                     onCategoryChange = onNoticeCategory,
                     onOpenNotice = openNoticeOnce,
                     onMarkAllRead = onMarkAllNoticesRead,
-                    onDownloadBytes = onDownloadDocumentBytes
+                    onDownloadBytes = onDownloadDocumentBytes,
+                    startSection = requestedUpdatesSection?.let { name ->
+                        runCatching {
+                            com.arsdportal.ui.feed.UpdatesSection.valueOf(name)
+                        }.getOrNull()
+                    },
+                    onSectionConsumed = { requestedUpdatesSection = null }
                 )
                 AppRoute.Profile -> ProfileScreen(
                     state = state,

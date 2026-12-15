@@ -69,7 +69,12 @@ data class FeedPost(
 data class CollegeFeed(
     val channel: FeedChannel,
     val posts: List<FeedPost>,
-    val generatedAtText: String
+    val generatedAtText: String,
+    /**
+     * The app's own "ARSD Campus Updates" channel, when the feed carries it. It is a separate
+     * channel with its own name and its own posts, never mixed into the college's.
+     */
+    val own: CollegeFeed? = null
 )
 
 /**
@@ -149,8 +154,39 @@ object CollegeFeedParser {
             CollegeFeed(
                 channel = channel,
                 posts = posts,
-                generatedAtText = root.optString("generated_at")
+                generatedAtText = root.optString("generated_at"),
+                own = readOwnChannel(root.optJSONObject("announcements"))
             )
+        )
+    }
+
+    /**
+     * The app's own channel arrives in the same document, under its own key, in the same shape as
+     * the college's. It is read the same way and kept apart, so a post from one channel can never
+     * be shown as the other's. A document without it, or with one this build cannot read, simply
+     * has no second channel: that is not an error in the college's feed.
+     */
+    private fun readOwnChannel(json: JSONObject?): CollegeFeed? {
+        if (json == null) return null
+        val channelJson = json.optJSONObject("channel") ?: return null
+        val title = channelJson.optString("title").trim()
+        if (title.isEmpty()) return null
+        val channel = FeedChannel(
+            id = channelJson.opt("id")?.toString().orEmpty(),
+            title = title,
+            photoUrl = channelJson.optString("photo_url").takeIf { it.isNotBlank() && it != "null" },
+            postCount = channelJson.optInt("post_count", 0)
+        )
+        val postsJson = json.optJSONArray("posts") ?: JSONArray()
+        val posts = ArrayList<FeedPost>(postsJson.length())
+        for (i in 0 until postsJson.length()) {
+            val post = postsJson.optJSONObject(i) ?: continue
+            posts.add(readPost(post) ?: continue)
+        }
+        return CollegeFeed(
+            channel = channel,
+            posts = posts.sortedByDescending { it.postedAtMillis },
+            generatedAtText = json.optString("generated_at")
         )
     }
 
