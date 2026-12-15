@@ -89,4 +89,24 @@ class ActivationGuardTest {
         // Same position, but no new finger-down: position unknown, so it is allowed.
         assertTrue(guard.allow(nowMillis = 1_050L))
     }
+
+    @Test
+    fun aDifferentTabStraightAfterAnotherIsAllowed() {
+        // Two taps in the same place, 100 ms apart, asking for different things: the second is a
+        // person changing their mind, not one gesture arriving twice.
+        val guard = ActivationGuard(windowMillis = 350L, slopPx = 40f)
+        guard.notePointer(100f, 200f)
+        assertTrue(guard.allow(nowMillis = 1_000L, key = "tab:HOME"))
+        guard.notePointer(100f, 200f)
+        assertTrue(guard.allow(nowMillis = 1_100L, key = "tab:ATTENDANCE"))
+    }
+
+    @Test
+    fun theSameRequestTwiceInOneGestureIsRefused() {
+        val guard = ActivationGuard(windowMillis = 350L, slopPx = 40f)
+        guard.notePointer(100f, 200f)
+        assertTrue(guard.allow(nowMillis = 1_000L, key = "route:Settings"))
+        guard.notePointer(102f, 201f)
+        assertFalse(guard.allow(nowMillis = 1_100L, key = "route:Settings"))
+    }
 }
