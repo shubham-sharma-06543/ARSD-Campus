@@ -546,9 +546,9 @@ object CourseTimetableEngine {
                 // "B.Sc(H) PH- Sec-A 1st Sem" used to match section B because the "B" of "B.Sc" is
                 // a token equal to the letter, so a section-B student was handed section A's sheet
                 // whenever the two scored the same and the listing order decided it.
-                val secMatch = toks.lastOrNull() == secUpper ||
-                    toks.any { it == "SEC$secUpper" || it == "SECTION$secUpper" } ||
-                    Regex("(?:SEC|SECTION)\\.?\\s*[- ]?\\s*$secUpper\\b").containsMatchIn(u)
+                // One rule for what counts as a section, shared with the block picker and the
+                // section list, so the three cannot disagree about the same name.
+                val secMatch = SectionMarker.fromNameTokens(toks) == secUpper
                 if (secMatch) score += 40
             }
             if (sheet.daySchedules.isNotEmpty()) score += 10
@@ -608,7 +608,9 @@ object CourseTimetableEngine {
         }
         if (forSemester.isEmpty()) return null
         if (secPattern != null) {
-            val forSection = forSemester.filter { secPattern.containsMatchIn(blockText(it)) }
+            // A cell that lists every section at once is an annotation, not a claim to any of them,
+            // so it is left out of the text the section is read from.
+            val forSection = forSemester.filter { secPattern.containsMatchIn(sectionClaimText(it)) }
             // One block naming both the semester and the section is the answer, and only then is
             // the section a fact the caller may state.
             if (forSection.size == 1) return BlockPick(forSection.single(), matchedSection = true)
@@ -621,6 +623,18 @@ object CourseTimetableEngine {
 
     private fun blockText(block: XlsxSheetContent): String =
         block.daySchedules.joinToString(" ") { day -> day.entries.joinToString(" ") { it.details } }
+
+    /**
+     * The text a block's section may be read from: its cells, minus the ones that list several
+     * sections at once. The SEC and VAC workbook annotates whole semesters that way, and reading
+     * one of those as "this block is section B" is exactly the wrong-sheet bug.
+     */
+    private fun sectionClaimText(block: XlsxSheetContent): String =
+        block.daySchedules.joinToString(" ") { day ->
+            day.entries.map { it.details }
+                .filterNot { SectionMarker.isMultiSectionAnnotation(it) }
+                .joinToString(" ")
+        }
 
     internal fun extractAvailableSections(sheets: List<XlsxSheetContent>, targetSem: Int): List<String> {
         val valid = sheets.filter { it.daySchedules.isNotEmpty() }.ifEmpty { sheets }
@@ -646,7 +660,7 @@ object CourseTimetableEngine {
                 }
             }
             if (semOk) {
-                val sec = toks.lastOrNull()?.takeIf { it.length == 1 && it[0] in 'A'..'F' }
+                val sec = SectionMarker.fromNameTokens(toks)
                 if (sec != null) sections.add(sec)
             }
         }
