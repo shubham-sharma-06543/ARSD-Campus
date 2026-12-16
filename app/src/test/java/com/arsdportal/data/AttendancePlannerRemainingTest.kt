@@ -12,9 +12,9 @@ import java.util.TimeZone
  * The classes a term still has left, which Home uses to say that a target is out of reach.
  *
  * That sentence tells the student something they cannot check for themselves, so the arithmetic
- * behind it is pinned here: the term ends on the last day of the term the app names, today counts
- * only the classes whose time has not passed, and a timetable the app does not have gives no
- * answer at all rather than zero.
+ * behind it is pinned here: the term ends with the last day of the term the app names, today
+ * counts a class that has not finished yet, zero is a real answer, and only a timetable the app
+ * does not have gives no answer at all.
  */
 class AttendancePlannerRemainingTest {
 
@@ -30,24 +30,25 @@ class AttendancePlannerRemainingTest {
         ClassSlot(id = id, day = day, start = start, end = end, subject = "Political Theory")
 
     private fun dayOf(millis: Long): String =
-        SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = ist }.format(millis)
+        SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply { timeZone = ist }.format(millis)
 
-    // 15 December 2026 is a Tuesday; day indexes are Monday 1 to Sunday 7.
+    // 15 December 2026 is a Tuesday and 31 December 2026 is a Thursday; day indexes are
+    // Monday 1 to Sunday 7.
 
     @Test
-    fun oddTermEndsOnTheLastDayOfDecember() {
-        assertEquals("2026-12-31", dayOf(AttendancePlanner.termEnd(at(2026, 12, 15, 10))))
+    fun oddTermEndsWithTheLastDayOfDecember() {
+        assertEquals("2026-12-31 23:59", dayOf(AttendancePlanner.termEnd(at(2026, 12, 15, 10))))
     }
 
     @Test
-    fun evenTermEndsOnTheLastDayOfMay() {
-        assertEquals("2026-05-31", dayOf(AttendancePlanner.termEnd(at(2026, 5, 20, 9))))
+    fun evenTermEndsWithTheLastDayOfMay() {
+        assertEquals("2026-05-31 23:59", dayOf(AttendancePlanner.termEnd(at(2026, 5, 20, 9))))
     }
 
     @Test
-    fun classesStillToComeTodayAreCountedAndClassesAlreadyPassedAreNot() {
-        // 10:00 on a Tuesday. The 09:00 class has gone; the 14:00 one has not. The Wednesday
-        // class falls on 16, 23 and 30 December before the term ends on the 31st.
+    fun classesStillToComeTodayAreCountedAndFinishedClassesAreNot() {
+        // 10:00 on a Tuesday. The 09:00 to 10:00 class has just finished; the 14:00 one has not.
+        // The Wednesday class falls on the 16th, 23rd and 30th before the term ends on the 31st.
         val classes = listOf(
             slot("tue-morning", 2, "09:00", "10:00"),
             slot("tue-afternoon", 2, "14:00", "15:00"),
@@ -57,29 +58,36 @@ class AttendancePlannerRemainingTest {
     }
 
     @Test
-    fun aClassAtTheSameMinuteHasPassed() {
-        // 09:00 exactly: a class that starts at 09:00 is not still to come.
-        val classes = listOf(slot("today", 2, "09:00", "10:00"))
-        assertNull(AttendancePlanner.remainingClasses(classes, at(2026, 12, 15, 9)))
+    fun aClassInProgressCountsAsRemaining() {
+        // A class that started at 09:00 and runs to 11:00 can still be attended at 10:00.
+        val classes = listOf(slot("running", 2, "09:00", "11:00"))
+        assertEquals(1, AttendancePlanner.remainingClasses(classes, at(2026, 12, 15, 10)))
     }
 
     @Test
-    fun theEvenTermCountsItsOwnRemainingWeeks() {
-        // 20 May 2026 is a Wednesday; the Thursdays left before 31 May are the 21st and the 28th.
-        val classes = listOf(slot("thu", 4, "10:00", "11:00"))
-        assertEquals(2, AttendancePlanner.remainingClasses(classes, at(2026, 5, 20, 9)))
+    fun theLastDayOfTermStillHasItsClasses() {
+        // 31 December is a teaching day: at 10:00 the 14:00 class that day is still to come.
+        val classes = listOf(slot("thu-afternoon", 4, "14:00", "15:00"))
+        assertEquals(1, AttendancePlanner.remainingClasses(classes, at(2026, 12, 31, 10)))
+    }
+
+    @Test
+    fun aTermWithNoClassesLeftIsZeroNotUnknown() {
+        // The evening of the last day of term: the morning class has finished and no day follows.
+        val classes = listOf(slot("thu-morning", 4, "09:00", "10:00"))
+        assertEquals(0, AttendancePlanner.remainingClasses(classes, at(2026, 12, 31, 23)))
+    }
+
+    @Test
+    fun aTermThatHasEndedIsAlsoZero() {
+        // June is outside both terms: the even one ended on 31 May.
+        val classes = listOf(slot("mon", 1, "09:00", "10:00"))
+        assertEquals(0, AttendancePlanner.remainingClasses(classes, at(2026, 6, 10, 10)))
     }
 
     @Test
     fun noTimetableMeansNoAnswer() {
         assertNull(AttendancePlanner.remainingClasses(emptyList(), at(2026, 12, 15, 10)))
-    }
-
-    @Test
-    fun aTermThatHasEndedMeansNoAnswer() {
-        // June is outside both terms: the even one ended on 31 May.
-        val classes = listOf(slot("mon", 1, "09:00", "10:00"))
-        assertNull(AttendancePlanner.remainingClasses(classes, at(2026, 6, 10, 10)))
     }
 
     @Test
