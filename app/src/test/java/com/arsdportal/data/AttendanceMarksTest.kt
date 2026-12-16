@@ -32,7 +32,7 @@ class AttendanceMarksTest {
     fun aThirtyMarkPaperIsOutOfSix() {
         val award = AttendanceMarks.award(80.0, 30)
         assertEquals(4.8, award?.earned ?: -1.0, 0.0001)
-        assertEquals(6.0, award?.outOf ?: -1.0, 0.0001)
+        assertEquals(6, award?.outOf ?: -1)
     }
 
     @Test
@@ -40,7 +40,7 @@ class AttendanceMarksTest {
         assertEquals(1.0, AttendanceMarks.award(67.0, 25)?.earned ?: -1.0, 0.0001)
         assertEquals(4.0, AttendanceMarks.award(80.0, 25)?.earned ?: -1.0, 0.0001)
         assertEquals(5.0, AttendanceMarks.award(85.0, 25)?.earned ?: -1.0, 0.0001)
-        assertEquals(5.0, AttendanceMarks.award(80.0, 25)?.outOf ?: -1.0, 0.0001)
+        assertEquals(5, AttendanceMarks.award(80.0, 25)?.outOf ?: -1)
     }
 
     @Test
@@ -58,6 +58,21 @@ class AttendanceMarksTest {
         assertFalse(AttendanceMarks.carriesAttendanceMarks(PaperCategory.PRACTICAL))
         // A type the app could not read is not a licence to guess.
         assertFalse(AttendanceMarks.carriesAttendanceMarks(PaperCategory.OTHER))
+    }
+
+    @Test
+    fun theCollegesOwnMarkIsOnlyReadWhenItIsAMark() {
+        // Nothing uploaded yet: the field is empty and there is no figure to show.
+        assertNull(AttendanceMarks.awardedByCollege("", 6))
+        assertNull(AttendanceMarks.awardedByCollege("  ", 6))
+        // A real mark, including one the college has given as zero.
+        assertEquals(3.6, AttendanceMarks.awardedByCollege("3.6", 6) ?: -1.0, 0.0001)
+        assertEquals(0.0, AttendanceMarks.awardedByCollege("0", 6) ?: -1.0, 0.0001)
+        // A figure that cannot be a mark out of six is not one, whatever column it came from.
+        assertNull(AttendanceMarks.awardedByCollege("73.21", 6))
+        assertNull(AttendanceMarks.awardedByCollege("25", 6))
+        assertNull(AttendanceMarks.awardedByCollege("-1", 6))
+        assertNull(AttendanceMarks.awardedByCollege("not a number", 6))
     }
 
     @Test

@@ -623,12 +623,29 @@ fun SubjectDetailScreen(
             val markAward = if (marksEligible) {
                 iaMax?.let { AttendanceMarks.award(paper.percentExact, it) }
             } else null
+            // The college's own awarded mark, when it has uploaded one. Until then the card shows
+            // only what the app works out, and says nothing about a mark that does not exist yet.
+            val awarded = markAward?.let { award ->
+                AttendanceMarks.awardedByCollege(
+                    state.snapshot?.marksFor(paper.paperCode)?.attendanceMarks.orEmpty(),
+                    award.outOf
+                )
+            }
             val marksLine = markAward?.let { award ->
-                val outOf = formatOneDecimal(award.outOf)
-                if (award.earned <= 0.0) {
-                    "That is 0 of the $outOf attendance marks."
-                } else {
-                    "This is ${formatOneDecimal(award.earned)} of the $outOf attendance marks."
+                val outOf = award.outOf
+                val mine = formatOneDecimal(award.earned)
+                when {
+                    awarded == null && award.earned <= 0.0 -> "That is 0 of the $outOf attendance marks."
+                    awarded == null -> "This is $mine of the $outOf attendance marks."
+                    // Both figures, plainly, even when they agree: the student can see what the
+                    // college has recorded and what the arithmetic says, and pick no winner.
+                    else -> {
+                        // A zero the college itself uploaded is a mark, so it is printed; it is
+                        // just not printed as 0.0 next to the plain 0 the line above uses.
+                        val awardedText = if (awarded == 0.0) "0" else formatOneDecimal(awarded)
+                        "The college has given $awardedText of $outOf. " +
+                            "Your attendance is worth $mine of $outOf."
+                    }
                 }
             }
             val statusColor = when (status) {

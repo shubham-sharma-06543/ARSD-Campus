@@ -936,6 +936,7 @@ object SnapshotJson {
                 put("maxClassTest", m.maxClassTest)
                 put("assignment", m.assignment)
                 put("maxAssignment", m.maxAssignment)
+                put("attendanceMarks", m.attendanceMarks)
             })
         }
     }
@@ -1104,7 +1105,8 @@ object SnapshotJson {
                     classTest = m.optString("classTest"),
                     maxClassTest = m.optString("maxClassTest"),
                     assignment = m.optString("assignment"),
-                    maxAssignment = m.optString("maxAssignment")
+                    maxAssignment = m.optString("maxAssignment"),
+                    attendanceMarks = m.optString("attendanceMarks")
                 )
             )
         }
