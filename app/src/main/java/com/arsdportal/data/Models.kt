@@ -240,6 +240,20 @@ data class ExamSheetLink(
     val url: String
 )
 
+/**
+ * Which sheet the list came from, and which version of it.
+ *
+ * Nothing inside these PDFs says "tentative" or "rescheduled": a reschedule arrives as a separate
+ * notification PDF and as a dated filename. So the provenance has to come from outside the rows - the
+ * file's own date prefix where it has one, and the print stamp the file carries - and be shown once, so
+ * a stale sheet is visible rather than trusted.
+ */
+data class SheetVersion(
+    val label: String,
+    val printedOn: String = "",
+    val fileDated: String = ""
+)
+
 data class ExamResult(
     val entries: List<ExamEntry> = emptyList(),
     val missing: List<String> = emptyList(),
@@ -253,6 +267,8 @@ data class ExamResult(
     // their headings are not, so the screen says so instead of pretending the sheet was clean or
     // dropping a file whose dates are intact.
     val garbledSheets: List<String> = emptyList(),
+    // One entry per sheet that was read: its label and whichever version marks the file carries.
+    val sheetVersions: List<SheetVersion> = emptyList(),
     val allSheets: List<ExamSheetLink> = emptyList(),
     val catalog: List<ExamEntry> = emptyList(),
     val sourceIndexUrl: String = "",

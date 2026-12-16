@@ -157,6 +157,7 @@ object ExamsRepository {
         val read = ArrayList<String>()
         val skipped = ArrayList<String>()
         val garbled = ArrayList<String>()
+        val versions = ArrayList<SheetVersion>()
         var total = 0
         val readStartedAt = System.currentTimeMillis()
 
@@ -202,6 +203,15 @@ object ExamsRepository {
             // It is named on the screen so the gap in its headings is not mistaken for a gap in the
             // university's sheet.
             if (headingsLookGarbled(text)) garbled.add(sheet.label)
+            // Which sheet, and which version of it. Read from the file itself: the print stamp, and
+            // the date prefix the university puts on a reissued file.
+            versions.add(
+                SheetVersion(
+                    label = sheet.label,
+                    printedOn = printedStampOf(text),
+                    fileDated = fileDateOf(sheet.url)
+                )
+            )
 
             // Both parse calls sit inside the same guard as the read. A file that gets this far can
             // still be shaped so the parser throws, and an unguarded throw here ended the whole
@@ -306,6 +316,7 @@ object ExamsRepository {
             sheetsRead = read,
             skippedSheets = skipped,
             garbledSheets = garbled,
+            sheetVersions = versions,
             allSheets = browsableSheets,
             catalog = catalog.values.sortedBy { if (it.whenMillis == 0L) Long.MAX_VALUE else it.whenMillis },
             sourceIndexUrl = indexUrl,
@@ -801,6 +812,30 @@ object ExamsRepository {
      * It is used to say so, never to skip the file: a sheet with a broken heading still holds real
      * dates, and dropping it would hide them.
      */
+    /**
+     * The print stamp a sheet carries, as the date it was printed, or "" when it carries none.
+     *
+     * The December 2026 B.Com (Prog) file begins "Printed: 29-10-2026 09:37:32 AM IST". It is the only
+     * statement of a file's age inside the file, and it is what makes a stale sheet visible.
+     */
+    internal fun printedStampOf(text: String): String =
+        Regex("Printed\\s*:?\\s*(\\d{2})[-/.](\\d{2})[-/.](\\d{4})", RegexOption.IGNORE_CASE)
+            .find(text)
+            ?.let { "${it.groupValues[1]}-${it.groupValues[2]}-${it.groupValues[3]}" }
+            .orEmpty()
+
+    /**
+     * The date a sheet's file name starts with, as yyyy-mm-dd, or "" when it starts with none.
+     *
+     * A reschedule is published as a new file with a dated prefix - "2025-07-16-NEP-UGCF-2022.pdf" -
+     * so the prefix is the version the list is reading.
+     */
+    internal fun fileDateOf(url: String): String {
+        val name = url.substringBefore('?').substringAfterLast('/')
+        val m = Regex("^(\\d{4})-(\\d{2})-(\\d{2})").find(name) ?: return ""
+        return "${m.groupValues[1]}-${m.groupValues[2]}-${m.groupValues[3]}"
+    }
+
     internal fun headingsLookGarbled(text: String): Boolean {
         var tokens = 0
         var junk = 0
@@ -1305,6 +1340,15 @@ object ExamsRepository {
         o.put("sheets", JSONArray(r.sheetsRead))
         o.put("skipped", JSONArray(r.skippedSheets))
         o.put("garbled", JSONArray(r.garbledSheets))
+        val versionsArr = JSONArray()
+        r.sheetVersions.forEach { v ->
+            versionsArr.put(JSONObject().apply {
+                put("label", v.label)
+                put("printed", v.printedOn)
+                put("fileDated", v.fileDated)
+            })
+        }
+        o.put("versions", versionsArr)
         val arr = JSONArray()
         r.entries.forEach { e ->
             arr.put(JSONObject().apply {
@@ -1408,6 +1452,15 @@ object ExamsRepository {
             skippedSheets = skipped,
             garbledSheets = (0 until (o.optJSONArray("garbled")?.length() ?: 0)).mapNotNull {
                 o.optJSONArray("garbled")?.optString(it)
+            },
+            sheetVersions = (0 until (o.optJSONArray("versions")?.length() ?: 0)).mapNotNull { i ->
+                o.optJSONArray("versions")?.optJSONObject(i)?.let { v ->
+                    SheetVersion(
+                        label = v.optString("label"),
+                        printedOn = v.optString("printed"),
+                        fileDated = v.optString("fileDated")
+                    )
+                }
             },
             allSheets = allSheets,
             catalog = catalog,

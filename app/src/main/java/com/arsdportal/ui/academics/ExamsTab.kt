@@ -291,6 +291,26 @@ internal fun ExamsTab(
                         }
                     }
 
+                    // Which sheet the list came from, and which version of it, said once. Nothing
+                    // inside these PDFs says "tentative" or "rescheduled", so the version marks are
+                    // the only way a stale sheet can be seen rather than trusted.
+                    if (exams.sheetVersions.isNotEmpty()) {
+                        item(key = "sheet_versions") {
+                            val described = exams.sheetVersions.map { v ->
+                                val marks = ArrayList<String>()
+                                if (v.fileDated.isNotBlank()) marks.add("file dated ${v.fileDated}")
+                                if (v.printedOn.isNotBlank()) marks.add("printed ${v.printedOn}")
+                                if (marks.isEmpty()) v.label else v.label + " (" + marks.joinToString(", ") + ")"
+                            }
+                            Text(
+                                text = "Read from " + described.joinToString("; ") + ".",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
+                        }
+                    }
+
                     // A sheet whose headings came out garbled is named here, once, next to the list
                     // of sheets that were read. Its dates are real and are in the list below; what is
                     // missing is the heading, and saying so is the difference between a sheet the
