@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.arsdportal.core.NetworkClient
+import com.arsdportal.core.PortalHosts
 import com.arsdportal.data.DocumentKind
 import com.arsdportal.data.InAppDocument
 import com.arsdportal.ui.components.EmptyOrErrorState
@@ -136,11 +137,21 @@ fun InAppWebScreen(
         }
         SubtleDivider()
 
-        if (!initialUrl.startsWith("https://", ignoreCase = true)) {
-            EmptyOrErrorState(
-                title = "That page was not opened",
-                body = "This page is not on the college's own secure site, so it was not opened here."
-            )
+        // The view is only ever pointed at the college's own sites. Anything else is offered to
+        // the phone's browser instead, which is the student's own choice of browser and settings.
+        if (!initialUrl.startsWith("https://", ignoreCase = true) || !PortalHosts.isAllowed(initialUrl)) {
+            Column(Modifier.fillMaxWidth()) {
+                EmptyOrErrorState(
+                    title = "That page was not opened",
+                    body = "This page is not on the college's own secure site, so it was not opened here."
+                )
+                TextButton(
+                    onClick = { openInCustomTabOrBrowser(context, initialUrl, toolbarColor, onMessage) },
+                    modifier = Modifier.padding(horizontal = 24.dp)
+                ) {
+                    Text("Open in your browser")
+                }
+            }
             return
         }
 
@@ -204,13 +215,23 @@ fun InAppWebScreen(
                          */
                         private fun guardLoadedUrl(view: WebView?, url: String?): Boolean {
                             if (url.isNullOrBlank()) return true
-                            if (url.startsWith("https://", ignoreCase = true) ||
-                                url.equals("about:blank", ignoreCase = true)
-                            ) return true
-                            view?.stopLoading()
-                            onMessage("Blocked a redirect to an insecure page.")
-                            loadError = "That page tried to open an insecure address, so it was blocked."
-                            return false
+                            if (url.equals("about:blank", ignoreCase = true)) return true
+                            if (!url.startsWith("https://", ignoreCase = true)) {
+                                view?.stopLoading()
+                                onMessage("Blocked a redirect to an insecure page.")
+                                loadError = "That page tried to open an insecure address, so it was blocked."
+                                return false
+                            }
+                            // Off the college's own sites the view does not go, however it got
+                            // there. A redirect is the way round a link check, so the page that
+                            // actually loaded is the one checked.
+                            if (!PortalHosts.isAllowed(url)) {
+                                view?.stopLoading()
+                                onMessage("That page is outside the college's site, so it was not opened here.")
+                                loadError = "That page is outside the college's own site. Open it in your browser to view it."
+                                return false
+                            }
+                            return true
                         }
 
                         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
@@ -255,6 +276,12 @@ fun InAppWebScreen(
                             }
                             if (scheme != "https") {
                                 onMessage("That link led to an unsecured page, so it was not opened.")
+                                return true
+                            }
+                            if (!PortalHosts.isAllowed(urlStr)) {
+                                // Not blocked: handed to the browser, where the student's own
+                                // settings and address bar apply.
+                                openInCustomTabOrBrowser(context, urlStr, toolbarColor, onMessage)
                                 return true
                             }
                             val pathLower = urlStr.substringBefore('?').lowercase()
@@ -324,8 +351,9 @@ fun InAppWebScreen(
 
 private fun seedPortalCookies(cm: CookieManager, serialized: String) {
     NetworkClient.parseSerializedCookies(serialized).forEach { (name, value, domain) ->
-        if (domain.endsWith("arsdcollege.in", ignoreCase = true)) {
-            cm.setCookie("https://$domain", "$name=$value; Path=/; Secure")
+        if (PortalHosts.isCollegeCookieDomain(domain)) {
+            val host = domain.trim().trimStart('.')
+            cm.setCookie("https://$host", "$name=$value; Path=/; Secure")
         }
     }
     cm.flush()
