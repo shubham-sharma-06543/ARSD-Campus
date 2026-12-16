@@ -142,8 +142,8 @@ fun AttendanceListScreen(
     var filter by rememberSaveable { mutableStateOf("ALL") }
     var sortOption by rememberSaveable { mutableStateOf(AttendanceSortOption.LOWEST_FIRST) }
     var query by rememberSaveable { mutableStateOf("") }
-    var filterMenuOpen by remember { mutableStateOf(false) }
-    var sortMenuOpen by remember { mutableStateOf(false) }
+    var filterMenuOpen by rememberSaveable { mutableStateOf(false) }
+    var sortMenuOpen by rememberSaveable { mutableStateOf(false) }
 
     val shortCount = remember(snap.attendance, target) {
         snap.attendance.count { it.isShort(target) }

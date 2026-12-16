@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -49,10 +50,10 @@ fun HelpAndFeedbackCard() {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val uriHandler = LocalUriHandler.current
-    var showReport by remember { mutableStateOf(false) }
-    var whatHappened by remember { mutableStateOf("") }
+    var showReport by rememberSaveable { mutableStateOf(false) }
+    var whatHappened by rememberSaveable { mutableStateOf("") }
     var crashSummary by remember { mutableStateOf<String?>(null) }
-    var note by remember { mutableStateOf("") }
+    var note by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         crashSummary = withContext(Dispatchers.IO) { CrashLog.lastCrashSummary(context) }

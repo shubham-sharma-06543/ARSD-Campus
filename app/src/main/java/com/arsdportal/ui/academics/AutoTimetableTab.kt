@@ -66,10 +66,10 @@ internal fun AutoTimetableBetaTab(
     var selectedDay by rememberSaveable { mutableIntStateOf(initialDay) }
     var weekView by rememberSaveable { mutableStateOf(false) }
 
-    var courseMenuOpen by remember { mutableStateOf(false) }
-    var semMenuOpen by remember { mutableStateOf(false) }
-    var secMenuOpen by remember { mutableStateOf(false) }
-    var dayMenuOpen by remember { mutableStateOf(false) }
+    var courseMenuOpen by rememberSaveable { mutableStateOf(false) }
+    var semMenuOpen by rememberSaveable { mutableStateOf(false) }
+    var secMenuOpen by rememberSaveable { mutableStateOf(false) }
+    var dayMenuOpen by rememberSaveable { mutableStateOf(false) }
 
     val res = state.autoTimetable
     val activeSession = remember {

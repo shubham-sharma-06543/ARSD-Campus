@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,12 +72,12 @@ fun SettingsScreen(
     onSignInAgain: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    var themeMenuOpen by remember { mutableStateOf(false) }
-    var targetMenuOpen by remember { mutableStateOf(false) }
-    var syncMenuOpen by remember { mutableStateOf(false) }
+    var themeMenuOpen by rememberSaveable { mutableStateOf(false) }
+    var targetMenuOpen by rememberSaveable { mutableStateOf(false) }
+    var syncMenuOpen by rememberSaveable { mutableStateOf(false) }
     // One line for a refused notification permission, whichever switch asked for it.
-    var permissionDenied by remember { mutableStateOf(false) }
-    var confirmClear by remember { mutableStateOf(false) }
+    var permissionDenied by rememberSaveable { mutableStateOf(false) }
+    var confirmClear by rememberSaveable { mutableStateOf(false) }
 
     val notificationsGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
         ContextCompat.checkSelfPermission(

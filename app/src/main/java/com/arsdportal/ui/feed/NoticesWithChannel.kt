@@ -98,7 +98,7 @@ fun NoticesWithChannel(
     LaunchedEffect(startSection) { if (startSection != null) onSectionConsumed() }
     val swipeThreshold = with(LocalDensity.current) { 72.dp.toPx() }
     var openPost by remember { mutableStateOf<FeedPost?>(null) }
-    var openPostChannel by remember { mutableStateOf("") }
+    var openPostChannel by rememberSaveable { mutableStateOf("") }
 
     Column(Modifier.fillMaxSize()) {
         TabRow(selectedTabIndex = safeCurrent) {

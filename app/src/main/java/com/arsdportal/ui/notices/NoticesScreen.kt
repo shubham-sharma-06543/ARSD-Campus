@@ -65,8 +65,8 @@ fun NoticesScreen(
 ) {
     val context = LocalContext.current
     var sourceFilter by rememberSaveable { mutableStateOf("ALL") }
-    var categoryMenuOpen by remember { mutableStateOf(false) }
-    var sourceMenuOpen by remember { mutableStateOf(false) }
+    var categoryMenuOpen by rememberSaveable { mutableStateOf(false) }
+    var sourceMenuOpen by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(state.newNoticeIds) {
         if (sourceFilter == "UNREAD" && state.newNoticeIds.isEmpty()) {

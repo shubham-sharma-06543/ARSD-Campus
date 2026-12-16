@@ -119,7 +119,7 @@ fun ProfileScreen(
     val openRecordLabel = stringResource(R.string.you_open_record)
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
-    var exporting by remember { mutableStateOf(false) }
+    var exporting by rememberSaveable { mutableStateOf(false) }
     var confirmLogout by rememberSaveable { mutableStateOf(false) }
     var showRecord by rememberSaveable { mutableStateOf(false) }
 
@@ -610,7 +610,7 @@ internal fun RecordContent(sections: List<RecordSection>) {
         Spacer(Modifier.height(4.dp))
         RecordRows(section.rows)
         if (section.more.isNotEmpty()) {
-            var open by remember { mutableStateOf(false) }
+            var open by rememberSaveable { mutableStateOf(false) }
             Spacer(Modifier.height(6.dp))
             TextButton(onClick = { open = !open }) {
                 Text(

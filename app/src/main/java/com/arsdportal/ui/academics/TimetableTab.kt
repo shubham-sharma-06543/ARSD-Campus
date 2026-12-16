@@ -97,10 +97,10 @@ internal fun TimetableTab(
     var deptQuery by rememberSaveable { mutableStateOf("") }
     var showOfficialSheets by rememberSaveable { mutableStateOf(false) }
     var editingSlot by remember { mutableStateOf<ClassSlot?>(null) }
-    var showEditDialog by remember { mutableStateOf(false) }
-    var showShareDialog by remember { mutableStateOf(false) }
-    var showImportDialog by remember { mutableStateOf(false) }
-    var exportingIcs by remember { mutableStateOf(false) }
+    var showEditDialog by rememberSaveable { mutableStateOf(false) }
+    var showShareDialog by rememberSaveable { mutableStateOf(false) }
+    var showImportDialog by rememberSaveable { mutableStateOf(false) }
+    var exportingIcs by rememberSaveable { mutableStateOf(false) }
 
     val daySlots = remember(state.classes, selectedDay) {
         TimetableCodec.forDay(state.classes, selectedDay)
@@ -168,7 +168,7 @@ internal fun TimetableTab(
                 }
             }
             item {
-                var dayMenuOpen by remember { mutableStateOf(false) }
+                var dayMenuOpen by rememberSaveable { mutableStateOf(false) }
                 val dayLabel = if (weekView) {
                     "Week overview (${state.classes.size} classes)"
                 } else {
@@ -537,7 +537,7 @@ internal fun TimetableTab(
     }
 
     if (showImportDialog) {
-        var importText by remember { mutableStateOf("") }
+        var importText by rememberSaveable { mutableStateOf("") }
         var importError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { showImportDialog = false },

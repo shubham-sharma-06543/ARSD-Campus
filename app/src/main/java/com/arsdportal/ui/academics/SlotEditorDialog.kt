@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -54,9 +55,9 @@ internal fun SlotEditorDialog(
     var teacher by remember(existing?.id) { mutableStateOf(existing?.teacher ?: "") }
     var classType by remember(existing?.id) { mutableStateOf(existing?.type ?: "Theory") }
     var error by remember(existing?.id) { mutableStateOf<String?>(null) }
-    var subjectMenuOpen by remember { mutableStateOf(false) }
-    var periodMenuOpen by remember { mutableStateOf(false) }
-    var editorDayMenuOpen by remember { mutableStateOf(false) }
+    var subjectMenuOpen by rememberSaveable { mutableStateOf(false) }
+    var periodMenuOpen by rememberSaveable { mutableStateOf(false) }
+    var editorDayMenuOpen by rememberSaveable { mutableStateOf(false) }
 
     val duStandardSlots = remember {
         listOf(

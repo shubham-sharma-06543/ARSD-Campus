@@ -123,7 +123,7 @@ fun CampusLinksScreen(
     }
     var serviceQuery by rememberSaveable { mutableStateOf("") }
     var selectedSection by rememberSaveable { mutableStateOf("ALL") }
-    var sectionMenuOpen by remember { mutableStateOf(false) }
+    var sectionMenuOpen by rememberSaveable { mutableStateOf(false) }
 
     val sectionOptions = remember(nonNativePortalLinks.isNotEmpty()) {
         buildList {

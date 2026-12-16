@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -44,10 +45,10 @@ fun DiagnosticsSection() {
     var crashSummary by remember { mutableStateOf<String?>(null) }
     var stepText by remember { mutableStateOf<String?>(null) }
     var launchLine by remember { mutableStateOf<String?>(null) }
-    var showCrashDetails by remember { mutableStateOf(false) }
-    var showSteps by remember { mutableStateOf(false) }
-    var crashNote by remember { mutableStateOf("") }
-    var stepsNote by remember { mutableStateOf("") }
+    var showCrashDetails by rememberSaveable { mutableStateOf(false) }
+    var showSteps by rememberSaveable { mutableStateOf(false) }
+    var crashNote by rememberSaveable { mutableStateOf("") }
+    var stepsNote by rememberSaveable { mutableStateOf("") }
     // Reading the crash record touches files, so it happens off the main thread, once, when the
     // section opens rather than on every redraw.
     LaunchedEffect(Unit) {
