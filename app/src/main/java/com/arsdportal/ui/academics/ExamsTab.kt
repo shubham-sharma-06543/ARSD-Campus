@@ -259,67 +259,21 @@ internal fun ExamsTab(
                         trimmed to (name ?: trimmed)
                     }
 
-                    // The sheets that were read are named once, at the top: a student can see what
-                    // the app actually looked at before he reads any date, and a sheet that was
-                    // dropped is named here rather than being invisible.
-                    if (exams.sheetsRead.isNotEmpty() || exams.skippedSheets.isNotEmpty()) {
-                        item(key = "sheets_read") {
+                    // One provenance line, not three. It used to be three separate stops - "Checked
+                    // 4 sheets: A, B, C", "These are the December 2026 exams", "Read from A
+                    // (printed ...); B" - which announced the same sheet names twice and the season
+                    // twice, and each was its own focus stop. A student hears the sitting, the
+                    // sheets and their versions once, in one breath.
+                    val provenance = provenanceLine(exams)
+                    if (provenance.isNotBlank()) {
+                        item(key = "exam_provenance") {
                             Text(
-                                text = buildString {
-                                    if (exams.sheetsRead.isNotEmpty()) {
-                                        append("Checked ")
-                                        append(exams.sheetsRead.size)
-                                        append(if (exams.sheetsRead.size == 1) " sheet: " else " sheets: ")
-                                        append(exams.sheetsRead.joinToString(", "))
-                                        append(".")
-                                    }
-                                    if (exams.skippedSheets.isNotEmpty()) {
-                                        if (isNotEmpty()) append(" ")
-                                        append(
-                                            if (exams.skippedSheets.size == 1) "One sheet"
-                                            else "${exams.skippedSheets.size} sheets"
-                                        )
-                                        append(" could not be read: ")
-                                        append(exams.skippedSheets.joinToString(", "))
-                                        append(".")
-                                    }
-                                },
+                                text = provenance,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 4.dp)
-                            )
-                        }
-                    }
-
-                    // Which sitting this list is for, said once: the folder name is the only place
-                    // the season is stated, and a student should not have to read it.
-                    if (exams.seasonLabel.isNotBlank()) {
-                        item(key = "exam_season") {
-                            Text(
-                                text = "These are the ${exams.seasonLabel} exams.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 4.dp)
-                            )
-                        }
-                    }
-
-                    // Which sheet the list came from, and which version of it, said once. Nothing
-                    // inside these PDFs says "tentative" or "rescheduled", so the version marks are
-                    // the only way a stale sheet can be seen rather than trusted.
-                    if (exams.sheetVersions.isNotEmpty()) {
-                        item(key = "sheet_versions") {
-                            val described = exams.sheetVersions.map { v ->
-                                val marks = ArrayList<String>()
-                                if (v.fileDated.isNotBlank()) marks.add("file dated ${v.fileDated}")
-                                if (v.printedOn.isNotBlank()) marks.add("printed ${v.printedOn}")
-                                if (marks.isEmpty()) v.label else v.label + " (" + marks.joinToString(", ") + ")"
-                            }
-                            Text(
-                                text = "Read from " + described.joinToString("; ") + ".",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 4.dp)
+                                modifier = Modifier
+                                    .padding(horizontal = 4.dp)
+                                    .semantics(mergeDescendants = true) {}
                             )
                         }
                     }
@@ -556,6 +510,7 @@ internal fun ExamsTab(
                     } else {
                         items(filteredSheets, key = { "sheet_${it.url}" }) { sheet ->
                             CleanSurfaceCard(
+                                modifier = Modifier.semantics(mergeDescendants = true) {},
                                 onClick = {
                                     onOpenDocument(
                                         InAppDocument(
@@ -618,6 +573,43 @@ internal fun ExamsTab(
             }
         }
     }
+}
+
+/**
+ * The one line that says which sitting this list is for, which sheets it was read from, how old each
+ * one is, and what could not be read - in that order, once, with no sheet name twice.
+ *
+ * It is built here rather than in the layout so the wording can be read and tested as a sentence: the
+ * tab reads it aloud as one stop, and a line that repeats itself is heard as two facts.
+ */
+internal fun provenanceLine(exams: com.arsdportal.data.ExamResult): String {
+    val parts = ArrayList<String>()
+    if (exams.seasonLabel.isNotBlank()) parts.add("These are the ${exams.seasonLabel} exams.")
+    val described = ArrayList<String>()
+    if (exams.sheetVersions.isNotEmpty()) {
+        for (v in exams.sheetVersions) {
+            val marks = ArrayList<String>()
+            if (v.fileDated.isNotBlank()) marks.add("file dated ${v.fileDated}")
+            if (v.printedOn.isNotBlank()) marks.add("printed ${v.printedOn}")
+            described.add(if (marks.isEmpty()) v.label else v.label + " (" + marks.joinToString(", ") + ")")
+        }
+    } else {
+        // An older cached result carries the names without their versions.
+        described.addAll(exams.sheetsRead)
+    }
+    if (described.isNotEmpty()) {
+        parts.add(
+            "Checked " + described.size + (if (described.size == 1) " sheet: " else " sheets: ") +
+                described.joinToString("; ") + "."
+        )
+    }
+    if (exams.skippedSheets.isNotEmpty()) {
+        parts.add(
+            (if (exams.skippedSheets.size == 1) "One sheet" else "${exams.skippedSheets.size} sheets") +
+                " could not be read: " + exams.skippedSheets.joinToString(", ") + "."
+        )
+    }
+    return parts.joinToString(" ")
 }
 
 /**

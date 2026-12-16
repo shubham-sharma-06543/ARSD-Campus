@@ -1,0 +1,64 @@
+package com.arsdportal.ui.academics
+
+import com.arsdportal.data.ExamResult
+import com.arsdportal.data.SheetVersion
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The tab used to announce three separate lines above the list - "Checked 4 sheets: A, B, C", "These
+ * are the December 2026 exams", "Read from A (printed ...); B" - so a student heard the same sheet
+ * names twice and the season twice, as three focus stops. This is the one line that replaced them.
+ */
+class ExamProvenanceLineTest {
+
+    @Test
+    fun theSittingTheSheetsAndTheirVersionsAreSaidOnce() {
+        val line = provenanceLine(
+            ExamResult(
+                seasonLabel = "December 2026",
+                sheetsRead = listOf("B.A. (Hons) · December 2026", "AEC · December 2026"),
+                sheetVersions = listOf(
+                    SheetVersion("B.A. (Hons) · December 2026", printedOn = "29-10-2026"),
+                    SheetVersion("AEC · December 2026", fileDated = "2026-11-02")
+                )
+            )
+        )
+        assertEquals(
+            "These are the December 2026 exams. Checked 2 sheets: " +
+                "B.A. (Hons) · December 2026 (printed 29-10-2026); " +
+                "AEC · December 2026 (file dated 2026-11-02).",
+            line
+        )
+        // The point of the change: no sheet name is said twice.
+        assertEquals(1, Regex("B\\.A\\. \\(Hons\\) · December 2026").findAll(line).count())
+    }
+
+    @Test
+    fun aSheetThatCouldNotBeReadIsNamedLast() {
+        val line = provenanceLine(
+            ExamResult(
+                seasonLabel = "December 2026",
+                sheetsRead = listOf("B.A. (Hons) · December 2026"),
+                skippedSheets = listOf("SEC · December 2026"),
+                sheetVersions = listOf(SheetVersion("B.A. (Hons) · December 2026"))
+            )
+        )
+        assertTrue(line.startsWith("These are the December 2026 exams."))
+        assertTrue(line.endsWith("One sheet could not be read: SEC · December 2026."))
+    }
+
+    @Test
+    fun anOlderCacheWithoutVersionsStillNamesTheSheets() {
+        val line = provenanceLine(
+            ExamResult(sheetsRead = listOf("B.A. (Hons) · December 2026"))
+        )
+        assertEquals("Checked 1 sheet: B.A. (Hons) · December 2026.", line)
+    }
+
+    @Test
+    fun nothingToSayIsAnEmptyLineNotAStrayFullStop() {
+        assertEquals("", provenanceLine(ExamResult()))
+    }
+}
