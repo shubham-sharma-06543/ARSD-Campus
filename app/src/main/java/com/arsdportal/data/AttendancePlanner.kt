@@ -111,6 +111,69 @@ object AttendancePlanner {
             targetPercent = targetPercent
         )
 
+    /**
+     * The last day of the term the app is in, as the sheets name it: July to December for the
+     * odd semester, January to May for the even one.
+     */
+    fun termEnd(nowMillis: Long = System.currentTimeMillis()): Long {
+        val zone = java.util.TimeZone.getTimeZone("Asia/Kolkata")
+        val now = java.util.Calendar.getInstance(zone).apply { timeInMillis = nowMillis }
+        val odd = now.get(java.util.Calendar.MONTH) + 1 >= 7
+        return java.util.Calendar.getInstance(zone).apply {
+            clear()
+            set(
+                now.get(java.util.Calendar.YEAR),
+                if (odd) java.util.Calendar.DECEMBER else java.util.Calendar.MAY,
+                31
+            )
+        }.timeInMillis
+    }
+
+    /**
+     * How many classes the timetable still holds before the term ends, or null when that cannot
+     * be worked out.
+     *
+     * Every slot in the week is counted once per remaining occurrence, and today counts for the
+     * classes whose time has not passed yet. Null, not 0, when there is no timetable or the term
+     * has already ended: the sentence this feeds tells the student that a target is out of
+     * reach, and an empty timetable is not evidence that no classes are left.
+     */
+    fun remainingClasses(
+        classes: List<ClassSlot>,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Int? {
+        if (classes.isEmpty()) return null
+        val end = termEnd(nowMillis)
+        if (end < nowMillis) return null
+        val zone = java.util.TimeZone.getTimeZone("Asia/Kolkata")
+        val now = java.util.Calendar.getInstance(zone).apply { timeInMillis = nowMillis }
+        val nowMinutes = now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE)
+        val todayStart = java.util.Calendar.getInstance(zone).apply {
+            timeInMillis = nowMillis
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val byDay = classes.groupBy { it.day }
+        var left = 0
+        val day = java.util.Calendar.getInstance(zone).apply { timeInMillis = todayStart }
+        var guard = 0
+        while (day.timeInMillis <= end && guard < 400) {
+            val dow = day.get(java.util.Calendar.DAY_OF_WEEK)
+            val index = if (dow == java.util.Calendar.SUNDAY) 7 else dow - 1
+            val slots = byDay[index].orEmpty()
+            left += if (day.timeInMillis == todayStart) {
+                slots.count { TimetableCodec.minutes(it.start) > nowMinutes }
+            } else {
+                slots.size
+            }
+            day.add(java.util.Calendar.DAY_OF_MONTH, 1)
+            guard++
+        }
+        return if (left > 0) left else null
+    }
+
     fun shortPapers(snapshot: Snapshot, targetPercent: Double = DEFAULT_TARGET): List<PaperPlan> =
         snapshot.attendance
             .filter { it.hasClasses }

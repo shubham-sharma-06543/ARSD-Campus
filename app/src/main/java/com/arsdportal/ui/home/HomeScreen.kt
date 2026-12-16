@@ -464,6 +464,20 @@ fun HomeScreen(
                 plan.safe -> "You can miss ${counted(plan.canMiss, "more class", "more classes")}."
                 else -> "Attend the next ${counted(plan.mustAttend, "class", "classes")} to reach ${state.targetAttendancePercent}%."
             }
+            // The one case the plan cannot answer: the target is out of reach however the rest
+            // of the term goes. It is said only when the timetable proves it, using every class
+            // still on it as the best case. With no timetable there is nothing to prove.
+            val classesLeft = remember(state.classes) { AttendancePlanner.remainingClasses(state.classes) }
+            val outOfReach = hasClasses && !plan.safe && classesLeft != null &&
+                AttendancePlanner.project(
+                    attended = snap.overallAttended,
+                    held = snap.overallHeld,
+                    attendExtra = classesLeft,
+                    missExtra = 0
+                ) < state.targetAttendancePercent
+            val outOfReachLine = if (outOfReach) {
+                "Even attending every class left this semester will not reach ${state.targetAttendancePercent}%."
+            } else null
             val shortLine = when {
                 shortPapers.isEmpty() -> null
                 shortPapers.size == 1 ->
@@ -486,6 +500,7 @@ fun HomeScreen(
                     append("No classes yet. ")
                 }
                 planLine?.let { append(it); append(" ") }
+                outOfReachLine?.let { append(it); append(" ") }
                 shortLine?.let { append(it); append(" ") }
                 append("Opens attendance.")
             }
@@ -550,6 +565,14 @@ fun HomeScreen(
                                 .background(if (isShortOverall) sem.warning else sem.success)
                         )
                     }
+                }
+                if (outOfReachLine != null) {
+                    Spacer(Modifier.height(Spacing.tight))
+                    Text(
+                        text = outOfReachLine,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = sem.warning
+                    )
                 }
                 if (shortLine != null) {
                     Spacer(Modifier.height(Spacing.tight))
