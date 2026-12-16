@@ -677,6 +677,7 @@ class SecureStore(context: Context) {
                         put("room", c.room)
                         put("type", c.type)
                         put("isElectivePlaceholder", c.isElectivePlaceholder)
+                        put("isUnresolved", c.isUnresolved)
                     })
                 }
             })
@@ -721,7 +722,8 @@ class SecureStore(context: Context) {
                     teacher = c.optString("teacher"),
                     room = c.optString("room"),
                     type = c.optString("type", "Theory"),
-                    isElectivePlaceholder = c.optBoolean("isElectivePlaceholder", false)
+                    isElectivePlaceholder = c.optBoolean("isElectivePlaceholder", false),
+                    isUnresolved = c.optBoolean("isUnresolved", false)
                 )
             }
             val elArr = o.optJSONArray("electives") ?: JSONArray()
