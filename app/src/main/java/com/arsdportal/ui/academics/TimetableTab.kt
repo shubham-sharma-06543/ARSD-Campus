@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -163,6 +164,23 @@ internal fun TimetableTab(
 
 
 
+    // Undo is a snackbar, not a card in the list: TalkBack announces a snackbar when it appears and
+    // its action is reachable from it, so a reader does not have to navigate back up the week to
+    // find the way back. Duration is Long because a reader needs time to reach an action it has
+    // just been told about.
+    val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
+    androidx.compose.runtime.LaunchedEffect(state.lastDeletedSlot?.id) {
+        val deleted = state.lastDeletedSlot ?: return@LaunchedEffect
+        val where = TimetableCodec.dayNames.getOrElse(deleted.day - 1) { "Day ${deleted.day}" }
+        val result = snackbarHostState.showSnackbar(
+            message = "Deleted ${deleted.subject}, $where ${TimetableCodec.formatRange(deleted, is24Hour)}.",
+            actionLabel = "Undo",
+            withDismissAction = false,
+            duration = androidx.compose.material3.SnackbarDuration.Long
+        )
+        if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) onUndoDelete()
+    }
+    Box(modifier = Modifier.fillMaxSize()) {
     PullRefreshHost(
         isRefreshing = state.deptTimetablesLoading,
         onRefresh = onRefreshDeptTimetables,
@@ -207,75 +225,6 @@ internal fun TimetableTab(
                     )
                 }
             }
-            // The way back sits where the class was deleted and stays until another class is
-            // deleted or it is used. A message that vanishes after four seconds is not an undo.
-            state.lastDeletedSlot?.let { deleted ->
-                item(key = "undo_delete") {
-                    // A card that appears after a delete must announce itself, or a screen reader
-                    // user never learns that Undo exists.
-                    CleanSurfaceCard(
-                        modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "Deleted ${deleted.subject}, ${TimetableCodec.dayNames[deleted.day - 1]} ${TimetableCodec.formatRange(deleted, is24Hour)}.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f).padding(end = 8.dp)
-                            )
-                            TextButton(onClick = onUndoDelete) { Text("Undo") }
-                        }
-                    }
-                }
-            }
-
-            item {
-                // Three actions, two of them as wide as their words. In a Row the weighted
-                // "Add class" measured to nothing at 2x text on a 320dp screen, so the only way
-                // to add a class disappeared; a FlowRow lets the buttons drop to their own lines.
-                androidx.compose.foundation.layout.FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = { editingSlotId = null; showEditDialog = true }
-                    ) {
-                        Icon(Icons.Filled.Add, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Add class")
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            if (state.classes.isEmpty()) showImportDialog = true
-                            else showShareDialog = true
-                        }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.QrCode2,
-                            contentDescription = null
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (state.classes.isEmpty()) "Import" else "Share timetable")
-                    }
-                    if (state.classes.isNotEmpty()) {
-                        TextButton(onClick = { showImportDialog = true }) {
-                            Icon(
-                                Icons.Filled.QrCodeScanner,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text("Import from a classmate")
-                        }
-                    }
-                }
-            }
-
             val weekDays = remember(state.classes) {
                 (1..7).map { day -> day to TimetableCodec.forDay(state.classes, day) }
                     .filter { it.second.isNotEmpty() }
@@ -393,6 +342,11 @@ internal fun TimetableTab(
             // the search field and the list of spreadsheets were a second route to something the
             // student never needs to open.
         }
+    }
+        androidx.compose.material3.SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
     }
 
     if (showEditDialog) {
