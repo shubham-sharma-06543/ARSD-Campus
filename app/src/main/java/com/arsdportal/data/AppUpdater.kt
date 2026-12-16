@@ -416,7 +416,7 @@ object AppUpdater {
                     )
                 }
                 if (code !in 200..299) {
-                    throw IllegalStateException("Download failed with HTTP $code.")
+                    throw IllegalStateException(com.arsdportal.core.PlainLanguage.portalUnavailable(code))
                 }
 
                 // A 200 answer to a ranged request means the file changed on the server, so the

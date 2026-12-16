@@ -86,6 +86,18 @@ import com.arsdportal.ui.viewer.DocumentViewerScreen
 import com.arsdportal.ui.viewer.InAppWebScreen
 import java.io.File
 import com.arsdportal.ui.components.TappableIconButton
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -255,79 +267,12 @@ fun MainAppScaffold(
             }
         },
         bottomBar = {
-            NavigationBar {
-                PrimaryTab.entries.forEach { tab ->
-                    val icon = when (tab) {
-                        PrimaryTab.HOME -> Icons.Filled.Home
-                        PrimaryTab.ATTENDANCE -> Icons.Filled.CheckCircle
-                        PrimaryTab.ACADEMICS -> Icons.Filled.DateRange
-                        PrimaryTab.NOTICES -> Icons.Filled.Notifications
-                        PrimaryTab.PROFILE -> Icons.Filled.Person
-                    }
-                    val unreadCount = if (tab == PrimaryTab.NOTICES) state.newNoticeIds.size else 0
-                    val labelRes = when (tab) {
-                        PrimaryTab.HOME -> R.string.tab_home
-                        PrimaryTab.ATTENDANCE -> R.string.tab_attendance
-                        PrimaryTab.ACADEMICS -> R.string.tab_academics
-                        PrimaryTab.NOTICES -> R.string.tab_notices
-                        PrimaryTab.PROFILE -> R.string.tab_profile
-                    }
-                    val tabLabel = stringResource(labelRes)
-                    // Five labels cannot fit across a phone at a large font scale, so the bar shows
-                    // icons only there and every icon carries its tab name.
-                    // Shrinking the text and tightening the letter spacing is not a fix: it clips
-                    // anyway and makes the labels harder for the people who asked for them bigger.
-                    val iconOnly = LocalDensity.current.fontScale >= 1.3f
-                    NavigationBarItem(
-                        selected = activeTab == tab,
-                        onClick = { selectTabOnce(tab) },
-                        icon = {
-                            if (unreadCount > 0) {
-                                BadgedBox(
-                                    badge = {
-                                        Badge(
-                                            modifier = Modifier.semantics {
-                                                contentDescription = "$unreadCount unread notices"
-                                            }
-                                        ) {
-                                            Text(if (unreadCount > 9) "9+" else unreadCount.toString())
-                                        }
-                                    }
-                                ) {
-                                    Icon(icon, contentDescription = if (iconOnly) tabLabel else null)
-                                }
-                            } else {
-                                Icon(icon, contentDescription = if (iconOnly) tabLabel else null)
-                            }
-                        },
-                        label = if (iconOnly) {
-                            null
-                        } else {
-                            {
-                                Text(
-                                    text = tabLabel,
-                                    // A label must never be cut short: a truncated word is not
-                                    // a label. Ten sp with no letter spacing is what fits five
-                                    // words across the narrowest phone.
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 10.sp,
-                                        letterSpacing = 0.sp
-                                    ),
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Clip,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 1.dp)
-                                )
-                            }
-                        },
-                        alwaysShowLabel = !iconOnly
-                    )
-                }
-            }
-        }
+            BottomTabBar(
+                activeTab = activeTab,
+                unreadCount = state.newNoticeIds.size,
+                onSelect = selectTabOnce
+            )
+        },
     ) { innerPadding ->
         Box(
             Modifier
@@ -604,4 +549,103 @@ private fun SyncStatusRow(
             .padding(horizontal = 16.dp, vertical = 6.dp)
             .semantics { liveRegion = LiveRegionMode.Polite }
     )
+}
+
+/**
+ * The bar at the bottom of the app: five tabs, each one an icon and its name.
+ *
+ * It used to hide the names once the text size reached 1.3x, because five words did not fit across
+ * a phone and a cut-off word is not a label. Hiding them is not a fix either: a sighted student who
+ * turned the text up was left with five pictures and no words, which is the setting a low-vision
+ * student is most likely to be using. So the names always show, each one wraps onto a second or a
+ * third line instead of being cut, and the bar grows to hold them. Every tab keeps its own selected
+ * state and the tab role, so a screen reader still reads "Attendance, tab, selected".
+ */
+@Composable
+private fun BottomTabBar(
+    activeTab: PrimaryTab,
+    unreadCount: Int,
+    onSelect: (PrimaryTab) -> Unit
+) {
+    Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                // The gesture bar and the three-button bar sit under the app on a modern phone, so
+                // the tabs are padded clear of them rather than drawn behind them.
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .selectableGroup()
+                .padding(horizontal = 2.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PrimaryTab.entries.forEach { tab ->
+                val selected = activeTab == tab
+                val labelRes = when (tab) {
+                    PrimaryTab.HOME -> R.string.tab_home
+                    PrimaryTab.ATTENDANCE -> R.string.tab_attendance
+                    PrimaryTab.ACADEMICS -> R.string.tab_academics
+                    PrimaryTab.NOTICES -> R.string.tab_notices
+                    PrimaryTab.PROFILE -> R.string.tab_profile
+                }
+                val label = stringResource(labelRes)
+                val count = if (tab == PrimaryTab.NOTICES) unreadCount else 0
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 56.dp)
+                        .selectable(
+                            selected = selected,
+                            role = Role.Tab,
+                            onClick = { onSelect(tab) }
+                        )
+                        .padding(horizontal = 2.dp, vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Box(contentAlignment = Alignment.TopEnd) {
+                        Icon(
+                            imageVector = when (tab) {
+                                PrimaryTab.HOME -> Icons.Filled.Home
+                                PrimaryTab.ATTENDANCE -> Icons.Filled.CheckCircle
+                                PrimaryTab.ACADEMICS -> Icons.Filled.DateRange
+                                PrimaryTab.NOTICES -> Icons.Filled.Notifications
+                                PrimaryTab.PROFILE -> Icons.Filled.Person
+                            },
+                            contentDescription = null,
+                            tint = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                        if (count > 0) {
+                            Badge(
+                                modifier = Modifier.semantics {
+                                    contentDescription = "$count unread notices"
+                                }
+                            ) {
+                                Text(if (count > 9) "9+" else count.toString())
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        // The name is never cut. It wraps, and the bar grows with it, which is the
+                        // only way five names and a large text setting can both be true.
+                        maxLines = 3,
+                        softWrap = true,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+    }
 }

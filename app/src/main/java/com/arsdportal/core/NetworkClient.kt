@@ -159,9 +159,9 @@ class NetworkClient(
             }
         }
         if (lastErr is TransientGatewayException) {
-            throw PortalUnavailableException("The server returned HTTP ${lastErr.code}. Please try again.", lastErr.code, lastErr.url)
+            throw PortalUnavailableException(PlainLanguage.portalUnavailable(lastErr.code), lastErr.code, lastErr.url)
         }
-        throw NetworkUnavailableException("Could not reach server. Check your internet connection.", lastErr)
+        throw NetworkUnavailableException(PlainLanguage.NO_CONNECTION, lastErr)
     }
 
     fun postForm(
@@ -200,9 +200,9 @@ class NetworkClient(
             }
         }
         if (lastErr is TransientGatewayException) {
-            throw PortalUnavailableException("The server returned HTTP ${lastErr.code}. Please try again.", lastErr.code, lastErr.url)
+            throw PortalUnavailableException(PlainLanguage.portalUnavailable(lastErr.code), lastErr.code, lastErr.url)
         }
-        throw NetworkUnavailableException("Could not reach server. Check your internet connection.", lastErr)
+        throw NetworkUnavailableException(PlainLanguage.NO_CONNECTION, lastErr)
     }
 
 
@@ -265,7 +265,7 @@ class NetworkClient(
                     throw TransientGatewayException(code, currentUrl)
                 }
                 if (code !in 200..299) {
-                    throw PortalUnavailableException("HTTP $code", code, currentUrl)
+                    throw PortalUnavailableException(PlainLanguage.portalUnavailable(code), code, currentUrl)
                 }
                 val contentLen = conn.getHeaderField("Content-Length")?.trim()?.toLongOrNull() ?: -1L
                 if (contentLen > maxBytes) {
@@ -354,7 +354,11 @@ class NetworkClient(
                     val loc = conn.getHeaderField("Location")
                         ?: throw PortalUnavailableException("Portal redirect had no destination.", code, currentUrl)
                     val next = resolveHttpsRedirect(currentUrl, loc)
-                        ?: throw PortalUnavailableException("Blocked non-HTTPS portal redirect.", code, currentUrl)
+                        ?: throw PortalUnavailableException(
+                "The college's page tried to send the app to an insecure address, so it was stopped.",
+                code,
+                currentUrl
+            )
                     // A 307 or a 308 keeps the method and the body, so a redirect to another host
                     // would post the password there. That hop is refused, not followed.
                     if (!RequestPolicy.mayFollowRedirect(url, next, currentBody != null)) {
@@ -375,7 +379,7 @@ class NetworkClient(
                     throw TransientGatewayException(code, currentUrl)
                 }
                 if (code >= 400) {
-                    throw PortalUnavailableException("The server returned HTTP $code.", code, currentUrl)
+                    throw PortalUnavailableException(PlainLanguage.portalUnavailable(code), code, currentUrl)
                 }
                 val rawStream: InputStream? = conn.inputStream
                 val decodedStream = if (
@@ -461,7 +465,9 @@ class NetworkClient(
 
     private fun requireHttps(url: String) {
         if (!url.startsWith("https://", ignoreCase = true)) {
-            throw PortalUnavailableException("Blocked insecure non-HTTPS request.")
+            throw PortalUnavailableException(
+                "The app stopped an insecure request before it was sent. Try again, and if it keeps happening, sign in again."
+            )
         }
     }
 

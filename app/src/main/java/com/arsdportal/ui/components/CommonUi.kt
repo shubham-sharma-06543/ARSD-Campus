@@ -194,12 +194,12 @@ fun saveBytesToDownloads(
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-            ?: throw IllegalStateException("Could not create download entry.")
+            ?: throw IllegalStateException(com.arsdportal.core.PlainLanguage.FILE_NOT_SAVED)
         try {
             resolver.openOutputStream(uri)?.use { out ->
                 out.write(bytes)
                 out.flush()
-            } ?: throw IllegalStateException("Could not open output stream.")
+            } ?: throw IllegalStateException(com.arsdportal.core.PlainLanguage.FILE_NOT_SAVED)
             val ready = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
             resolver.update(uri, ready, null, null)
         } catch (e: Throwable) {
