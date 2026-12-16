@@ -99,7 +99,11 @@ internal fun paperSpokenLine(paper: PaperDetail): String {
     parts.add(paper.paperName.ifBlank { "Paper ${paper.paperCode}" })
     if (paper.paperCode.isNotBlank()) parts.add("Code ${paper.paperCode}")
     if (paper.paperType.isNotBlank()) parts.add(paper.paperType)
+    if (paper.discipline.isNotBlank()) parts.add(paper.discipline)
     if (paper.section.isNotBlank()) parts.add("Section ${paper.section}")
+    if (paper.paperSection.isNotBlank() && paper.paperSection.trim() != paper.section.trim()) {
+        parts.add("teacher's section ${paper.paperSection.trim()}")
+    }
     val maxima = listOfNotNull(
         paper.maxTheory.trim().takeIf { it.isNotBlank() }?.let { "theory $it" },
         paper.maxPractical.trim().takeIf { it.isNotBlank() }?.let { "practical $it" },
@@ -134,7 +138,7 @@ internal fun LazyListScope.paperItems(
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            val meta = listOf(paper.paperCode, paper.paperType, sectionLabel(paper))
+            val meta = listOf(paper.paperCode, paper.paperType, paper.discipline, sectionLabel(paper))
                 .filter { it.isNotBlank() }
                 .joinToString(" · ")
             if (meta.isNotBlank()) {
@@ -154,6 +158,17 @@ internal fun LazyListScope.paperItems(
                 Spacer(Modifier.height(Spacing.hairline))
                 Text(
                     text = "Maximum marks: " + maxima.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            // The portal prints two sections for a paper: the one he sits in, and the one the
+            // teacher marks for. Only the first was ever shown; the second is data the app parsed
+            // and dropped.
+            if (paper.paperSection.isNotBlank() && paper.paperSection.trim() != paper.section.trim()) {
+                Spacer(Modifier.height(Spacing.hairline))
+                Text(
+                    text = "Teacher's section ${paper.paperSection.trim()}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

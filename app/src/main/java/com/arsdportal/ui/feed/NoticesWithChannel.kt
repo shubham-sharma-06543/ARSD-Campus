@@ -173,10 +173,12 @@ fun NoticesWithChannel(
 enum class UpdatesSection { OWN, WEBSITE }
 
 /**
- * Which sections Updates offers, and in which order. The app's own channel and the college's
- * notices are always there, because they are for every student whatever year they are in. The
- * college's batch channel is offered only when it belongs to this student and only when it has
- * something in it: a tab that opens on nothing is worse than no tab.
+ * Which sections Updates offers, and in which order: the app's own channel and the college's public
+ * website notices, in that order, for every student whatever year they are in.
+ *
+ * The comment here used to describe a third section, a college batch channel offered only when it
+ * belonged to this student and had something in it. There is no such section and no such read: the
+ * app never fetches a batch channel, so the rule described a tab that could not exist.
  *
  * Read on its own so the rule can be tested without drawing the screen.
  */

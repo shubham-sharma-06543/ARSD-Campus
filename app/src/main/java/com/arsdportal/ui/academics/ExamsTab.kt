@@ -764,6 +764,17 @@ private fun ExamEntryCard(
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
+                if (entry.nameUnverified) {
+                    Spacer(Modifier.height(Spacing.tight))
+                    // The sheet prints a name for this code that the portal's own name for the paper
+                    // does not match. The row is kept - the code and the date are his - and the
+                    // disagreement is named rather than hidden. This flag was parsed and never shown.
+                    Text(
+                        text = "The sheet prints a different name for this paper's code, so check it against your paper list before you rely on it.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 if (entry.semesterCarried) {
                     Spacer(Modifier.height(Spacing.tight))
                     // The date and the code are on the row; the semester came from the block above
