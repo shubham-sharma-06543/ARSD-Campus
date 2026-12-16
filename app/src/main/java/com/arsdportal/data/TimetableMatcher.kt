@@ -1,0 +1,163 @@
+package com.arsdportal.data
+
+import java.util.Locale
+
+/** One paper the student is registered for, as the portal lists it. */
+data class RegisteredPaper(
+    val code: String,
+    val name: String,
+    val teachers: List<String> = emptyList()
+)
+
+/** How a cell in the college's sheet was matched to a registered paper. */
+enum class MatchKind { CODE, NAME, NORMALISED_NAME, TEACHER }
+
+sealed interface TimetableMatch {
+    data class Resolved(val paper: RegisteredPaper, val kind: MatchKind) : TimetableMatch
+
+    /** The cell names something this student is not registered for, or nothing at all. */
+    data object Unresolved : TimetableMatch
+}
+
+/**
+ * Matches the college's timetable cells to the papers the student is actually registered for.
+ *
+ * The sheet has no legend and its cells are written by whoever typed them: a paper code, a
+ * shortened name, a full name, a teacher's name, or a mixture, with the spelling drift that comes
+ * with a typed spreadsheet. Nothing here is guessed from a table of known codes, because a rule
+ * written for one department's papers is wrong for the other fifteen workbooks. A cell is resolved
+ * only when one of four things is true, in this order of confidence:
+ *
+ * 1. the cell carries a paper code that the portal lists for this student,
+ * 2. the cell is exactly a registered paper's name, once case and punctuation are set aside,
+ * 3. one piece of the cell is exactly a registered paper's name,
+ * 4. the cell's teacher is a teacher of exactly one registered paper, allowing for the college's
+ *    spelling drift ("DR. SUMIT PRASAR" for "Dr. Sumit Prasher").
+ *
+ * Anything else is unresolved: the caller drops the class and counts it, rather than showing a
+ * raw code as if it were a paper.
+ */
+object TimetableMatcher {
+
+    /** The papers the portal lists for this student, with the teachers it names for each. */
+    fun registeredPapers(snapshot: Snapshot?): List<RegisteredPaper> {
+        if (snapshot == null) return emptyList()
+        val byKey = LinkedHashMap<String, PaperAccumulator>()
+        fun add(code: String, name: String, teacher: String) {
+            val trimmed = name.trim()
+            if (trimmed.isBlank()) return
+            val normalizedCode = CourseTimetableEngine.normalizePaperCode(code)
+            // A paper is identified by its code when the portal gives one, and by its name when it
+            // does not, so the same paper arriving from two pages is one entry.
+            val key = normalizedCode.ifBlank { nameKey(trimmed) }
+            if (key.isBlank()) return
+            val acc = byKey.getOrPut(key) { PaperAccumulator(normalizedCode, trimmed) }
+            if (acc.code.isBlank()) acc.code = normalizedCode
+            if (teacher.isNotBlank()) acc.teachers.add(teacher.trim())
+        }
+        snapshot.papers.forEach { add(it.paperCode, it.paperName, it.faculty) }
+        snapshot.attendance.forEach { add(it.paperCode, it.paperName, it.faculty) }
+        snapshot.tentative.forEach { add(it.paperCode, it.paperName, "") }
+        return byKey.values.map { RegisteredPaper(it.code, it.name, it.teachers.toList()) }
+    }
+
+    fun resolve(cellText: String, teacherText: String, registered: List<RegisteredPaper>): TimetableMatch {
+        if (registered.isEmpty()) return TimetableMatch.Unresolved
+
+        // 1. A paper code anywhere in the cell, exact against the portal's own code.
+        chunksOf(cellText).forEach { chunk ->
+            val code = CourseTimetableEngine.normalizePaperCode(chunk)
+            if (code.isNotEmpty()) {
+                registered.filter { CourseTimetableEngine.normalizePaperCode(it.code) == code }
+                    .singleOrNull()?.let { return TimetableMatch.Resolved(it, MatchKind.CODE) }
+            }
+        }
+
+        // 2. The whole cell is exactly one registered paper's name.
+        val whole = nameKey(cellText)
+        if (whole.length >= 4) {
+            registered.filter { nameKey(it.name) == whole }
+                .singleOrNull()?.let { return TimetableMatch.Resolved(it, MatchKind.NAME) }
+        }
+
+        // 3. One piece of the cell is exactly one registered paper's name.
+        chunksOf(cellText).forEach { chunk ->
+            val key = nameKey(chunk)
+            if (key.length >= 4) {
+                registered.filter { nameKey(it.name) == key }
+                    .singleOrNull()?.let { return TimetableMatch.Resolved(it, MatchKind.NORMALISED_NAME) }
+            }
+        }
+
+        // 4. The teacher, and only when that teacher belongs to exactly one registered paper.
+        val wanted = teacherKey(teacherText)
+        if (wanted.length >= 3) {
+            registered.filter { paper -> paper.teachers.any { teacherKey(it) == wanted } }
+                .singleOrNull()?.let { return TimetableMatch.Resolved(it, MatchKind.TEACHER) }
+        }
+        return TimetableMatch.Unresolved
+    }
+
+    /** The pieces of a cell that could name one thing: split on the separators the sheets use. */
+    private fun chunksOf(raw: String): List<String> =
+        raw.split('/', ',', '\n', '|', '·', '(', ')', '-', ';')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+
+    /**
+     * A paper name with case, punctuation and spacing set aside, so "Political Theory" and
+     * "POLITICAL  THEORY." compare equal. Words that carry no identity are dropped; words that do,
+     * such as Theory and Practical, are kept, because they tell two papers apart.
+     */
+    fun nameKey(raw: String): String =
+        raw.lowercase(Locale.US)
+            .replace(Regex("[^a-z0-9]+"), " ")
+            .split(' ')
+            .filter { it.isNotBlank() && it !in NAME_FILLER }
+            .joinToString(" ")
+
+    private val NAME_FILLER = setOf(
+        "paper", "papers", "the", "of", "and", "for", "sem", "semester",
+        "i", "ii", "iii", "iv", "v", "vi", "vii", "viii"
+    )
+
+    /**
+     * A teacher's name reduced to the part that survives the college's spelling: the first letter
+     * and the consonants of the surname, with the letter pairs that transliteration swaps
+     * collapsed first. "Dr. Sumit Prasher" and "DR. SUMIT PRASAR" both reduce to "sprsr".
+     */
+    fun teacherKey(raw: String): String {
+        val cleaned = raw.lowercase(Locale.US)
+            .replace(Regex("\\b(dr|prof|mr|ms|mrs|shri|smt)\\.?\\b"), " ")
+            .replace(Regex("[^a-z ]+"), " ")
+            .trim()
+        if (cleaned.isEmpty()) return ""
+        val words = cleaned.split(Regex("\\s+")).filter { it.isNotBlank() }
+        if (words.isEmpty()) return ""
+        val surname = words.last()
+        val first = words.firstOrNull()?.firstOrNull() ?: return ""
+        return (first.toString() + consonantSkeleton(surname)).take(12)
+    }
+
+    private fun consonantSkeleton(word: String): String {
+        val collapsed = word
+            .replace("sh", "s")
+            .replace("ph", "f")
+            .replace("th", "t")
+            .replace("ch", "c")
+            .replace("kh", "k")
+            .replace("gh", "g")
+            .replace("w", "v")
+            .replace("z", "j")
+            .replace("y", "i")
+            .replace("ee", "i")
+            .replace("aa", "a")
+        return collapsed.filter { it.isLetter() && it !in "aeiou" }
+    }
+}
+
+/** One paper while the registered list is being built: its code, its name and who teaches it. */
+private class PaperAccumulator(var code: String, val name: String) {
+    val teachers: MutableSet<String> = LinkedHashSet()
+}

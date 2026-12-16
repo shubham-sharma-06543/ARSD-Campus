@@ -445,5 +445,11 @@ data class AutoTimetableResult(
     val problem: String = "",
     val fetchedAt: Long = 0L,
     val sourceUpdatedAt: String = "",
-    val sourceSha256: String = ""
+    val sourceSha256: String = "",
+    /**
+     * Sheet entries dropped because they named something this student is not registered for.
+     * Counted rather than shown, so the timetable can say how many and why instead of printing a
+     * code nobody can read.
+     */
+    val unmatchedCells: Int = 0
 )

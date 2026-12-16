@@ -217,7 +217,8 @@ object CourseTimetableEngine {
         sourceSheets.add("${coreLink.title} (${targetSheet.name})")
 
         val facultyPapers = buildFacultyLookup(snapshot)
-        val parsedClasses = extractClassesFromSheet(targetSheet, facultyPapers, snapshot)
+        val extraction = extractClassesFromSheet(targetSheet, facultyPapers, snapshot)
+        val parsedClasses = extraction.classes
         if (parsedClasses.isEmpty()) {
             warnings.add(
                 "No class times could be read from the \"${targetSheet.name}\" sheet, so no periods are shown. Tap 'Open source Excel' to look at the sheet itself."
@@ -225,9 +226,10 @@ object CourseTimetableEngine {
         }
 
         // Capture placeholder timings (e.g. GE / SEC / VAC slots in the core timetable)
-        val geTimeHint = findElectiveSlotHint(parsedClasses, "GE")
-        val secTimeHint = findElectiveSlotHint(parsedClasses, "SEC")
-        val vacTimeHint = findElectiveSlotHint(parsedClasses, "VAC")
+        val hintPool = parsedClasses + extraction.electivePlaceholders
+        val geTimeHint = findElectiveSlotHint(hintPool, "GE")
+        val secTimeHint = findElectiveSlotHint(hintPool, "SEC")
+        val vacTimeHint = findElectiveSlotHint(hintPool, "VAC")
 
         // Parallel elective + AEC workbook resolution (never crashes whole timetable if one elective fails)
         val electives = ArrayList<AutoElectiveSchedule>()
@@ -331,7 +333,8 @@ object CourseTimetableEngine {
             problem = "",
             fetchedAt = nowMillis,
             sourceUpdatedAt = formattedFetchDate,
-            sourceSha256 = contentHash
+            sourceSha256 = contentHash,
+            unmatchedCells = extraction.unmatched
         )
     }
 
@@ -556,13 +559,27 @@ object CourseTimetableEngine {
         return sections.sorted()
     }
 
+    /**
+     * What one sheet gave: the classes that belong to a paper this student is registered for, the
+     * elective slots (kept only so the elective workbooks can be lined up with them), and the
+     * count of entries that named something unrecognisable.
+     */
+    internal data class SheetExtraction(
+        val classes: List<AutoTimetableClass>,
+        val electivePlaceholders: List<AutoTimetableClass>,
+        val unmatched: Int
+    )
+
     internal fun extractClassesFromSheet(
         sheet: XlsxSheetContent,
         facultyToPaper: Map<String, List<String>>,
         snapshot: Snapshot?
-    ): List<AutoTimetableClass> {
+    ): SheetExtraction {
         val out = ArrayList<AutoTimetableClass>()
+        val placeholders = ArrayList<AutoTimetableClass>()
+        var unmatched = 0
         val registeredNames = collectRegisteredPapers(snapshot).map { it.second }.filter { it.isNotBlank() }
+        val registered = TimetableMatcher.registeredPapers(snapshot)
         val abbrLegend = parseLegendAbbreviations(sheet.subtitle)
 
         for (daySched in sheet.daySchedules) {
@@ -582,23 +599,41 @@ object CourseTimetableEngine {
                 }
 
                 val parsed = parseCellDetails(cleanedDetails, facultyToPaper, registeredNames, abbrLegend)
-                out.add(
-                    AutoTimetableClass(
-                        day = dayNum,
-                        start = start,
-                        end = end,
-                        periodLabel = cell.periodLabel,
-                        subject = parsed.subject,
-                        rawDetails = cleanedDetails,
-                        teacher = parsed.teacher,
-                        room = parsed.room,
-                        type = parsed.type,
-                        isElectivePlaceholder = parsed.isElectivePlaceholder
-                    )
+                val entry = AutoTimetableClass(
+                    day = dayNum,
+                    start = start,
+                    end = end,
+                    periodLabel = cell.periodLabel,
+                    subject = parsed.subject,
+                    rawDetails = cleanedDetails,
+                    teacher = parsed.teacher,
+                    room = parsed.room,
+                    type = parsed.type,
+                    isElectivePlaceholder = parsed.isElectivePlaceholder
                 )
+                // An elective slot (GE, SEC, VAC, AEC) is not one of the student's papers yet, so
+                // it is kept aside for lining up the elective workbook and never shown as a class.
+                if (parsed.isElectivePlaceholder) {
+                    placeholders.add(entry)
+                    continue
+                }
+                // A cell is only shown when it names a paper this student is registered for. A raw
+                // code with no registered paper behind it is dropped and counted, never printed.
+                when (val match = TimetableMatcher.resolve(parsed.subject, parsed.teacher, registered)) {
+                    is TimetableMatch.Resolved -> out.add(
+                        entry.copy(subject = match.paper.name, teacher = parsed.teacher.ifBlank {
+                            match.paper.teachers.firstOrNull().orEmpty()
+                        })
+                    )
+                    TimetableMatch.Unresolved -> unmatched++
+                }
             }
         }
-        return filterProgrammeSheetIfMultiDiscipline(out, sheet.name, registeredNames)
+        return SheetExtraction(
+            classes = filterProgrammeSheetIfMultiDiscipline(out, sheet.name, registeredNames),
+            electivePlaceholders = placeholders,
+            unmatched = unmatched
+        )
     }
 
     private fun parseLegendAbbreviations(subtitle: String): Map<String, String> {
