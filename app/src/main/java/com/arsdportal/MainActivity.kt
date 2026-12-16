@@ -282,6 +282,7 @@ class MainActivity : FragmentActivity() {
                                 onOpenQBankPaper = vm::openQBankPaper,
                                 onUpsertSlot = vm::upsertClassSlot,
                                 onDeleteSlot = vm::deleteClassSlot,
+                                onUndoDeleteSlot = vm::undoDeleteClassSlot,
                                 onImportTimetable = vm::importTimetable,
                                 onRefreshExams = vm::refreshEverything,
                                 onRefreshDeptTimetables = vm::refreshEverything,

@@ -79,6 +79,7 @@ internal fun TimetableTab(
     state: AppUiState,
     onUpsertSlot: (String?, Int, String, String, String, String, String, String) -> Unit,
     onDeleteSlot: (String) -> Unit,
+    onUndoDelete: () -> Unit,
     onImportTimetable: (String) -> Boolean,
     onRefreshDeptTimetables: () -> Unit,
     onOpenDocument: (InAppDocument) -> Unit,
@@ -97,6 +98,8 @@ internal fun TimetableTab(
     // The slot being edited is remembered by its id, so a rotation keeps editing that slot
     // rather than quietly turning the open form into a new one.
     var editingSlotId by rememberSaveable { mutableStateOf<String?>(null) }
+    // The class whose delete has been tapped and is waiting for a yes.
+    var pendingDelete by remember { mutableStateOf<ClassSlot?>(null) }
     val editingSlot = remember(editingSlotId, state.classes) {
         editingSlotId?.let { id -> state.classes.firstOrNull { it.id == id } }
     }
@@ -216,6 +219,28 @@ internal fun TimetableTab(
                         onClick = { weekView = !weekView },
                         label = { Text("Week") }
                     )
+                }
+            }
+
+            // The way back sits where the class was deleted and stays until another class is
+            // deleted or it is used. A message that vanishes after four seconds is not an undo.
+            state.lastDeletedSlot?.let { deleted ->
+                item(key = "undo_delete") {
+                    CleanSurfaceCard {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Deleted ${deleted.subject}, ${TimetableCodec.dayNames[deleted.day - 1]} ${TimetableCodec.formatRange(deleted, is24Hour)}.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp)
+                            )
+                            TextButton(onClick = onUndoDelete) { Text("Undo") }
+                        }
+                    }
                 }
             }
 
@@ -366,7 +391,7 @@ internal fun TimetableTab(
                                     Spacer(Modifier.width(6.dp))
                                     Text("Edit")
                                 }
-                                TextButton(onClick = { onDeleteSlot(slot.id) }) {
+                                TextButton(onClick = { pendingDelete = slot }) {
                                     Icon(
                                         Icons.Filled.Delete,
                                         contentDescription = null,
@@ -495,6 +520,30 @@ internal fun TimetableTab(
                 selectedDay = day
                 weekView = false
                 showEditDialog = false
+            }
+        )
+    }
+
+    // A class can be deleted in one tap, so the tap asks first and names what is going.
+    pendingDelete?.let { slot ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Delete this class?") },
+            text = {
+                Text(
+                    "${slot.subject}, ${TimetableCodec.dayNames[slot.day - 1]} " +
+                        "${TimetableCodec.formatRange(slot, is24Hour)}. You can put it back straight after."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val going = slot
+                    pendingDelete = null
+                    onDeleteSlot(going.id)
+                }) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
             }
         )
     }

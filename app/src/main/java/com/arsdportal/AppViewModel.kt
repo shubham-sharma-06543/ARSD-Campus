@@ -258,6 +258,8 @@ data class AppUiState(
     val studyNotesLoading: Boolean = false,
     /** Why a study-notes search came back with nothing, when it failed rather than found none. */
     val studyNotesError: String? = null,
+    /** The class the last delete removed, held so the student can put it back. */
+    val lastDeletedSlot: ClassSlot? = null,
     val qbankItems: List<QuestionPaperItem> = emptyList(),
     /** Previous year papers that belong to this student's own papers. */
     val pyqPapers: List<PyqSource.Paper> = emptyList(),
@@ -1861,13 +1863,32 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         refreshWidgetsAsync()
     }
 
+    /**
+     * Deletes one class and keeps it, so a wrong tap is one tap away from being undone. The class
+     * is held in the screen's own state, not written anywhere, so it is gone when the app is.
+     */
     fun deleteClassSlot(id: String) {
+        val removed = _state.value.classes.firstOrNull { it.id == id } ?: return
         _state.update { cur ->
             val updated = cur.classes.filterNot { it.id == id }
             store.timetableJson = TimetableCodec.encodeJson(updated)
-            cur.copy(classes = updated)
+            cur.copy(classes = updated, lastDeletedSlot = removed)
         }
         refreshWidgetsAsync()
+        showTransient("Deleted ${removed.subject}. Undo is on the timetable.")
+    }
+
+    /** Puts back the class the last delete removed, in its own place in the week. */
+    fun undoDeleteClassSlot() {
+        val slot = _state.value.lastDeletedSlot ?: return
+        _state.update { cur ->
+            if (cur.classes.any { it.id == slot.id }) return@update cur.copy(lastDeletedSlot = null)
+            val restored = TimetableCodec.sortSlots(cur.classes + slot)
+            store.timetableJson = TimetableCodec.encodeJson(restored)
+            cur.copy(classes = restored, lastDeletedSlot = null)
+        }
+        refreshWidgetsAsync()
+        showTransient("Put back ${slot.subject}.")
     }
 
     fun importTimetable(rawCodeOrLink: String): Boolean {

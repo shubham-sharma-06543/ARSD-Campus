@@ -342,6 +342,7 @@ class RenderDirect {
                 state = demoState,
                 onUpsertSlot = { _, _, _, _, _, _, _, _ -> },
                 onDeleteSlot = {},
+                onUndoDelete = {},
                 onImportTimetable = { false },
                 onRefreshDeptTimetables = {},
                 onOpenDocument = {},
