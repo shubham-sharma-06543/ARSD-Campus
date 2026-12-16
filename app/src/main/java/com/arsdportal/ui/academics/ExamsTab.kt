@@ -291,6 +291,25 @@ internal fun ExamsTab(
                         }
                     }
 
+                    // A sheet whose headings came out garbled is named here, once, next to the list
+                    // of sheets that were read. Its dates are real and are in the list below; what is
+                    // missing is the heading, and saying so is the difference between a sheet the
+                    // app could not read and a sheet the university did not print.
+                    if (exams.garbledSheets.isNotEmpty()) {
+                        item(key = "sheets_garbled") {
+                            Text(
+                                text = "The headings on " +
+                                    (if (exams.garbledSheets.size == 1) "this sheet" else "these sheets") +
+                                    " could not be read, so course and section names may be missing: " +
+                                    exams.garbledSheets.joinToString(", ") +
+                                    ". Their dates and paper codes were readable and are below.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
+                        }
+                    }
+
                     if (upcoming.isNotEmpty()) {
 
                         item(key = "sec_upcoming") {

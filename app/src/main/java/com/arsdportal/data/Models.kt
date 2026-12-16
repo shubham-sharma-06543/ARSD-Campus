@@ -249,6 +249,10 @@ data class ExamResult(
     val unusableCodes: List<String> = emptyList(),
     val sheetsRead: List<String> = emptyList(),
     val skippedSheets: List<String> = emptyList(),
+    // Sheets that were read but whose text layer came out garbled. Their dates and codes are usable;
+    // their headings are not, so the screen says so instead of pretending the sheet was clean or
+    // dropping a file whose dates are intact.
+    val garbledSheets: List<String> = emptyList(),
     val allSheets: List<ExamSheetLink> = emptyList(),
     val catalog: List<ExamEntry> = emptyList(),
     val sourceIndexUrl: String = "",

@@ -156,6 +156,7 @@ object ExamsRepository {
         val catalog = LinkedHashMap<String, ExamEntry>()
         val read = ArrayList<String>()
         val skipped = ArrayList<String>()
+        val garbled = ArrayList<String>()
         var total = 0
         val readStartedAt = System.currentTimeMillis()
 
@@ -197,6 +198,10 @@ object ExamsRepository {
                 fresh
             }
             read.add(sheet.label)
+            // A sheet whose headings came out garbled is still read: its dates and codes are real.
+            // It is named on the screen so the gap in its headings is not mistaken for a gap in the
+            // university's sheet.
+            if (headingsLookGarbled(text)) garbled.add(sheet.label)
 
             // Both parse calls sit inside the same guard as the read. A file that gets this far can
             // still be shaped so the parser throws, and an unguarded throw here ended the whole
@@ -300,6 +305,7 @@ object ExamsRepository {
             unusableCodes = unusableCodes,
             sheetsRead = read,
             skippedSheets = skipped,
+            garbledSheets = garbled,
             allSheets = browsableSheets,
             catalog = catalog.values.sortedBy { if (it.whenMillis == 0L) Long.MAX_VALUE else it.whenMillis },
             sourceIndexUrl = indexUrl,
@@ -754,6 +760,34 @@ object ExamsRepository {
     }
 
     /** The caps themselves, separated from the reader so they can be measured. */
+    /**
+     * Whether a sheet's text layer came out garbled.
+     *
+     * The December 2024 extra-credit file extracts as "fan ra!qratlldq" and "T`ie8day": its headings
+     * are broken while its dates, codes and times are intact. Measured over the five real files, the
+     * share of long words carrying characters no word carries is 0.029 to 0.051 for the four clean
+     * ones and 0.147 for that one, so the line is drawn at a tenth with room on both sides.
+     *
+     * It is used to say so, never to skip the file: a sheet with a broken heading still holds real
+     * dates, and dropping it would hide them.
+     */
+    internal fun headingsLookGarbled(text: String): Boolean {
+        var tokens = 0
+        var junk = 0
+        for (word in text.split(' ', '\n', '\t')) {
+            if (word.isEmpty() || word.none { it.isLetter() }) continue
+            tokens++
+            if (word.length >= 4 && word.any { !isWordChar(it) }) junk++
+        }
+        return tokens >= 40 && junk * 10 > tokens
+    }
+
+    private fun isWordChar(c: Char): Boolean =
+        c.isLetter() || c.isDigit() ||
+            c == '-' || c == '\'' || c == '’' || c == '.' || c == ',' || c == ':' || c == ';' ||
+            c == '/' || c == '(' || c == ')' || c == '&' || c == '“' || c == '”' || c == '%' ||
+            c == '#' || c == '+' || c == '=' || c == '|' || c == '_' || c == '’'
+
     internal fun capSheetText(text: String): String {
         var out = if (text.length > MAX_SHEET_TEXT_CHARS) text.substring(0, MAX_SHEET_TEXT_CHARS) else text
         var lines = 0
@@ -1240,6 +1274,7 @@ object ExamsRepository {
         o.put("unusable", JSONArray(r.unusableCodes))
         o.put("sheets", JSONArray(r.sheetsRead))
         o.put("skipped", JSONArray(r.skippedSheets))
+        o.put("garbled", JSONArray(r.garbledSheets))
         val arr = JSONArray()
         r.entries.forEach { e ->
             arr.put(JSONObject().apply {
@@ -1341,6 +1376,9 @@ object ExamsRepository {
             unusableCodes = unusable,
             sheetsRead = sheets,
             skippedSheets = skipped,
+            garbledSheets = (0 until (o.optJSONArray("garbled")?.length() ?: 0)).mapNotNull {
+                o.optJSONArray("garbled")?.optString(it)
+            },
             allSheets = allSheets,
             catalog = catalog,
             sourceIndexUrl = o.optString("sourceIndexUrl"),
