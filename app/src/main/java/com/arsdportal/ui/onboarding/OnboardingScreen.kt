@@ -115,8 +115,8 @@ fun FirstLaunchOnboardingScreen(
                         visual = { OpenSourceVisual() },
                         title = "You do not have to take our word for it",
                         lines = listOf(
-                            "The whole app is open source at github.com/shubham-sharma-06543/ARSD-Campus.",
-                            "One part of it waits on the college's approval. It is marked Coming Soon in Updates, and it comes back the moment they approve it."
+                            "The whole app is open source at",
+                            "github.com/shubham-sharma-06543/ARSD-Campus"
                         ),
                         spokenPage = "Page 3 of 3. The code is public, and one part is coming soon.",
                         action = {
@@ -126,7 +126,10 @@ fun FirstLaunchOnboardingScreen(
                             ) {
                                 Text("Open the source code")
                             }
-                        }
+                        },
+                        // The chip belongs to this sentence, not to the page: it labels the one
+                        // part that is waiting, so it sits beside it and nowhere else.
+                        footer = { ComingSoonNote() }
                     )
                 }
             }
@@ -160,7 +163,8 @@ private fun OnboardingPage(
     title: String,
     lines: List<String>,
     spokenPage: String,
-    action: (@Composable () -> Unit)? = null
+    action: (@Composable () -> Unit)? = null,
+    footer: (@Composable () -> Unit)? = null
 ) {
     // The page fades in as it arrives, which says "this is the next thing" without moving long
     // enough to be a distraction.
@@ -206,6 +210,10 @@ private fun OnboardingPage(
             if (action != null) {
                 Spacer(Modifier.height(12.dp))
                 action()
+            }
+            if (footer != null) {
+                Spacer(Modifier.height(20.dp))
+                footer()
             }
         }
     }
@@ -315,22 +323,29 @@ private fun PermissionsVisual() {
 /** The third page's picture: the code, and the one part that waits on the college. */
 @Composable
 private fun OpenSourceVisual() {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            modifier = Modifier
-                .size(72.dp)
-                .clip(androidx.compose.foundation.shape.CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Code,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(36.dp)
-            )
-        }
-        Spacer(Modifier.height(12.dp))
+    Box(
+        modifier = Modifier
+            .size(72.dp)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Code,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(36.dp)
+        )
+    }
+}
+
+/** The chip and the sentence it belongs to: the one part that waits on the college. */
+@Composable
+private fun ComingSoonNote() {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
         Text(
             text = "Coming Soon",
             style = MaterialTheme.typography.labelLarge,
@@ -339,6 +354,11 @@ private fun OpenSourceVisual() {
                 .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .padding(horizontal = 14.dp, vertical = 6.dp)
+        )
+        Text(
+            text = "One part of the app waits on the college's approval. It is marked Coming Soon in Updates, and it comes back the moment they approve it.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }

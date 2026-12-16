@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.5.32] - 2026-12-16 (A New Face, And A Screen That Says It Is Working)
+
+### Changed
+- **A new app icon.** The cap, the ARSD letters and the book, drawn clean in white on one flat purple, sitting inside the safe area so no launcher shape can cut into them. The square and round icons for older phones are drawn separately, and the single-colour layer is unchanged.
+- **The welcome pages show the app instead of describing it.** The first page draws a real day: three classes, their times, the attendance figure. The second page puts a mark beside each of the five things the app is given. The third introduces the part that waits on the college's approval, with the Coming Soon label beside the sentence about it, and the address no longer wraps three ways.
+
+### Fixed
+- **Screens that wait now say they are waiting.** Reading the channel showed a still line of text with nothing moving, and the college directory screens showed a bar with nothing said. Both now show a progress line with words, and the words are announced once when the wait starts, so a slow screen no longer looks like a frozen one.
+
 ## [2.5.31] - 2026-12-16 (Pictures In Their Place)
 
 ### Changed
