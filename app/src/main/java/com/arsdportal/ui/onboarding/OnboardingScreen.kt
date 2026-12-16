@@ -1,5 +1,7 @@
 package com.arsdportal.ui.onboarding
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,188 +14,210 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.arsdportal.R
+import kotlinx.coroutines.launch
 
 /**
- * The first thing a student sees: what the app does, what it needs from them, and one way on.
- *
- * No legal text lives here. Terms, privacy and the disclaimer are their own screens under About,
- * for whoever goes looking for them.
+ * The first thing a student sees: three short pages, one idea each, and a way past them at any
+ * point. No legal text lives here; the legal pages are under About, for whoever goes looking.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun FirstLaunchOnboardingScreen(
     onAgreeAndContinue: () -> Unit,
+    onOpenSourceCode: () -> Unit = {},
     @Suppress("UNUSED_PARAMETER") onExitApp: () -> Unit = {}
 ) {
+    val pages = 3
+    val pager = rememberPagerState(pageCount = { pages })
+    val scope = rememberCoroutineScope()
+
     Scaffold { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 24.dp)
-                .semantics { paneTitle = "Welcome to ARSD Campus" },
-            verticalArrangement = Arrangement.Top
+                .padding(horizontal = 24.dp, vertical = 16.dp)
         ) {
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.primary)
-                        .clearAndSetSemantics { },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "AR",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
+            // A way out from the first page, so nobody is walked through anything.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onAgreeAndContinue, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Skip")
                 }
-                Spacer(Modifier.width(14.dp))
-                Column {
-                    Text(
-                        text = "ARSD Campus",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.semantics { heading() }
+            }
+
+            HorizontalPager(
+                state = pager,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                verticalAlignment = Alignment.CenterVertically
+            ) { page ->
+                when (page) {
+                    0 -> OnboardingPage(
+                        icon = Icons.Filled.School,
+                        title = "Your college day, in one place",
+                        lines = listOf(
+                            "Attendance, marks, timetable, exam dates and papers, all in one app.",
+                            "It reads them from the college's own portal, with your own login."
+                        ),
+                        spokenPage = "Page 1 of 3. Your college day, in one place."
                     )
-                    Text(
-                        text = "For students of Atma Ram Sanatan Dharma College",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    1 -> OnboardingPage(
+                        icon = Icons.Filled.AccountCircle,
+                        title = "What it takes, and why",
+                        lines = listOf(
+                            "Your roll number and name: to sign you in as yourself.",
+                            "Your portal password: sent only to the college, and stored encrypted on this phone.",
+                            "Your attendance, marks and timetable: kept on the phone so they open without a connection.",
+                            "Your photograph: shown on your profile, encrypted on the phone.",
+                            "A notification token: only if you allow notifications."
+                        ),
+                        spokenPage = "Page 2 of 3. What it takes, and why."
+                    )
+                    else -> OnboardingPage(
+                        icon = Icons.Filled.Code,
+                        title = "You do not have to take our word for it",
+                        lines = listOf(
+                            "The whole app is open source at github.com/shubham-sharma-06543/ARSD-Campus.",
+                            "Anyone can read what it does with your data, and check it for themselves."
+                        ),
+                        spokenPage = "Page 3 of 3. The code is public.",
+                        action = {
+                            TextButton(
+                                onClick = onOpenSourceCode,
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text("Open the source code")
+                            }
+                        }
                     )
                 }
             }
 
-            Spacer(Modifier.height(28.dp))
-            Text(
-                text = "Everything from the student portal, in one place",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.semantics { heading() }
-            )
+            Dots(count = pages, current = pager.currentPage)
+
             Spacer(Modifier.height(12.dp))
-            FeatureRow(
-                icon = Icons.Filled.CheckCircle,
-                title = "Attendance",
-                body = "Your percentage, subject by subject, and how many classes you can still miss."
-            )
-            FeatureRow(
-                icon = Icons.Filled.DateRange,
-                title = "Timetable and marks",
-                body = "Your classes for today, your internal marks, and the date sheets as they come."
-            )
-            FeatureRow(
-                icon = Icons.Filled.Notifications,
-                title = "Notices",
-                body = "College notices and University notices, newest first, searchable."
-            )
-            FeatureRow(
-                icon = Icons.Filled.Description,
-                title = "Syllabus and past papers",
-                body = "Course syllabi and previous year papers, opened inside the app."
-            )
-
-            Spacer(Modifier.height(24.dp))
-            Text(
-                text = "What you need to sign in",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.semantics { heading() }
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "Your college roll number and the password you use on the student portal. The app keeps what it reads on this phone, so it opens without waiting next time.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(Modifier.height(28.dp))
+            val last = pager.currentPage == pages - 1
             Button(
-                onClick = onAgreeAndContinue,
+                onClick = {
+                    if (last) {
+                        onAgreeAndContinue()
+                    } else {
+                        scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
+                    }
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 52.dp)
             ) {
-                Text("Continue")
+                Text(if (last) "Get started" else "Next")
             }
-            Spacer(Modifier.height(10.dp))
-            // The identity line first, then what the app is and who does not run it. The identity
-            // line is one of exactly two places in the app that says it, and he asked for it here.
-            Text(
-                text = stringResource(R.string.welcome_identity),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.welcome_what_it_is) + " " +
-                    stringResource(R.string.welcome_not_run_by_college),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
             Spacer(Modifier.height(8.dp))
         }
     }
 }
 
 @Composable
-private fun FeatureRow(icon: ImageVector, title: String, body: String) {
-    Row(
+private fun OnboardingPage(
+    icon: ImageVector,
+    title: String,
+    lines: List<String>,
+    spokenPage: String,
+    action: (@Composable () -> Unit)? = null
+) {
+    // The page fades in as it arrives, which says "this is the next thing" without moving long
+    // enough to be a distraction.
+    val shown by animateFloatAsState(
+        targetValue = 1f,
+        animationSpec = tween(durationMillis = 320),
+        label = "onboarding_page"
+    )
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp)
-            .semantics(mergeDescendants = true) {}
+            .alpha(shown)
+            .semantics { contentDescription = spokenPage },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier
-                .padding(top = 2.dp)
-                .size(20.dp)
+            modifier = Modifier.size(72.dp)
         )
-        Spacer(Modifier.width(14.dp))
-        Column {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = body,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+        Spacer(Modifier.height(20.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.semantics { heading() }
+        )
+        Spacer(Modifier.height(16.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            lines.forEach { line ->
+                Text(
+                    text = line,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+        if (action != null) {
+            Spacer(Modifier.height(12.dp))
+            action()
+        }
+    }
+}
+
+@Composable
+private fun Dots(count: Int, current: Int) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clearAndSetSemantics {
+                contentDescription = "Page ${current + 1} of $count"
+            },
+        horizontalArrangement = Arrangement.Center
+    ) {
+        repeat(count) { index ->
+            val selected = index == current
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 4.dp)
+                    .size(if (selected) 10.dp else 8.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.outlineVariant
+                    )
             )
         }
     }

@@ -33,15 +33,19 @@ object LegalContent {
 
     val privacyPolicy: String =
         "## What is stored on your phone\n\n" +
-            "Your roll number, your name, your portal password and your portal session cookies. Your attendance, marks, timetable, exam dates, teacher list and saved question papers. Your photograph, if the portal has one. The portal documents you open, so they work offline. A local note of the last crash, so a failure can be read back on the Diagnostics row.\n\n" +
+            "Your roll number, name, portal password and session cookies, and your attendance, marks, timetable, exam dates, teacher list and saved question papers. Everything in this list is handled by one file: app/src/main/java/com/arsdportal/data/SecureStore.kt.\n\n" +
             "## How it is protected\n\n" +
-            "The roll number, name, password, cookies and your academic record are encrypted with a key generated inside the phone's keystore, which cannot be read out of it. Your photograph is encrypted with a second key of the same kind, and the saved portal documents with a third. The local crash note and ordinary display preferences are plain files inside the app's own storage, which another app cannot read.\n\n" +
-            "Your signature is not downloaded by this version. Anything left by an earlier version is deleted from the phone.\n\n" +
+            "Those values are encrypted with a key generated inside the phone's keystore, which cannot be read out of it. The code is app/src/main/java/com/arsdportal/data/SecureStore.kt.\n\n" +
+            "Your photograph is encrypted with a second key of the same kind, in app/src/main/java/com/arsdportal/data/ProfileImages.kt. Saved portal documents are encrypted with a third, in the document cache part of SecureStore.kt.\n\n" +
+            "Your signature is not downloaded by this version, and anything left by an earlier version is deleted from the phone.\n\n" +
+            "The local crash note and ordinary display preferences are plain files inside the app's own storage, which another app cannot read. The crash note lives in app/src/main/java/com/arsdportal/data/CrashLog.kt.\n\n" +
             "## What leaves your phone\n\n" +
-            "Requests to the college's own sites (arsdcollege.in, arsdcollege.ac.in) and to the University of Delhi (du.ac.in), made as your own signed-in session. Requests to GitHub for the app's update check and for the college's public feed file. The notification token is sent to divyaability.org only when the phone's notification permission is granted, and it carries no name, no roll number and no record.\n\n" +
-            "Nothing else leaves the phone. There is no analytics, no advertising, no crash reporting service and no account with the developer.\n\n" +
+            "Requests to the college's own sites (arsdcollege.in, arsdcollege.ac.in) and to the University of Delhi (du.ac.in), made as your own signed-in session: app/src/main/java/com/arsdportal/core/NetworkClient.kt and data/PortalClient.kt.\n\n" +
+            "Requests to GitHub for the update check and for the college's public feed file: app/src/main/java/com/arsdportal/data/AppUpdater.kt and data/CollegeFeedParser.kt.\n\n" +
+            "The notification token is sent to divyaability.org, and only when the phone's notification permission is granted: app/src/main/java/com/arsdportal/notifications/PushRegistration.kt. It carries no name, no roll number and no record.\n\n" +
+            "Nothing else leaves the phone. There is no analytics, no advertising, no crash reporting service and no account with the developer. The build carries no analytics library at all; the dependency list is in app/build.gradle.kts.\n\n" +
             "## What is never collected\n\n" +
-            "Contacts, location, messages, call logs, the other apps on your phone, your files outside the app, and anything from the microphone or camera. The app asks for none of them.\n\n" +
+            "Contacts, location, messages, call logs, the other apps on your phone, your files outside the app, and anything from the microphone or camera. None of these permissions is requested; the full list is in app/src/main/AndroidManifest.xml and on the Data and permissions page.\n\n" +
             "## How long it is kept, and how to delete it\n\n" +
             "Everything stays on your phone until you sign out or clear it. Signing out deletes your record, your photograph, your saved documents, the local crash note and the notification token, and asks Firebase to forget the token. Clearing the app's storage in the phone's Settings deletes the rest. There is no copy anywhere else to delete.\n\n"
 

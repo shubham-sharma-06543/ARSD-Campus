@@ -28,6 +28,9 @@ object PushRegistration {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /** One attempt at a time: a second caller waits for the next start rather than piling on. */
+    private val inFlight = java.util.concurrent.atomic.AtomicBoolean(false)
+
     /**
      * Whether this run should try. Kept as a plain function so the rule is tested without a
      * network: no token means nothing to send, a recent success means it is still fresh, and a
@@ -39,7 +42,8 @@ object PushRegistration {
         lastAttemptAt: Long,
         now: Long,
         force: Boolean = false,
-        registeredToken: String = token
+        registeredToken: String = token,
+        failures: Int = 0
     ): Boolean {
         if (token.isBlank()) return false
         if (force) return true
@@ -47,8 +51,19 @@ object PushRegistration {
         // wait a day because a different token was accepted yesterday.
         if (registeredToken != token) return true
         if (lastRegisteredAt > 0L && now - lastRegisteredAt < FRESH_MILLIS) return false
-        if (lastAttemptAt > 0L && now - lastAttemptAt < RETRY_MILLIS) return false
+        if (lastAttemptAt > 0L && now - lastAttemptAt < retryDelayMillis(failures)) return false
         return true
+    }
+
+    /**
+     * How long to wait after a failed attempt: fifteen minutes, doubling each time, never more than
+     * six hours. A phone that is offline in the morning is not asked again all day, and a server
+     * that is down is not hammered while it recovers.
+     */
+    fun retryDelayMillis(failures: Int): Long {
+        if (failures <= 0) return RETRY_MILLIS
+        val steps = failures.coerceAtMost(5)
+        return (15 * 60 * 1000L shl (steps - 1)).coerceAtMost(RETRY_MILLIS)
     }
 
     /**
@@ -102,23 +117,60 @@ object PushRegistration {
                 lastAttemptAt = store.pushAttemptedAt,
                 now = now,
                 force = force,
-                registeredToken = store.pushRegisteredToken
+                registeredToken = store.pushRegisteredToken,
+                failures = store.pushFailures
             )
         ) {
             return
         }
+        if (!inFlight.compareAndSet(false, true)) return
         store.pushAttemptedAt = now
         scope.launch {
-            val result = runCatching { post(token) }
-            if (result.getOrDefault(false)) {
-                store.pushRegisteredAt = System.currentTimeMillis()
-                store.pushRegisteredToken = token
-                store.pushLastError = ""
-            } else {
-                store.pushLastError = result.exceptionOrNull()?.javaClass?.simpleName
-                    ?: "the endpoint did not accept the token"
+            try {
+                when (val outcome = runCatching { post(token) }
+                    .getOrElse { PushOutcome.Retry(it.javaClass.simpleName) }) {
+                    is PushOutcome.Accepted -> {
+                        store.pushRegisteredAt = System.currentTimeMillis()
+                        store.pushRegisteredToken = token
+                        store.pushFailures = 0
+                        store.pushLastError = ""
+                    }
+                    is PushOutcome.Rejected -> {
+                        // The server will not take this token, so it is dropped and asked for
+                        // again. Sitting on a token the server refuses would leave notifications
+                        // broken until the next install.
+                        store.pushToken = ""
+                        store.pushRegisteredToken = ""
+                        store.pushFailures = 0
+                        store.pushLastError = outcome.reason
+                        runCatching {
+                            com.google.firebase.messaging.FirebaseMessaging.getInstance().deleteToken()
+                        }
+                    }
+                    is PushOutcome.Retry -> {
+                        store.pushFailures = store.pushFailures + 1
+                        store.pushLastError = outcome.reason
+                    }
+                }
+            } finally {
+                inFlight.set(false)
             }
         }
+    }
+
+    /** What the endpoint said, in the three terms the app can act on. */
+    internal sealed interface PushOutcome {
+        data object Accepted : PushOutcome
+        data class Rejected(val reason: String) : PushOutcome
+        data class Retry(val reason: String) : PushOutcome
+    }
+
+    /** A 2xx is taken; a 4xx means this token is refused; anything else is worth another try. */
+    internal fun outcomeFor(code: Int): PushOutcome = when {
+        code in 200..299 -> PushOutcome.Accepted
+        code == 408 || code == 429 || code >= 500 -> PushOutcome.Retry("HTTP " + code)
+        code in 400..499 -> PushOutcome.Rejected("HTTP " + code)
+        else -> PushOutcome.Retry("HTTP " + code)
     }
 
     /**
@@ -130,13 +182,14 @@ object PushRegistration {
         store.pushRegisteredToken = ""
         store.pushRegisteredAt = 0L
         store.pushAttemptedAt = 0L
+        store.pushFailures = 0
         store.pushLastError = ""
         runCatching {
             com.google.firebase.messaging.FirebaseMessaging.getInstance().deleteToken()
         }
     }
 
-    private fun post(token: String): Boolean {
+    private fun post(token: String): PushOutcome {
         val connection = (URL(ENDPOINT).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 15_000
@@ -149,8 +202,7 @@ object PushRegistration {
             OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { writer ->
                 writer.write("{\"token\":\"" + token.replace("\"", "") + "\"}")
             }
-            val code = connection.responseCode
-            return code in 200..204
+            return outcomeFor(connection.responseCode)
         } finally {
             connection.disconnect()
         }
