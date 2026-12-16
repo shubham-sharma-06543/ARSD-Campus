@@ -632,7 +632,14 @@ internal fun BottomTabBar(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = label,
-                        style = MaterialTheme.typography.labelSmall,
+                        // Ten sp with no letter spacing is the size the shipped bar already used,
+                        // and the size five words fit at on the narrowest phone. It scales with the
+                        // text setting like every other size in the app, so a student at 1.5x reads
+                        // it at 15 sp.
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            letterSpacing = 0.sp
+                        ),
                         color = if (selected) {
                             MaterialTheme.colorScheme.primary
                         } else {
