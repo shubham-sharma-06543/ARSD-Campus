@@ -161,4 +161,10 @@
 
     <string name="home_no_exams">No exams scheduled right now</string>
     <string name="home_all_exams">All exams</string>
+
+    <string name="home_notifications">Notifications</string>
+    <string name="home_updates">Updates</string>
+    <string name="home_try_again">Try again</string>
+    <string name="home_nothing_posted">Nothing has been posted yet.</string>
+    <string name="home_no_circulars">No circulars saved on this phone yet.</string>
 </resources>

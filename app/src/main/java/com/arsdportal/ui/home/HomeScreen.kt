@@ -551,24 +551,6 @@ fun HomeScreen(
             }
         }
 
-        // What is new, in the order he asked for and each in its own block: the app's own channel
-        // first, then his exams.
-        // The app's own channel, or the reason it could not be read. A failed read is never drawn
-        // as an empty channel: the recorded problem is what the student sees, with the way back.
-        if (state.feed != null || state.feedProblem != null) {
-            item {
-                FeedSection(
-                    feed = state.feed?.own ?: state.feed,
-                    problem = state.feedProblem,
-                    fetchedAt = state.feedFetchedAt,
-                    loading = state.feedLoading,
-                    onViewAll = { onOpenUpdates("OWN") },
-                    onDownloadBytes = onDownloadBytes,
-                    onRetry = onRefresh
-                )
-            }
-        }
-
         // Block 4: the next exam, in one row that never disappears and is never merged, because
         // a merged row swallows the button inside it.
         item {
@@ -608,15 +590,108 @@ fun HomeScreen(
             }
         }
 
-        // The college's channel is not shown for now. One line says so in its place, rather than
-        // the section quietly disappearing and leaving a student to wonder where it went.
+        // Block 5: Notifications. His own channel, the newest post, and the way into the rest.
         item {
-            CleanSurfaceCard {
-                Text(
-                    text = "Some features are currently restricted. They will come back once the college approves the app.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+            SectionHeader(stringResource(R.string.home_notifications))
+            val ownFeed = state.feed?.own ?: state.feed
+            val post = ownFeed?.posts?.firstOrNull()
+            CleanSurfaceCard(onClick = { onOpenUpdates("OWN") }) {
+                when {
+                    post == null && !state.feedProblem.isNullOrBlank() -> {
+                        // A failed read says it failed, with the way back.
+                        Text(
+                            text = state.feedProblem.orEmpty(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        TextButton(onClick = onRefresh) {
+                            Text(stringResource(R.string.home_try_again))
+                        }
+                    }
+                    post == null -> Text(
+                        text = stringResource(R.string.home_nothing_posted),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    else -> {
+                        Text(
+                            text = post.text,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        val more = (ownFeed?.posts?.size ?: 1) - 1
+                        val sub = listOfNotNull(
+                            post.postedAtText.takeIf { it.isNotBlank() },
+                            if (more > 0) "${counted(more, "more post")} in Notifications" else null
+                        ).joinToString(" · ")
+                        if (sub.isNotBlank()) {
+                            Spacer(Modifier.height(Spacing.tight))
+                            Text(
+                                text = sub,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Block 6: Updates. The newest college circular, and the way into the rest.
+        item {
+            SectionHeader(stringResource(R.string.home_updates))
+            val latest = state.notices.firstOrNull { it.id in state.newNoticeIds }
+                ?: state.notices.firstOrNull()
+            CleanSurfaceCard(onClick = { onOpenUpdates("WEBSITE") }) {
+                when {
+                    latest == null && !state.noticesError.isNullOrBlank() -> {
+                        Text(
+                            text = state.noticesError.orEmpty(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        TextButton(onClick = onRefresh) {
+                            Text(stringResource(R.string.home_try_again))
+                        }
+                    }
+                    latest == null -> Text(
+                        text = stringResource(R.string.home_no_circulars),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    else -> {
+                        Text(
+                            text = latest.title,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        val unread = latest.id in state.newNoticeIds
+                        val more = state.notices.size - 1
+                        val sub = listOfNotNull(
+                            if (unread) "NEW" else null,
+                            latest.dateText.takeIf { it.isNotBlank() },
+                            if (more > 0) "${counted(more, "more circular")} in Updates" else null
+                        ).joinToString(" · ")
+                        if (sub.isNotBlank()) {
+                            Spacer(Modifier.height(Spacing.tight))
+                            Text(
+                                text = sub,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -684,237 +759,6 @@ fun HomeScreen(
             }
         }
 
-        // A failed events fetch is said once, in the section's own place, with a retry.
-        // Shown whether or not there are events: a saved list needs the same warning as an empty one.
-        val eventsNotice = state.publicNotices[com.arsdportal.data.PublicSource.Events]
-        // What is still ahead is decided here, at display time, from the whole fetched list. The
-        // list itself is stored untouched, so a refresh that returns only past events is still a
-        // successful refresh with a real answer rather than an empty one.
-        val eventsSplit = com.arsdportal.data.splitUpcomingEvents(
-            state.events,
-            System.currentTimeMillis()
-        )
-        val nothingUpcoming = com.arsdportal.data.nothingUpcomingSentence(eventsSplit)
-        if (eventsNotice != null) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = eventsNotice.message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(onClick = onRefreshEvents) { Text(eventsNotice.actionLabel) }
-                }
-            }
-        }
-
-        // Campus news & events (live from arsdcollege.ac.in with photos)
-        if (nothingUpcoming != null && eventsNotice == null) {
-            item {
-                SectionHeader("Campus news & events")
-                CleanSurfaceCard {
-                    Text(
-                        text = nothingUpcoming,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    TextButton(onClick = onRefreshEvents) { Text("Check again") }
-                }
-            }
-        }
-        if (eventsSplit.hasUpcoming) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SectionHeader("Campus news & events", Modifier.weight(1f))
-                    TextButton(onClick = { onOpenUpdates("EVENTS") }) { Text("View all") }
-                }
-                CleanSurfaceCard {
-                    eventsSplit.upcoming.take(3).forEachIndexed { idx, ev ->
-                        if (idx > 0) SubtleDivider()
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 52.dp)
-                                .clickable {
-                                    onOpenDocument(
-                                        InAppDocument(
-                                            title = ev.title,
-                                            url = ev.url,
-                                            sourceLabel = "ARSD Events",
-                                            kind = DocumentKind.ARTICLE
-                                        )
-                                    )
-                                }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (ev.bannerUrl.isNotBlank() && onDownloadBytes != null) {
-                                RemoteThumbnailImage(
-                                    url = ev.bannerUrl,
-                                    contentDescription = null,
-                                    onDownloadBytes = onDownloadBytes,
-                                    modifier = Modifier
-                                        .size(56.dp)
-                                        .clip(MaterialTheme.shapes.small)
-                                )
-                                Spacer(Modifier.width(12.dp))
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Filled.DateRange,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(Modifier.width(12.dp))
-                            }
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    text = ev.title,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                val sub = listOf(ev.dateText, ev.venue).filter { it.isNotBlank() }.joinToString(" · ")
-                                if (sub.isNotBlank()) {
-                                    Text(
-                                        text = sub,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // The newest circular, with a count of the rest. The full list lives in Updates.
-        item {
-            SectionHeader("Official notices")
-            val latest = state.notices.firstOrNull { it.id in state.newNoticeIds } ?: state.notices.firstOrNull()
-            if (latest == null) {
-                CleanSurfaceCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (state.noticesLoading) "Fetching the latest circulars..." else "No circulars saved on this phone yet.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TextButton(onClick = { onOpenUpdates("WEBSITE") }) { Text("Open") }
-                    }
-                }
-            } else {
-                CleanSurfaceCard(onClick = { onOpenUpdates("WEBSITE") }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Filled.Notifications,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = latest.title,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 3,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            val sub = listOf(latest.dateText, latest.source)
-                                .filter { it.isNotBlank() }
-                                .joinToString(" · ")
-                            if (sub.isNotBlank()) {
-                                Spacer(Modifier.height(Spacing.tight))
-                                Text(
-                                    text = sub,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                        if (latest.id in state.newNoticeIds) {
-                            Spacer(Modifier.width(Spacing.insideCard))
-                            Surface(
-                                shape = MaterialTheme.shapes.extraSmall,
-                                color = MaterialTheme.colorScheme.tertiaryContainer
-                            ) {
-                                Text(
-                                    text = "NEW",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                    }
-                    val others = state.notices.size - 1
-                    if (others > 0) {
-                        Spacer(Modifier.height(Spacing.insideCard))
-                        Text(
-                            text = "$others more in Notices",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-            }
-        }
-
-        // The end of Home says what this is and which version he is running, so the screen closes
-        // on something deliberate rather than on empty space.
-        item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                // The version and the plain statement that this is an independent project live
-                // on About, so Home closes on something About does not already say.
-                Text(
-                    text = "Everything above is saved on this phone",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
-
-        // The pictures, at the very end of Home and nowhere else: a short strip, with "See all"
-        // for the whole set as a list of rows. Everything above this stays as it was.
-        if (banners.isNotEmpty()) {
-            item {
-                HomePhotoStrip(
-                    banners = banners,
-                    channelTitle = ownChannelTitle,
-                    onDownloadBytes = onDownloadBytes
-                )
-            }
-        }
         }
     }
 }
