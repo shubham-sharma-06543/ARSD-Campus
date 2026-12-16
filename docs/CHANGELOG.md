@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.5.28] - 2026-12-16 (Nothing Cut Off)
+
+### Fixed
+- **The welcome pages scroll when the words need more room.** With a large text size, the second page ended mid-sentence behind the dots and the Next button, and the last two items could not be reached at all. The page now scrolls, and the dots and the button stay outside it, so nothing is ever drawn over a sentence.
+- **The You tab leaves a little room at the bottom,** so the last row ends above the tab bar instead of against it.
+
+### Changed
+- **The build draws each welcome page at the normal text size and at the largest one,** so a page that runs out of room is caught here instead of on your phone.
+
 ## [2.5.27] - 2026-12-16 (Plain Words)
 
 ### Changed
