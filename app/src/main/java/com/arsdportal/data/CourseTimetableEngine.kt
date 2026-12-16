@@ -976,6 +976,21 @@ object CourseTimetableEngine {
             }
         }
 
+        // A sheet that prints only initials ("APS", "CM") names a teacher when the portal's
+        // faculty list gives exactly one match, and stays as printed when it does not. A token that
+        // is a paper's own abbreviation is never a teacher, and a pair of initials never is.
+        if (teacher.isBlank()) {
+            val faculty = facultyToPaper.keys.toList()
+            if (faculty.isNotEmpty()) {
+                val candidates = stripped.split(Regex("\\s+"))
+                    .map { it.trim().trim(',', '.', '(', ')', '/') }
+                    .filter { it.matches(Regex("[A-Za-z]{2,6}")) }
+                    .filterNot { it.uppercase(Locale.US).replace("-", "") in paperShortForms }
+                    .filterNot { RoomCode.isRoom(it) }
+                teacher = candidates.firstNotNullOfOrNull { TeacherInitials.expand(it, faculty) } ?: ""
+            }
+        }
+
         // Split cell into parts and separate subject vs short teacher initials/name
         val parts = normalizedRaw.split('\n', '/', ',')
             .map { it.trim().trim('(', ')') }
