@@ -140,6 +140,12 @@ fun MainAppScaffold(
     onMessage: (String) -> Unit,
     onClearMessage: () -> Unit,
     onRefreshSyllabi: () -> Unit = {},
+    // The Study tab: the notes and past papers the view model already fetches, wired to the screen
+    // that was written for them and never composed.
+    onSearchNotes: (String) -> Unit = {},
+    onRefreshQBank: () -> Unit = {},
+    onOpenStudyNote: (com.arsdportal.data.StudyNoteItem) -> Unit = {},
+    onOpenQBankPaper: (com.arsdportal.data.QuestionPaperItem) -> Unit = {},
     onRefreshSocieties: () -> Unit = {},
     onSignInAgain: () -> Unit = {},
     onOpenCampusLinks: () -> Unit = {},
@@ -373,6 +379,10 @@ fun MainAppScaffold(
                         onOpenDocument = openDocumentOnce,
                         onMessage = onMessage,
                         onRefreshSyllabi = onRefreshSyllabi,
+                        onSearchNotes = onSearchNotes,
+                        onRefreshQBank = onRefreshQBank,
+                        onOpenStudyNote = onOpenStudyNote,
+                        onOpenQBankPaper = onOpenQBankPaper,
                         onOpenWebPortal = onOpenWebPortal,
                         onSignInAgain = onSignInAgain
                     )
