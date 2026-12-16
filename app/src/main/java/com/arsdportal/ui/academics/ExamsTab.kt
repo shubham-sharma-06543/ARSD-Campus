@@ -386,11 +386,34 @@ internal fun ExamsTab(
                                     color = sem.warning
                                 )
                                 Spacer(Modifier.height(4.dp))
+                                // Named papers, not raw codes: a student cannot check a code he has
+                                // never seen, and "not matched" without the names reads as nothing
+                                // being wrong.
+                                val missingNames = exams.missing.map { code ->
+                                    state.snapshot?.papers?.firstOrNull {
+                                        it.paperCode.trim() == code.trim()
+                                    }?.paperName?.takeIf { it.isNotBlank() } ?: code
+                                }
                                 Text(
-                                    text = "No date has been published yet for: ${exams.missing.joinToString(", ")}. The college's own sheets are below.",
+                                    text = if (missingNames.size == 1) {
+                                        "No date has been published yet for ${missingNames.single()}."
+                                    } else {
+                                        "No date has been published yet for ${missingNames.size} of your papers: " +
+                                            missingNames.joinToString(", ") + "."
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                if (exams.sheetsRead.isNotEmpty()) {
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = "Checked ${exams.sheetsRead.size} " +
+                                            (if (exams.sheetsRead.size == 1) "sheet" else "sheets") +
+                                            ": " + exams.sheetsRead.joinToString(", ") + ".",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
