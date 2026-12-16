@@ -98,7 +98,7 @@ enum class PrimaryTab(val label: String) {
     ATTENDANCE("Attendance"),
     ACADEMICS("Academics"),
     NOTICES("Notices"),
-    PROFILE("You")
+    PROFILE("Profile")
 }
 
 /**
@@ -141,7 +141,9 @@ sealed interface AppRoute {
     }
     data object Profile : AppRoute {
         override val parentTab = PrimaryTab.PROFILE
-        override val title = "You"
+        // Short and true: a combined "Profile and papers" title truncates, and a truncated title is
+        // worse than a short one. The two halves name themselves in the bar.
+        override val title = "My Profile"
     }
     data object Settings : AppRoute {
         override val parentTab = PrimaryTab.PROFILE
@@ -157,16 +159,10 @@ sealed interface AppRoute {
         override val parentTab = PrimaryTab.PROFILE
         override val title = "Papers & faculty"
     }
-    /** One group of his record, full screen. The group id names the screen it opens. */
-    data class RecordSection(val group: String) : AppRoute {
+    /** His whole record, full screen: the four groups of fields and the facts about his papers. */
+    data object RecordDetails : AppRoute {
         override val parentTab = PrimaryTab.PROFILE
-        override val title = when (group) {
-            "identity" -> "Identity"
-            "family_contact" -> "Family and contact"
-            "address" -> "Address"
-            "mentor" -> "Mentor"
-            else -> "Your papers"
-        }
+        override val title = "My details"
     }
     /** The college's pages: one row on the You tab, one screen here. */
     data object CampusHub : AppRoute {

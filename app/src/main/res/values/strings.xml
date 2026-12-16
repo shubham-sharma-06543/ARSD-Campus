@@ -13,7 +13,7 @@
     <string name="tab_attendance">Attendance</string>
     <string name="tab_academics">Academics</string>
     <string name="tab_notices">Updates</string>
-    <string name="tab_profile">You</string>
+    <string name="tab_profile">Profile</string>
 
     <!-- App lock -->
     <string name="app_locked_title">ARSD Campus locked</string>
@@ -32,7 +32,7 @@
     <!-- Updater -->
     <string name="you_section_studies">Your studies</string>
     <string name="you_papers_title">Papers &amp; faculty</string>
-    <string name="you_section_more">More</string>
+    <string name="you_section_more">The app</string>
     <string name="you_campus_title">Campus</string>
     <string name="you_campus_subtitle">Services, help desk, scholarships, societies and pictures</string>
     <string name="you_no_name">No name synced yet</string>

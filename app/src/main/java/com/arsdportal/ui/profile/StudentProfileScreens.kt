@@ -2,7 +2,6 @@ package com.arsdportal.ui.profile
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,14 +17,8 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.material3.TextButton
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
@@ -35,7 +28,6 @@ import com.arsdportal.AppUiState
 import com.arsdportal.R
 import com.arsdportal.data.PaperDetail
 import com.arsdportal.data.Profile
-import com.arsdportal.data.Snapshot
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.CompactActionRow
 import com.arsdportal.ui.components.SectionHeader
@@ -44,64 +36,79 @@ import com.arsdportal.ui.theme.Spacing
 import androidx.compose.ui.res.stringResource
 
 /**
- * The groups the record is read in.
+ * The Student Profile half: one row into his whole record, then the two things that are his to do.
  *
- * One id per group, and the same id names the screen that shows it, so a row and its destination
- * cannot drift apart: "identity" here is [RecordSectionScreen] with "identity" there.
+ * Five rows used to open five screens of the same kind of thing - Identity, Family and contact,
+ * Address, Mentor, and the facts about his papers. Two rows that lead to the same kind of screen are
+ * one row into one screen with the two inside, so the tab has one row for his record and the record
+ * screen carries the groups.
  */
-internal object RecordGroups {
-    const val IDENTITY = "identity"
-    const val FAMILY_CONTACT = "family_contact"
-    const val ADDRESS = "address"
-    const val MENTOR = "mentor"
-    const val PAPERS = "papers"
-}
-
-/**
- * The rows of one group, in the order a person reads them.
- *
- * A field the portal did not fill is still a row, and it says "Not given": a row that disappears
- * leaves a student unable to tell whether the college has the fact or the app lost it.
- */
-internal fun recordRows(group: String, profile: Profile?, snapshot: Snapshot?): List<Pair<String, String>> {
-    val sections = recordSections(profile)
-    fun rowsOf(title: String): List<Pair<String, String>> {
-        val section = sections.firstOrNull { it.title == title } ?: return emptyList()
-        return section.rows + section.more
-    }
-    return when (group) {
-        RecordGroups.IDENTITY -> {
-            // The portal's Hindi-script copies of the three names stay out of the record: he asked
-            // for English only, and two names for one person in one list is the clutter he objects
-            // to. RecordSectionsTest pins this, so a later change cannot quietly put them back.
-            rowsOf("Identity")
-        }
-        RecordGroups.FAMILY_CONTACT -> rowsOf("Family") + rowsOf("Contact")
-        RecordGroups.ADDRESS -> rowsOf("Address")
-        RecordGroups.MENTOR -> {
-            val mentor = snapshot?.mentor
-            listOf(
-                "Mentor" to recordValue(mentor?.name.orEmpty()),
-                "Department" to recordValue(mentor?.department.orEmpty()),
-                "Email" to recordValue(mentor?.email.orEmpty())
+internal fun LazyListScope.studentProfileItems(
+    state: AppUiState,
+    onOpenDetails: () -> Unit,
+    onOpenWebPortal: (String, String, Boolean) -> Unit
+) {
+    val snapshot = state.snapshot
+    item {
+        SectionHeader("Who I am")
+        CleanSurfaceCard {
+            CompactActionRow(
+                title = "Your details",
+                subtitle = "Name, roll numbers, course, family, contact, address and mentor",
+                icon = Icons.Filled.Person,
+                onClick = onOpenDetails
             )
         }
-        else -> emptyList()
+    }
+
+    // Nothing to do and nothing to say: the section is absent rather than a card of grey rows.
+    if (snapshot != null) {
+        item {
+            SectionHeader("Your actions")
+            CleanSurfaceCard {
+                val status = snapshot.iaConfirmStatus.trim()
+                CompactActionRow(
+                    title = stringResource(R.string.you_ia_title),
+                    // The portal's own words, and "Nil" when the portal says Nil. This row never
+                    // reads like a submit: the app does not confirm marks on his behalf.
+                    subtitle = if (status.isBlank()) {
+                        stringResource(R.string.you_ia_subtitle_unknown)
+                    } else {
+                        stringResource(R.string.you_ia_subtitle, status)
+                    },
+                    showsChevron = false,
+                    onClick = {
+                        onOpenWebPortal(
+                            "Internal assessment confirmation",
+                            IA_CONFIRM_URL,
+                            true
+                        )
+                    }
+                )
+                SubtleDivider()
+                CompactActionRow(
+                    title = stringResource(R.string.you_tentative_title),
+                    subtitle = stringResource(R.string.you_tentative_subtitle),
+                    showsChevron = false,
+                    onClick = {
+                        onOpenWebPortal(
+                            "Tentative exam form",
+                            TENTATIVE_FORM_URL,
+                            true
+                        )
+                    }
+                )
+            }
+        }
     }
 }
 
-/** The papers, with the facts about them the app has never shown: his section, and the maxima. */
-internal fun paperFacts(papers: List<PaperDetail>): List<Pair<String, List<Pair<String, String>>>> =
-    papers.map { paper ->
-        val name = paper.paperName.ifBlank { "Paper ${paper.paperCode}" }
-        val facts = listOf(
-            "Section" to recordValue(paper.section),
-            "Maximum theory marks" to recordValue(paper.maxTheory),
-            "Maximum practical marks" to recordValue(paper.maxPractical),
-            "Maximum internal assessment" to recordValue(paper.maxIa)
-        )
-        name to facts
-    }
+// The two pages on the college's own portal that are a student's to fill in. The app reads them and
+// does not write to them: no request the app makes is anything but a GET.
+private const val IA_CONFIRM_URL =
+    "https://arsdcollege.in/Internet/Student/Submit_Confirmation_Of_IA_Marks.aspx"
+private const val TENTATIVE_FORM_URL =
+    "https://arsdcollege.in/Internet/Student/Std_Tentative_Exam_Form_New.aspx"
 
 /** The Student Profile half: one row per group of the record, then the two things that are his to do. */
 internal fun LazyListScope.studentProfileItems(
@@ -202,12 +209,15 @@ private const val IA_CONFIRM_URL =
 private const val TENTATIVE_FORM_URL =
     "https://arsdcollege.in/Internet/Student/Std_Tentative_Exam_Form_New.aspx"
 
-/** One group of the record, full screen, with every row and no truncation. */
+/**
+ * His whole record, full screen: the four groups of fields, then the mentor, then the facts about his
+ * papers that no other screen shows.
+ *
+ * It was five screens of the same kind of thing, which made the tab five rows longer for no new
+ * information. One screen, headings inside it, one stop per field.
+ */
 @Composable
-fun RecordSectionScreen(
-    group: String,
-    state: AppUiState
-) {
+fun RecordDetailsScreen(state: AppUiState) {
     val snapshot = state.snapshot
     val profile = snapshot?.profile
     val papers = snapshot?.papers.orEmpty().filter {
@@ -218,118 +228,94 @@ fun RecordSectionScreen(
         verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards),
         modifier = Modifier.fillMaxSize()
     ) {
-        if (group == RecordGroups.PAPERS) {
-            if (papers.isEmpty()) {
-                item {
+        item {
+            RecordContent(recordSections(profile))
+        }
+        val mentor = snapshot?.mentor
+        if (mentor != null && mentor.name.isNotBlank()) {
+            item {
+                RecordGroupCard(
+                    title = "Mentor",
+                    rows = listOf(
+                        "Mentor" to recordValue(mentor.name),
+                        "Department" to recordValue(mentor.department),
+                        "Email" to recordValue(mentor.email)
+                    )
+                )
+            }
+        }
+        item {
+            val signature = rememberProfileBitmap(state.hasSignature, signature = true)
+            if (signature != null) {
+                CleanSurfaceCard {
                     Text(
-                        text = "No papers have been synced yet, so there is nothing to show here.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "Signature on record",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Spacer(Modifier.height(Spacing.tight))
+                    Image(
+                        bitmap = signature,
+                        contentDescription = "Your signature as the college holds it",
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                        modifier = Modifier.height(56.dp)
                     )
                 }
             }
-            // No key: two papers can carry the same name, and a repeated key crashes the list.
-            items(paperFacts(papers)) { (name, facts) ->
+        }
+        if (papers.isNotEmpty()) {
+            item {
+                Text(
+                    text = "Your papers",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.semantics { heading() }
+                )
+            }
+            items(papers) { paper ->
                 CleanSurfaceCard(modifier = Modifier.semantics(mergeDescendants = true) {}) {
                     Text(
-                        text = name,
+                        text = paper.paperName.ifBlank { "Paper ${paper.paperCode}" },
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    facts.forEach { (label, value) ->
+                    val facts = paperFacts(paper)
+                    if (facts.isNotBlank()) {
                         Spacer(Modifier.height(Spacing.tight))
                         Text(
-                            text = "$label: $value",
+                            text = facts,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
             }
-        } else {
-            val rows = recordRows(group, profile, snapshot)
-            item {
-                CleanSurfaceCard {
-                    RecordRows(rows)
-                }
-            }
-            if (group == RecordGroups.IDENTITY) {
-                // The signature used to live in the record dialog, which this screen replaced. It
-                // is part of the identity the college holds, so it stays with the identity fields.
-                val signature = rememberProfileBitmap(state.hasSignature, signature = true)
-                if (signature != null) {
-                    item {
-                        CleanSurfaceCard {
-                            Text(
-                                text = "Signature on record",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(Modifier.height(Spacing.tight))
-                            Image(
-                                bitmap = signature,
-                                contentDescription = "Your signature as the college holds it",
-                                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                                modifier = Modifier.height(56.dp)
-                            )
-                        }
-                    }
-                }
-            }
         }
     }
 }
 
-internal fun RecordContent(sections: List<RecordSection>) {
-    sections.forEachIndexed { sectionIdx, section ->
-        if (sectionIdx > 0) Spacer(Modifier.height(Spacing.betweenCards))
+/** One line of the facts about a paper: his section, and the marks it carries. */
+internal fun paperFacts(paper: PaperDetail): String = listOfNotNull(
+    paper.section.trim().takeIf { it.isNotBlank() }?.let { "Section $it" },
+    paper.maxTheory.trim().takeIf { it.isNotBlank() }?.let { "theory $it" },
+    paper.maxPractical.trim().takeIf { it.isNotBlank() }?.let { "practical $it" },
+    paper.maxIa.trim().takeIf { it.isNotBlank() }?.let { "internal assessment $it" }
+).joinToString(" · ")
+
+/** A titled group of fields, drawn the way the record draws its own groups. */
+@Composable
+private fun RecordGroupCard(title: String, rows: List<Pair<String, String>>) {
+    CleanSurfaceCard {
         Text(
-            text = section.title,
+            text = title,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.semantics { heading() }
         )
         Spacer(Modifier.height(Spacing.tight))
-        RecordRows(section.rows)
-        if (section.more.isNotEmpty()) {
-            var open by rememberSaveable { mutableStateOf(false) }
-            Spacer(Modifier.height(Spacing.small))
-            TextButton(onClick = { open = !open }) {
-                Text(
-                    if (open) stringResource(R.string.you_hide_more)
-                    else stringResource(R.string.you_show_more, section.more.size)
-                )
-            }
-            if (open) RecordRows(section.more)
-        }
-    }
-}
-
-private fun RecordRows(rows: List<Pair<String, String>>) {
-    rows.forEachIndexed { idx, (label, value) ->
-        if (idx > 0) SubtleDivider()
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(vertical = Spacing.insideCard)
-                // One stop per field. Drawn as two texts, a screen reader read the label and then
-                // the value as two separate swipes, and the field felt repeated. It is one fact,
-                // so it is one node, read as "Name, Shubham Sharma".
-                .clearAndSetSemantics { contentDescription = "$label, $value" }
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (value == NOT_GIVEN) MaterialTheme.colorScheme.onSurfaceVariant
-                else MaterialTheme.colorScheme.onSurface
-            )
-        }
+        RecordRows(rows)
     }
 }
 

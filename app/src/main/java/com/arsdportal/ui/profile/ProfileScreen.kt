@@ -77,7 +77,7 @@ fun ProfileScreen(
     state: AppUiState,
     onOpenSettings: () -> Unit,
     onOpenCampusHub: () -> Unit = {},
-    onOpenRecordSection: (String) -> Unit = {},
+    onOpenRecordSection: () -> Unit = {},
     onOpenWebPortal: (String, String, Boolean) -> Unit = { _, _, _ -> },
     onOpenAboutAndLegal: () -> Unit = {},
     onOpenCalendar: () -> Unit,
@@ -138,7 +138,7 @@ fun ProfileScreen(
             } else {
                 studentProfileItems(
                     state = state,
-                    onOpenGroup = onOpenRecordSection,
+                    onOpenDetails = onOpenRecordSection,
                     onOpenWebPortal = onOpenWebPortal
                 )
             }

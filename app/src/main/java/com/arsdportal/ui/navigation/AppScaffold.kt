@@ -474,9 +474,7 @@ fun MainAppScaffold(
                         state = state,
                         onOpenSettings = { navigateOnce(AppRoute.Settings) },
                         onOpenCampusHub = { navigateOnce(AppRoute.CampusHub) },
-                        onOpenRecordSection = { group ->
-                            navigateOnce(AppRoute.RecordSection(group))
-                        },
+                        onOpenRecordSection = { navigateOnce(AppRoute.RecordDetails) },
                         onOpenWebPortal = onOpenWebPortal,
                         onOpenAboutAndLegal = { navigateOnce(AppRoute.AboutAndLegal) },
                         onOpenCalendar = { navigateOnce(AppRoute.AcademicCalendar) },
@@ -505,8 +503,7 @@ fun MainAppScaffold(
                         onOpenSocieties = { navigateOnce(AppRoute.Societies) },
                         onOpenCampusPictures = { navigateOnce(AppRoute.CampusPictures) }
                     )
-                    is AppRoute.RecordSection -> com.arsdportal.ui.profile.RecordSectionScreen(
-                        group = route.group,
+                    AppRoute.RecordDetails -> com.arsdportal.ui.profile.RecordDetailsScreen(
                         state = state
                     )
                     AppRoute.Settings -> SettingsScreen(
