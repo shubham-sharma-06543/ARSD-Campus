@@ -27,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Campaign
@@ -776,7 +777,10 @@ fun HomeScreen(
                     QuickTile(
                         title = "Syllabus",
                         subtitle = if (mySyllabusCount > 0) "$mySyllabusCount for course" else "Course & subjects",
-                        icon = Icons.Filled.School,
+                        // A document, not the graduation cap: the cap belongs to the Exam
+                        // heading now, and two tiles reading as the same mark is the thing this
+                        // change is for. MenuBook is already the Notes & PYQs tile.
+                        icon = Icons.Filled.Description,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
