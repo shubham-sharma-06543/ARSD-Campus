@@ -119,16 +119,6 @@ object TimetableMatcher {
         return nameKey(head).ifBlank { nameKey(cellText) }
     }
 
-    /**
-     * The key an assignment is remembered under: the cell's key, scoped to the workbook it came
-     * from. The same abbreviation on another department's sheet means a different paper, so it is
-     * never inherited across workbooks.
-     */
-    fun assignmentStoreKey(workbookUrl: String, cellKey: String): String {
-        val wb = workbookUrl.trim().lowercase(Locale.US).substringAfterLast('/').substringBefore('?')
-        return "$wb|$cellKey"
-    }
-
     /** A token that starts the part of a cell that is not the subject. */
     private fun isMarkerToken(token: String, paperShortForms: Set<String> = emptySet()): Boolean {
         val t = token.trim()

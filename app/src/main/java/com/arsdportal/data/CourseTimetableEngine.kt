@@ -699,36 +699,6 @@ object CourseTimetableEngine {
         val unmatched: Int
     )
 
-    /**
-     * Applies the student's one-time assignments to classes the sheet left unresolved.
-     *
-     * A class whose cell key has an assignment to a paper this student is registered for takes
-     * that paper's name and stops being unresolved; the sheet's own words stay in rawDetails, so
-     * the row can still say where it came from. Anything still without an assignment keeps
-     * counting towards unmatchedCells, which is what keeps the gap line truthful.
-     */
-    fun applyAssignments(
-        result: AutoTimetableResult,
-        assignments: Map<String, String>,
-        registered: List<RegisteredPaper>
-    ): AutoTimetableResult {
-        if (result.classes.isEmpty() || assignments.isEmpty()) return result
-        val byCode = registered.associateBy { it.code }
-        val byName = registered.associateBy { TimetableMatcher.nameKey(it.name) }
-        var changed = false
-        val classes = result.classes.map { c ->
-            if (!c.isUnresolved) return@map c
-            val cellKey = TimetableMatcher.assignmentKey(c.rawDetails.ifBlank { c.subject })
-            val stored = assignments[TimetableMatcher.assignmentStoreKey(result.coreWorkbookUrl, cellKey)]
-                ?: return@map c
-            val paper = byCode[stored] ?: byName[TimetableMatcher.nameKey(stored)] ?: return@map c
-            changed = true
-            c.copy(subject = paper.name, isUnresolved = false)
-        }
-        if (!changed) return result
-        return result.copy(classes = classes, unmatchedCells = classes.count { it.isUnresolved })
-    }
-
     internal fun extractClassesFromSheet(
         sheet: XlsxSheetContent,
         facultyToPaper: Map<String, List<String>>,
@@ -797,10 +767,8 @@ object CourseTimetableEngine {
                             })
                         )
                         TimetableMatch.Unresolved -> {
-                            // Kept, not dropped: the class is real, only its name is the
-                            // sheet's own abbreviation. The row says so and the student can
-                            // assign it once.
-                            out.add(entry.copy(isUnresolved = true))
+                            // Not shown anywhere. A class that did not match one of his papers is
+                            // counted only, so everything on the screen is real.
                             unmatched++
                         }
                     }

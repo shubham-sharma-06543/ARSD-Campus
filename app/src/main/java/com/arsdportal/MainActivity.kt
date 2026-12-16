@@ -292,7 +292,6 @@ class MainActivity : FragmentActivity() {
                                 onDeleteSlot = vm::deleteClassSlot,
                                 onUndoDeleteSlot = vm::undoDeleteClassSlot,
                                 onImportTimetable = vm::importTimetable,
-                                onAssignTimetableCell = vm::assignTimetableCell,
                                 onRefreshExams = vm::refreshEverything,
                                 onRefreshDeptTimetables = vm::refreshEverything,
                                 onRefreshCalendar = vm::refreshEverything,

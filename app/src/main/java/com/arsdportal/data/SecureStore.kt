@@ -677,7 +677,7 @@ class SecureStore(context: Context) {
                         put("room", c.room)
                         put("type", c.type)
                         put("isElectivePlaceholder", c.isElectivePlaceholder)
-                        put("isUnresolved", c.isUnresolved)
+                        put("sourceWorkbook", c.sourceWorkbook)
                     })
                 }
             })
@@ -699,27 +699,6 @@ class SecureStore(context: Context) {
             })
         }
         prefs.edit().putString("auto_timetable_cache", o.toString()).apply()
-    }
-
-    /**
-     * The one-time assignments the student made for sheet entries the app could not name, keyed by
-     * TimetableMatcher.assignmentStoreKey and holding the paper's code.
-     */
-    fun loadTimetableAssignments(): Map<String, String> {
-        val raw = prefs.getString("auto_timetable_assignments", null) ?: return emptyMap()
-        return runCatching {
-            val o = JSONObject(raw)
-            o.keys().asSequence().associateWith { o.optString(it) }.filterValues { it.isNotBlank() }
-        }.getOrElse { emptyMap() }
-    }
-
-    fun putTimetableAssignment(storeKey: String, paperCode: String) {
-        if (storeKey.isBlank() || paperCode.isBlank()) return
-        val map = loadTimetableAssignments().toMutableMap()
-        map[storeKey] = paperCode
-        val o = JSONObject()
-        map.forEach { (k, v) -> o.put(k, v) }
-        prefs.edit().putString("auto_timetable_assignments", o.toString()).apply()
     }
 
     fun loadAutoTimetable(): AutoTimetableResult? {
@@ -744,7 +723,7 @@ class SecureStore(context: Context) {
                     room = c.optString("room"),
                     type = c.optString("type", "Theory"),
                     isElectivePlaceholder = c.optBoolean("isElectivePlaceholder", false),
-                    isUnresolved = c.optBoolean("isUnresolved", false)
+                    sourceWorkbook = c.optString("sourceWorkbook")
                 )
             }
             val elArr = o.optJSONArray("electives") ?: JSONArray()

@@ -415,10 +415,10 @@ data class AutoTimetableClass(
     val type: String = "Theory",
     val isElectivePlaceholder: Boolean = false,
     /**
-     * The sheet named something this student's registered papers do not match. The class is kept
-     * and shown with the sheet's own words, and can be assigned to a paper once.
+     * The workbook this class was read from. A week can be built from more than one, and the source
+     * card names them so a student can tell where a row came from.
      */
-    val isUnresolved: Boolean = false
+    val sourceWorkbook: String = ""
 )
 
 data class AutoElectiveSchedule(
