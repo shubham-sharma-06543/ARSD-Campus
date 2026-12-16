@@ -1007,10 +1007,10 @@ private fun QuickTile(
                             }
                         )
                     }
-                    TappableIconButton(
-                        onClick = onDismissUpdateBanner,
-                        modifier = Modifier.size(48.dp)
-                    ) {
+                    // No modifier here: TappableIconButton takes only onClick, enabled and
+                    // content, and it is already a 48dp square inside (CommonUi.kt, its own Box
+                    // is Modifier.size(48.dp)). Passing one was a compile error.
+                    TappableIconButton(onClick = onDismissUpdateBanner) {
                         Icon(
                             imageVector = Icons.Filled.Close,
                             contentDescription = stringResource(R.string.home_hide_update)
