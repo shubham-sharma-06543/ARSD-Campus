@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.arsdportal.AppUiState
+import com.arsdportal.core.counted
 import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.CollegeWebsiteClient
 import com.arsdportal.data.NoticeCategory
@@ -257,7 +258,7 @@ fun NoticesScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             val syncText = if (state.noticesFetchedAt > 0L) {
-                                "${filtered.size} notices · ${formatRelativeSyncTime(state.noticesFetchedAt)}"
+                                "${counted(filtered.size, "notice")} · ${formatRelativeSyncTime(state.noticesFetchedAt)}"
                             } else "From the college website and Delhi University notices"
                             Text(
                                 text = syncText,

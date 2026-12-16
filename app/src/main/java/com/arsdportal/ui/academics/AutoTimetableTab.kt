@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.arsdportal.AppUiState
+import com.arsdportal.core.counted
 import com.arsdportal.data.AutoElectiveSchedule
 import com.arsdportal.data.AutoTimetableClass
 import com.arsdportal.data.CourseTimetableEngine
@@ -307,7 +308,7 @@ internal fun AutoTimetableBetaTab(
             } else if (res != null) {
                 item(key = "beta_day_bar") {
                     val dayLabel = if (weekView) {
-                        "Full week (${res.classes.size} classes)"
+                        "Full week (${counted(res.classes.size, "class", "classes")})"
                     } else {
                         val todayTag = if (selectedDay == initialDay) " · Today" else ""
                         "${TimetableCodec.dayNames[selectedDay - 1]}$todayTag (${dayClasses.size})"
@@ -393,7 +394,7 @@ internal fun AutoTimetableBetaTab(
                                     onClick = onImportToPersonal,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text("Import all ${res.classes.size} classes to Timetable")
+                                    Text("Import all ${counted(res.classes.size, "class", "classes")} to Timetable")
                                 }
                             }
                             if (res.coreWorkbookUrl.isNotBlank()) {

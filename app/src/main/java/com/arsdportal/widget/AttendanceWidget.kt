@@ -12,6 +12,7 @@ import android.widget.RemoteViews
 import com.arsdportal.MainActivity
 import com.arsdportal.PrimaryTab
 import com.arsdportal.R
+import com.arsdportal.core.counted
 import com.arsdportal.data.AttendancePlanner
 import com.arsdportal.data.SecureStore
 import com.arsdportal.data.Snapshot
@@ -113,7 +114,7 @@ class AttendanceWidget : AppWidgetProvider() {
                 val percent = if (snapshot.overallHeld <= 0) "--"
                 else String.format(Locale.US, "%.1f%%", snapshot.overallPercentExact)
                 val countText = if (snapshot.overallHeld > 0) {
-                    "${snapshot.overallAttended} of ${snapshot.overallHeld} lectures"
+                    "${snapshot.overallAttended} of ${counted(snapshot.overallHeld, "class", "classes")}"
                 } else {
                     "No lectures recorded yet"
                 }

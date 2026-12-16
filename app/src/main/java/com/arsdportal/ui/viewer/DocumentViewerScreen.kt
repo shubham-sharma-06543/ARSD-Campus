@@ -1,5 +1,6 @@
 package com.arsdportal.ui.viewer
 
+import com.arsdportal.core.counted
 import com.arsdportal.data.ExportCache
 import android.Manifest
 import android.content.Context
@@ -351,7 +352,7 @@ private fun ViewerActionBar(
             val subtitle = when (payload) {
                 is ViewerPayload.PdfReady -> "${payload.pageCount} page${if (payload.pageCount == 1) "" else "s"} · PDF"
                 is ViewerPayload.ImageReady -> "Image preview · Pinch or tap zoom"
-                is ViewerPayload.XlsxReady -> "${payload.workbook.sheets.size} sheets · Spreadsheet"
+                is ViewerPayload.XlsxReady -> "${counted(payload.workbook.sheets.size, "sheet")} · Spreadsheet"
                 is ViewerPayload.ArticleReady -> payload.article.dateText.ifBlank { "Official update" }
                 ViewerPayload.Loading -> "Loading..."
                 is ViewerPayload.Failed -> "Unavailable offline"

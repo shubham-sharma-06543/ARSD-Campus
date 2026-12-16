@@ -177,7 +177,7 @@ internal fun MarksTab(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = "$publishedCount of ${mergedRows.size} papers have marks",
+                                text = "$publishedCount of ${mergedRows.size} ${if (mergedRows.size == 1) "paper" else "papers"} ${if (publishedCount == 1) "has" else "have"} marks",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )

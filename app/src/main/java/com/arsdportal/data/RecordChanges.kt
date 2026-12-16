@@ -1,5 +1,7 @@
 package com.arsdportal.data
 
+import com.arsdportal.core.counted
+
 /**
  * What a sync found that is actually new.
  *
@@ -23,19 +25,19 @@ data class RecordChanges(
         if (attendance.isNotEmpty()) {
             parts.add(
                 if (attendance.size == 1) "Attendance updated for ${attendance.first()}"
-                else "Attendance updated for ${attendance.size} papers"
+                else "Attendance updated for ${counted(attendance.size, "paper")}"
             )
         }
         if (marks.isNotEmpty()) {
             parts.add(
                 if (marks.size == 1) "New marks for ${marks.first()}"
-                else "New marks for ${marks.size} papers"
+                else "New marks for ${counted(marks.size, "paper")}"
             )
         }
         if (exams.isNotEmpty()) {
             parts.add(
                 if (exams.size == 1) "Exam update for ${exams.first()}"
-                else "Exam updates for ${exams.size} papers"
+                else "Exam updates for ${counted(exams.size, "paper")}"
             )
         }
         if (timetable.isNotEmpty()) {

@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.arsdportal.AppUiState
+import com.arsdportal.core.counted
 import com.arsdportal.data.AttendancePlanner
 import com.arsdportal.data.AttendanceSortOption
 import com.arsdportal.data.DataFreshness
@@ -532,9 +533,9 @@ fun SubjectDetailScreen(
                         if (paper.hasClasses) {
                             Text(
                                 text = if (paper.totalBenefit > 0) {
-                                    "${paper.effectiveAttended} of ${paper.effectiveHeld} lectures counted, ${paper.totalBenefit} benefit lectures"
+                                    "${paper.effectiveAttended} of ${counted(paper.effectiveHeld, "class", "classes")} counted, ${counted(paper.totalBenefit, "class", "classes")} counted from other papers"
                                 } else {
-                                    "${paper.effectiveAttended} of ${paper.effectiveHeld} counted"
+                                    "${paper.effectiveAttended} of ${counted(paper.effectiveHeld, "class", "classes")} counted"
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant

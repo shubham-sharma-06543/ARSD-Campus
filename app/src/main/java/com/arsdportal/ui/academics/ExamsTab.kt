@@ -1,5 +1,6 @@
 package com.arsdportal.ui.academics
 
+import com.arsdportal.core.counted
 import com.arsdportal.data.ExportCache
 import android.content.Intent
 import android.provider.CalendarContract
@@ -145,7 +146,7 @@ internal fun ExamsTab(
                             )
                             val meta = buildList {
                                 if (exams != null && exams.fetchedAt > 0L) add(formatRelativeSyncTime(exams.fetchedAt))
-                                if (exams != null && exams.sheetsRead.isNotEmpty()) add("${exams.sheetsRead.size} NEP sheets scanned")
+                                if (exams != null && exams.sheetsRead.isNotEmpty()) add(counted(exams.sheetsRead.size, "NEP sheet"))
                             }.joinToString(" · ")
                             if (meta.isNotBlank()) {
                                 Text(

@@ -1,5 +1,6 @@
 package com.arsdportal.ui.academics
 
+import com.arsdportal.core.counted
 import com.arsdportal.data.ExportCache
 import android.content.Intent
 import androidx.compose.foundation.clickable
@@ -175,7 +176,7 @@ internal fun TimetableTab(
             item {
                 var dayMenuOpen by rememberSaveable { mutableStateOf(false) }
                 val dayLabel = if (weekView) {
-                    "Week overview (${state.classes.size} classes)"
+                    "Week overview (${counted(state.classes.size, "class", "classes")})"
                 } else {
                     val count = daySlots.size
                     val tag = if (selectedDay == initialDay) " · Today" else ""

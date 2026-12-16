@@ -65,6 +65,7 @@ import com.arsdportal.BuildConfig
 import com.arsdportal.AppUiState
 import com.arsdportal.PrimaryTab
 import com.arsdportal.R
+import com.arsdportal.core.counted
 import com.arsdportal.data.AttendancePlanner
 import com.arsdportal.data.portalStatusFacts
 import com.arsdportal.data.CollegeNotice
@@ -471,7 +472,7 @@ fun HomeScreen(
                         )
                         Text(
                             text = if (hasClasses) {
-                                "${snap.overallAttended} of ${snap.overallHeld} lectures · Target ${state.targetAttendancePercent}%"
+                                "${snap.overallAttended} of ${counted(snap.overallHeld, "class", "classes")} · Target ${state.targetAttendancePercent}%"
                             } else {
                                 "Attendance will appear once classes are recorded"
                             },

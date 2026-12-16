@@ -19,6 +19,7 @@ import com.arsdportal.core.PortalCertificateState
 import com.arsdportal.core.PortalUnavailableException
 import com.arsdportal.core.RequestCancelledException
 import com.arsdportal.core.SessionExpiredException
+import com.arsdportal.core.counted
 import com.arsdportal.data.AcademicCalendarItem
 import com.arsdportal.data.OpenRefresh
 import com.arsdportal.data.RecordDiff
@@ -1861,7 +1862,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         store.timetableJson = TimetableCodec.encodeJson(normalized)
         _state.update { it.copy(classes = normalized) }
         refreshWidgetsAsync()
-        showTransient("Imported ${normalized.size} timetable slots.")
+        showTransient("Imported ${counted(normalized.size, "timetable slot")}.")
         return true
     }
 
@@ -1964,7 +1965,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         refreshWidgetsAsync()
         showTransient(
             if (addedCount > 0) "Added $addedCount classes to your Timetable."
-            else "All ${candidateSlots.size} classes are already in your Timetable."
+            else "All ${counted(candidateSlots.size, "class", "classes")} are already in your Timetable."
         )
     }
 
