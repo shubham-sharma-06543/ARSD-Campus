@@ -3,6 +3,7 @@ package com.arsdportal.ui.attendance
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -51,6 +51,7 @@ import com.arsdportal.data.AttendancePlanner
 import com.arsdportal.data.AttendanceSortOption
 import com.arsdportal.data.DataFreshness
 import com.arsdportal.data.PaperAttendance
+import com.arsdportal.data.PaperStatus
 import com.arsdportal.data.Snapshot
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.CompactDropdownSelector
@@ -351,90 +352,101 @@ fun AttendanceListScreen(
             )
         }
 
-        itemsIndexed(sortedPapers, key = { _, it -> "${it.id}|${it.paperName}" }) { _, paper ->
-            val plan = AttendancePlanner.plan(paper, target)
-            val isShort = paper.hasClasses && !plan.safe
-            CleanSurfaceCard(
-                onClick = { onSelectPaper(paper) },
-                borderColor = if (isShort) sem.warning else MaterialTheme.colorScheme.outlineVariant
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text(
-                            text = paper.paperName,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        // Read once, outside the builders: a plural lookup is not something to
-                        // call from inside a string builder.
-                        val heldText = pluralStringResource(R.plurals.classes, paper.effectiveHeld, paper.effectiveHeld)
-                        val benefitText = pluralStringResource(R.plurals.benefit_classes, paper.totalBenefit, paper.totalBenefit)
-                        val meta = buildString {
-                            append(paper.category.label)
-                            if (paper.hasClasses) {
-                                append(" · ${paper.effectiveAttended}/${paper.effectiveHeld}")
-                            } else {
-                                append(" · No classes yet")
-                            }
-                            if (paper.totalBenefit > 0) {
-                                // One word on this screen: classes. These are classes credited
-                                // to the paper, not lectures from another one.
-                                append(" · +$benefitText")
-                            }
-                        }
-                        val metaSpoken = buildString {
-                            append(paper.category.label)
-                            if (paper.hasClasses) {
-                                append(", ${paper.effectiveAttended} of $heldText")
-                            } else {
-                                append(", no classes yet")
-                            }
-                            if (paper.totalBenefit > 0) {
-                                append(", plus $benefitText")
-                            }
-                        }
-                        Text(
-                            text = meta,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.semantics { contentDescription = metaSpoken }
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = if (paper.hasClasses) formatPercent(paper.percentExact) else "--",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = when {
-                                !paper.hasClasses -> MaterialTheme.colorScheme.onSurfaceVariant
-                                isShort -> sem.warning
-                                else -> sem.success
-                            }
-                        )
-                        if (paper.hasClasses) {
-                            Text(
-                                text = if (isShort) "Attend ${plan.mustAttend} more" else "Can miss ${pluralStringResource(R.plurals.classes, plan.canMiss, plan.canMiss)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (isShort) sem.warning else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-                if (paper.hasClasses) {
-                    Spacer(Modifier.height(8.dp))
-                    DecorativeProgressBar(
-                        fraction = (paper.percentExact / 100.0).toFloat(),
-                        isWarning = isShort
+        // Block 4: one card, rows divided by the app's hairline. A card per row put a box
+        // inside a box for six numbers; the line does the same work and leaves the numbers room.
+        item {
+            CleanSurfaceCard {
+                sortedPapers.forEachIndexed { index, paper ->
+                    if (index > 0) SubtleDivider()
+                    AttendanceRow(
+                        paper = paper,
+                        targetPercent = state.targetAttendancePercent,
+                        onClick = { onSelectPaper(paper) }
                     )
                 }
             }
         }
         }
+    }
+}
+
+/**
+ * One subject in the list: the name and its number, what the number counts, and the sentence
+ * that says what to do about it. One stop, one tap target, one ripple.
+ */
+@Composable
+private fun AttendanceRow(
+    paper: PaperAttendance,
+    targetPercent: Int,
+    onClick: () -> Unit
+) {
+    val sem = LocalSemanticColors.current
+    val plan = remember(paper, targetPercent) { AttendancePlanner.plan(paper, targetPercent.toDouble()) }
+    val status = AttendancePlanner.statusOf(plan)
+    val heldText = pluralStringResource(R.plurals.classes, paper.effectiveHeld, paper.effectiveHeld)
+    val percentText = if (paper.hasClasses) formatPercent(paper.percentExact) else "--"
+    val countedLine = if (paper.hasClasses) {
+        "${paper.category.label} · ${paper.effectiveAttended} of $heldText"
+    } else {
+        "${paper.category.label} · No classes yet"
+    }
+    // The status word leads the sentence rather than sitting beside the number: the row gains
+    // nothing new to draw, and a reader hears the same word a sighted student reads.
+    val planLine = when (status) {
+        PaperStatus.SHORT ->
+            "Short. Attend the next ${pluralStringResource(R.plurals.classes, plan.mustAttend, plan.mustAttend)} to reach $targetPercent%."
+        PaperStatus.CLOSE ->
+            "Close. One more missed class puts you below $targetPercent%."
+        PaperStatus.SAFE ->
+            "Safe. You can miss ${pluralStringResource(R.plurals.more_classes, plan.canMiss, plan.canMiss)}."
+        PaperStatus.NO_CLASSES ->
+            "No classes recorded for this paper yet."
+    }
+    val statusColor = when (status) {
+        PaperStatus.SHORT -> sem.warning
+        PaperStatus.CLOSE -> sem.warning
+        PaperStatus.SAFE -> sem.success
+        PaperStatus.NO_CLASSES -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "${paper.paperName}. $percentText. $countedLine. $planLine"
+            }
+            .padding(vertical = 12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top
+        ) {
+            Text(
+                text = paper.paperName,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f).padding(end = 12.dp)
+            )
+            Text(
+                text = percentText,
+                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.Bold,
+                color = statusColor
+            )
+        }
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = countedLine,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = planLine,
+            style = MaterialTheme.typography.bodySmall,
+            color = statusColor
+        )
     }
 }
 
