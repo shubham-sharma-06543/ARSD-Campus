@@ -230,7 +230,7 @@ fun MainAppScaffold(
     // entries, so switching between them never pushes a screen and back never lands on the other
     // half. One back rule, used by the gesture and by the top bar's Back button, so the two cannot
     // disagree: back from You leaves You for the tab he came from.
-    val inYou = route.parentTab == PrimaryTab.PROFILE && route !is AppRoute.SubjectDetail
+    val inYou = route == AppRoute.Profile
     val leaveYou: () -> Unit = {
         youHalf = 0
         onSelectPrimaryTab(youReturnTab)
@@ -243,7 +243,18 @@ fun MainAppScaffold(
         }
     }
     val activeTab = route.parentTab
-    val showBack = state.isSecondaryRoute
+    // A tab root is one of the five tabs, and the five tabs are drawn at a root and nowhere else.
+    // Everything else - a paper, a record group, a document, a web page, the settings - is content:
+    // the bar is not there, because a bar under content offers tabs that leave it. This is the rule
+    // he stated, and it is decided here once rather than by each screen.
+    val atTabRoot = when (route) {
+        AppRoute.Home, AppRoute.Attendance, is AppRoute.Academics, AppRoute.Notices, AppRoute.Profile -> true
+        else -> false
+    }
+    // The way back exists wherever the bar does not, and it is the same way back: the top bar's
+    // Back and the system gesture call one function. Before this, the routes missing from
+    // isSecondaryRoute had neither a bar nor a visible Back.
+    val showBack = !atTabRoot
     // A subject is a full-screen detail: no bottom bar under it, its own name in the bar, and a
     // way back that says "Back" instead of an arrow that only a sighted reader can follow.
     val subjectPaper = (route as? AppRoute.SubjectDetail)?.let { detail ->
@@ -322,7 +333,7 @@ fun MainAppScaffold(
         bottomBar = {
             // Hidden while a subject is open: the subject is the whole screen, and a bar under it
             // would offer tabs that leave it.
-            if (!isSubjectDetail) {
+            if (!isSubjectDetail && atTabRoot) {
                 if (inYou) {
                     YouTabBar(
                         activeHalf = youHalf,
