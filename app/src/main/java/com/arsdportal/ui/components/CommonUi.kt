@@ -562,7 +562,10 @@ fun RemoteThumbnailImage(
     contentDescription: String?,
     onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)?,
     modifier: Modifier = Modifier,
-    maxSizePx: Int = 720
+    maxSizePx: Int = 720,
+    // Crop is right for a small round thumbnail. A photo that is the point of the card is fitted
+    // instead, so nothing in it is ever cut off.
+    contentScale: ContentScale = ContentScale.Crop
 ) {
     if (url.isBlank() || onDownloadBytes == null) return
     val bmpState = produceState<Bitmap?>(initialValue = null, url) {
@@ -592,7 +595,7 @@ fun RemoteThumbnailImage(
     Image(
         bitmap = bmp.asImageBitmap(),
         contentDescription = contentDescription,
-        contentScale = ContentScale.Crop,
+        contentScale = contentScale,
         modifier = modifier.alpha(fade)
     )
 }

@@ -42,6 +42,10 @@ import com.arsdportal.data.FeedPost
 import com.arsdportal.data.NoticeCategory
 import com.arsdportal.ui.notices.NoticesScreen
 import com.arsdportal.ui.components.CleanSurfaceCard
+import com.arsdportal.ui.home.UpdateAchievementsStrip
+import com.arsdportal.ui.home.UpdatePhotoStrip
+import com.arsdportal.ui.home.achievementsOf
+import com.arsdportal.ui.home.bannersOf
 
 /**
  * The Updates tab.
@@ -78,6 +82,9 @@ fun NoticesWithChannel(
     // identity under the screen is what made a swipe land somewhere else.
     // Three tabs. The screen opens on his own channel, which is the one he built. The restricted
     // one sits last: someone who taps it reads the line, someone who does not loses nothing.
+    // The two strips on his own channel: photos with a caption, and what he chose to celebrate.
+    val photoStrip = remember(feed) { bannersOf(feed) }
+    val achievements = remember(feed) { achievementsOf(feed) }
     val sections = remember(own != null) {
         buildList {
             add(UpdatesSection.OWN)
@@ -152,7 +159,28 @@ fun NoticesWithChannel(
                     fetchedAt = state.feedFetchedAt,
                     emptyLine = "This channel has not posted anything yet.",
                     onOpenPost = { openPostChannel = own?.channel?.title.orEmpty(); openPost = it },
-                    onDownloadBytes = onDownloadBytes
+                    onDownloadBytes = onDownloadBytes,
+                    header = if (photoStrip.isEmpty() && achievements.isEmpty()) {
+                        null
+                    } else {
+                        {
+                            Column(Modifier.fillMaxWidth()) {
+                                if (photoStrip.isNotEmpty()) {
+                                    UpdatePhotoStrip(
+                                        banners = photoStrip,
+                                        channelTitle = own?.channel?.title ?: "Updates",
+                                        onDownloadBytes = onDownloadBytes
+                                    )
+                                }
+                                if (achievements.isNotEmpty()) {
+                                    UpdateAchievementsStrip(
+                                        posts = achievements,
+                                        channelTitle = own?.channel?.title ?: "Updates"
+                                    )
+                                }
+                            }
+                        }
+                    }
                 )
                 UpdatesSection.WEBSITE -> NoticesScreen(
                     state = state,
@@ -200,7 +228,9 @@ fun ChannelTab(
     fetchedAt: Long,
     emptyLine: String = "This channel has not posted anything yet.",
     onOpenPost: (FeedPost) -> Unit,
-    onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)? = null
+    onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)? = null,
+    /** What sits above the posts on this tab, when this channel has something to put there. */
+    header: (@Composable () -> Unit)? = null
 ) {
     if (feed == null) {
         Column(Modifier.fillMaxSize().padding(16.dp)) {
@@ -233,6 +263,9 @@ fun ChannelTab(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        if (header != null) {
+            item { header() }
+        }
         item {
             // The heading carries the section's name, so swiping to a section has it read out
             // once, and the name is not repeated on every card below it.
