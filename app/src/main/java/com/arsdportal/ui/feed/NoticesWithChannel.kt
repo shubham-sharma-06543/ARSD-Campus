@@ -4,6 +4,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import com.arsdportal.ui.theme.Spacing
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -12,10 +15,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
@@ -100,24 +101,20 @@ fun NoticesWithChannel(
         // ("Update / s", "Comin / g Soon"). These buttons take the width their words need, the row
         // scrolls when they do not all fit, and each one carries the tab role and its own selected
         // state, so the section a student is on is announced with its position.
-        val sectionRow = rememberLazyListState()
-        LaunchedEffect(safeCurrent, sections.size) {
-            val info = sectionRow.layoutInfo
-            val item = info.visibleItemsInfo.firstOrNull { it.index == safeCurrent }
-            val fullyVisible = item != null &&
-                item.offset >= info.viewportStartOffset &&
-                item.offset + item.size <= info.viewportEndOffset
-            if (!fullyVisible) sectionRow.animateScrollToItem(safeCurrent)
-        }
-        LazyRow(
-            state = sectionRow,
+        // The section switch is the app's sub-tab pattern: a row that wraps rather than scrolls, one
+        // selectable group, each tab carrying the tab role and its own selected state. It used to be
+        // a scrolling row, which hid a section off the edge at a large text size - and a hidden
+        // destination is the same as a missing one.
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .selectableGroup(),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .selectableGroup()
+                .padding(horizontal = Spacing.betweenCards, vertical = Spacing.insideCard),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.insideCard),
+            verticalArrangement = Arrangement.spacedBy(Spacing.insideCard)
         ) {
-            itemsIndexed(sections, key = { _, section -> section.name }) { index, section ->
+            sections.forEachIndexed { index, section ->
                 val isSelected = safeCurrent == index
                 Surface(
                     modifier = Modifier.selectable(
@@ -142,8 +139,7 @@ fun NoticesWithChannel(
                 ) {
                     Text(
                         text = labelOf(section),
-                        // The selected section is bold as well as tinted and outlined, so the
-                        // choice does not rest on colour alone.
+                        // Bold as well as tinted and outlined, so the choice does not rest on colour.
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                         ),
@@ -152,7 +148,7 @@ fun NoticesWithChannel(
                         } else {
                             MaterialTheme.colorScheme.onSurface
                         },
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)
+                        modifier = Modifier.padding(horizontal = Spacing.betweenCards, vertical = Spacing.betweenCards)
                     )
                 }
             }
