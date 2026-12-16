@@ -958,7 +958,20 @@ object ExamsRepository {
      * time and were dropped.
      */
     private val commencementRe = Regex("TIME\\s+OF\\s+COMMENCEMENT\\s*:?\\s*(.+)", RegexOption.IGNORE_CASE)
-    private val headerDateRe = Regex("(\\d{1,2})(?:ST|ND|RD|TH)?\\s+([A-Za-z]+),?\\s*(\\d{4})", RegexOption.IGNORE_CASE)
+    /**
+     * A date written as a day, a month and a year.
+     *
+     * The South Campus sheets write it as "04th Dec.,2026" - a comma before the period - and as
+     * "04tnDec.,2026", with the ordinal mangled and no space before the month. Nine of the 41 sheets
+     * on the December 2026 page use one of those, and the reader's stricter form matched none of
+     * them, so every paper in nine programmes was invisible. The ordinal is optional, the space before
+     * the month is optional, and any punctuation between the month and the year is allowed; the month
+     * name is still checked against the twelve, so a loose match cannot invent a date.
+     */
+    private val headerDateRe = Regex(
+        "(\\d{1,2})(?:[A-Za-z]{2})?\\s*([A-Za-z]{3,})[.,]*\\s*(\\d{4})",
+        RegexOption.IGNORE_CASE
+    )
     private val yearRe = Regex("^\\d{4}$")
     private val months = listOf(
         "january", "february", "march", "april", "may", "june",
