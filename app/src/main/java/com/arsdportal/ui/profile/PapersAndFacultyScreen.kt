@@ -11,9 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,6 +26,7 @@ import com.arsdportal.data.PaperDetail
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.SectionHeader
+import com.arsdportal.ui.components.SectionSwitchRow
 import com.arsdportal.ui.theme.Spacing
 
 /**
@@ -53,28 +52,11 @@ fun PapersAndFacultyScreen(
     Column(modifier = modifier.fillMaxSize()) {
         // The same two-way switch the Study tab uses: two destinations, each a full list, chosen
         // rather than stacked.
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.betweenCards, vertical = Spacing.insideCard),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.insideCard)
-        ) {
-            if (byFaculty) {
-                OutlinedButton(onClick = { byFaculty = false }, modifier = Modifier.weight(1f)) {
-                    Text("Papers")
-                }
-                Button(onClick = { byFaculty = true }, modifier = Modifier.weight(1f)) {
-                    Text("Faculty")
-                }
-            } else {
-                Button(onClick = { byFaculty = false }, modifier = Modifier.weight(1f)) {
-                    Text("Papers")
-                }
-                OutlinedButton(onClick = { byFaculty = true }, modifier = Modifier.weight(1f)) {
-                    Text("Faculty")
-                }
-            }
-        }
+        SectionSwitchRow(
+            labels = listOf("Papers", "Faculty"),
+            selectedIndex = if (byFaculty) 1 else 0,
+            onSelect = { byFaculty = it == 1 }
+        )
 
         if (papers.isEmpty()) {
             EmptyOrErrorState(

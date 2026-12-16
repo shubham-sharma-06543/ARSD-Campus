@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.arsdportal.AcademicsTab
 import com.arsdportal.AppUiState
 import com.arsdportal.data.InAppDocument
+import com.arsdportal.ui.components.SectionSwitchRow
 import com.arsdportal.ui.components.SubtleDivider
 
 @Composable
@@ -132,32 +133,11 @@ private fun StudyHome(
     // Honoured once: the next visit opens where Study normally opens.
     LaunchedEffect(startSection) { if (startSection != null) onSectionConsumed() }
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            val notesSelected = section != "syllabus"
-            if (notesSelected) {
-                Button(onClick = { section = "notes" }, modifier = Modifier.weight(1f)) {
-                    Text("Notes & past papers")
-                }
-            } else {
-                OutlinedButton(onClick = { section = "notes" }, modifier = Modifier.weight(1f)) {
-                    Text("Notes & past papers")
-                }
-            }
-            if (!notesSelected) {
-                Button(onClick = { section = "syllabus" }, modifier = Modifier.weight(1f)) {
-                    Text("Syllabus")
-                }
-            } else {
-                OutlinedButton(onClick = { section = "syllabus" }, modifier = Modifier.weight(1f)) {
-                    Text("Syllabus")
-                }
-            }
-        }
+        SectionSwitchRow(
+            labels = listOf("Notes & past papers", "Syllabus"),
+            selectedIndex = if (section == "syllabus") 1 else 0,
+            onSelect = { section = if (it == 1) "syllabus" else "notes" }
+        )
         when (section) {
             "syllabus" -> SyllabusTab(state, onRefreshSyllabi, onOpenDocument)
             else -> StudyAndPyqTab(

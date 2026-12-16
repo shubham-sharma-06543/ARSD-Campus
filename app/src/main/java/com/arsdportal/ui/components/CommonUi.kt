@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -952,6 +955,74 @@ fun TappableIconButton(
             }
         ) {
             content()
+        }
+    }
+}
+
+/**
+ * A switch between full screens, drawn as the app's sub-tab row.
+ *
+ * Each option is one stop with the tab role and its own selected state, the row is one selectable
+ * group so a reader hears "tab, 2 of 3", and both states are the same composable - a Button swapped
+ * for an OutlinedButton on every tap replaces the node under the finger with a different one and
+ * tells a reader nothing about which half is showing.
+ *
+ * Labels are passed in rather than taken from a resource, because the callers are the Academics
+ * sub-tabs and the two Study and Papers switches, whose words are already in their own files.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SectionSwitchRow(
+    labels: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    FlowRow(
+        modifier = modifier
+            .fillMaxWidth()
+            .selectableGroup()
+            .padding(horizontal = Spacing.betweenCards, vertical = Spacing.insideCard),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.insideCard),
+        verticalArrangement = Arrangement.spacedBy(Spacing.insideCard)
+    ) {
+        labels.forEachIndexed { index, label ->
+            val isSelected = index == selectedIndex
+            Surface(
+                modifier = Modifier.selectable(
+                    selected = isSelected,
+                    role = Role.Tab,
+                    onClick = { onSelect(index) }
+                ),
+                shape = MaterialTheme.shapes.small,
+                color = if (isSelected) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surface
+                },
+                border = BorderStroke(
+                    1.dp,
+                    if (isSelected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant
+                    }
+                )
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                    ),
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    // No ellipsis at a large font setting: the label wraps inside its own tab.
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)
+                )
+            }
         }
     }
 }
