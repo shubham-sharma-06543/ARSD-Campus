@@ -237,10 +237,12 @@ fun saveBytesToDownloads(
 fun SectionHeader(title: String, modifier: Modifier = Modifier) {
     Text(
         text = title,
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // A heading reads as a heading: larger than body text, in the main ink colour, with the
+        // same top and bottom padding the cards use.
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurface,
         modifier = modifier
-            .padding(top = 8.dp, bottom = 4.dp)
+            .padding(top = 12.dp, bottom = 4.dp)
             .semantics { heading() }
     )
 }
@@ -269,7 +271,9 @@ fun LoadingLine(message: String, modifier: Modifier = Modifier) {
 @Composable
 fun CleanSurfaceCard(
     modifier: Modifier = Modifier,
-    borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
+    // The card edge has to be visible in sunlight, so it is the outline colour at 1.5dp rather
+    // than a hairline of the faintest variant.
+    borderColor: Color = MaterialTheme.colorScheme.outline,
     containerColor: Color = MaterialTheme.colorScheme.surface,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
@@ -281,7 +285,7 @@ fun CleanSurfaceCard(
             modifier = base.heightIn(min = 52.dp),
             shape = MaterialTheme.shapes.medium,
             color = containerColor,
-            border = BorderStroke(1.dp, borderColor)
+            border = BorderStroke(1.5.dp, borderColor)
         ) {
             Column(modifier = Modifier.padding(16.dp), content = content)
         }
@@ -290,7 +294,7 @@ fun CleanSurfaceCard(
             modifier = base,
             shape = MaterialTheme.shapes.medium,
             color = containerColor,
-            border = BorderStroke(1.dp, borderColor)
+            border = BorderStroke(1.5.dp, borderColor)
         ) {
             Column(modifier = Modifier.padding(16.dp), content = content)
         }

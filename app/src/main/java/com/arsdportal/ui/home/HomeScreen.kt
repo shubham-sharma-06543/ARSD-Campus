@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.School
@@ -308,16 +309,6 @@ fun HomeScreen(
             }
         }
 
-        val updAvail = state.updateState.available
-        if (updAvail != null && updAvail.tagName != state.updateState.dismissedBannerTag) {
-            item {
-                UpdateBannerCard(
-                    updateState = state.updateState,
-                    onOpenDialog = onOpenUpdateDialog,
-                    onDismiss = onDismissUpdateBanner
-                )
-            }
-        }
 
         // Block 2: today, the largest thing on the screen. At most five lines: the label row,
         // the class that is happening or next, up to two more of today's classes, and the way to
@@ -919,6 +910,43 @@ private fun QuickTile(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
+
+        // Block 8: an update, when there is one. One row, not merged, with its own dismiss.
+        val updAvail = state.updateState.available
+        if (updAvail != null && updAvail.tagName != state.updateState.dismissedBannerTag) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Update ${updAvail.tagName} · " +
+                            com.arsdportal.data.AppUpdater.formatSize(updAvail.apkSizeBytes),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    androidx.compose.material3.Button(onClick = onOpenUpdateDialog) {
+                        Text(
+                            if (state.updateState.downloadedApkPath != null) {
+                                stringResource(R.string.home_install)
+                            } else {
+                                stringResource(R.string.home_update)
+                            }
+                        )
+                    }
+                    TappableIconButton(
+                        onClick = onDismissUpdateBanner,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = stringResource(R.string.home_hide_update)
+                        )
+                    }
+                }
+            }
+        }
         }
     }
 }
