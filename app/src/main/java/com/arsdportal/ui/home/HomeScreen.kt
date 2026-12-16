@@ -221,6 +221,10 @@ fun HomeScreen(
         onRefresh = onRefresh,
         modifier = Modifier.fillMaxSize()
     ) {
+        // The pictures that close Home, worked out once per feed rather than on every frame.
+        val banners = remember(state.feed) { bannersOf(state.feed) }
+        val ownChannelTitle = state.feed?.own?.channel?.title ?: "Updates"
+
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
