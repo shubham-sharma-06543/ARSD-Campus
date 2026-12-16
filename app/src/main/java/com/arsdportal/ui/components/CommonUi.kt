@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -41,6 +42,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import com.arsdportal.data.PublicLoadNotice
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -714,7 +717,12 @@ fun <K> CompactDropdownSelector(
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .semantics { contentDescription = "$accessibilityLabel: $activeLabel" }
+                .semantics {
+                    contentDescription = "$accessibilityLabel: $activeLabel"
+                    // Without this the button sounds the same before and after a tap, so a
+                    // screen-reader user cannot tell whether the menu opened.
+                    stateDescription = if (expanded) "expanded" else "collapsed"
+                }
         ) {
             Text(
                 text = activeLabel,
@@ -726,16 +734,22 @@ fun <K> CompactDropdownSelector(
         }
         DropdownMenu(
             expanded = expanded,
-            onDismissRequest = { onExpandedChange(false) }
+            onDismissRequest = { onExpandedChange(false) },
+            // One set of choices, so a reader treats the items as alternatives rather than as
+            // unrelated buttons.
+            modifier = Modifier.selectableGroup()
         ) {
             options.forEach { (key, label) ->
-                val selected = key == selectedKey
+                val isSelected = key == selectedKey
                 DropdownMenuItem(
+                    // Bold and the primary colour show the choice on screen; this says it out
+                    // loud, which is the only way it is said at all for a reader.
+                    modifier = Modifier.semantics { selected = isSelected },
                     text = {
                         Text(
                             text = label,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                         )
                     },
                     onClick = {
