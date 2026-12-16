@@ -257,10 +257,22 @@ object CourseTimetableEngine {
         // case. The tab numeral is not evidence: Mathematics tabs are years, so "II(H)A" is
         // semester III.
         targetSheet?.let { sheet ->
-            if (bodySemester(sheet) == null) {
+            val evidence = semesterEvidence(sheet)
+            if (evidence.disagrees) {
+                warnings.add(
+                    "The \"${sheet.name}\" tab does not agree with itself about its semester: " +
+                        "${evidence.count} of its ${evidence.labelled} class labels say one semester and " +
+                        "${evidence.runnerUpCount} say another, so this week is shown but the semester is not certain."
+                )
+            } else if (evidence.semester == null) {
                 warnings.add(
                     "The \"${sheet.name}\" tab does not state its semester inside the sheet, so " +
                         "semester $targetSem was taken from the tab name. Check it against your portal record."
+                )
+            } else if (evidence.semester != targetSem) {
+                warnings.add(
+                    "The college's sheet for semester $targetSem states semester ${evidence.semester} in " +
+                        "${evidence.count} of its ${evidence.labelled} class labels. It is shown as printed."
                 )
             }
         }
@@ -539,32 +551,71 @@ object CourseTimetableEngine {
     }
 
     /**
-     * The semester a sheet's own body states, or null when it states none.
+     * What a sheet's own contents say its semester is.
      *
-     * The tab name is not evidence: in the Mathematics workbook "II(H)A" holds third-semester rows
-     * and "IV(H)" holds seventh-semester rows. So the body is read first - "Semester I", "First Year
-     * / I Semester", "3rd sem", a course-and-semester label row - and the tab name is only a
-     * tie-break when the body says nothing. Null means unknown, which is different from "not this
-     * semester" and must stay different.
+     * The semester is stated in the paper labels of the class cells - "BSc(H)Maths- III Sem
+     * Riemann-RKB (R-36)" - and not in a header row: in the Mathematics workbook the title block is
+     * only the college name and the department. So the evidence is counted, not read once.
      */
-    internal fun bodySemester(sheet: XlsxSheetContent): Int? {
-        // The header rows, then every row that did not become a class: the semester statement can
-        // sit in a merged title cell above the period row, or in a "Class / Semester" line inside
-        // the first few rows of the block.
-        val body = (listOf(sheet.subtitle) + sheet.fallbackRows.map { row -> row.joinToString(" ") })
-            .joinToString(" ")
-            .uppercase(Locale.US)
-        if (body.isBlank()) return null
-        // "SEMESTER I", "I SEMESTER", "SEM-3", "3RD SEM", "III SEM".
-        Regex("\\bSEM(?:ESTER)?\\.?\\s*[- ]?\\s*([IVX]{1,4}|\\d{1,2})\\b").find(body)?.let { m ->
-            return parseSemesterToken(m.groupValues[1])
+    internal data class SemesterEvidence(
+        val semester: Int?,
+        val count: Int,
+        val runnerUp: Int?,
+        val runnerUpCount: Int,
+        val labelled: Int,
+        val disagrees: Boolean
+    )
+
+    /**
+     * How much of a sheet's labelled cells one semester must account for to count as the sheet's
+     * semester. Two thirds: one stray label in a full sheet is a typo, but a sheet split near half
+     * and half is a broken sheet and the honest answer is that it disagrees with itself.
+     */
+    private const val SEMESTER_CONFIDENCE_NUMERATOR = 2
+    private const val SEMESTER_CONFIDENCE_DENOMINATOR = 3
+
+    /** Every semester statement in a sheet's text, counted. */
+    internal fun semesterEvidence(sheet: XlsxSheetContent): SemesterEvidence {
+        val texts = ArrayList<String>()
+        texts.add(sheet.subtitle)
+        sheet.fallbackRows.forEach { row -> texts.add(row.joinToString(" ")) }
+        sheet.daySchedules.forEach { day -> day.entries.forEach { texts.add(it.details) } }
+        val counts = HashMap<Int, Int>()
+        texts.forEach { text ->
+            semesterTokensIn(text).forEach { sem -> counts[sem] = (counts[sem] ?: 0) + 1 }
         }
-        Regex("\\b([IVX]{1,4}|\\d{1,2}(?:ST|ND|RD|TH)?)\\s*SEM(?:ESTER)?\\b").find(body)?.let { m ->
-            return parseSemesterToken(m.groupValues[1])
-        }
-        // A bare "First Year" is a year, not a semester, so it fixes nothing and is left unknown.
-        return null
+        val labelled = counts.values.sum()
+        if (labelled == 0) return SemesterEvidence(null, 0, null, 0, 0, disagrees = false)
+        val ranked = counts.entries.sortedByDescending { it.value }
+        val top = ranked.first()
+        val second = ranked.getOrNull(1)
+        val confident = top.value * SEMESTER_CONFIDENCE_DENOMINATOR >=
+            labelled * SEMESTER_CONFIDENCE_NUMERATOR
+        return SemesterEvidence(
+            semester = if (confident) top.key else null,
+            count = top.value,
+            runnerUp = second?.key,
+            runnerUpCount = second?.value ?: 0,
+            labelled = labelled,
+            disagrees = !confident
+        )
     }
+
+    /** The semesters a piece of sheet text states, as numbers. */
+    private fun semesterTokensIn(text: String): List<Int> {
+        val upper = text.uppercase(Locale.US)
+        val out = ArrayList<Int>()
+        Regex("\\bSEM(?:ESTER)?\\.?\\s*[- ]?\\s*([IVX]{1,4}|\\d{1,2})\\b").findAll(upper).forEach { m ->
+            parseSemesterToken(m.groupValues[1])?.let { out.add(it) }
+        }
+        Regex("\\b([IVX]{1,4}|\\d{1,2}(?:ST|ND|RD|TH)?)\\s*SEM(?:ESTER)?\\b").findAll(upper).forEach { m ->
+            parseSemesterToken(m.groupValues[1])?.let { out.add(it) }
+        }
+        return out
+    }
+
+    /** The semester a sheet's own contents state, or null when they state none or disagree. */
+    internal fun bodySemester(sheet: XlsxSheetContent): Int? = semesterEvidence(sheet).semester
 
     internal fun pickBestSheet(
         sheets: List<XlsxSheetContent>,

@@ -1,7 +1,9 @@
 package com.arsdportal.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The semester a sheet's own body states, which outranks the tab name. */
@@ -37,5 +39,49 @@ class BodySemesterTest {
     fun theFourthYearTabStatesSeventhSemester() {
         // "IV(H)" is the fourth year, which is semester VII. The tab numeral is a year, not a semester.
         assertEquals(7, CourseTimetableEngine.bodySemester(sheet("IV(H)", "BSc(H)Maths- VII Sem Riemann")))
+    }
+
+    @Test
+    fun oneStrayLabelDoesNotOutvoteTheSheet() {
+        // The GE workbook's Sem-3 tab carries one cell reading II among a full sheet of III.
+        val day = XlsxDaySchedule(
+            dayName = "Monday",
+            entries = (1..12).map { i ->
+                XlsxPeriodCell(
+                    periodLabel = "$i",
+                    timeLabel = "",
+                    details = if (i == 7) "Paper Two Sem II R-1" else "Paper One Sem III R-1"
+                )
+            }
+        )
+        val sheet = XlsxSheetContent(
+            name = "Sem-3",
+            subtitle = "",
+            daySchedules = listOf(day),
+            fallbackRows = emptyList()
+        )
+        val evidence = CourseTimetableEngine.semesterEvidence(sheet)
+        assertEquals(3, evidence.semester)
+        assertEquals(11, evidence.count)
+        assertEquals(2, evidence.runnerUp)
+        assertFalse(evidence.disagrees)
+    }
+
+    @Test
+    fun aSheetSplitNearHalfDisagreesWithItself() {
+        val day = XlsxDaySchedule(
+            dayName = "Monday",
+            entries = (1..10).map { i ->
+                XlsxPeriodCell(
+                    periodLabel = "$i",
+                    timeLabel = "",
+                    details = if (i <= 6) "Paper One Sem III R-1" else "Paper Two Sem V R-1"
+                )
+            }
+        )
+        val sheet = XlsxSheetContent(name = "Sheet1", subtitle = "", daySchedules = listOf(day), fallbackRows = emptyList())
+        val evidence = CourseTimetableEngine.semesterEvidence(sheet)
+        assertNull(evidence.semester)
+        assertTrue(evidence.disagrees)
     }
 }
