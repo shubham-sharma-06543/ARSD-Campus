@@ -177,6 +177,17 @@ class MainActivity : FragmentActivity() {
                         !state.signedIn && !state.onboardingComplete -> {
                             FirstLaunchOnboardingScreen(
                                 onAgreeAndContinue = vm::acceptDisclaimer,
+                                onOpenSourceCode = {
+                                    // The repository itself, in the browser, so anyone can read it.
+                                    runCatching {
+                                        startActivity(
+                                            Intent(
+                                                Intent.ACTION_VIEW,
+                                                Uri.parse("https://github.com/shubham-sharma-06543/ARSD-Campus")
+                                            )
+                                        )
+                                    }
+                                },
                                 onExitApp = { finish() }
                             )
                         }
