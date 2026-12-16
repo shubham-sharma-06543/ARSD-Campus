@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.arsdportal.AppUiState
 import com.arsdportal.data.AutoTimetableClass
+import com.arsdportal.data.ClashDetector
 import com.arsdportal.data.AutoTimetableResult
 import com.arsdportal.data.ClassSlot
 import com.arsdportal.data.DocumentKind
@@ -108,6 +109,9 @@ internal fun TimetableTab(
         ?.filter { it.isUnresolved }
         ?.distinctBy { TimetableMatcher.assignmentKey(it.rawDetails.ifBlank { it.subject }) }
         .orEmpty()
+    // Two classes at the same time on the same day. Both are shown and the pair is marked, rather
+    // than one quietly winning.
+    val clashes = remember(state.classes) { ClashDetector.clashingSlots(state.classes) }
     var showImportDialog by rememberSaveable { mutableStateOf(false) }
     var exportingIcs by rememberSaveable { mutableStateOf(false) }
 
@@ -287,6 +291,7 @@ internal fun TimetableTab(
                                 WeekClassRow(
                                     slot = slot,
                                     is24Hour = is24Hour,
+                                    clashesWith = clashes[slot.id].orEmpty(),
                                     onEdit = { editingSlotId = slot.id; showEditDialog = true },
                                     onDelete = { pendingDelete = slot }
                                 )
@@ -587,6 +592,7 @@ private fun writeTimetableIcs(cacheDir: File, slots: List<ClassSlot>): File {
 private fun WeekClassRow(
     slot: ClassSlot,
     is24Hour: Boolean,
+    clashesWith: List<String> = emptyList(),
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -600,6 +606,11 @@ private fun WeekClassRow(
         append(". ")
         append(slot.subject)
         if (meta.isNotBlank()) { append(". "); append(meta) }
+        if (clashesWith.isNotEmpty()) {
+            append(". Clashes with ")
+            append(clashesWith.joinToString(" and "))
+            append(" at the same time")
+        }
     }
     Row(
         modifier = Modifier
@@ -634,6 +645,14 @@ private fun WeekClassRow(
                     text = meta,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (clashesWith.isNotEmpty()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "Clashes with " + clashesWith.joinToString(" and ") + " at the same time",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
                 )
             }
         }
