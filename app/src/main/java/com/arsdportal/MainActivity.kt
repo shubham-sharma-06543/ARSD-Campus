@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -43,6 +44,7 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.arsdportal.core.routeNeedsScreenshotProtection
 import com.arsdportal.data.CrashLog
 import com.arsdportal.notifications.ArsdAlerts
 import com.arsdportal.ui.components.PermissionAsks
@@ -188,6 +190,19 @@ class MainActivity : FragmentActivity() {
                 onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
             }
 
+            // The student's own record is not for screenshots, the recent-apps thumbnail or a
+            // screen recorder; timetable, notices and the public pages stay ordinary.
+            val protectWindow = routeNeedsScreenshotProtection(
+                route = state.currentRoute,
+                locked = state.signedIn && state.biometricLock && !state.unlocked
+            )
+            LaunchedEffect(protectWindow) {
+                if (protectWindow) {
+                    window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                }
+            }
             ArsdCampusTheme(
                 themeMode = state.themeMode,
                 highContrast = state.highContrast

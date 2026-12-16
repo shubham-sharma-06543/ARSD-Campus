@@ -62,14 +62,14 @@ object ArsdAlerts {
                 CHANNEL_ATTENDANCE,
                 context.getString(R.string.notif_channel_attendance),
                 NotificationManager.IMPORTANCE_DEFAULT
-            )
+            ).apply { lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE }
         )
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_EXAMS,
                 context.getString(R.string.notif_channel_exams),
                 NotificationManager.IMPORTANCE_DEFAULT
-            )
+            ).apply { lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE }
         )
         manager.createNotificationChannel(
             NotificationChannel(
@@ -78,6 +78,8 @@ object ArsdAlerts {
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
                 description = "Attendance, marks and exam changes the app found for you."
+                // A record change names a paper; that stays off the lock screen.
+                lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
             }
         )
         manager.createNotificationChannel(
@@ -85,7 +87,7 @@ object ArsdAlerts {
                 CHANNEL_UPDATES,
                 context.getString(R.string.notif_channel_updates),
                 NotificationManager.IMPORTANCE_HIGH
-            )
+            ).apply { lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE }
         )
     }
 
@@ -134,6 +136,7 @@ object ArsdAlerts {
             else -> PrimaryTab.HOME
         }
         val notification = NotificationCompat.Builder(context, CHANNEL_RECORD)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setSmallIcon(R.drawable.ic_school)
             .setContentTitle("Your record changed")
             .setContentText(text)
@@ -182,6 +185,7 @@ object ArsdAlerts {
         val text = context.getString(R.string.attendance_alert_body, targetPct.toString(), "$names$extra")
         val openAttendance = tabPendingIntent(context, 1001, PrimaryTab.ATTENDANCE)
         val notification = NotificationCompat.Builder(context, CHANNEL_ATTENDANCE)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setSmallIcon(R.drawable.ic_school)
             .setContentTitle(context.getString(R.string.attendance_alert_title))
             .setContentText(text)
@@ -249,6 +253,7 @@ object ArsdAlerts {
                 )
             }
             val digestNotif = NotificationCompat.Builder(context, CHANNEL_ATTENDANCE)
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setSmallIcon(R.drawable.ic_school)
                 .setContentTitle(context.getString(R.string.notif_attendance_digest_title))
                 .setContentText(digestText)
@@ -290,6 +295,7 @@ object ArsdAlerts {
         val body = "$name on ${first.dateText} ${first.timeText}$extra".trim()
         val openExams = tabPendingIntent(context, 1002, PrimaryTab.ACADEMICS, AcademicsTab.EXAMS)
         val notif = NotificationCompat.Builder(context, CHANNEL_EXAMS)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setSmallIcon(R.drawable.ic_school)
             .setContentTitle(context.getString(R.string.notif_exam_upcoming_title))
             .setContentText(body)
@@ -339,6 +345,7 @@ object ArsdAlerts {
             )
         }
         val notif = NotificationCompat.Builder(context, CHANNEL_UPDATES)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setSmallIcon(R.drawable.ic_school)
             .setContentTitle(title)
             .setContentText(body)
@@ -371,6 +378,7 @@ object ArsdAlerts {
         )
         val body = "Version $label is ready. Tap to read what changed and install it."
         val notif = NotificationCompat.Builder(context, CHANNEL_UPDATES)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setSmallIcon(R.drawable.ic_school)
             .setLargeIcon(appMark(context))
             .setContentTitle("A new version is ready")
@@ -402,6 +410,7 @@ object ArsdAlerts {
                 Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         val notif = NotificationCompat.Builder(context, CHANNEL_UPDATES)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setSmallIcon(R.drawable.ic_school)
             .setContentTitle("ARSD Campus updated")
             .setContentText(body)

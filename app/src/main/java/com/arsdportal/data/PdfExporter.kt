@@ -84,12 +84,12 @@ object PdfExporter {
                 val overallStr = if (snapshot.overallHeld > 0) {
                     String.format(
                         Locale.US,
-                        "%d of %d lectures (%.1f%%)",
+                        "%d of %d classes (%.1f%%)",
                         snapshot.overallAttended,
                         snapshot.overallHeld,
                         snapshot.overallPercentExact
                     )
-                } else "No lectures recorded yet"
+                } else "No classes recorded yet"
                 canvas.drawText(fitText(overallStr, ink, pageWidth - 2 * margin), margin, y, ink)
                 y += 20f
 

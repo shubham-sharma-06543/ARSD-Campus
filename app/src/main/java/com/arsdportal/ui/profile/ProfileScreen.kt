@@ -70,6 +70,7 @@ import com.arsdportal.ui.components.CompactActionRow
 import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.SubtleDivider
+import com.arsdportal.ui.components.saveBytesToDownloads
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -226,19 +227,46 @@ fun ProfileScreen(
                                 val outcome = onExportPdf()
                                 exporting = false
                                 when (outcome) {
-                                    is PdfExportOutcome.Ready -> runCatching {
-                                        val uri = FileProvider.getUriForFile(
-                                            context,
-                                            "${context.packageName}.fileprovider",
-                                            outcome.file
-                                        )
-                                        val send = Intent(Intent.ACTION_SEND).apply {
-                                            type = "application/pdf"
-                                            putExtra(Intent.EXTRA_STREAM, uri)
-                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    is PdfExportOutcome.Ready -> {
+                                        // The PDF is written inside the app's own cache, where a
+                                        // student cannot find it in Files and Android may delete it.
+                                        // A copy goes to Downloads/ARSD Campus, and the share sheet
+                                        // still opens on the file; the message says where the copy is.
+                                        val bytes = withContext(Dispatchers.IO) {
+                                            runCatching { outcome.file.readBytes() }.getOrNull()
                                         }
-                                        context.startActivity(Intent.createChooser(send, shareTitle))
-                                    }.onFailure { onMessage("Could not share exported PDF.") }
+                                        if (bytes != null) {
+                                            val stamp = java.text.SimpleDateFormat(
+                                                "yyyy-MM-dd",
+                                                java.util.Locale.US
+                                            ).format(java.util.Date())
+                                            val saved = saveBytesToDownloads(
+                                                context,
+                                                "ARSD-Campus-record-$stamp.pdf",
+                                                "application/pdf",
+                                                bytes
+                                            )
+                                            onMessage(
+                                                saved.getOrNull()
+                                                    ?: "The PDF was made but a copy could not be saved in Downloads."
+                                            )
+                                        } else {
+                                            onMessage("The PDF was made but could not be copied to Downloads.")
+                                        }
+                                        runCatching {
+                                            val uri = FileProvider.getUriForFile(
+                                                context,
+                                                "${context.packageName}.fileprovider",
+                                                outcome.file
+                                            )
+                                            val send = Intent(Intent.ACTION_SEND).apply {
+                                                type = "application/pdf"
+                                                putExtra(Intent.EXTRA_STREAM, uri)
+                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            }
+                                            context.startActivity(Intent.createChooser(send, shareTitle))
+                                        }.onFailure { onMessage("Could not share exported PDF.") }
+                                    }
                                     PdfExportOutcome.NoRecord ->
                                         onMessage("Nothing has been synced yet, so there is no record to export.")
                                     is PdfExportOutcome.Failed -> onMessage(outcome.message)

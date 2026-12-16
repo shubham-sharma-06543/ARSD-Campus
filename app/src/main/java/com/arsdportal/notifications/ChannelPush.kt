@@ -33,11 +33,13 @@ object ChannelPush {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_POSTS, "Channel posts", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
                 description = "Posts from the channels you follow."
             }
         )
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_URGENT, "Urgent channel posts", NotificationManager.IMPORTANCE_HIGH).apply {
+                lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
                 description = "Posts the channel marked urgent."
             }
         )
@@ -117,6 +119,8 @@ object ChannelPush {
         val word = categoryWord(note.type)
         val body = if (word != null && !said.startsWith(word, ignoreCase = true)) "$word: $said" else said
         val builder = NotificationCompat.Builder(context, channelOf(note))
+            // A post's title and body stay off the lock screen.
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setSmallIcon(smallIconFor(note.type))
             .setColor(colorFor(note.type))
             .setContentTitle(note.title)
