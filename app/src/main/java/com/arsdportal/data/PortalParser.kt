@@ -407,6 +407,20 @@ object PortalParser {
         return if (options.isNotEmpty()) options else listOf("'TE'", "'PE'", "'TU'")
     }
 
+    /**
+     * The dropdown value that asks the page for Theory and Tutorial together, when the page
+     * offers one. The college's grid holds both in one table, and its own dropdown carries a
+     * combined option, so one request answers both instead of two.
+     */
+    fun attendanceBothOption(doc: Document?): String? {
+        if (doc == null) return null
+        return doc.select("select#ddlpapertype option")
+            .map { it.attr("value").trim() }
+            .firstOrNull { v ->
+                v.contains("TE", ignoreCase = true) && v.contains("TU", ignoreCase = true)
+            }
+    }
+
     fun hasNoAttendanceRecordMessage(doc: Document): Boolean {
         val msg = clean(doc.selectFirst("#lblmsg")?.text()).lowercase(Locale.US)
         return msg.contains("no record") || msg.contains("not found")

@@ -17,6 +17,12 @@ import java.util.concurrent.atomic.AtomicLong
  * Coordinates authenticated portal syncing, public college website scraping,
  * cache TTLs, partial-failure resilience, and logout race protection.
  */
+/** The combined Theory + Tutorial dropdown value the college's attendance page documents. */
+private const val COMBINED_THEORY_TUTORIAL = "'TE','TU'"
+
+/** Practical, asked for on its own only when the combined pass brought none. */
+private const val PRACTICAL_ONLY = "'PE'"
+
 class PortalRepository(
     private val store: SecureStore,
     private val portal: PortalClient = PortalClient(),
@@ -159,7 +165,8 @@ class PortalRepository(
         // the screen is told once, not once per type.
         val missingAttendanceColumns = LinkedHashSet<String>()
         var attendanceTableMissing = false
-        for (opt in optionTypes) {
+
+        fun readPass(opt: String, recordFailure: Boolean = true): Boolean {
             val res = runCatching {
                 val doc = try {
                     portal.studentPost(
@@ -196,7 +203,26 @@ class PortalRepository(
                 if (report.tableMissing) attendanceTableMissing = true
                 missingAttendanceColumns.addAll(report.missingColumns)
             }
-            if (res.isFailure) failedTypes.add(attendanceTypeLabel(opt))
+            if (res.isFailure && recordFailure) failedTypes.add(attendanceTypeLabel(opt))
+            return res.isSuccess
+        }
+
+        // Theory and Tutorial come back in one request, because the college's own dropdown takes
+        // a combined value and answers with both in one grid. Practical is a second request, and
+        // only when the first pass did not already bring a practical row: asking again for rows
+        // the page just sent only doubles the wait.
+        val bothOption = PortalParser.attendanceBothOption(attLandingDoc) ?: COMBINED_THEORY_TUTORIAL
+        val combinedRead = readPass(bothOption, recordFailure = false)
+        if (combinedRead && attendanceRows.isNotEmpty()) {
+            val sawPractical = attendanceRows.any {
+                PaperCategory.fromCode(it.paperType) == PaperCategory.PRACTICAL
+            }
+            if (!sawPractical) readPass(PRACTICAL_ONLY)
+        } else {
+            // The combined value brought nothing back this time (a refused post, or a page that
+            // only answers one paper type at a time). Read one type per request instead of
+            // showing an empty record: slower, but the record is the point.
+            optionTypes.filter { it != bothOption }.forEach { readPass(it) }
         }
         val attendance = if (attSuccess) {
             // A partial read must never look whole: the totals below only cover the parts that
