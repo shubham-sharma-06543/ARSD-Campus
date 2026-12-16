@@ -815,6 +815,35 @@ open class AuditTapTargets {
         }
     }
 
+    /** Home on its side: a short, wide window, which is what a rotated phone gives. */
+    @Test
+    fun homeLandscape() = render("home-landscape", widthDp = 640, heightDp = 360) {
+        AppFrame("Home", PrimaryTab.HOME) {
+            HomeScreen(
+                state = demoState.copy(feed = demoFeed().copy(own = ownFeed())),
+                onRefresh = {},
+                onSelectTab = {},
+                onOpenAcademicsTab = {},
+                onOpenDocument = {},
+                onDownloadBytes = null
+            )
+        }
+    }
+
+    /** The sign-in screen at the largest text size, with the line a wrong password shows. */
+    @Test
+    fun loginLarge() = render("login-large", fontScale = 2f) {
+        com.arsdportal.ui.login.LoginScreen(
+            busy = false,
+            stage = null,
+            error = "The college did not accept that roll number and password.",
+            savedRoll = "26/60001",
+            savedName = "AARAV SHARMA",
+            onSignIn = { _, _, _ -> },
+            onCancel = {}
+        )
+    }
+
     @Test
     fun you() = render("you") {
         AppFrame("You", PrimaryTab.PROFILE) {
