@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -119,7 +120,8 @@ fun HomePhotoStrip(
     modifier: Modifier = Modifier
 ) {
     if (banners.isEmpty()) return
-    var showAll by remember { mutableStateOf(false) }
+    // Kept across a rotation: the list stays open instead of closing itself.
+    var showAll by rememberSaveable { mutableStateOf(false) }
 
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
