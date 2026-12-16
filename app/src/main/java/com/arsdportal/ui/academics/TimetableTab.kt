@@ -591,6 +591,9 @@ private fun WeekClassRow(
     onDelete: () -> Unit
 ) {
     var sheetOpen by remember { mutableStateOf(false) }
+    // One tap in a sheet is too easy to make by accident, and the undo card is not a place to look
+    // for a mistake. Delete asks first, and Cancel changes nothing.
+    var confirmDelete by remember { mutableStateOf(false) }
     val meta = listOfNotNull(
         slot.type.takeIf { it.isNotBlank() },
         slot.room.takeIf { it.isNotBlank() }?.let { "Room $it" },
@@ -675,6 +678,20 @@ private fun WeekClassRow(
         )
     }
 
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete this class?") },
+            text = { Text(slot.subject) },
+            confirmButton = {
+                TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text("Cancel") }
+            }
+        )
+    }
+
     // The same two verbs for a sighted user, by the button above or a long press on the row, in a
     // sheet that names the class first so a reader knows what the actions belong to.
     if (sheetOpen) {
@@ -695,7 +712,7 @@ private fun WeekClassRow(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) { Text("Edit") }
                 TextButton(
-                    onClick = { sheetOpen = false; onDelete() },
+                    onClick = { sheetOpen = false; confirmDelete = true },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) { Text("Delete") }
             }

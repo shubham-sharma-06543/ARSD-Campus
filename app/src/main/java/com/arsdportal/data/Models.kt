@@ -175,7 +175,13 @@ data class ClassSlot(
     val subject: String,
     val teacher: String = "",
     val room: String = "",
-    val type: String = "Theory"
+    val type: String = "Theory",
+    /**
+     * The period number the sheet printed for this class, or 0 when it printed none. Ordering a day
+     * uses it for a class with no time, so an untimed class sits in its period's place instead of
+     * above the first class of the morning.
+     */
+    val periodNumber: Int = 0
 )
 
 enum class NoticeCategory(val label: String) {

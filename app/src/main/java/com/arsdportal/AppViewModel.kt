@@ -1956,7 +1956,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 subject = c.subject,
                 teacher = c.teacher,
                 room = c.room,
-                type = c.type.ifBlank { "Theory" }
+                type = c.type.ifBlank { "Theory" },
+                periodNumber = c.periodLabel.toIntOrNull() ?: 0
             )
         }
         if (candidateSlots.isEmpty()) {

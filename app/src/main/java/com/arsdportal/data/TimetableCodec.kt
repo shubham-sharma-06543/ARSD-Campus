@@ -30,6 +30,7 @@ object TimetableCodec {
                 put("teacher", c.teacher)
                 put("room", c.room)
                 put("type", c.type)
+                put("periodNumber", c.periodNumber)
             })
         }
         return arr.toString()
@@ -59,7 +60,8 @@ object TimetableCodec {
                         subject = subject,
                         teacher = o.optString("teacher").trim(),
                         room = o.optString("room").trim(),
-                        type = o.optString("type").ifBlank { "Theory" }
+                        type = o.optString("type").ifBlank { "Theory" },
+                        periodNumber = o.optInt("periodNumber", 0)
                     )
                 )
             }
@@ -67,8 +69,22 @@ object TimetableCodec {
         }.getOrElse { emptyList() }
     }
 
-    fun sortSlots(list: List<ClassSlot>): List<ClassSlot> =
-        list.sortedWith(compareBy({ it.day }, { minutes(it.start) }, { minutes(it.end) }, { it.subject }))
+    fun sortSlots(list: List<ClassSlot>): List<ClassSlot> {
+        // A timed class sits at its start; an untimed one sits where its period would be, so it is
+        // in its place in the day rather than above the first class of the morning.
+        val timedStarts = list.filter { minutes(it.start) >= 0 }.map { minutes(it.start) }.sorted()
+        fun key(slot: ClassSlot): Int {
+            val own = minutes(slot.start)
+            if (own >= 0) return own
+            if (slot.periodNumber > 0 && timedStarts.isNotEmpty()) {
+                return timedStarts[(slot.periodNumber - 1).coerceIn(0, timedStarts.lastIndex)]
+            }
+            return Int.MAX_VALUE
+        }
+        return list.sortedWith(
+            compareBy({ it.day }, { key(it) }, { minutes(it.end) }, { it.subject })
+        )
+    }
 
     fun todayIndex(calendar: Calendar = Calendar.getInstance()): Int {
         val day = calendar.get(Calendar.DAY_OF_WEEK)
