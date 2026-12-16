@@ -216,6 +216,24 @@ internal fun SyllabusTab(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
+                    // Study is Syllabus today, plus the two sections that are not built yet. They
+                    // are named as upcoming in one plain sentence rather than shown as empty
+                    // controls that do nothing.
+                    item(key = "study_sections") {
+                        CleanSurfaceCard {
+                            Text(
+                                text = "Syllabus is live below.",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = "Notes and previous year papers are coming, and will appear here when they do.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                     if (notice != null) {
                         item(key = "syllabus_notice") {
                             com.arsdportal.ui.components.SavedListNotice(notice, onRefreshSyllabi)
