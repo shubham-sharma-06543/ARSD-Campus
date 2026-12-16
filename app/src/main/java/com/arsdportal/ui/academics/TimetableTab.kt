@@ -92,8 +92,6 @@ internal fun TimetableTab(
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val is24Hour = android.text.format.DateFormat.is24HourFormat(context)
-    var deptQuery by rememberSaveable { mutableStateOf("") }
-    var showOfficialSheets by rememberSaveable { mutableStateOf(false) }
     // The slot being edited is remembered by its id, so a rotation keeps editing that slot
     // rather than quietly turning the open form into a new one.
     var editingSlotId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -162,27 +160,7 @@ internal fun TimetableTab(
         map
     }
 
-    val courseTokens = remember(state.snapshot) {
-        val course = (state.snapshot?.profile?.courseName.orEmpty() + " " + state.snapshot?.profile?.courseCode.orEmpty())
-            .uppercase(Locale.US)
-        Regex("[A-Z]{3,}").findAll(course)
-            .map { it.value }
-            .filter { it !in setOf("HONS", "PROG", "PROGRAM", "COURSE", "WITH", "AND") }
-            .toSet()
-    }
 
-    val sortedDeptLinks = remember(state.deptTimetables, courseTokens, deptQuery) {
-        val q = deptQuery.trim().lowercase(Locale.US)
-        val filtered = if (q.isEmpty()) state.deptTimetables else {
-            state.deptTimetables.filter { it.title.lowercase(Locale.US).contains(q) }
-        }
-        if (courseTokens.isEmpty()) filtered else {
-            filtered.sortedByDescending { link ->
-                val upper = link.title.uppercase(Locale.US)
-                courseTokens.count { upper.contains(it) }
-            }
-        }
-    }
 
     PullRefreshHost(
         isRefreshing = state.deptTimetablesLoading,
@@ -392,104 +370,10 @@ internal fun TimetableTab(
                 }
             }
 
-            item {
-                SectionHeader("Official department timetables")
-                CleanSurfaceCard {
-                    Text(
-                        text = "Open your department spreadsheet inside the app and tap + to add classes directly to your schedule.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    // Two long labels side by side do not fit a narrow screen at large text, and a
-                    // Row squeezed the second button to nothing: it was laid out zero wide, so it
-                    // could not be seen or tapped. FlowRow lets it drop to its own line instead.
-                    androidx.compose.foundation.layout.FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedButton(onClick = {
-                            if (!showOfficialSheets && state.deptTimetables.isEmpty()) onRefreshDeptTimetables()
-                            showOfficialSheets = !showOfficialSheets
-                        }) {
-                            Text(if (showOfficialSheets) "Hide sheets" else "Open department sheets")
-                        }
-                        TextButton(onClick = onRefreshDeptTimetables, enabled = !state.deptTimetablesLoading) {
-                            Text("Refresh")
-                        }
-                    }
-                    if (state.deptTimetablesLoading) {
-                        Spacer(Modifier.height(8.dp))
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
-                    }
-                    state.deptTimetablesError?.let { err ->
-                        Spacer(Modifier.height(8.dp))
-                        StatusBanner(message = err, isError = state.deptTimetables.isEmpty())
-                    }
-                    if (showOfficialSheets) {
-                        Spacer(Modifier.height(8.dp))
-                        if (state.deptTimetables.isEmpty() && !state.deptTimetablesLoading) {
-                            Text(
-                                text = "No department spreadsheets cached yet. Tap Refresh or check your connection.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        } else if (state.deptTimetables.isNotEmpty()) {
-                            SearchBarField(
-                                query = deptQuery,
-                                onQueryChange = { deptQuery = it },
-                                placeholder = "Filter department or course (e.g. BCOM, CS)",
-                                clearDescription = "Clear department filter",
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            sortedDeptLinks.forEachIndexed { idx, link ->
-                                if (idx > 0) SubtleDivider()
-                                val matchedCourse = courseTokens.isNotEmpty() &&
-                                    courseTokens.any { link.title.uppercase(Locale.US).contains(it) }
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 48.dp)
-                                        .clickable {
-                                            onOpenDocument(
-                                                InAppDocument(
-                                                    title = link.title,
-                                                    url = link.url,
-                                                    sourceLabel = "ARSD Timetable",
-                                                    kind = if (link.url.endsWith(".xlsx", true)) DocumentKind.XLSX else DocumentKind.AUTO
-                                                )
-                                            )
-                                        }
-                                        .padding(vertical = 8.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = link.title,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.weight(1f).padding(end = 8.dp)
-                                    )
-                                    if (matchedCourse && idx == 0) {
-                                        Surface(
-                                            shape = MaterialTheme.shapes.extraSmall,
-                                            color = MaterialTheme.colorScheme.primaryContainer
-                                        ) {
-                                            Text(
-                                                text = "Course match",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            // The raw department-sheet browser is gone. The app shows its own timetable and never a
+            // raw sheet, and the sheet is refreshed by pulling down on this screen, so the toggle,
+            // the search field and the list of spreadsheets were a second route to something the
+            // student never needs to open.
         }
     }
 
@@ -887,12 +771,6 @@ private fun TimetableSourceCard(sheet: AutoTimetableResult?, loading: Boolean) {
                 modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = warning }
             )
         }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = "Wrong course, semester or section? Change it in the sheet settings on this screen.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
 
