@@ -252,31 +252,6 @@ object CourseTimetableEngine {
             )
         }
 
-        // A semester taken from a tab name is a guess, and it says so wherever the sheet came from -
-        // not only in the section-fallback branch, which is how it used to be silent in the ordinary
-        // case. The tab numeral is not evidence: Mathematics tabs are years, so "II(H)A" is
-        // semester III.
-        targetSheet?.let { sheet ->
-            val evidence = semesterEvidence(sheet)
-            if (evidence.disagrees) {
-                warnings.add(
-                    "The \"${sheet.name}\" tab does not agree with itself about its semester: " +
-                        "${evidence.count} of its ${evidence.labelled} class labels say one semester and " +
-                        "${evidence.runnerUpCount} say another, so this week is shown but the semester is not certain."
-                )
-            } else if (evidence.semester == null) {
-                warnings.add(
-                    "The \"${sheet.name}\" tab does not state its semester inside the sheet, so " +
-                        "semester $targetSem was taken from the tab name. Check it against your portal record."
-                )
-            } else if (evidence.semester != targetSem) {
-                warnings.add(
-                    "The college's sheet for semester $targetSem states semester ${evidence.semester} in " +
-                        "${evidence.count} of its ${evidence.labelled} class labels. It is shown as printed."
-                )
-            }
-        }
-
         val facultyPapers = buildFacultyLookup(snapshot)
         // One sheet can hold several timetables stacked one under another. The block for this
         // student's semester and section is the one read; when no block says which it is, the
@@ -295,6 +270,32 @@ object CourseTimetableEngine {
                 "The \"${targetSheet.name}\" sheet holds several timetables; the one shown is the block for $where."
             )
         }
+        // The sheet-level split decides only whether the sheet's semester can be trusted for
+        // choosing the sheet. Once a block is chosen, the semester for what is displayed is the
+        // block's, so a stacked sheet like the Chemistry workbook - which legitimately holds eight
+        // timetables - is not reported to the student as a problem. If no block resolved, the
+        // sheet-level evidence is what the student hears.
+        targetSheet?.let { sheet ->
+            if (chosenBlock == null) {
+                val evidence = semesterEvidence(sheet)
+                when {
+                    evidence.disagrees -> warnings.add(
+                        "The \"${sheet.name}\" tab does not agree with itself about its semester: " +
+                            "${evidence.count} of its ${evidence.labelled} class labels say one semester and " +
+                            "${evidence.runnerUpCount} say another, so the semester is not certain."
+                    )
+                    evidence.semester == null -> warnings.add(
+                        "The \"${sheet.name}\" tab does not state its semester inside the sheet, so " +
+                            "semester $targetSem was taken from the tab name. Check it against your portal record."
+                    )
+                    evidence.semester != targetSem -> warnings.add(
+                        "The college's sheet for semester $targetSem states semester ${evidence.semester} in " +
+                            "${evidence.count} of its ${evidence.labelled} class labels. It is shown as printed."
+                    )
+                }
+            }
+        }
+
         val extraction = chosenBlock?.let { extractClassesFromSheet(it.block, facultyPapers, snapshot) }
             ?: SheetExtraction(emptyList(), emptyList(), 0)
         val parsedClasses = extraction.classes
