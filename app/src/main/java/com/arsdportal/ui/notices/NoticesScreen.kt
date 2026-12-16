@@ -37,11 +37,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.arsdportal.AppUiState
-import com.arsdportal.core.counted
+import com.arsdportal.R
 import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.CollegeWebsiteClient
 import com.arsdportal.data.NoticeCategory
@@ -51,8 +52,8 @@ import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.SearchBarField
 import com.arsdportal.ui.components.StatusBanner
-import com.arsdportal.ui.components.formatRelativeAge
 import com.arsdportal.ui.components.TappableIconButton
+import com.arsdportal.ui.components.formatRelativeAge
 
 @Composable
 fun NoticesScreen(
@@ -257,7 +258,7 @@ fun NoticesScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             val syncText = if (state.noticesFetchedAt > 0L) {
-                                "${counted(filtered.size, "notice")} · Checked ${formatRelativeAge(state.noticesFetchedAt)}"
+                                "${pluralStringResource(R.plurals.notices, filtered.size, filtered.size)} · Checked ${formatRelativeAge(state.noticesFetchedAt)}"
                             } else "From the college website and Delhi University notices"
                             Text(
                                 text = syncText,

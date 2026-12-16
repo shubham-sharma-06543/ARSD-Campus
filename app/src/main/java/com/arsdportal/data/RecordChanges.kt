@@ -1,6 +1,7 @@
 package com.arsdportal.data
 
-import com.arsdportal.core.counted
+import android.content.res.Resources
+import com.arsdportal.R
 
 /**
  * What a sync found that is actually new.
@@ -19,25 +20,30 @@ data class RecordChanges(
     val isEmpty: Boolean
         get() = attendance.isEmpty() && marks.isEmpty() && exams.isEmpty() && timetable.isEmpty()
 
-    /** One line naming what changed, for the body of a single notification. */
-    fun summary(): String {
+    /**
+     * One line naming what changed, for the body of a single notification.
+     *
+     * The count comes from the app's plural resources, so the word beside it is the phone's
+     * language rather than an "s" added in Kotlin. The caller has the context this needs.
+     */
+    fun summary(resources: Resources): String {
         val parts = ArrayList<String>(4)
         if (attendance.isNotEmpty()) {
             parts.add(
                 if (attendance.size == 1) "Attendance updated for ${attendance.first()}"
-                else "Attendance updated for ${counted(attendance.size, "paper")}"
+                else "Attendance updated for ${resources.getQuantityString(R.plurals.papers, attendance.size, attendance.size)}"
             )
         }
         if (marks.isNotEmpty()) {
             parts.add(
                 if (marks.size == 1) "New marks for ${marks.first()}"
-                else "New marks for ${counted(marks.size, "paper")}"
+                else "New marks for ${resources.getQuantityString(R.plurals.papers, marks.size, marks.size)}"
             )
         }
         if (exams.isNotEmpty()) {
             parts.add(
                 if (exams.size == 1) "Exam update for ${exams.first()}"
-                else "Exam updates for ${counted(exams.size, "paper")}"
+                else "Exam updates for ${resources.getQuantityString(R.plurals.papers, exams.size, exams.size)}"
             )
         }
         if (timetable.isNotEmpty()) {

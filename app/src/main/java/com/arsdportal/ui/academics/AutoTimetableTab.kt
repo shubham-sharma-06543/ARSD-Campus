@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -31,10 +32,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.arsdportal.AppUiState
-import com.arsdportal.core.counted
+import com.arsdportal.R
 import com.arsdportal.data.AutoElectiveSchedule
 import com.arsdportal.data.AutoTimetableClass
 import com.arsdportal.data.CourseTimetableEngine
@@ -48,10 +50,9 @@ import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.SubtleDivider
+import com.arsdportal.ui.components.TappableIconButton
 import com.arsdportal.ui.components.formatRelativeSyncTime
 import java.util.Locale
-import com.arsdportal.ui.components.TappableIconButton
-import androidx.compose.foundation.layout.heightIn
 
 @Composable
 internal fun AutoTimetableBetaTab(
@@ -307,7 +308,7 @@ internal fun AutoTimetableBetaTab(
             } else if (res != null) {
                 item(key = "beta_day_bar") {
                     val dayLabel = if (weekView) {
-                        "Full week (${counted(res.classes.size, "class", "classes")})"
+                        "Full week (${pluralStringResource(R.plurals.classes, res.classes.size, res.classes.size)})"
                     } else {
                         val todayTag = if (selectedDay == initialDay) " · Today" else ""
                         "${TimetableCodec.dayNames[selectedDay - 1]}$todayTag (${dayClasses.size})"
@@ -393,7 +394,7 @@ internal fun AutoTimetableBetaTab(
                                     onClick = onImportToPersonal,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text("Add ${counted(res.classes.size, "class", "classes")} to my timetable")
+                                    Text("Add ${pluralStringResource(R.plurals.classes, res.classes.size, res.classes.size)} to my timetable")
                                 }
                             }
                             if (res.coreWorkbookUrl.isNotBlank()) {

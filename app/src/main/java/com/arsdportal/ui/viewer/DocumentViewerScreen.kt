@@ -1,7 +1,5 @@
 package com.arsdportal.ui.viewer
 
-import com.arsdportal.core.counted
-import com.arsdportal.data.ExportCache
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -14,9 +12,9 @@ import android.graphics.pdf.PdfRenderer
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.util.LruCache
+import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,6 +30,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -80,18 +79,21 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
-import android.view.accessibility.AccessibilityManager
+import com.arsdportal.R
 import com.arsdportal.core.DocumentTooLargeException
 import com.arsdportal.data.ArticleDetail
 import com.arsdportal.data.CourseTimetableEngine
 import com.arsdportal.data.DocumentKind
+import com.arsdportal.data.ExportCache
 import com.arsdportal.data.InAppDocument
 import com.arsdportal.data.TimetableCodec
 import com.arsdportal.data.XlsxWorkbookData
@@ -101,21 +103,20 @@ import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.SubtleDivider
+import com.arsdportal.ui.components.TappableIconButton
 import com.arsdportal.ui.components.openInCustomTabOrBrowser
 import com.arsdportal.ui.components.saveBytesToDownloads
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
+import java.io.File
+import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.util.Locale
-import com.arsdportal.ui.components.TappableIconButton
-import androidx.compose.foundation.layout.heightIn
 
 internal object DocumentViewerLogic {
     const val SCANNED_PDF_NOTICE =
@@ -351,9 +352,9 @@ private fun ViewerActionBar(
                 color = MaterialTheme.colorScheme.primary
             )
             val subtitle = when (payload) {
-                is ViewerPayload.PdfReady -> "${payload.pageCount} page${if (payload.pageCount == 1) "" else "s"} · PDF"
+                is ViewerPayload.PdfReady -> "${pluralStringResource(R.plurals.pages, payload.pageCount, payload.pageCount)} · PDF"
                 is ViewerPayload.ImageReady -> "Image preview · Pinch or tap zoom"
-                is ViewerPayload.XlsxReady -> "${counted(payload.workbook.sheets.size, "sheet")} · Spreadsheet"
+                is ViewerPayload.XlsxReady -> "${pluralStringResource(R.plurals.sheets, payload.workbook.sheets.size, payload.workbook.sheets.size)} · Spreadsheet"
                 is ViewerPayload.ArticleReady -> payload.article.dateText.ifBlank { "Official update" }
                 ViewerPayload.Loading -> "Loading..."
                 is ViewerPayload.Failed -> "Not saved on this phone"
@@ -543,7 +544,7 @@ private fun PdfContentView(
 
             if (state.pageCount > 80) {
                 StatusBanner(
-                    message = "Large document (${counted(state.pageCount, "page")}). The text view covers the first 80 pages. Swipe through Pages to see all ${state.pageCount}.",
+                    message = "Large document (${pluralStringResource(R.plurals.pages, state.pageCount, state.pageCount)}). The text view covers the first 80 pages. Swipe through Pages to see all ${state.pageCount}.",
                     isError = false,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
@@ -601,7 +602,7 @@ private fun PdfContentView(
                                     .padding(top = if (pageNum > 1) 8.dp else 0.dp)
                             ) {
                                 Text(
-                                    text = "Page $pageNum · ${lines.size} section${if (lines.size == 1) "" else "s"}",
+                                    text = "Page $pageNum · ${pluralStringResource(R.plurals.sections, lines.size, lines.size)}",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                                     modifier = Modifier

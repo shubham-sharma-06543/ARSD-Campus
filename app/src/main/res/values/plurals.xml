@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Counts and the word they count, in the platform's own mechanism.
+
+  These were built by a helper in Kotlin that appended an "s", which is English grammar, not a
+  rule: a language that inflects differently had no way to say any of this. Android reads the
+  plural form from the resources of the language the phone is in, so the same call is right in
+  every language once the translations exist.
+
+  Only the English forms are here. The Hindi ones belong to the translation pass, written by a
+  person, not machine-written.
+-->
+<resources>
+    <plurals name="classes">
+        <item quantity="one">%1$d class</item>
+        <item quantity="other">%1$d classes</item>
+    </plurals>
+    <plurals name="more_classes">
+        <item quantity="one">%1$d more class</item>
+        <item quantity="other">%1$d more classes</item>
+    </plurals>
+    <plurals name="benefit_classes">
+        <item quantity="one">%1$d benefit class</item>
+        <item quantity="other">%1$d benefit classes</item>
+    </plurals>
+    <plurals name="papers">
+        <item quantity="one">%1$d paper</item>
+        <item quantity="other">%1$d papers</item>
+    </plurals>
+    <plurals name="more_papers">
+        <item quantity="one">%1$d more paper</item>
+        <item quantity="other">%1$d more papers</item>
+    </plurals>
+    <plurals name="notices">
+        <item quantity="one">%1$d notice</item>
+        <item quantity="other">%1$d notices</item>
+    </plurals>
+    <plurals name="unread_notices">
+        <item quantity="one">%1$d unread notice</item>
+        <item quantity="other">%1$d unread notices</item>
+    </plurals>
+    <plurals name="more_posts">
+        <item quantity="one">%1$d more post</item>
+        <item quantity="other">%1$d more posts</item>
+    </plurals>
+    <plurals name="more_circulars">
+        <item quantity="one">%1$d more circular</item>
+        <item quantity="other">%1$d more circulars</item>
+    </plurals>
+    <plurals name="sheets">
+        <item quantity="one">%1$d sheet</item>
+        <item quantity="other">%1$d sheets</item>
+    </plurals>
+    <plurals name="nep_sheets">
+        <item quantity="one">%1$d NEP sheet</item>
+        <item quantity="other">%1$d NEP sheets</item>
+    </plurals>
+    <plurals name="pages">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
+    <plurals name="sections">
+        <item quantity="one">%1$d section</item>
+        <item quantity="other">%1$d sections</item>
+    </plurals>
+    <plurals name="timetable_slots">
+        <item quantity="one">%1$d timetable slot</item>
+        <item quantity="other">%1$d timetable slots</item>
+    </plurals>
+</resources>

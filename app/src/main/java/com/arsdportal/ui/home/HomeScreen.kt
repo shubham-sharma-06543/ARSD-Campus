@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -58,7 +59,6 @@ import com.arsdportal.AcademicsTab
 import com.arsdportal.AppUiState
 import com.arsdportal.R
 import com.arsdportal.PrimaryTab
-import com.arsdportal.core.counted
 import com.arsdportal.data.AttendancePlanner
 import com.arsdportal.data.portalStatusFacts
 import com.arsdportal.data.CollegeNotice
@@ -461,8 +461,8 @@ fun HomeScreen(
             val plan = remember(snap, target) { AttendancePlanner.overallPlan(snap, target) }
             val planLine = when {
                 !hasClasses -> null
-                plan.safe -> "You can miss ${counted(plan.canMiss, "more class", "more classes")}."
-                else -> "Attend the next ${counted(plan.mustAttend, "class", "classes")} to reach ${state.targetAttendancePercent}%."
+                plan.safe -> "You can miss ${pluralStringResource(R.plurals.more_classes, plan.canMiss, plan.canMiss)}."
+                else -> "Attend the next ${pluralStringResource(R.plurals.classes, plan.mustAttend, plan.mustAttend)} to reach ${state.targetAttendancePercent}%."
             }
             // The one case the plan cannot answer: the target is out of reach however the rest
             // of the term goes. It is said only when the timetable proves it, using every class
@@ -484,15 +484,18 @@ fun HomeScreen(
                     "${shortPapers.first().paperName} (${formatPercent(shortPapers.first().percent)}) is below ${state.targetAttendancePercent}%"
                 else ->
                     "${shortPapers.first().paperName} (${formatPercent(shortPapers.first().percent)}) and " +
-                        "${counted(shortPapers.size - 1, "more paper")} are below ${state.targetAttendancePercent}%"
+                        "${pluralStringResource(R.plurals.more_papers, shortPapers.size - 1, shortPapers.size - 1)} are below ${state.targetAttendancePercent}%"
             }
+            // The count is read once here because the sentence and the drawn line both use it,
+            // and a plural lookup is not something to call from inside a string builder.
+            val heldText = pluralStringResource(R.plurals.classes, snap.overallHeld, snap.overallHeld)
             val spoken = buildString {
                 if (hasClasses) {
                     append(formatPercent(snap.overallPercentExact))
                     append(", ")
                     append(snap.overallAttended)
                     append(" of ")
-                    append(counted(snap.overallHeld, "class", "classes"))
+                    append(heldText)
                     append(", target ")
                     append(state.targetAttendancePercent)
                     append(" percent. ")
@@ -522,7 +525,7 @@ fun HomeScreen(
                             append(" · ")
                             append(snap.overallAttended)
                             append(" of ")
-                            append(counted(snap.overallHeld, "class", "classes"))
+                            append(heldText)
                             append(" · Target ")
                             append(state.targetAttendancePercent)
                             append("%")
@@ -683,7 +686,7 @@ fun HomeScreen(
                         val more = (ownFeed?.posts?.size ?: 1) - 1
                         val sub = listOfNotNull(
                             post.postedAtText.takeIf { it.isNotBlank() },
-                            if (more > 0) "${counted(more, "more post")} in Notifications" else null
+                            if (more > 0) "${pluralStringResource(R.plurals.more_posts, more, more)} in Notifications" else null
                         ).joinToString(" · ")
                         if (sub.isNotBlank()) {
                             Spacer(Modifier.height(Spacing.tight))
@@ -745,7 +748,7 @@ fun HomeScreen(
                         val sub = listOfNotNull(
                             if (unread) "NEW" else null,
                             latest.dateText.takeIf { it.isNotBlank() },
-                            if (more > 0) "${counted(more, "more circular")} in Updates" else null
+                            if (more > 0) "${pluralStringResource(R.plurals.more_circulars, more, more)} in Updates" else null
                         ).joinToString(" · ")
                         if (sub.isNotBlank()) {
                             Spacer(Modifier.height(Spacing.tight))
@@ -817,7 +820,7 @@ fun HomeScreen(
                     }
                     QuickTile(
                         title = "Notes & PYQs",
-                        subtitle = if (myPyqCount > 0) "${counted(myPyqCount, "paper")} from past exams" else "Notes and past papers",
+                        subtitle = if (myPyqCount > 0) "${pluralStringResource(R.plurals.papers, myPyqCount, myPyqCount)} from past exams" else "Notes and past papers",
                         icon = Icons.AutoMirrored.Filled.MenuBook,
                         modifier = Modifier
                             .weight(1f)

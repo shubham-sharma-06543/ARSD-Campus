@@ -4,12 +4,20 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * A refresh that found nothing must stay silent, and a sync that found three things must say three
  * things once.
+ *
+ * Robolectric supplies the Resources the summary reads its plural from.
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class RecordChangesTest {
+
+    private val resources = org.robolectric.RuntimeEnvironment.getApplication().resources
 
     private fun attendance(name: String, held: Int, attended: Int) = PaperAttendance(
         paperCode = "1234",
@@ -35,7 +43,7 @@ class RecordChangesTest {
         val rows = listOf(attendance("Political Theory", 10, 9))
         val changes = RecordDiff.between(previous = snapshot(rows), fresh = snapshot(rows))
         assertTrue(changes.isEmpty)
-        assertEquals("", changes.summary())
+        assertEquals("", changes.summary(resources))
     }
 
     @Test
@@ -46,7 +54,7 @@ class RecordChangesTest {
         )
         assertFalse(changes.isEmpty)
         assertEquals(listOf("Political Theory"), changes.attendance)
-        assertEquals("Attendance updated for Political Theory", changes.summary())
+        assertEquals("Attendance updated for Political Theory", changes.summary(resources))
     }
 
     @Test
@@ -62,7 +70,7 @@ class RecordChangesTest {
         val changes = RecordDiff.between(previous = before, fresh = after)
         assertEquals(listOf("Political Theory"), changes.attendance)
         assertEquals(listOf("Political Theory"), changes.marks)
-        assertEquals("Attendance updated for Political Theory · New marks for Political Theory", changes.summary())
+        assertEquals("Attendance updated for Political Theory · New marks for Political Theory", changes.summary(resources))
     }
 
     @Test
@@ -85,7 +93,7 @@ class RecordChangesTest {
             classesBefore = before, classesAfter = after
         )
         assertEquals(1, changes.timetable.size)
-        assertEquals("Timetable changed", changes.summary())
+        assertEquals("Timetable changed", changes.summary(resources))
     }
 
     @Test

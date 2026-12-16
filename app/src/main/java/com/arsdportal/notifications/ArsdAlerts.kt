@@ -129,7 +129,7 @@ object ArsdAlerts {
         if (changes.isEmpty) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         ensureChannels(context, manager)
-        val text = changes.summary()
+        val text = changes.summary(context.resources)
         val tab = when {
             changes.attendance.isNotEmpty() -> PrimaryTab.ATTENDANCE
             changes.marks.isNotEmpty() || changes.exams.isNotEmpty() -> PrimaryTab.ACADEMICS

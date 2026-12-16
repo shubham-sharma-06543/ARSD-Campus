@@ -1,19 +1,23 @@
 package com.arsdportal.ui.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
@@ -27,6 +31,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -37,23 +42,31 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.arsdportal.AcademicsTab
 import com.arsdportal.AppRoute
 import com.arsdportal.AppUiState
-import com.arsdportal.core.counted
+import com.arsdportal.PdfExportOutcome
 import com.arsdportal.PrimaryTab
 import com.arsdportal.R
 import com.arsdportal.data.ActivationGuard
@@ -61,7 +74,6 @@ import com.arsdportal.data.ArticleDetail
 import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.DataFreshness
 import com.arsdportal.data.InAppDocument
-import com.arsdportal.PdfExportOutcome
 import com.arsdportal.data.QuestionPaperItem
 import com.arsdportal.data.StudyNoteItem
 import com.arsdportal.data.backgroundStatusText
@@ -71,31 +83,19 @@ import com.arsdportal.ui.academics.AcademicsScreen
 import com.arsdportal.ui.attendance.AttendanceListScreen
 import com.arsdportal.ui.attendance.SubjectDetailScreen
 import com.arsdportal.ui.components.SubtleDivider
+import com.arsdportal.ui.components.TappableIconButton
 import com.arsdportal.ui.home.HomeScreen
 import com.arsdportal.ui.profile.AboutScreen
-import com.arsdportal.ui.profile.LegalScreen
 import com.arsdportal.ui.profile.AcademicCalendarScreen
 import com.arsdportal.ui.profile.CampusLinksScreen
 import com.arsdportal.ui.profile.HelpDeskScreen
+import com.arsdportal.ui.profile.LegalScreen
 import com.arsdportal.ui.profile.ProfileScreen
 import com.arsdportal.ui.profile.ScholarshipsScreen
 import com.arsdportal.ui.profile.SettingsScreen
 import com.arsdportal.ui.profile.SocietiesScreen
 import com.arsdportal.ui.viewer.DocumentViewerScreen
 import com.arsdportal.ui.viewer.InAppWebScreen
-import com.arsdportal.ui.components.TappableIconButton
-import androidx.compose.ui.semantics.Role
-import androidx.compose.material3.Surface
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Arrangement
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -637,7 +637,7 @@ internal fun BottomTabBar(
                         if (count > 0) {
                             Badge(
                                 modifier = Modifier.semantics {
-                                    contentDescription = "${counted(count, "unread notice")}"
+                                    contentDescription = "${pluralStringResource(R.plurals.unread_notices, count, count)}"
                                 }
                             ) {
                                 Text(if (count > 9) "9+" else count.toString())

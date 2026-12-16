@@ -10,6 +10,7 @@ import android.os.Build
 import androidx.biometric.BiometricManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.arsdportal.R
 import com.arsdportal.core.CertificateProblemException
 import com.arsdportal.core.LoginFailedException
 import com.arsdportal.core.NetworkClient
@@ -21,7 +22,6 @@ import com.arsdportal.core.ReadGate
 import com.arsdportal.core.RequestCancelledException
 import com.arsdportal.core.SessionExpiredException
 import com.arsdportal.core.UpdateCheckPolicy
-import com.arsdportal.core.counted
 import com.arsdportal.data.AcademicCalendarItem
 import com.arsdportal.data.OpenRefresh
 import com.arsdportal.data.RecordDiff
@@ -342,6 +342,9 @@ data class AppUiState(
 class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val store = SecureStore(app)
+
+    /** The resources a count is read from, so "1 class" and "3 classes" come from plurals. */
+    private fun res() = getApplication<Application>().resources
     private val repo = PortalRepository(store)
     private var loginJob: Job? = null
     private var syncJob: Job? = null
@@ -1872,7 +1875,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         store.timetableJson = TimetableCodec.encodeJson(normalized)
         _state.update { it.copy(classes = normalized) }
         refreshWidgetsAsync()
-        showTransient("Imported ${counted(normalized.size, "timetable slot")}.")
+        showTransient("Imported ${res().getQuantityString(R.plurals.timetable_slots, normalized.size, normalized.size)}.")
         return true
     }
 
@@ -1974,8 +1977,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         refreshWidgetsAsync()
         showTransient(
-            if (addedCount > 0) "Added ${counted(addedCount, "class", "classes")} to your Timetable."
-            else "All ${counted(candidateSlots.size, "class", "classes")} are already in your Timetable."
+            if (addedCount > 0) "Added ${res().getQuantityString(R.plurals.classes, addedCount, addedCount)} to your Timetable."
+            else "All ${res().getQuantityString(R.plurals.classes, candidateSlots.size, candidateSlots.size)} are already in your Timetable."
         )
     }
 

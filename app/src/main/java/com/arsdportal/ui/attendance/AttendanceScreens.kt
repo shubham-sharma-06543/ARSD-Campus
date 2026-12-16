@@ -44,7 +44,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.arsdportal.AppUiState
-import com.arsdportal.core.counted
 import com.arsdportal.data.AttendancePlanner
 import com.arsdportal.data.AttendanceSortOption
 import com.arsdportal.data.DataFreshness
@@ -66,6 +65,8 @@ import com.arsdportal.ui.components.formatRelativeSyncTime
 import com.arsdportal.ui.theme.LocalSemanticColors
 import java.util.Locale
 import com.arsdportal.ui.components.TappableIconButton
+import androidx.compose.ui.res.pluralStringResource
+import com.arsdportal.R
 
 @Composable
 fun AttendanceListScreen(
@@ -254,7 +255,7 @@ fun AttendanceListScreen(
                         )
                         Text(
                             text = if (hasClasses) {
-                                "${snap.overallAttended} of ${counted(snap.overallHeld, "class", "classes")} · Target ${state.targetAttendancePercent}%"
+                                "${snap.overallAttended} of ${pluralStringResource(R.plurals.classes, snap.overallHeld, snap.overallHeld)} · Target ${state.targetAttendancePercent}%"
                             } else {
                                 formatRelativeSyncTime(snap.fetchedAt)
                             },
@@ -282,13 +283,13 @@ fun AttendanceListScreen(
                     }
                     val advice = when {
                         overallPlan.safe && lowestShort != null ->
-                            "Safe overall, can miss ${counted(overallPlan.canMiss, "class", "classes")}, but ${lowestShort.paperName} is at ${formatPercent(lowestShort.percent)}, below ${state.targetAttendancePercent}%"
+                            "Safe overall, can miss ${pluralStringResource(R.plurals.classes, overallPlan.canMiss, overallPlan.canMiss)}, but ${lowestShort.paperName} is at ${formatPercent(lowestShort.percent)}, below ${state.targetAttendancePercent}%"
                         overallPlan.safe ->
-                            "Safe overall (can miss ${counted(overallPlan.canMiss, "class", "classes")})"
+                            "Safe overall (can miss ${pluralStringResource(R.plurals.classes, overallPlan.canMiss, overallPlan.canMiss)})"
                         lowestShort != null ->
-                            "Attend ${counted(overallPlan.mustAttend, "class", "classes")} in a row to reach ${state.targetAttendancePercent}%, and ${lowestShort.paperName} is lowest at ${formatPercent(lowestShort.percent)}"
+                            "Attend ${pluralStringResource(R.plurals.classes, overallPlan.mustAttend, overallPlan.mustAttend)} in a row to reach ${state.targetAttendancePercent}%, and ${lowestShort.paperName} is lowest at ${formatPercent(lowestShort.percent)}"
                         else ->
-                            "Attend ${counted(overallPlan.mustAttend, "class", "classes")} in a row to reach ${state.targetAttendancePercent}%"
+                            "Attend ${pluralStringResource(R.plurals.classes, overallPlan.mustAttend, overallPlan.mustAttend)} in a row to reach ${state.targetAttendancePercent}%"
                     }
                     Text(
                         text = advice,
@@ -388,6 +389,10 @@ fun AttendanceListScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(Modifier.height(2.dp))
+                        // Read once, outside the builders: a plural lookup is not something to
+                        // call from inside a string builder.
+                        val heldText = pluralStringResource(R.plurals.classes, paper.effectiveHeld, paper.effectiveHeld)
+                        val benefitText = pluralStringResource(R.plurals.benefit_classes, paper.totalBenefit, paper.totalBenefit)
                         val meta = buildString {
                             append(paper.category.label)
                             if (paper.hasClasses) {
@@ -398,18 +403,18 @@ fun AttendanceListScreen(
                             if (paper.totalBenefit > 0) {
                                 // One word on this screen: classes. These are classes credited
                                 // to the paper, not lectures from another one.
-                                append(" · +${counted(paper.totalBenefit, "benefit class", "benefit classes")}")
+                                append(" · +$benefitText")
                             }
                         }
                         val metaSpoken = buildString {
                             append(paper.category.label)
                             if (paper.hasClasses) {
-                                append(", ${paper.effectiveAttended} of ${counted(paper.effectiveHeld, "class", "classes")}")
+                                append(", ${paper.effectiveAttended} of $heldText")
                             } else {
                                 append(", no classes yet")
                             }
                             if (paper.totalBenefit > 0) {
-                                append(", plus ${counted(paper.totalBenefit, "benefit class", "benefit classes")}")
+                                append(", plus $benefitText")
                             }
                         }
                         Text(
@@ -432,7 +437,7 @@ fun AttendanceListScreen(
                         )
                         if (paper.hasClasses) {
                             Text(
-                                text = if (isShort) "Attend ${plan.mustAttend} more" else "Can miss ${counted(plan.canMiss, "class", "classes")}",
+                                text = if (isShort) "Attend ${plan.mustAttend} more" else "Can miss ${pluralStringResource(R.plurals.classes, plan.canMiss, plan.canMiss)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (isShort) sem.warning else MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -541,9 +546,9 @@ fun SubjectDetailScreen(
                                     // college credits to this paper for medical or activity
                                     // reasons. They are not another paper's lectures, and the
                                     // old wording said they were.
-                                    "${paper.effectiveAttended} of ${counted(paper.effectiveHeld, "class", "classes")} counted, plus ${counted(paper.totalBenefit, "class", "classes")} for attendance benefits"
+                                    "${paper.effectiveAttended} of ${pluralStringResource(R.plurals.classes, paper.effectiveHeld, paper.effectiveHeld)} counted, plus ${pluralStringResource(R.plurals.classes, paper.totalBenefit, paper.totalBenefit)} for attendance benefits"
                                 } else {
-                                    "${paper.effectiveAttended} of ${counted(paper.effectiveHeld, "class", "classes")} counted"
+                                    "${paper.effectiveAttended} of ${pluralStringResource(R.plurals.classes, paper.effectiveHeld, paper.effectiveHeld)} counted"
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -559,9 +564,9 @@ fun SubjectDetailScreen(
                         Spacer(Modifier.height(10.dp))
                         Text(
                             text = if (plan.safe) {
-                                "You can miss ${counted(plan.canMiss, "more class", "more classes")} and stay at or above ${state.targetAttendancePercent}%."
+                                "You can miss ${pluralStringResource(R.plurals.more_classes, plan.canMiss, plan.canMiss)} and stay at or above ${state.targetAttendancePercent}%."
                             } else {
-                                "Attend the next ${plan.mustAttend} class${if (plan.mustAttend == 1) "" else "es"} in a row to reach ${state.targetAttendancePercent}%."
+                                "Attend the next ${pluralStringResource(R.plurals.classes, plan.mustAttend, plan.mustAttend)} in a row to reach ${state.targetAttendancePercent}%."
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (isShort) sem.warning else sem.success
@@ -789,7 +794,7 @@ private fun StepperColumn(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.semantics {
-                        contentDescription = "$label: ${counted(value, "class", "classes")}"
+                        contentDescription = "$label: ${pluralStringResource(R.plurals.classes, value, value)}"
                     }
                 )
                 OutlinedButton(

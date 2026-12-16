@@ -6,13 +6,13 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Resources
 import android.os.Looper
 import android.view.View
 import android.widget.RemoteViews
 import com.arsdportal.MainActivity
 import com.arsdportal.PrimaryTab
 import com.arsdportal.R
-import com.arsdportal.core.counted
 import com.arsdportal.data.AttendancePlanner
 import com.arsdportal.data.SecureStore
 import com.arsdportal.data.Snapshot
@@ -80,7 +80,10 @@ class AttendanceWidget : AppWidgetProvider() {
             signedIn: Boolean,
             locked: Boolean,
             snapshot: Snapshot?,
-            targetPercent: Int
+            targetPercent: Int,
+            // The count is read from the app's plural resources, so the word beside it is the
+            // phone's language rather than an "s" added in Kotlin.
+            resources: Resources
         ): AttendanceWidgetUiModel = when {
             !signedIn -> AttendanceWidgetUiModel(
                 label = "ARSD CAMPUS",
@@ -114,7 +117,9 @@ class AttendanceWidget : AppWidgetProvider() {
                 val percent = if (snapshot.overallHeld <= 0) "--"
                 else String.format(Locale.US, "%.1f%%", snapshot.overallPercentExact)
                 val countText = if (snapshot.overallHeld > 0) {
-                    "${snapshot.overallAttended} of ${counted(snapshot.overallHeld, "class", "classes")}"
+                    "${snapshot.overallAttended} of ${
+                        resources.getQuantityString(R.plurals.classes, snapshot.overallHeld, snapshot.overallHeld)
+                    }"
                 } else {
                     "No classes recorded yet"
                 }
@@ -180,7 +185,8 @@ class AttendanceWidget : AppWidgetProvider() {
                 signedIn = signedIn,
                 locked = locked,
                 snapshot = snapshot,
-                targetPercent = store?.targetAttendancePercent ?: 67
+                targetPercent = store?.targetAttendancePercent ?: 67,
+                resources = context.resources
             )
             val open = openAttendanceIntent(context)
             val views = buildRemoteViews(context, open, model)

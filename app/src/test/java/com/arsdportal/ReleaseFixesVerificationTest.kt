@@ -30,12 +30,20 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Calendar
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * Unit tests for the logic behind the release fixes. These are JVM tests: they prove the helpers
  * and the pure decisions, and they cannot prove that a screen calls a helper or that work happens
  * off the main thread. Both of those need an instrumented test on a device, which cannot run here.
+ *
+ * Robolectric is here for the widget's count line, which reads its word from the app's plural
+ * resources and so needs a real Resources. The rest of the class is pure and runs unchanged under
+ * it.
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class ReleaseFixesVerificationTest {
 
     @Test
@@ -71,7 +79,14 @@ class ReleaseFixesVerificationTest {
         val nextPlaceholder = NextClassWidget.loadingPlaceholder()
         assertTrue(nextPlaceholder.subject.contains("Loading", ignoreCase = true))
 
-        val attLocked = AttendanceWidget.buildUiModel(signedIn = true, locked = true, snapshot = null, targetPercent = 67)
+        val resources = org.robolectric.RuntimeEnvironment.getApplication().resources
+        val attLocked = AttendanceWidget.buildUiModel(
+            signedIn = true,
+            locked = true,
+            snapshot = null,
+            targetPercent = 67,
+            resources = resources
+        )
         assertEquals("Locked", attLocked.percent)
 
         val snap = Snapshot(
@@ -80,7 +95,13 @@ class ReleaseFixesVerificationTest {
             ),
             fetchedAt = 1_700_000_000_000L
         )
-        val attReady = AttendanceWidget.buildUiModel(signedIn = true, locked = false, snapshot = snap, targetPercent = 67)
+        val attReady = AttendanceWidget.buildUiModel(
+            signedIn = true,
+            locked = false,
+            snapshot = snap,
+            targetPercent = 67,
+            resources = resources
+        )
         assertEquals("60.0%", attReady.percent)
         assertTrue(attReady.detailIsWarning)
 

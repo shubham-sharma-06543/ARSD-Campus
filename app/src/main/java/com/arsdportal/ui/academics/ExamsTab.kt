@@ -1,7 +1,5 @@
 package com.arsdportal.ui.academics
 
-import com.arsdportal.core.counted
-import com.arsdportal.data.ExportCache
 import android.content.Intent
 import android.provider.CalendarContract
 import androidx.compose.foundation.layout.Arrangement
@@ -36,13 +34,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.arsdportal.AppUiState
+import com.arsdportal.R
 import com.arsdportal.data.DocumentKind
 import com.arsdportal.data.ExamEntry
 import com.arsdportal.data.ExamsRepository
+import com.arsdportal.data.ExportCache
 import com.arsdportal.data.InAppDocument
 import com.arsdportal.data.PortalClient
 import com.arsdportal.ui.components.CleanSurfaceCard
@@ -52,17 +53,17 @@ import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.SearchBarField
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.StatusBanner
+import com.arsdportal.ui.components.TappableIconButton
 import com.arsdportal.ui.components.formatRelativeSyncTime
 import com.arsdportal.ui.theme.LocalSemanticColors
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
-import com.arsdportal.ui.components.TappableIconButton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun ExamsTab(
@@ -144,9 +145,15 @@ internal fun ExamsTab(
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onBackground
                             )
+                            // Read outside the builder: a plural lookup cannot be called from
+                            // inside one.
+                            val sheetsRead = exams?.sheetsRead?.size ?: 0
+                            val sheetsReadText = if (sheetsRead > 0) {
+                                pluralStringResource(R.plurals.nep_sheets, sheetsRead, sheetsRead)
+                            } else ""
                             val meta = buildList {
                                 if (exams != null && exams.fetchedAt > 0L) add(formatRelativeSyncTime(exams.fetchedAt))
-                                if (exams != null && exams.sheetsRead.isNotEmpty()) add(counted(exams.sheetsRead.size, "NEP sheet"))
+                                if (sheetsReadText.isNotBlank()) add(sheetsReadText)
                             }.joinToString(" · ")
                             if (meta.isNotBlank()) {
                                 Text(
