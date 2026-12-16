@@ -740,40 +740,48 @@ object CourseTimetableEngine {
                     continue
                 }
 
-                val parsed = parseCellDetails(
-                    cleanedDetails, facultyToPaper, registeredNames, abbrLegend, paperShortForms
-                )
-                val entry = AutoTimetableClass(
-                    day = dayNum,
-                    start = start,
-                    end = end,
-                    periodLabel = cell.periodLabel,
-                    subject = parsed.subject,
-                    rawDetails = cleanedDetails,
-                    teacher = parsed.teacher,
-                    room = parsed.room,
-                    type = parsed.type,
-                    isElectivePlaceholder = parsed.isElectivePlaceholder
-                )
-                // An elective slot (GE, SEC, VAC, AEC) is not one of the student's papers yet, so
-                // it is kept aside for lining up the elective workbook and never shown as a class.
-                if (parsed.isElectivePlaceholder) {
-                    placeholders.add(entry)
-                    continue
-                }
-                // A cell is only shown when it names a paper this student is registered for. A raw
-                // code with no registered paper behind it is dropped and counted, never printed.
-                when (val match = TimetableMatcher.resolve(parsed.subject, parsed.teacher, registered)) {
-                    is TimetableMatch.Resolved -> out.add(
-                        entry.copy(subject = match.paper.name, teacher = parsed.teacher.ifBlank {
-                            match.paper.teachers.firstOrNull().orEmpty()
-                        })
+                // One cell can hold several departments' classes joined with "&". It is split only
+                // when every part is a class on its own; otherwise it stays one entry.
+                val parts = CellSplitter.splitCombined(cleanedDetails)
+                for (part in parts) {
+                    val parsed = parseCellDetails(
+                        part, facultyToPaper, registeredNames, abbrLegend, paperShortForms
                     )
-                    TimetableMatch.Unresolved -> {
-                        // Kept, not dropped: the class is real, only its name is the sheet's own
-                        // abbreviation. The row says so and the student can assign it once.
-                        out.add(entry.copy(isUnresolved = true))
-                        unmatched++
+                    val entry = AutoTimetableClass(
+                        day = dayNum,
+                        start = start,
+                        end = end,
+                        periodLabel = cell.periodLabel,
+                        subject = parsed.subject,
+                        rawDetails = part,
+                        teacher = parsed.teacher,
+                        room = parsed.room,
+                        type = parsed.type,
+                        isElectivePlaceholder = parsed.isElectivePlaceholder
+                    )
+                    // An elective slot (GE, SEC, VAC, AEC) is not one of the student's papers
+                    // yet, so it is kept aside for lining up the elective workbook and never
+                    // shown as a class.
+                    if (parsed.isElectivePlaceholder) {
+                        placeholders.add(entry)
+                        continue
+                    }
+                    // A cell is only shown when it names a paper this student is registered
+                    // for. A raw code with no registered paper behind it is dropped and
+                    // counted, never printed.
+                    when (val match = TimetableMatcher.resolve(parsed.subject, parsed.teacher, registered)) {
+                        is TimetableMatch.Resolved -> out.add(
+                            entry.copy(subject = match.paper.name, teacher = parsed.teacher.ifBlank {
+                                match.paper.teachers.firstOrNull().orEmpty()
+                            })
+                        )
+                        TimetableMatch.Unresolved -> {
+                            // Kept, not dropped: the class is real, only its name is the
+                            // sheet's own abbreviation. The row says so and the student can
+                            // assign it once.
+                            out.add(entry.copy(isUnresolved = true))
+                            unmatched++
+                        }
                     }
                 }
             }
