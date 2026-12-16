@@ -1754,7 +1754,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     courseLabel,
                     papers,
                     forceRefresh = force,
-                    semester = snap.profile.semester
+                    semester = snap.profile.semester,
+                    // The portal's own category for each paper, so a code printed on both the AEC
+                    // and the GE sheet resolves to the one he actually holds.
+                    categories = snap.papers
+                        .filter { it.paperCode.isNotBlank() && it.category.isNotBlank() }
+                        .associate { it.paperCode.trim() to it.category }
                 )
             } catch (e: CancellationException) {
                 throw e
