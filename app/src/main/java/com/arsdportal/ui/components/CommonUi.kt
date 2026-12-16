@@ -6,7 +6,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,6 +40,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import com.arsdportal.data.PublicLoadNotice
@@ -549,23 +550,52 @@ fun EmptyOrErrorState(
 }
 
 @Composable
-fun DecorativeProgressBar(fraction: Float, isWarning: Boolean) {
+fun DecorativeProgressBar(
+    fraction: Float,
+    isWarning: Boolean,
+    /**
+     * Where the target sits on the bar, 0 to 1. A tick is the one mark that turns the bar from a
+     * shape into an answer: a reader of the screen can see whether the fill is past it.
+     */
+    targetFraction: Float? = null
+) {
     val sem = LocalSemanticColors.current
     val animatedFraction by animateFloatAsState(
         targetValue = fraction.coerceIn(0f, 1f),
         animationSpec = tween(durationMillis = 650),
         label = "progress_bar"
     )
-    LinearProgressIndicator(
-        progress = { animatedFraction },
-        color = if (isWarning) sem.warning else MaterialTheme.colorScheme.primary,
-        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(6.dp)
-            .clip(RoundedCornerShape(3.dp))
             .clearAndSetSemantics { }
-    )
+    ) {
+        LinearProgressIndicator(
+            progress = { animatedFraction },
+            color = if (isWarning) sem.warning else MaterialTheme.colorScheme.primary,
+            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp))
+        )
+        if (targetFraction != null) {
+            val tickColor = MaterialTheme.colorScheme.onSurface
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .drawBehind {
+                        val x = size.width * targetFraction.coerceIn(0f, 1f)
+                        drawRect(
+                            color = tickColor,
+                            topLeft = Offset(x - 1.dp.toPx(), 0f),
+                            size = Size(2.dp.toPx(), size.height)
+                        )
+                    }
+            )
+        }
+    }
 }
 
 @Composable

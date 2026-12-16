@@ -64,7 +64,6 @@ import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.formatPercent
-import com.arsdportal.ui.components.formatRelativeSyncTime
 import com.arsdportal.ui.theme.LocalSemanticColors
 import java.util.Locale
 import com.arsdportal.ui.components.TappableIconButton
@@ -243,86 +242,109 @@ fun AttendanceListScreen(
             }
         }
 
-        // Overall attendance card
+        // Block 2: one card for the whole record. Not tappable: there is nowhere to go from
+        // the total. The numbers come from the college page; the two sentences under them are
+        // the app's own arithmetic and say so.
         item {
             val hasClasses = snap.overallHeld > 0
             val isShort = hasClasses && snap.overallPercentExact < target
-            CleanSurfaceCard(
-                containerColor = if (isShort) sem.warningContainer.copy(alpha = 0.3f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.22f),
-                borderColor = if (isShort) sem.warning else MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
-            ) {
+            val overallPlan = remember(snap, target) { AttendancePlanner.overallPlan(snap, target) }
+            val heldText = pluralStringResource(R.plurals.classes, snap.overallHeld, snap.overallHeld)
+            val planLine = when {
+                !hasClasses -> "No classes recorded yet."
+                overallPlan.safe ->
+                    "You can miss ${pluralStringResource(R.plurals.more_classes, overallPlan.canMiss, overallPlan.canMiss)} and stay at or above ${state.targetAttendancePercent}%."
+                else ->
+                    "Attend the next ${pluralStringResource(R.plurals.classes, overallPlan.mustAttend, overallPlan.mustAttend)} to reach ${state.targetAttendancePercent}%."
+            }
+            // Said only when the timetable proves it: every class left this term, attended, still
+            // falls short. With no timetable there is nothing to prove.
+            val classesLeft = remember(state.classes) { AttendancePlanner.remainingClasses(state.classes) }
+            val outOfReach = hasClasses && !overallPlan.safe && classesLeft != null &&
+                AttendancePlanner.project(
+                    attended = snap.overallAttended,
+                    held = snap.overallHeld,
+                    attendExtra = classesLeft,
+                    missExtra = 0
+                ) < target
+            val outOfReachLine = if (outOfReach) {
+                "Even attending every class left this semester will not reach ${state.targetAttendancePercent}%."
+            } else null
+            val sourceLine = "Attended and held come from the college page. " +
+                "${state.targetAttendancePercent}% is your target, set in Settings."
+            // One sentence for the whole card, so a reader hears the record once instead of
+            // walking four separate texts.
+            val spoken = buildString {
+                if (hasClasses) {
+                    append(formatPercent(snap.overallPercentExact))
+                    append(". ")
+                    append(snap.overallAttended)
+                    append(" of ")
+                    append(heldText)
+                    append(". ")
+                } else {
+                    append("No classes recorded yet. ")
+                }
+                append(planLine)
+                append(" ")
+                outOfReachLine?.let { append(it); append(" ") }
+                append(sourceLine)
+            }
+            CleanSurfaceCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.Top
                 ) {
                     Column(
-                        Modifier
+                        modifier = Modifier
                             .weight(1f)
-                            .semantics(mergeDescendants = true) {}
+                            .semantics(mergeDescendants = true) { contentDescription = spoken }
                     ) {
                         Text(
-                            text = "Overall attendance",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = if (hasClasses) formatPercent(snap.overallPercentExact) else "No classes yet",
+                            text = if (hasClasses) {
+                                "${formatPercent(snap.overallPercentExact)} · ${snap.overallAttended} of $heldText"
+                            } else {
+                                "No classes recorded yet"
+                            },
                             style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
                             color = if (isShort) sem.warning else MaterialTheme.colorScheme.onSurface
                         )
+                        Spacer(Modifier.height(6.dp))
                         Text(
-                            text = if (hasClasses) {
-                                "${snap.overallAttended} of ${pluralStringResource(R.plurals.classes, snap.overallHeld, snap.overallHeld)} · Target ${state.targetAttendancePercent}%"
-                            } else {
-                                formatRelativeSyncTime(snap.fetchedAt)
-                            },
-                            style = MaterialTheme.typography.bodySmall,
+                            text = planLine,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (hasClasses && !overallPlan.safe) sem.warning else MaterialTheme.colorScheme.onSurface
+                        )
+                        if (outOfReachLine != null) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = outOfReachLine,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = sem.warning
+                            )
+                        }
+                        if (hasClasses) {
+                            Spacer(Modifier.height(10.dp))
+                            DecorativeProgressBar(
+                                fraction = (snap.overallPercentExact / 100.0).toFloat(),
+                                isWarning = isShort,
+                                // The target is drawn, not only spoken: the tick is where 67%
+                                // sits, so the fill either reaches it or does not.
+                                targetFraction = (state.targetAttendancePercent / 100f)
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = sourceLine,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     TappableIconButton(onClick = onRefresh, enabled = !state.syncing) {
                         Icon(Icons.Filled.Refresh, contentDescription = "Refresh attendance")
                     }
-                }
-                if (hasClasses) {
-                    Spacer(Modifier.height(10.dp))
-                    DecorativeProgressBar(
-                        fraction = (snap.overallPercentExact / 100.0).toFloat(),
-                        isWarning = isShort
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    val overallPlan = remember(snap, target) { AttendancePlanner.overallPlan(snap, target) }
-                    // One sentence, because the total can be safe while a paper is not. Saying
-                    // only "safe overall" here would contradict the shortage Home reports for the
-                    // same record, so both facts are stated together and the paper is named.
-                    val lowestShort = remember(snap, target) {
-                        AttendancePlanner.shortPapers(snap, target).minByOrNull { it.percent }
-                    }
-                    val advice = when {
-                        overallPlan.safe && lowestShort != null ->
-                            "Safe overall, can miss ${pluralStringResource(R.plurals.classes, overallPlan.canMiss, overallPlan.canMiss)}, but ${lowestShort.paperName} is at ${formatPercent(lowestShort.percent)}, below ${state.targetAttendancePercent}%"
-                        overallPlan.safe ->
-                            "Safe overall (can miss ${pluralStringResource(R.plurals.classes, overallPlan.canMiss, overallPlan.canMiss)})"
-                        lowestShort != null ->
-                            "Attend ${pluralStringResource(R.plurals.classes, overallPlan.mustAttend, overallPlan.mustAttend)} in a row to reach ${state.targetAttendancePercent}%, and ${lowestShort.paperName} is lowest at ${formatPercent(lowestShort.percent)}"
-                        else ->
-                            "Attend ${pluralStringResource(R.plurals.classes, overallPlan.mustAttend, overallPlan.mustAttend)} in a row to reach ${state.targetAttendancePercent}%"
-                    }
-                    Text(
-                        text = advice,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (isShort || lowestShort != null) sem.warning else sem.success
-                    )
-                    // The college publishes what it has marked. It does not publish "you can
-                    // miss four": that is the app's own arithmetic, and it says so where it is
-                    // read rather than only in the policy.
-                    Text(
-                        text = "Worked out by the app from your own attendance record. The college does not publish this.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
             }
         }
