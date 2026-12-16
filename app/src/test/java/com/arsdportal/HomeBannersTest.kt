@@ -95,7 +95,7 @@ class HomeBannersTest {
                 post("spoken", 20L, "The college gate on a winter morning.", listOf(photo("https://example.org/gate.jpg")))
             )
         )
-        assertEquals(listOf("spoken"), bannersOf(feed).map { it.post.id })
+        assertEquals(listOf("spoken"), bannersOf(feed).mapNotNull { it.post?.id })
     }
 
     @Test
@@ -108,7 +108,7 @@ class HomeBannersTest {
             own = channel(post("p", 1L, "$long\nsecond line", listOf(photo("https://example.org/a.jpg"))))
         )
         assertEquals("$long\nsecond line", bannersOf(feed).single().caption)
-        val label = labelOf(bannersOf(feed).single().post)
+        val label = labelOf(bannersOf(feed).single().post!!)
         assertEquals(90, label.length)
         assertTrue(label.endsWith("…"))
     }
