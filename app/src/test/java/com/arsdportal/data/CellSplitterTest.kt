@@ -38,4 +38,23 @@ class CellSplitterTest {
         assertFalse(CellSplitter.looksLikeClass("Sec A"))
         assertFalse(CellSplitter.looksLikeClass("R-T-10"))
     }
+
+    @Test
+    fun twoSubjectsWithTwoSemestersAreTwoClasses() {
+        val cell = "BSc Prog Chem I Sem EVS Theory VN & BSc Elect (H) III Sem EVS Theory NM"
+        assertEquals(2, CellSplitter.splitCombined(cell).size)
+    }
+
+    @Test
+    fun theSameClassTwiceStaysWhole() {
+        val cell = "BSc Phy (H) Sec A EVS Theory R-1 VN & BSc Phy (H) Sec A EVS Theory R-1 AS"
+        assertEquals(1, CellSplitter.splitCombined(cell).size)
+    }
+
+    @Test
+    fun aRoomNumberAndANamedLabArePlaces() {
+        assertEquals("ROOM-NO:6", CellSplitter.placeOf("EVS Theory Room no-6 VN"))
+        assertEquals("LAB:BIOLAB", CellSplitter.placeOf("GE Practical biolab NM"))
+        assertEquals("ROOM:R-1", CellSplitter.placeOf("EVS Practical R-1 SMB"))
+    }
 }

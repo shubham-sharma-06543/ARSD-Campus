@@ -9,9 +9,8 @@ import java.util.Locale
  * "BSc Phy (H) Sec A EVS Practical BL SMB & BSc Maths (H) sec A S EVS Theory R 06 VN". Read whole,
  * that is one unreadable line; split blindly, a stray "&" turns one class into two half-classes.
  *
- * So a split happens only when every part independently looks like a class, meaning each carries a
- * subject token and something that reads as a room or a section. If any part fails, the cell stays
- * one entry and is left for the student to assign.
+ * So a split happens only when every part independently looks like a class, and only when the parts
+ * are not the same class twice. Otherwise the cell stays one entry and is left for the student.
  */
 object CellSplitter {
 
@@ -20,6 +19,11 @@ object CellSplitter {
         val parts = splitTopLevel(raw)
         if (parts.size <= 1) return listOf(raw)
         if (parts.any { !looksLikeClass(it) }) return listOf(raw)
+        // Two halves that name the same subject in the same place are one class printed twice, and
+        // splitting them would leave the student with a duplicate he cannot explain.
+        if (parts.size == 2 && subjectOf(parts[0]) == subjectOf(parts[1]) && placeOf(parts[0]) == placeOf(parts[1])) {
+            return listOf(raw)
+        }
         return parts
     }
 
@@ -40,14 +44,60 @@ object CellSplitter {
         return out.filter { it.isNotBlank() }
     }
 
-    /** A part looks like a class when it names a subject and says where, or for which section. */
-    fun looksLikeClass(part: String): Boolean {
+    /** A part looks like a class when it names a subject and says where, or for which semester. */
+    fun looksLikeClass(part: String): Boolean =
+        subjectOf(part) != null && placeOf(part) != null
+
+    /**
+     * What a part says its subject is, or null.
+     *
+     * Every subject token counts except the course prefix, which every part of an elective cell
+     * carries and which therefore says nothing about whether two halves are the same class:
+     * "BA_prog-I DC-1 Sanskrit" and "BA_prog-I DC-1 Programming using C++" are two papers, not one
+     * printed twice.
+     */
+    fun subjectOf(part: String): String? {
         val tokens = part.split(Regex("\\s+")).filter { it.isNotBlank() }
-        val hasSubject = tokens.any { looksLikeSubjectToken(it) }
-        if (!hasSubject) return false
-        val hasPlace = tokens.any { RoomCode.isRoom(it) } || SectionMarker.fromText(part) != null
-        return hasPlace
+        val subjects = tokens.filter { looksLikeSubjectToken(it) }
+            .map { it.trim().trim(',', '.', '(', ')', '/').lowercase(Locale.US) }
+            .filterNot { it in COURSE_WORDS }
+        return subjects.takeIf { it.isNotEmpty() }?.joinToString(" ")
     }
+
+    /** Words that describe the course a class belongs to, not the paper it teaches. */
+    private val COURSE_WORDS = setOf(
+        "bsc", "bscp", "bsch", "ba", "baprog", "bcom", "prog", "programme", "hons", "dc", "evs"
+    )
+
+    /**
+     * Where a part says its class is: a room, a section, a semester, "Room no-6", or a named lab.
+     *
+     * The first three are read by the rules that already own them. The last two are the shapes the
+     * elective sheets print and nothing else reads: "Room no-6 VN" and "biolab NM".
+     */
+    fun placeOf(part: String): String? {
+        val flat = part.replace(Regex("\\s+"), " ").trim()
+        for (token in flat.split(Regex("[\\s,;/]+")).filter { it.isNotBlank() }) {
+            val room = RoomCode.decode(token)
+            if (room != null) return "ROOM:$room"
+        }
+        ROOM_NO.find(flat)?.let { return "ROOM-NO:${it.groupValues[1]}" }
+        NAMED_LAB.find(flat)?.let { return "LAB:${it.groupValues[1].uppercase(Locale.US)}" }
+        SectionMarker.fromText(flat)?.let { return "SEC:$it" }
+        SEMESTER.find(flat)?.let { return "SEM:${normaliseSemester(it.value)}" }
+        return null
+    }
+
+    private val ROOM_NO = Regex("\\bROOM\\s*NO\\.?\\s*[- ]?\\s*(\\d{1,3})", RegexOption.IGNORE_CASE)
+    private val NAMED_LAB = Regex("\\b([A-Za-z]{3,})\\s*lab\\b", RegexOption.IGNORE_CASE)
+    private val SEMESTER = Regex(
+        "\\b(?:SEM|SEMESTER)\\.?\\s*[- ]?\\s*(?:[IVX]{1,4}|\\d{1,2})\\b|" +
+            "\\b(?:[IVX]{1,4}|\\d{1,2}(?:ST|ND|RD|TH))\\s*SEM\\b",
+        RegexOption.IGNORE_CASE
+    )
+
+    private fun normaliseSemester(raw: String): String =
+        raw.uppercase(Locale.US).replace(Regex("[^A-Z0-9]+"), "").removePrefix("SEMESTER").removePrefix("SEM")
 
     /** Words that describe a class without naming one. */
     private val NOT_A_SUBJECT = Regex(
