@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,27 +36,16 @@ import com.arsdportal.ui.theme.Spacing
  *
  * This is not Marks. Marks is what the college has posted for a paper; this is who teaches it and what
  * it is called. A paper's mark is on Marks and is not repeated here.
+ *
+ * The list is built as items rather than as its own screen, because the You tab draws it under the
+ * profile header and above the More section, in the tab's one scroll.
  */
-@Composable
-fun PapersAndFacultyScreen(
-    state: AppUiState,
-    modifier: Modifier = Modifier
+internal fun papersAndFacultyItems(
+    papers: List<PaperDetail>,
+    byFaculty: Boolean
 ) {
-    val papers = state.snapshot?.papers.orEmpty().filter {
-        it.paperCode.isNotBlank() || it.paperName.isNotBlank()
-    }
-    var byFaculty by rememberSaveable { mutableStateOf(false) }
-
-    Column(modifier = modifier.fillMaxSize()) {
-        // The same two-way switch the Study tab uses: two destinations, each a full list, chosen
-        // rather than stacked.
-        SectionSwitchRow(
-            labels = listOf("Papers", "Faculty"),
-            selectedIndex = if (byFaculty) 1 else 0,
-            onSelect = { byFaculty = it == 1 }
-        )
-
-        if (papers.isEmpty()) {
+    if (papers.isEmpty()) {
+        item {
             EmptyOrErrorState(
                 title = "No papers yet",
                 body = "Your papers come from the college portal. Pull to refresh on Home, or sign in " +
@@ -63,63 +53,58 @@ fun PapersAndFacultyScreen(
                 actionLabel = null,
                 onAction = null
             )
-        } else if (byFaculty) {
-            FacultyList(papers)
-        } else {
-            PaperList(papers)
         }
+    } else if (byFaculty) {
+        facultyItems(papers)
+    } else {
+        paperItems(papers)
     }
 }
 
 /** Every paper he is registered for, with the teacher the portal names for it. */
-@Composable
-private fun PaperList(papers: List<PaperDetail>) {
-    LazyColumn(
-        contentPadding = PaddingValues(Spacing.screen),
-        verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards),
-        modifier = Modifier.fillMaxSize()
-    ) {
-        item { SectionHeader("Your papers (${papers.size})") }
-        items(papers, key = { it.paperCode.ifBlank { it.paperName } }) { paper ->
-            CleanSurfaceCard(modifier = Modifier.semantics(mergeDescendants = true) {}) {
+internal fun LazyListScope.paperItems(papers: List<PaperDetail>) {
+    item { SectionHeader("Your papers (${papers.size})") }
+    items(papers, key = { "paper_" + it.paperCode.ifBlank { it.paperName } }) { paper ->
+        CleanSurfaceCard(modifier = Modifier.semantics(mergeDescendants = true) {}) {
+            Text(
+                text = paper.paperName.ifBlank { "Paper ${paper.paperCode}" },
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(Spacing.tight))
+            val line = listOf(paper.paperCode, paper.paperType)
+                .filter { it.isNotBlank() }
+                .joinToString(" · ")
+            if (line.isNotBlank()) {
                 Text(
-                    text = paper.paperName.ifBlank { "Paper ${paper.paperCode}" },
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    text = line,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+            val teacher = paper.faculty.trim().ifBlank {
+                paper.teachers.joinToString(", ") { it.name }.trim()
+            }
+            if (teacher.isNotBlank()) {
                 Spacer(Modifier.height(Spacing.tight))
-                val line = listOf(paper.paperCode, paper.paperType)
-                    .filter { it.isNotBlank() }
-                    .joinToString(" · ")
-                if (line.isNotBlank()) {
-                    Text(
-                        text = line,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                val teacher = paper.faculty.trim().ifBlank {
-                    paper.teachers.joinToString(", ") { it.name }.trim()
-                }
-                if (teacher.isNotBlank()) {
-                    Spacer(Modifier.height(Spacing.tight))
-                    Text(
-                        text = teacher,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
+                Text(
+                    text = teacher,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
         }
     }
 }
 
-/** The same teachers, grouped by person, with the papers each one takes. */
-@Composable
-private fun FacultyList(papers: List<PaperDetail>) {
-    // One person, however the portal spelled them, keyed on the name with spacing folded so
-    // "Dr. A  Sharma" and "Dr. A Sharma" are one entry rather than two.
+/**
+ * The same teachers, grouped by person, with the papers each one takes.
+ *
+ * One person, however the portal spelled them: the name is folded through [foldSpacing], so
+ * "Dr. A  Sharma" and "Dr. A Sharma" are one entry rather than two.
+ */
+internal fun facultyGroups(papers: List<PaperDetail>): List<Pair<String, List<PaperDetail>>> {
     val byName = LinkedHashMap<String, MutableList<PaperDetail>>()
     papers.forEach { paper ->
         val names = buildList {
@@ -132,34 +117,34 @@ private fun FacultyList(papers: List<PaperDetail>) {
             names.forEach { name -> byName.getOrPut(name) { mutableListOf() }.add(paper) }
         }
     }
-    LazyColumn(
-        contentPadding = PaddingValues(Spacing.screen),
-        verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards),
-        modifier = Modifier.fillMaxSize()
-    ) {
-        item { SectionHeader("Faculty (${byName.size})") }
-        items(byName.entries.toList(), key = { it.key }) { (name, taught) ->
-            CleanSurfaceCard(modifier = Modifier.semantics(mergeDescendants = true) {}) {
-                Text(
-                    text = name,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+    return byName.map { (name, taught) -> name to taught }
+}
+
+/** The Faculty view: each teacher, how many papers they take, and which. */
+internal fun LazyListScope.facultyItems(papers: List<PaperDetail>) {
+    val groups = facultyGroups(papers)
+    item { SectionHeader("Faculty (${groups.size})") }
+    items(groups, key = { "fac_" + it.first }) { (name, taught) ->
+        CleanSurfaceCard(modifier = Modifier.semantics(mergeDescendants = true) {}) {
+            Text(
+                text = name,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(Spacing.tight))
+            Text(
+                text = if (taught.size == 1) "1 paper" else "${taught.size} papers",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            taught.forEach { paper ->
                 Spacer(Modifier.height(Spacing.tight))
                 Text(
-                    text = if (taught.size == 1) "1 paper" else "${taught.size} papers",
+                    text = paper.paperName.ifBlank { "Paper ${paper.paperCode}" },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-                taught.forEach { paper ->
-                    Spacer(Modifier.height(Spacing.tight))
-                    Text(
-                        text = paper.paperName.ifBlank { "Paper ${paper.paperCode}" },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
             }
         }
     }
@@ -174,3 +159,34 @@ private fun FacultyList(papers: List<PaperDetail>) {
  * there could join two different people.
  */
 private fun foldSpacing(raw: String): String = raw.trim().replace(Regex("\\s+"), " ")
+
+/**
+ * The two views as a screen of their own, with their own switch.
+ *
+ * The You tab draws the same items under its own header; this wrapper keeps the screen reachable on
+ * its own, so nothing that opens it has to know how the tab is laid out.
+ */
+@Composable
+fun PapersAndFacultyScreen(
+    state: AppUiState,
+    modifier: Modifier = Modifier
+) {
+    val papers = state.snapshot?.papers.orEmpty().filter {
+        it.paperCode.isNotBlank() || it.paperName.isNotBlank()
+    }
+    var byFaculty by rememberSaveable { mutableStateOf(false) }
+    Column(modifier = modifier.fillMaxSize()) {
+        SectionSwitchRow(
+            labels = listOf("Papers", "Faculty"),
+            selectedIndex = if (byFaculty) 1 else 0,
+            onSelect = { byFaculty = it == 1 }
+        )
+        LazyColumn(
+            contentPadding = PaddingValues(Spacing.screen),
+            verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            papersAndFacultyItems(papers, byFaculty)
+        }
+    }
+}

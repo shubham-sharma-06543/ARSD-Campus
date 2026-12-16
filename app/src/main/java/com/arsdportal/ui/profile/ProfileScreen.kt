@@ -1,9 +1,8 @@
 package com.arsdportal.ui.profile
 
 import android.content.Intent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,112 +13,90 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.arsdportal.AppUiState
-import com.arsdportal.PdfExportOutcome
 import com.arsdportal.R
+import com.arsdportal.data.PdfExportOutcome
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.CompactActionRow
 import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.SectionHeader
+import com.arsdportal.ui.components.SectionSwitchRow
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.saveBytesToDownloads
+import com.arsdportal.ui.theme.Spacing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.arsdportal.ui.components.TappableIconButton
-import com.arsdportal.ui.theme.Spacing
 
 /**
- * The You tab: his own record, in one place, and nothing else competing with it.
+ * The You tab: his record, in two halves, and the way out of the app's own settings.
  *
- * The identity card shows who the portal says he is. The full record, with copy on every line,
- * opens from the card itself rather than sitting open on the screen.
+ * The two halves are chosen in the bottom bar, not in this screen, so the screen draws whichever
+ * half it is handed. Both halves end in the same short More section, because the tab's two jobs are
+ * his record and his papers, and neither of them owns the settings.
  */
 @Composable
 fun ProfileScreen(
     state: AppUiState,
     onOpenSettings: () -> Unit,
-    onOpenCampusLinks: () -> Unit,
-    onOpenPapersAndFaculty: () -> Unit = {},
+    onOpenCampusHub: () -> Unit = {},
+    onOpenRecordSection: (String) -> Unit = {},
+    onOpenWebPortal: (String, String, Boolean) -> Unit = { _, _, _ -> },
     onOpenAboutAndLegal: () -> Unit = {},
     onOpenCalendar: () -> Unit,
-    onOpenHelpDesk: () -> Unit,
-    onOpenScholarships: () -> Unit,
-    onOpenAbout: () -> Unit,
-    onOpenCredits: () -> Unit = {},
-    onOpenPrivacy: () -> Unit = {},
-    onOpenTerms: () -> Unit = {},
-    onOpenDisclaimer: () -> Unit = {},
     onExportPdf: suspend () -> PdfExportOutcome,
     onSignOut: () -> Unit,
     onMessage: (String) -> Unit,
-    onOpenSocieties: () -> Unit = {},
-    onOpenCampusPictures: () -> Unit = {},
     onRefresh: () -> Unit = {},
-    onSignInAgain: () -> Unit = {},
     onCheckForUpdates: () -> Unit = {},
-    onOpenUpdateDialog: () -> Unit = {}
+    onOpenUpdateDialog: () -> Unit = {},
+    /** 0 is Student Profile, 1 is Papers & Faculties. The bottom bar owns the choice. */
+    half: Int = 0
 ) {
     val snap = state.snapshot
     val p = snap?.profile
     val context = LocalContext.current
     val shareTitle = stringResource(R.string.you_share_summary)
-    val openRecordLabel = stringResource(R.string.you_open_record)
-    val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     var exporting by rememberSaveable { mutableStateOf(false) }
     var confirmLogout by rememberSaveable { mutableStateOf(false) }
-    var showRecord by rememberSaveable { mutableStateOf(false) }
+    var byFaculty by rememberSaveable { mutableStateOf(false) }
 
     PullRefreshHost(
         isRefreshing = state.syncing,
@@ -133,143 +110,48 @@ fun ProfileScreen(
             verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards),
             modifier = Modifier.fillMaxSize()
         ) {
-            // Pulling to refresh already spins its own indicator, and this tab is about his record
-            // rather than about syncing, so a second bar here would only be a duplicate spinner
-            // that pushes the content down as it appears. Sync state lives on Home and Settings.
-            // Sync state lives on Home, where it is about today, and on Settings, where it is
-            // fixed. This tab is about his record, and the fixed line above every screen already
-            // says when the information was fetched and whether it is saved, so the same fault
-            // does not have to be repeated here in a third wording.
-
             item {
-                CleanSurfaceCard(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-                    borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
-                ) {
-                    // Initials come from the name the portal printed. When it printed none there is
-                    // no avatar letter to invent, so the circle is left out rather than filled with
-                    // a made-up one.
-                    val initials = p?.name?.trim().orEmpty()
-                        .split(Regex("\\s+"))
-                        .filter { it.isNotBlank() }
-                        .take(2)
-                        .map { it.first().uppercaseChar() }
-                        .joinToString("")
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 64.dp)
-                            .clickable(onClickLabel = openRecordLabel) { showRecord = true }
-                            .padding(vertical = Spacing.tight)
-                            // One stop: the name, the course and the chevron are one row, not three.
-                            .semantics(mergeDescendants = true) {},
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val photo = rememberProfileBitmap(state.hasPhoto, signature = false)
-                        if (photo != null) {
-                            Image(
-                                bitmap = photo,
-                                // The row is one stop that says where it goes. A description on
-                                // the picture made the reader hear "your photograph" before the
-                                // row itself, on a screen where the picture is only decoration.
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(54.dp)
-                                    .clip(CircleShape)
-                            )
-                            Spacer(Modifier.width(Spacing.betweenCards))
-                        } else if (initials.isNotBlank()) {
-                            Box(
-                                modifier = Modifier
-                                    .size(54.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary)
-                                    .clearAndSetSemantics { },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = initials,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimary
-                                )
-                            }
-                            Spacer(Modifier.width(Spacing.betweenCards))
-                        }
-                        Column(Modifier.weight(1f)) {
-                            // The tab carries one entry, not his name and course read out on a
-                            // screen that is a list of places to go. The details live one tap in,
-                            // in the record itself.
-                            Text(
-                                text = "My basic details",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = if (p == null) "No record synced yet" else "Your record from the college portal",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+                ProfileHeader(
+                    name = p?.name.orEmpty(),
+                    roll = p?.collegeRoll.orEmpty(),
+                    course = p?.courseName.orEmpty(),
+                    hasPhoto = state.hasPhoto
+                )
             }
 
-            // The mentor the portal names, when it names one. The same pattern as the teacher under
-            // each paper on Marks: shown when the record carries it, absent when it does not, and
-            // never a placeholder row for a fact the college has not published.
-            val mentor = state.snapshot?.mentor
-            if (mentor != null && mentor.name.isNotBlank()) {
+            if (half == 1) {
+                // Papers and faculty are one list read from two ends, so the second half of You is
+                // one screen with a two-way switch rather than two destinations in the bottom bar.
                 item {
-                    CleanSurfaceCard(modifier = Modifier.semantics(mergeDescendants = true) {}) {
-                        Text(
-                            text = stringResource(R.string.you_mentor_label),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.height(Spacing.tight))
-                        Text(
-                            text = mentor.name,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        if (mentor.department.isNotBlank()) {
-                            Spacer(Modifier.height(Spacing.hairline))
-                            Text(
-                                text = mentor.department,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (mentor.email.isNotBlank()) {
-                            Spacer(Modifier.height(Spacing.hairline))
-                            Text(
-                                text = mentor.email,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+                    SectionSwitchRow(
+                        labels = listOf("Papers", "Faculty"),
+                        selectedIndex = if (byFaculty) 1 else 0,
+                        onSelect = { byFaculty = it == 1 },
+                        testTag = "you_papers_sections"
+                    )
                 }
+                val papers = snap?.papers.orEmpty().filter {
+                    it.paperCode.isNotBlank() || it.paperName.isNotBlank()
+                }
+                papersAndFacultyItems(papers, byFaculty)
+            } else {
+                studentProfileItems(
+                    state = state,
+                    onOpenGroup = onOpenRecordSection,
+                    onOpenWebPortal = onOpenWebPortal
+                )
             }
 
+            // The same More section under both halves: campus pages in one row, then the app's own
+            // settings, then the way out. Seven rows, one screen.
             item {
-                SectionHeader(stringResource(R.string.you_section_studies))
+                SectionHeader(stringResource(R.string.you_section_more))
                 CleanSurfaceCard {
-                    // Papers and faculty are one list read from two ends, so they are one row into
-                    // one screen rather than two rows into two screens that would show the same
-                    // portal data twice.
                     CompactActionRow(
-                        title = stringResource(R.string.you_papers_title),
-                        subtitle = stringResource(R.string.you_papers_subtitle),
-                        icon = Icons.AutoMirrored.Filled.MenuBook,
-                        onClick = onOpenPapersAndFaculty
+                        title = stringResource(R.string.you_campus_title),
+                        subtitle = stringResource(R.string.you_campus_subtitle),
+                        icon = Icons.Filled.AccountBalance,
+                        onClick = onOpenCampusHub
                     )
                     SubtleDivider()
                     CompactActionRow(
@@ -338,54 +220,10 @@ fun ProfileScreen(
                     CompactActionRow(
                         title = stringResource(R.string.you_calendar_title),
                         subtitle = stringResource(R.string.you_calendar_subtitle),
-                        icon = Icons.Filled.DateRange,
+                        icon = Icons.Filled.Description,
                         onClick = onOpenCalendar
                     )
-                }
-            }
-
-            item {
-                SectionHeader(stringResource(R.string.you_section_campus))
-                CleanSurfaceCard {
-                    CompactActionRow(
-                        title = stringResource(R.string.you_services_title),
-                        subtitle = stringResource(R.string.you_services_subtitle),
-                        icon = Icons.Filled.AccountBalance,
-                        onClick = onOpenCampusLinks
-                    )
                     SubtleDivider()
-                    CompactActionRow(
-                        title = stringResource(R.string.you_helpdesk_title),
-                        subtitle = stringResource(R.string.you_helpdesk_subtitle),
-                        icon = Icons.Filled.Call,
-                        onClick = onOpenHelpDesk
-                    )
-                    SubtleDivider()
-                    CompactActionRow(
-                        title = stringResource(R.string.you_scholarships_title),
-                        subtitle = stringResource(R.string.you_scholarships_subtitle),
-                        icon = Icons.Filled.School,
-                        onClick = onOpenScholarships
-                    )
-                    SubtleDivider()
-                    CompactActionRow(
-                        title = stringResource(R.string.you_societies_title),
-                        subtitle = stringResource(R.string.you_societies_subtitle),
-                        icon = Icons.Filled.Groups,
-                        onClick = onOpenSocieties
-                    )
-                    SubtleDivider()
-                    CompactActionRow(
-                        title = stringResource(R.string.you_pictures_title),
-                        subtitle = stringResource(R.string.you_pictures_subtitle),
-                        icon = Icons.Filled.Star,
-                        onClick = onOpenCampusPictures
-                    )
-                }
-            }
-
-            item {
-                CleanSurfaceCard {
                     CompactActionRow(
                         title = stringResource(R.string.you_settings_title),
                         subtitle = stringResource(R.string.you_settings_subtitle),
@@ -413,9 +251,6 @@ fun ProfileScreen(
                         }
                     )
                     SubtleDivider()
-                    // Five rows into five screens of the same kind of text became one row into one
-                    // screen. The tab is shorter, and nothing was taken away: the five pages are
-                    // still one tap from here.
                     CompactActionRow(
                         title = stringResource(R.string.you_about_legal_title),
                         subtitle = stringResource(R.string.you_about_legal_subtitle),
@@ -455,15 +290,6 @@ fun ProfileScreen(
         }
     }
 
-    if (showRecord) {
-        RecordDialog(
-            sections = recordSections(p),
-            hasPhoto = state.hasPhoto,
-            hasSignature = state.hasSignature,
-            onDismiss = { showRecord = false }
-        )
-    }
-
     if (confirmLogout) {
         AlertDialog(
             onDismissRequest = { confirmLogout = false },
@@ -482,245 +308,96 @@ fun ProfileScreen(
 }
 
 /**
- * The record the portal printed, grouped the way a person reads it. A field the portal carries is
- * always shown: an empty one says it is not provided rather than disappearing, because another
- * student's record may have it filled.
- */
-/** One section of the record: what a student needs first, and the rest under a second group. */
-internal data class RecordSection(
-    val title: String,
-    val rows: List<Pair<String, String>>,
-    val more: List<Pair<String, String>>
-)
-
-/**
- * A portal token is not a value a person should read. The parser already refuses these, and this
- * is the second line of defence where the record is drawn: a field the student has not filled
- * says so in plain English, and the field itself stays visible because another student may have
- * a real value there.
- */
-internal fun recordValue(raw: String): String =
-    if (raw.isBlank() || com.arsdportal.data.PortalParser.isPlaceholder(raw)) "Not given" else raw.trim()
-
-internal const val NOT_GIVEN = "Not given"
-
-internal fun recordSections(p: com.arsdportal.data.Profile?): List<RecordSection> {
-    if (p == null) return emptyList()
-    // The fields a student opens this for stay on the section even when one is empty: a missing
-    // name or roll is something to notice, not something to tuck away.
-    fun primary(label: String, value: String): Pair<String, String> = label to recordValue(value)
-    fun secondary(label: String, value: String): Pair<String, String> = label to recordValue(value)
-
-    fun section(
-        title: String,
-        primaryRows: List<Pair<String, String>>,
-        rest: List<Pair<String, String>>
-    ): RecordSection {
-        // A field that carries nothing moves to the second group; one that carries something
-        // stays where a student looks for it.
-        val (filled, empty) = rest.partition { it.second != NOT_GIVEN }
-        return RecordSection(title, primaryRows + filled, empty)
-    }
-
-    return listOf(
-        section(
-            "Identity",
-            listOf(
-                primary("College name", "Atma Ram Sanatan Dharma College"),
-                primary("Student name", p.name),
-                primary("College roll number", p.collegeRoll),
-                primary("Course", p.courseName),
-                primary("Semester", p.semester),
-                primary("Date of birth", p.dateOfBirth)
-            ),
-            listOf(
-                secondary("Exam roll number", p.examRoll),
-                secondary("Enrolment number", p.enrolment),
-                secondary("Course code", p.courseCode),
-                secondary("Part", p.part),
-                secondary("Exam type", p.examType),
-                secondary("Gender", p.gender)
-            )
-        ),
-        section(
-            "Family",
-            emptyList(),
-            listOf(
-                secondary("Father's name", p.fathersName),
-                secondary("Mother's name", p.motherName),
-            )
-        ),
-        section(
-            "Contact",
-            listOf(
-                primary("Student mobile number", p.studentMobile.ifBlank { p.mobile }),
-                primary("Student email address", p.studentEmailPersonal.ifBlank { p.email })
-            ),
-            listOf(
-                secondary("College email address", p.collegeEmail),
-                secondary("Father's mobile number", p.fatherMobile),
-                secondary("Father's email address", p.fatherEmail)
-            )
-        ),
-        section(
-            "Address",
-            emptyList(),
-            listOf(
-                secondary("Local address", p.address),
-                secondary("Correspondence address", p.correspondenceAddress),
-                secondary("Home state", p.homeState),
-                secondary("Admission category", p.admissionCategory.ifBlank { p.category })
-            )
-        )
-    )
-}
-
-/**
- * The full record, in a dialog, so opening it does not move him off the tab he was on. The rows
- * are for reading: there is no copy action and no hint about copying.
+ * Three facts and a face: who the portal says he is, and nothing else.
+ *
+ * It does not open anything. Everything that used to sit behind it is a half of this tab now, one
+ * tap away in the bottom bar, so an identity line that was also a button would be a second way to
+ * the same place.
  */
 @Composable
-internal fun RecordDialog(
-    sections: List<RecordSection>,
-    hasPhoto: Boolean,
-    hasSignature: Boolean,
-    onDismiss: () -> Unit
+private fun ProfileHeader(
+    name: String,
+    roll: String,
+    course: String,
+    hasPhoto: Boolean
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        // The way out sits where a reader looks for it first, at the top left, instead of a
-        // button at the bottom after the whole record has been read out.
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TappableIconButton(onClick = onDismiss) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = stringResource(R.string.you_close)
+    CleanSurfaceCard(
+        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+    ) {
+        // Initials come from the name the portal printed. When it printed none there is no avatar
+        // letter to invent, so the circle is left out rather than filled with a made-up one.
+        val initials = name.trim()
+            .split(Regex("\\s+"))
+            .filter { it.isNotBlank() }
+            .take(2)
+            .map { it.first().uppercaseChar() }
+            .joinToString("")
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = Spacing.touchTarget)
+                .semantics(mergeDescendants = true) {},
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val photo = rememberProfileBitmap(hasPhoto, signature = false)
+            if (photo != null) {
+                Image(
+                    bitmap = photo,
+                    // The header is one stop that reads the three facts; the picture is not a fact
+                    // of its own on a screen where it is the only decoration.
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(54.dp)
+                        .clip(CircleShape)
+                )
+                Spacer(Modifier.width(Spacing.betweenCards))
+            } else if (initials.isNotBlank()) {
+                Box(
+                    modifier = Modifier
+                        .size(54.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                        .clearAndSetSemantics { },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = initials,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimary
                     )
                 }
-                Spacer(Modifier.width(Spacing.tight))
-                Text(stringResource(R.string.you_record_title))
+                Spacer(Modifier.width(Spacing.betweenCards))
             }
-        },
-        text = {
-            if (sections.isEmpty() && !hasPhoto && !hasSignature) {
-                Text(stringResource(R.string.you_record_empty))
-            } else {
-                Column(
-                    modifier = Modifier
-                        .heightIn(max = 420.dp)
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    // The picture and the signature belong to the record, each under its own
-                    // heading, so a reader meets them in order with the rest of the fields.
-                    val photo = rememberProfileBitmap(hasPhoto, signature = false)
-                    if (photo != null) {
-                        RecordPictureHeading("Photograph")
-                        Image(
-                            bitmap = photo,
-                            contentDescription = stringResource(R.string.you_photo_description),
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.height(96.dp)
-                        )
-                        Spacer(Modifier.height(Spacing.medium))
-                    }
-                    val signature = rememberProfileBitmap(hasSignature, signature = true)
-                    if (signature != null) {
-                        RecordPictureHeading("Signature")
-                        Image(
-                            bitmap = signature,
-                            contentDescription = stringResource(R.string.you_signature_description),
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.height(56.dp)
-                        )
-                        Spacer(Modifier.height(Spacing.medium))
-                    }
-                    RecordContent(sections)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = name.ifBlank { stringResource(R.string.you_no_name) },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (roll.isNotBlank()) {
+                    Text(
+                        text = "Roll number $roll",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (course.isNotBlank()) {
+                    Text(
+                        text = course,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
-        },
-        confirmButton = {}
-    )
-}
-
-/** A heading inside the record dialog, read as a heading by a screen reader. */
-@Composable
-private fun RecordPictureHeading(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier
-            .padding(bottom = Spacing.small)
-            .semantics { heading() }
-    )
-}
-
-/**
- * What the record itself says, apart from the window it sits in. It is drawn inside the dialog and
- * it is what the design renders draw, because a dialog lives in its own window and a picture of it
- * cannot be taken from the screen's own root.
- */
-@Composable
-internal fun RecordContent(sections: List<RecordSection>) {
-    sections.forEachIndexed { sectionIdx, section ->
-        if (sectionIdx > 0) Spacer(Modifier.height(Spacing.betweenCards))
-        Text(
-            text = section.title,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.semantics { heading() }
-        )
-        Spacer(Modifier.height(Spacing.tight))
-        RecordRows(section.rows)
-        if (section.more.isNotEmpty()) {
-            var open by rememberSaveable { mutableStateOf(false) }
-            Spacer(Modifier.height(Spacing.small))
-            TextButton(onClick = { open = !open }) {
-                Text(
-                    if (open) stringResource(R.string.you_hide_more)
-                    else stringResource(R.string.you_show_more, section.more.size)
-                )
-            }
-            if (open) RecordRows(section.more)
         }
     }
 }
 
-@Composable
-private fun RecordRows(rows: List<Pair<String, String>>) {
-    rows.forEachIndexed { idx, (label, value) ->
-        if (idx > 0) SubtleDivider()
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(vertical = Spacing.insideCard)
-                // One stop per field. Drawn as two texts, a screen reader read the label and then
-                // the value as two separate swipes, and the field felt repeated. It is one fact,
-                // so it is one node, read as "Name, Shubham Sharma".
-                .clearAndSetSemantics { contentDescription = "$label, $value" }
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (value == NOT_GIVEN) MaterialTheme.colorScheme.onSurfaceVariant
-                else MaterialTheme.colorScheme.onSurface
-            )
-        }
-    }
-}
-
-/**
- * The student's photograph or signature, read from the phone. A student who has uploaded neither
- * sees neither, and nothing is said about it: no picture is not a problem to report.
- */
-@Composable
-private fun rememberProfileBitmap(has: Boolean, signature: Boolean): ImageBitmap? {
+internal fun rememberProfileBitmap(has: Boolean, signature: Boolean): ImageBitmap? {
     val context = LocalContext.current
     // Reading the picture means opening a sealed file and decoding a JPEG. Neither belongs on the
     // thread that draws the screen, so it happens off it and the picture appears when it is ready.

@@ -909,11 +909,7 @@ open class AuditTapTargets {
             ProfileScreen(
                 state = nothingStored,
                 onOpenSettings = {},
-                onOpenCampusLinks = {},
                 onOpenCalendar = {},
-                onOpenHelpDesk = {},
-                onOpenScholarships = {},
-                onOpenAbout = {},
                 onExportPdf = { PdfExportOutcome.NoRecord },
                 onSignOut = {},
                 onMessage = {}
@@ -950,11 +946,7 @@ open class AuditTapTargets {
             ProfileScreen(
                 state = demoState,
                 onOpenSettings = {},
-                onOpenCampusLinks = {},
                 onOpenCalendar = {},
-                onOpenHelpDesk = {},
-                onOpenScholarships = {},
-                onOpenAbout = {},
                 onExportPdf = { PdfExportOutcome.NoRecord },
                 onSignOut = {},
                 onMessage = {}
@@ -969,11 +961,7 @@ open class AuditTapTargets {
             ProfileScreen(
                 state = demoState,
                 onOpenSettings = {},
-                onOpenCampusLinks = {},
                 onOpenCalendar = {},
-                onOpenHelpDesk = {},
-                onOpenScholarships = {},
-                onOpenAbout = {},
                 onExportPdf = { PdfExportOutcome.NoRecord },
                 onSignOut = {},
                 onMessage = {}

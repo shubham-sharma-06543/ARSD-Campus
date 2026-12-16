@@ -484,11 +484,7 @@ class RenderDirect {
             ProfileScreen(
                 state = demoState,
                 onOpenSettings = {},
-                onOpenCampusLinks = {},
                 onOpenCalendar = {},
-                onOpenHelpDesk = {},
-                onOpenScholarships = {},
-                onOpenAbout = {},
                 onExportPdf = { PdfExportOutcome.NoRecord },
                 onSignOut = {},
                 onMessage = {}
@@ -502,11 +498,7 @@ class RenderDirect {
             ProfileScreen(
                 state = demoState,
                 onOpenSettings = {},
-                onOpenCampusLinks = {},
                 onOpenCalendar = {},
-                onOpenHelpDesk = {},
-                onOpenScholarships = {},
-                onOpenAbout = {},
                 onExportPdf = { PdfExportOutcome.NoRecord },
                 onSignOut = {},
                 onMessage = {}
@@ -532,11 +524,7 @@ class RenderDirect {
             ProfileScreen(
                 state = demoState,
                 onOpenSettings = {},
-                onOpenCampusLinks = {},
                 onOpenCalendar = {},
-                onOpenHelpDesk = {},
-                onOpenScholarships = {},
-                onOpenAbout = {},
                 onExportPdf = { PdfExportOutcome.NoRecord },
                 onSignOut = {},
                 onMessage = {}

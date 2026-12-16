@@ -21,6 +21,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
@@ -168,9 +169,23 @@ fun MainAppScaffold(
     // silent no-op this whole app has been getting rid of.
     val tapSlopPx = with(LocalDensity.current) { 40.dp.toPx() }
     val activation = remember(tapSlopPx) { ActivationGuard(slopPx = tapSlopPx) }
+    // You's two halves are chosen in the bottom bar, so the choice lives here, above both the bar
+    // and the screen that draws the half. The halves are not back-stack entries: switching between
+    // them pushes nothing, and back from You leaves You for the tab he came from, which is why
+    // youReturnTab is kept.
+    var youHalf by rememberSaveable { mutableStateOf(0) }
+    var youReturnTab by rememberSaveable { mutableStateOf(PrimaryTab.HOME) }
     val selectTabOnce: (PrimaryTab) -> Unit = { tab ->
         // The tab is the key: a different tab straight after another is allowed.
-        if (activation.allow(key = "tab:" + tab.name)) onSelectPrimaryTab(tab)
+        if (activation.allow(key = "tab:" + tab.name)) {
+            if (tab == PrimaryTab.PROFILE) {
+                // Opening You starts on Student Profile, and back from You returns to the tab he
+                // was on when he opened it.
+                youReturnTab = state.currentRoute.parentTab
+                youHalf = 0
+            }
+            onSelectPrimaryTab(tab)
+        }
     }
     // Which section of Updates a "View all" asked for. It is used once, then dropped, so opening
     // the tab by hand lands on its own default rather than on the last thing a card asked for.
@@ -210,8 +225,22 @@ fun MainAppScaffold(
     // any tab closed the app, because the handler was only enabled with a stack to pop.
     val canPop = state.backStack.size > 1
     val backFromTabRoot = !canPop && route != AppRoute.Home
+    // While You is open the bottom bar draws You's two halves instead of the five primary tabs:
+    // the same bar with different contents, not a second navigation. The halves are not back-stack
+    // entries, so switching between them never pushes a screen and back never lands on the other
+    // half. One back rule, used by the gesture and by the top bar's Back button, so the two cannot
+    // disagree: back from You leaves You for the tab he came from.
+    val inYou = route.parentTab == PrimaryTab.PROFILE && route !is AppRoute.SubjectDetail
+    val leaveYou: () -> Unit = {
+        youHalf = 0
+        onSelectPrimaryTab(youReturnTab)
+    }
     BackHandler(enabled = canPop || backFromTabRoot) {
-        if (canPop) onNavigateBack() else onSelectPrimaryTab(PrimaryTab.HOME)
+        when {
+            canPop -> onNavigateBack()
+            inYou -> leaveYou()
+            else -> onSelectPrimaryTab(PrimaryTab.HOME)
+        }
     }
     val activeTab = route.parentTab
     val showBack = state.isSecondaryRoute
@@ -251,6 +280,14 @@ fun MainAppScaffold(
                                     contentDescription = "Navigate back"
                                 )
                             }
+                        } else if (inYou) {
+                            // Two ways back while You is open, and both call the same function.
+                            TappableIconButton(onClick = leaveYou) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Back to the main tabs"
+                                )
+                            }
                         }
                     },
                 )
@@ -286,11 +323,20 @@ fun MainAppScaffold(
             // Hidden while a subject is open: the subject is the whole screen, and a bar under it
             // would offer tabs that leave it.
             if (!isSubjectDetail) {
-                BottomTabBar(
-                    activeTab = activeTab,
-                    unreadCount = state.newNoticeIds.size,
-                    onSelect = selectTabOnce
-                )
+                if (inYou) {
+                    YouTabBar(
+                        activeHalf = youHalf,
+                        onSelect = { half ->
+                            if (activation.allow(key = "you:" + half)) youHalf = half
+                        }
+                    )
+                } else {
+                    BottomTabBar(
+                        activeTab = activeTab,
+                        unreadCount = state.newNoticeIds.size,
+                        onSelect = selectTabOnce
+                    )
+                }
             }
         },
     ) { innerPadding ->
@@ -416,26 +462,20 @@ fun MainAppScaffold(
                     AppRoute.Profile -> ProfileScreen(
                         state = state,
                         onOpenSettings = { navigateOnce(AppRoute.Settings) },
-                        onOpenCampusLinks = { navigateOnce(AppRoute.CampusLinks) },
+                        onOpenCampusHub = { navigateOnce(AppRoute.CampusHub) },
+                        onOpenRecordSection = { group ->
+                            navigateOnce(AppRoute.RecordSection(group))
+                        },
+                        onOpenWebPortal = onOpenWebPortal,
+                        onOpenAboutAndLegal = { navigateOnce(AppRoute.AboutAndLegal) },
                         onOpenCalendar = { navigateOnce(AppRoute.AcademicCalendar) },
-                        onOpenHelpDesk = { navigateOnce(AppRoute.HelpDesk) },
-                        onOpenScholarships = { navigateOnce(AppRoute.Scholarships) },
-                        onOpenPrivacy = { navigateOnce(AppRoute.Privacy) },
-                        onOpenTerms = { navigateOnce(AppRoute.Terms) },
-                        onOpenDisclaimer = { navigateOnce(AppRoute.Disclaimer) },
-                        onOpenAbout = { navigateOnce(AppRoute.About) },
-                        onOpenCredits = { navigateOnce(AppRoute.Credits) },
                         onExportPdf = onExportPdf,
                         onSignOut = onSignOut,
                         onMessage = onMessage,
-                        onOpenSocieties = { navigateOnce(AppRoute.Societies) },
-                        onOpenPapersAndFaculty = { navigateOnce(AppRoute.PapersAndFaculty) },
-                        onOpenAboutAndLegal = { navigateOnce(AppRoute.AboutAndLegal) },
-                        onOpenCampusPictures = { navigateOnce(AppRoute.CampusPictures) },
                         onRefresh = onRefreshPortal,
-                        onSignInAgain = onSignInAgain,
                         onCheckForUpdates = onCheckForUpdates,
-                        onOpenUpdateDialog = onOpenUpdateDialog
+                        onOpenUpdateDialog = onOpenUpdateDialog,
+                        half = youHalf
                     )
                     AppRoute.AboutAndLegal -> com.arsdportal.ui.profile.AboutAndLegalScreen(
                         onOpenAbout = { navigateOnce(AppRoute.About) },
@@ -445,6 +485,17 @@ fun MainAppScaffold(
                         onOpenDisclaimer = { navigateOnce(AppRoute.Disclaimer) }
                     )
                     AppRoute.PapersAndFaculty -> com.arsdportal.ui.profile.PapersAndFacultyScreen(
+                        state = state
+                    )
+                    AppRoute.CampusHub -> com.arsdportal.ui.profile.CampusHubScreen(
+                        onOpenCampusLinks = { navigateOnce(AppRoute.CampusLinks) },
+                        onOpenHelpDesk = { navigateOnce(AppRoute.HelpDesk) },
+                        onOpenScholarships = { navigateOnce(AppRoute.Scholarships) },
+                        onOpenSocieties = { navigateOnce(AppRoute.Societies) },
+                        onOpenCampusPictures = { navigateOnce(AppRoute.CampusPictures) }
+                    )
+                    is AppRoute.RecordSection -> com.arsdportal.ui.profile.RecordSectionScreen(
+                        group = route.group,
                         state = state
                     )
                     AppRoute.Settings -> SettingsScreen(
@@ -719,6 +770,96 @@ internal fun BottomTabBar(
                                 else Color.Transparent
                             )
                     )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * You's two halves, drawn in the same bar the five tabs use.
+ *
+ * While You is open the bar changes contents rather than a second navigation appearing: same height,
+ * same item treatment, same selected state, so it reads as the same bar with different contents.
+ * The halves are not back-stack entries - switching between them pushes nothing, and back from You
+ * leaves You for the tab he came from - which is the one back rule this app has.
+ */
+@Composable
+internal fun YouTabBar(
+    activeHalf: Int,
+    onSelect: (Int) -> Unit
+) {
+    val halves = listOf(
+        Triple("Student Profile", Icons.Filled.Person, 0),
+        Triple("Papers & Faculties", Icons.AutoMirrored.Filled.MenuBook, 1)
+    )
+    Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.navigationBars)
+        ) {
+            // One announcement when the bar changes contents, and nothing on each switch after that:
+            // a reader who lands in a group of two where there were five is told once, politely, and
+            // then the tab's own selected state carries the rest. It is visible rather than hidden
+            // because a zero-height node is not reliably in the accessibility tree, and because a
+            // sighted student deserves the same warning that the bar has changed.
+            Text(
+                text = "You is open: Student Profile and Papers & Faculties are the two tabs. Back returns to the main tabs.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 2.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup()
+                    .padding(horizontal = 2.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                halves.forEach { (label, icon, index) ->
+                    val selected = activeHalf == index
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 56.dp)
+                            .selectable(
+                                selected = selected,
+                                role = Role.Tab,
+                                onClick = { onSelect(index) }
+                            )
+                            .padding(horizontal = 2.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.sp,
+                                letterSpacing = 0.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                            ),
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                    }
                 }
             }
         }

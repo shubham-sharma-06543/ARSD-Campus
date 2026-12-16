@@ -157,6 +157,22 @@ sealed interface AppRoute {
         override val parentTab = PrimaryTab.PROFILE
         override val title = "Papers & faculty"
     }
+    /** One group of his record, full screen. The group id names the screen it opens. */
+    data class RecordSection(val group: String) : AppRoute {
+        override val parentTab = PrimaryTab.PROFILE
+        override val title = when (group) {
+            "identity" -> "Identity"
+            "family_contact" -> "Family and contact"
+            "address" -> "Address"
+            "mentor" -> "Mentor"
+            else -> "Your papers"
+        }
+    }
+    /** The college's pages: one row on the You tab, one screen here. */
+    data object CampusHub : AppRoute {
+        override val parentTab = PrimaryTab.PROFILE
+        override val title = "Campus"
+    }
     /** The college's pictures, reachable from the You tab. */
     data object CampusPictures : AppRoute {
         override val parentTab = PrimaryTab.PROFILE

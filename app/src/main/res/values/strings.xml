@@ -32,6 +32,15 @@
     <!-- Updater -->
     <string name="you_section_studies">Your studies</string>
     <string name="you_papers_title">Papers &amp; faculty</string>
+    <string name="you_section_more">More</string>
+    <string name="you_campus_title">Campus</string>
+    <string name="you_campus_subtitle">Services, help desk, scholarships, societies and pictures</string>
+    <string name="you_no_name">No name synced yet</string>
+    <string name="you_ia_title">Internal assessment confirmation</string>
+    <string name="you_ia_subtitle">The portal says: %1$s. Opens the college portal; nothing is confirmed from this app.</string>
+    <string name="you_ia_subtitle_unknown">The portal has not said. Opens the college portal; nothing is confirmed from this app.</string>
+    <string name="you_tentative_title">Tentative exam form</string>
+    <string name="you_tentative_subtitle">Your next semester paper choices. Opens the college portal in a browser.</string>
     <string name="you_about_legal_title">About &amp; legal</string>
     <string name="you_about_legal_subtitle">The app, the credits, and what it does not promise</string>
     <string name="you_section_about">About</string>

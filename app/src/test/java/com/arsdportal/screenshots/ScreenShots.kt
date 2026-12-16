@@ -200,11 +200,7 @@ class ScreenShots {
         ProfileScreen(
             state = state(),
             onOpenSettings = {},
-            onOpenCampusLinks = {},
             onOpenCalendar = {},
-            onOpenHelpDesk = {},
-            onOpenScholarships = {},
-            onOpenAbout = {},
             onExportPdf = { PdfExportOutcome.NoRecord },
             onSignOut = {},
             onMessage = {}
@@ -223,11 +219,7 @@ class ScreenShots {
             ProfileScreen(
                 state = state(hasPhoto = true, hasSignature = true),
                 onOpenSettings = {},
-                onOpenCampusLinks = {},
                 onOpenCalendar = {},
-                onOpenHelpDesk = {},
-                onOpenScholarships = {},
-                onOpenAbout = {},
                 onExportPdf = { PdfExportOutcome.NoRecord },
                 onSignOut = {},
                 onMessage = {}
@@ -325,11 +317,7 @@ class ScreenShots {
         ProfileScreen(
             state = state(),
             onOpenSettings = {},
-            onOpenCampusLinks = {},
             onOpenCalendar = {},
-            onOpenHelpDesk = {},
-            onOpenScholarships = {},
-            onOpenAbout = {},
             onExportPdf = { PdfExportOutcome.NoRecord },
             onSignOut = {},
             onMessage = {}
