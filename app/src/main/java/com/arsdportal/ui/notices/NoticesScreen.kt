@@ -161,12 +161,12 @@ fun NoticesScreen(
                     SearchBarField(
                         query = state.noticeQuery,
                         onQueryChange = onQueryChange,
-                        placeholder = "Search notices by title or date",
-                        clearDescription = "Clear notices search",
+                        placeholder = stringResource(R.string.notices_search_hint),
+                        clearDescription = stringResource(R.string.notices_search_clear),
                         modifier = Modifier.weight(1f)
                     )
                     TappableIconButton(onClick = onRefresh, enabled = !state.noticesLoading) {
-                        Icon(Icons.Filled.Refresh, contentDescription = "Refresh notices")
+                        Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.notices_refresh))
                     }
                 }
 
@@ -212,7 +212,7 @@ fun NoticesScreen(
 
             if (state.isOffline && state.noticesError.isNullOrBlank()) {
                 StatusBanner(
-                    message = "You are offline — showing saved notices",
+                    message = stringResource(R.string.notices_offline),
                     isError = false,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
@@ -220,7 +220,7 @@ fun NoticesScreen(
                 StatusBanner(
                     message = state.noticesError,
                     isError = state.notices.isEmpty(),
-                    actionLabel = "Retry",
+                    actionLabel = stringResource(R.string.notices_retry),
                     onAction = onRefresh,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
@@ -233,17 +233,17 @@ fun NoticesScreen(
                         .verticalScroll(rememberScrollState())
                 ) {
                     EmptyOrErrorState(
-                        title = if (state.notices.isEmpty()) "No notices loaded" else "No matching notices",
+                        title = if (state.notices.isEmpty()) stringResource(R.string.notices_empty_title) else stringResource(R.string.notices_empty_filtered),
                         body = if (state.notices.isEmpty()) {
                             if (state.isOffline) {
-                                "You are offline and no notices are cached yet. Connect to refresh."
+                                stringResource(R.string.notices_empty_offline)
                             } else {
-                                "Pull down or tap Refresh to fetch announcements from arsdcollege.ac.in."
+                                stringResource(R.string.notices_empty_first_run)
                             }
                         } else {
-                            "Try clearing your search or switching Category / Source."
+                            stringResource(R.string.notices_empty_filtered_body)
                         },
-                        actionLabel = if (state.notices.isEmpty()) "Refresh" else "Reset filters",
+                        actionLabel = if (state.notices.isEmpty()) stringResource(R.string.notices_action_refresh) else stringResource(R.string.notices_action_reset),
                         onAction = {
                             if (state.notices.isEmpty()) {
                                 onRefresh()
@@ -282,8 +282,8 @@ fun NoticesScreen(
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                                 ) {
                                     Text(
-                                        if (state.newNoticeIds.size == 1) "Mark as read"
-                                        else "Mark all ${state.newNoticeIds.size} as read"
+                                        if (state.newNoticeIds.size == 1) stringResource(R.string.notices_mark_one)
+                                        else stringResource(R.string.notices_mark_all, state.newNoticeIds.size)
                                     )
                                 }
                             }
@@ -323,7 +323,7 @@ fun NoticesScreen(
                                             color = MaterialTheme.colorScheme.tertiaryContainer
                                         ) {
                                             Text(
-                                                text = "New",
+                                                text = stringResource(R.string.notices_badge_new),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -347,7 +347,7 @@ fun NoticesScreen(
                                             color = MaterialTheme.colorScheme.secondaryContainer
                                         ) {
                                             Text(
-                                                text = "Matches your course",
+                                                text = stringResource(R.string.notices_badge_course),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -375,7 +375,7 @@ fun NoticesScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Filled.Share,
-                                        contentDescription = "Share notice ${notice.title}",
+                                        contentDescription = stringResource(R.string.notices_share, notice.title),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }

@@ -153,6 +153,25 @@
     <string name="home_refresh_records">Refresh college records</string>
     <!-- The notices source filter. Counts are in the label because the number is the reason to pick
          one source over another. -->
+    <string name="notices_search_hint">Search notices by title or date</string>
+    <string name="notices_search_clear">Clear notices search</string>
+    <string name="notices_refresh">Refresh notices</string>
+    <string name="notices_offline">You are offline — showing saved notices</string>
+    <string name="notices_retry">Retry</string>
+    <string name="notices_mark_one">Mark as read</string>
+    <!-- %1$d is how many notices are unread. -->
+    <string name="notices_mark_all">Mark all %1$d as read</string>
+    <string name="notices_badge_new">New</string>
+    <string name="notices_badge_course">Matches your course</string>
+    <!-- %1$s is the notice's title. -->
+    <string name="notices_share">Share notice %1$s</string>
+    <string name="notices_empty_title">No notices loaded</string>
+    <string name="notices_empty_filtered">No matching notices</string>
+    <string name="notices_empty_offline">You are offline and no notices are cached yet. Connect to refresh.</string>
+    <string name="notices_empty_first_run">Pull down or tap Refresh to fetch announcements from arsdcollege.ac.in.</string>
+    <string name="notices_empty_filtered_body">Try clearing your search or switching the source or category.</string>
+    <string name="notices_action_refresh">Refresh</string>
+    <string name="notices_action_reset">Reset filters</string>
     <string name="notices_source_all">All sources</string>
     <string name="notices_source_unread">Unread</string>
     <string name="notices_source_arsd">ARSD College</string>
