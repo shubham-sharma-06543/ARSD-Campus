@@ -120,14 +120,9 @@ object CourseTimetableEngine {
         // Neither of these is the student's own unless the portal said so. A section it does
         // not print, and a semester worked out from the part instead of read, both mean the
         // sheet below may belong to somebody else, and the screen says which sheet it is.
-        if (!portalSemStated && semesterOverride == null) {
-            // Worked out from the part and the term, not read from the portal, so it is labelled as
-            // worked out. Same rule as the section: a guess never looks like a reading.
-            warnings.add(
-                "Your portal record does not print a semester, so semester $rawPortalSem was worked " +
-                    "out from your part and the current term."
-            )
-        }
+        // The source card already says the semester was worked out from the part and the current
+        // term when that is what happened (semesterWasDerived), so there is no second strip saying
+        // the same thing. One statement of a fact.
         if (statedSection.isBlank()) {
             warnings.add(
                 "Your section is not printed on the portal, so this is section A's timetable. If you are in another section, pick yours above."

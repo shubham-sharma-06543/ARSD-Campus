@@ -84,4 +84,20 @@ class BodySemesterTest {
         assertNull(evidence.semester)
         assertTrue(evidence.disagrees)
     }
+
+    @Test
+    fun theRealMathematicsLabelWinsForItsTrueSemester() {
+        // The label text as the file prints it, repeated ten times, on a tab named II(H)A.
+        val label = "BSc(H)Maths- III Sem Riemann-RKB (R-36)"
+        val day = XlsxDaySchedule(
+            dayName = "Monday",
+            entries = (1..10).map { i -> XlsxPeriodCell(periodLabel = "$i", timeLabel = "", details = label) }
+        )
+        val sheet = XlsxSheetContent(name = "II(H)A", subtitle = "", daySchedules = listOf(day), fallbackRows = emptyList())
+        val evidence = CourseTimetableEngine.semesterEvidence(sheet)
+        assertEquals(3, evidence.semester)
+        assertEquals(10, evidence.count)
+        assertEquals(0, evidence.runnerUpCount)
+        assertEquals("II(H)A", CourseTimetableEngine.pickBestSheet(listOf(sheet), 3, "")?.name)
+    }
 }
