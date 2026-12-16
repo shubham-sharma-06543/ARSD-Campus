@@ -2,6 +2,10 @@ package com.arsdportal.ui.navigation
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -648,6 +652,19 @@ internal fun BottomTabBar(
                         maxLines = 3,
                         softWrap = true,
                         textAlign = TextAlign.Center
+                    )
+                    // A second signal beside the tint and the weight: a bar under the selected
+                    // tab, so colour is never the only thing that says which tab is open.
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 4.dp)
+                            .width(20.dp)
+                            .height(3.dp)
+                            .clip(MaterialTheme.shapes.extraSmall)
+                            .background(
+                                if (selected) MaterialTheme.colorScheme.primary
+                                else Color.Transparent
+                            )
                     )
                 }
             }
