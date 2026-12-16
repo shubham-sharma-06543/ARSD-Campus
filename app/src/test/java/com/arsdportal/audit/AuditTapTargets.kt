@@ -381,6 +381,33 @@ open class AuditTapTargets {
     // ---------------------------------------------------------------- the screens
 
     @Test
+    fun welcomeOne() = render("welcome-1") {
+        com.arsdportal.ui.onboarding.FirstLaunchOnboardingScreen(
+            onAgreeAndContinue = {},
+            onOpenSourceCode = {},
+            initialPage = 0
+        )
+    }
+
+    @Test
+    fun welcomeTwo() = render("welcome-2") {
+        com.arsdportal.ui.onboarding.FirstLaunchOnboardingScreen(
+            onAgreeAndContinue = {},
+            onOpenSourceCode = {},
+            initialPage = 1
+        )
+    }
+
+    @Test
+    fun welcomeThree() = render("welcome-3") {
+        com.arsdportal.ui.onboarding.FirstLaunchOnboardingScreen(
+            onAgreeAndContinue = {},
+            onOpenSourceCode = {},
+            initialPage = 2
+        )
+    }
+
+    @Test
     fun home() = render("home") {
         AppFrame("Home", PrimaryTab.HOME) {
             HomeScreen(
