@@ -797,11 +797,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Reads the channel feed. The file carries two channels: the app's own, which every student
-     * sees, and the college's first-year batch channel, which is gated by year where it is shown.
-     * So the file is read for every student and nothing here is hidden by the batch: gating the
-     * whole read is what left a second- or third-year student on an empty Updates tab while the
-     * app's own channel had posts for them.
+     * Reads the channel feed. The app reads one channel, its own, which every student sees: the
+     * college's restricted first-year channel is not read at all. Nothing here is hidden by the
+     * student's batch, which is what left a second- or third-year student on an empty Updates tab
+     * when the whole read was gated.
      *
      * It is read from the saved copy first, so a student with no network still sees the posts that
      * were already read, with the line saying when they were fetched.

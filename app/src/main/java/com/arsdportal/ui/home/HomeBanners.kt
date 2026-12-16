@@ -78,7 +78,7 @@ private val ACHIEVEMENT_WORD = Regex("(?i)\\bachievements?\\b")
 
 /** The pictures the strip shows: the channel's first, then the ones that ship in the app. */
 fun bannersOf(feed: CollegeFeed?, limit: Int = 40): List<HomeBanner> {
-    val fromChannel = feed?.own?.posts.orEmpty()
+    val fromChannel = (feed?.own ?: feed)?.posts.orEmpty()
         .sortedByDescending { it.postedAtMillis }
         .mapNotNull { post ->
             val caption = post.text.trim()
@@ -95,7 +95,7 @@ fun bannersOf(feed: CollegeFeed?, limit: Int = 40): List<HomeBanner> {
 
 /** The posts that use the word achievement, newest first. */
 fun achievementsOf(feed: CollegeFeed?, limit: Int = 8): List<FeedPost> =
-    feed?.own?.posts.orEmpty()
+    (feed?.own ?: feed)?.posts.orEmpty()
         .filter { ACHIEVEMENT_WORD.containsMatchIn(it.text) }
         .sortedByDescending { it.postedAtMillis }
         .take(limit)

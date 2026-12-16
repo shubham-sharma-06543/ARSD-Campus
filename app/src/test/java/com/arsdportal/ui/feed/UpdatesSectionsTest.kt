@@ -1,70 +1,36 @@
 package com.arsdportal.ui.feed
 
-import com.arsdportal.data.CollegeFeed
-import com.arsdportal.data.FeedChannel
-import com.arsdportal.data.FeedPost
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The two rules the Updates tab was wrong about, tested without drawing a screen.
+ * What the Updates tab offers, and what a failed read says, tested without drawing a screen.
  *
- * 1. Which feeds a student is offered. A second- or third-year student used to open Updates on the
- *    app's own channel and find it empty, because the whole feed file was refused for their batch,
- *    even though that channel is for every student. The college's own first-year channel is the
- *    only part that belongs to a batch.
- * 2. What a failed read says. A failed read used to be drawn as "this channel has not posted
- *    anything yet", which is a false statement about the college.
+ * The college's own first-year channel is a restricted channel: the app does not read it and must
+ * not offer a section for it, not even one that is hidden when it is empty. What is left is the
+ * app's own channel, which every student sees, and the college website's public notices.
  */
 class UpdatesSectionsTest {
 
-    private fun feed(posts: Int): CollegeFeed = CollegeFeed(
-        channel = FeedChannel("college", "ARSD College 1st Year", null, posts),
-        posts = (0 until posts).map {
-            FeedPost(
-                id = "p$it",
-                postedAtMillis = 1_700_000_000_000L + it,
-                postedAtText = "1 Dec 2026",
-                text = "Post $it",
-                media = emptyList()
-            )
-        },
-        generatedAtText = "1 Dec 2026"
-    )
-
     @Test
-    fun everyStudentGetsTheAppsOwnChannelAndTheCollegesNotices() {
-        val secondYear = updatesSections(collegeChannelVisible = false, collegeChannelHasPosts = true)
+    fun updatesIsTheAppsOwnChannelAndTheCollegesPublicNotices() {
         assertEquals(
             listOf(UpdatesSection.OWN, UpdatesSection.WEBSITE),
-            secondYear
-        )
-        // The first section is the one the tab opens on, so a student never lands on a section
-        // that does not exist for them.
-        assertEquals(UpdatesSection.OWN, secondYear.first())
-        val thirdYear = updatesSections(collegeChannelVisible = false, collegeChannelHasPosts = false)
-        assertEquals(listOf(UpdatesSection.OWN, UpdatesSection.WEBSITE), thirdYear)
-    }
-
-    @Test
-    fun theCollegesBatchChannelIsOfferedOnlyToThatBatchAndOnlyWithPosts() {
-        assertEquals(
-            listOf(UpdatesSection.OWN, UpdatesSection.WEBSITE, UpdatesSection.COLLEGE),
-            updatesSections(collegeChannelVisible = true, collegeChannelHasPosts = true)
-        )
-        // An empty batch channel is not offered as a tab: a tab that opens on nothing is the
-        // placeholder this release removes.
-        assertEquals(
-            listOf(UpdatesSection.OWN, UpdatesSection.WEBSITE),
-            updatesSections(collegeChannelVisible = true, collegeChannelHasPosts = false)
+            updatesSections()
         )
     }
 
     @Test
-    fun thereIsNoComingSoonSectionAnyMore() {
-        assertTrue(UpdatesSection.entries.none { it.name.contains("BATCH") })
-        assertEquals(3, UpdatesSection.entries.size)
+    fun thereIsNoSectionForTheCollegesRestrictedChannel() {
+        assertEquals(2, UpdatesSection.entries.size)
+        assertEquals(listOf("OWN", "WEBSITE"), UpdatesSection.entries.map { it.name })
+    }
+
+    @Test
+    fun theTabOpensOnAChannelThatExistsForEveryStudent() {
+        // The first section is the one the tab opens on: it must never be a section that a
+        // student's batch or the college's approval can take away.
+        assertEquals(UpdatesSection.OWN, updatesSections().first())
     }
 
     @Test
@@ -73,12 +39,11 @@ class UpdatesSectionsTest {
             feed = null,
             problem = "The channel could not be read. Check your internet connection.",
             loading = false,
-            emptyLine = "This channel has not posted anything yet."
+            emptyLine = "The app's own channel has not posted anything yet."
         )
-        assertTrue(failed is ChannelTabState.Problem)
         assertEquals(
-            "The channel could not be read. Check your internet connection.",
-            (failed as ChannelTabState.Problem).text
+            ChannelTabState.Problem("The channel could not be read. Check your internet connection."),
+            failed
         )
     }
 
@@ -93,20 +58,8 @@ class UpdatesSectionsTest {
     @Test
     fun aChannelThatWasReadWithNoPostsSaysSoPlainly() {
         assertEquals(
-            ChannelTabState.Posts,
-            channelTabState(feed = feed(0), problem = "an old problem", loading = false, emptyLine = "nothing yet")
-        )
-        assertEquals(
             ChannelTabState.Empty("nothing yet"),
             channelTabState(feed = null, problem = null, loading = false, emptyLine = "nothing yet")
-        )
-    }
-
-    @Test
-    fun aChannelWithPostsIsDrawnAsPosts() {
-        assertEquals(
-            ChannelTabState.Posts,
-            channelTabState(feed = feed(2), problem = null, loading = false, emptyLine = "nothing yet")
         )
     }
 }

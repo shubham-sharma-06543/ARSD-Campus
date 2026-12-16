@@ -223,7 +223,7 @@ fun HomeScreen(
     ) {
         // The pictures that close Home, worked out once per feed rather than on every frame.
         val banners = remember(state.feed) { bannersOf(state.feed) }
-        val ownChannelTitle = state.feed?.own?.channel?.title ?: "Updates"
+        val ownChannelTitle = (state.feed?.own ?: state.feed)?.channel?.title ?: "Updates"
 
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
@@ -493,15 +493,14 @@ fun HomeScreen(
             }
         }
 
-        // What is new, in the order he asked for and each in its own block: his own channel first,
-        // then his exams, then the college's first-year channel. A post from one channel is never
-        // shown inside the other's block.
+        // What is new, in the order he asked for and each in its own block: the app's own channel
+        // first, then his exams.
         // The app's own channel, or the reason it could not be read. A failed read is never drawn
         // as an empty channel: the recorded problem is what the student sees, with the way back.
-        if (state.feed?.own != null || state.feedProblem != null) {
+        if (state.feed != null || state.feedProblem != null) {
             item {
                 FeedSection(
-                    feed = state.feed?.own,
+                    feed = state.feed?.own ?: state.feed,
                     problem = state.feedProblem,
                     fetchedAt = state.feedFetchedAt,
                     loading = state.feedLoading,
