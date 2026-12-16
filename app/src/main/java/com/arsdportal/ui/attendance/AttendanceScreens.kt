@@ -617,6 +617,103 @@ fun SubjectDetailScreen(
             }
         }
 
+        // Block 7: every month the college returns, in its own row. The fraction leads and the
+        // percentage follows in quieter type: a month with two classes can read 50% and mean
+        // nothing, so the count of classes has to be the first thing read.
+        if (paper.months.isNotEmpty()) {
+            item { SectionHeader("Monthly record") }
+            item {
+                CleanSurfaceCard {
+                    paper.months.forEachIndexed { idx, m ->
+                        if (idx > 0) SubtleDivider()
+                        val fraction = "${m.attended} of " +
+                            pluralStringResource(R.plurals.classes, m.held, m.held)
+                        val percent = if (m.held > 0) formatPercent(m.attended * 100.0 / m.held) else ""
+                        val benefits = benefitPhrase(benefitCounts(listOf(m)))
+                        val withBenefit = if (m.totalAttendedWithBenefit > 0) {
+                            "${m.totalAttendedWithBenefit} counted with the benefit"
+                        } else null
+                        val spoken = buildString {
+                            append(m.month.ifBlank { "Month ${idx + 1}" })
+                            append(". ")
+                            append(fraction)
+                            append(". ")
+                            if (percent.isNotBlank()) { append(percent); append(". ") }
+                            benefits?.let { append(it); append(". ") }
+                            withBenefit?.let { append(it); append(".") }
+                        }
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .semantics(mergeDescendants = true) { contentDescription = spoken }
+                                .padding(vertical = if (idx == 0) 0.dp else 12.dp)
+                        ) {
+                            Text(
+                                text = m.month.ifBlank { "Month ${idx + 1}" },
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Text(
+                                    text = fraction,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                if (percent.isNotBlank()) {
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = percent,
+                                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            val extra = listOfNotNull(benefits, withBenefit).joinToString(" · ")
+                            if (extra.isNotBlank()) {
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = extra,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // Block 8: how the college counts, once, in four lines. Not a table and not a
+        // footnote: the two numbers on this screen mean what this says they mean.
+        item {
+            SectionHeader("How the college counts")
+            CleanSurfaceCard {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "The college counts the lectures it held for a paper, and the ones you attended.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "The percentage is the attended count divided by the held count, as the college prints it.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "It credits a few classes to a paper for medical or activity reasons. Those are added to what you attended.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "${state.targetAttendancePercent}% is your own target, set in Settings. The college does not publish one.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+        }
+
         // Interactive What-If Attendance Predictor with compact Target dropdown
         item {
             Row(
@@ -698,73 +795,6 @@ fun SubjectDetailScreen(
             }
         }
 
-        // Block 7: every month the college returns, in its own row. The fraction leads and the
-        // percentage follows in quieter type: a month with two classes can read 50% and mean
-        // nothing, so the count of classes has to be the first thing read.
-        if (paper.months.isNotEmpty()) {
-            item { SectionHeader("Monthly record") }
-            item {
-                CleanSurfaceCard {
-                    paper.months.forEachIndexed { idx, m ->
-                        if (idx > 0) SubtleDivider()
-                        val fraction = "${m.attended} of " +
-                            pluralStringResource(R.plurals.classes, m.held, m.held)
-                        val percent = if (m.held > 0) formatPercent(m.attended * 100.0 / m.held) else ""
-                        val benefits = benefitPhrase(benefitCounts(listOf(m)))
-                        val withBenefit = if (m.totalAttendedWithBenefit > 0) {
-                            "${m.totalAttendedWithBenefit} counted with the benefit"
-                        } else null
-                        val spoken = buildString {
-                            append(m.month.ifBlank { "Month ${idx + 1}" })
-                            append(". ")
-                            append(fraction)
-                            append(". ")
-                            if (percent.isNotBlank()) { append(percent); append(". ") }
-                            benefits?.let { append(it); append(". ") }
-                            withBenefit?.let { append(it); append(".") }
-                        }
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .semantics(mergeDescendants = true) { contentDescription = spoken }
-                                .padding(vertical = if (idx == 0) 0.dp else 12.dp)
-                        ) {
-                            Text(
-                                text = m.month.ifBlank { "Month ${idx + 1}" },
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Row(verticalAlignment = Alignment.Bottom) {
-                                Text(
-                                    text = fraction,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                if (percent.isNotBlank()) {
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        text = percent,
-                                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            val extra = listOfNotNull(benefits, withBenefit).joinToString(" · ")
-                            if (extra.isNotBlank()) {
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = extra,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
