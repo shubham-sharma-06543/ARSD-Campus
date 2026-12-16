@@ -516,7 +516,9 @@ private fun writeTimetableIcs(cacheDir: File, slots: List<ClassSlot>): File {
         val eCompact = slot.end.replace(":", "") + "00"
         sb.appendLine("BEGIN:VEVENT")
         sb.appendLine("UID:arsd-$idx-${slot.id}@arsdcampus.local")
-        sb.appendLine("SUMMARY:${slot.subject.replace("\n", " ")} (${slot.type})")
+        // The subject and its type come from the workbook, so they are escaped like any other
+        // untrusted text written into the calendar file.
+        sb.appendLine("SUMMARY:" + com.arsdportal.data.IcsText.escape("${slot.subject} (${slot.type})"))
         sb.appendLine("DTSTART;TZID=Asia/Kolkata:${ymd}T$sCompact")
         sb.appendLine("DTEND;TZID=Asia/Kolkata:${ymd}T$eCompact")
         sb.appendLine("RRULE:FREQ=WEEKLY;BYDAY=$dayCode")
