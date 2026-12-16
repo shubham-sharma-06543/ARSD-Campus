@@ -25,7 +25,12 @@ import java.util.TimeZone
  */
 object CourseTimetableEngine {
 
-    const val CACHE_TTL_MILLIS = 12L * 60 * 60 * 1000L
+    /**
+     * One fetch of a sheet per day. The sheets change a few times a term, so a second download in
+     * the same day is cost with no new information; a pull to refresh still forces one, and a
+     * changed file re-parses because its bytes no longer match the cached hash.
+     */
+    const val CACHE_TTL_MILLIS = 24L * 60 * 60 * 1000L
     private const val MAX_XLSX_BYTES = 10_000_000
 
     data class AcademicSessionInfo(

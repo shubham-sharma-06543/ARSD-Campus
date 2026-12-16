@@ -721,6 +721,24 @@ private fun TimetableSourceCard(sheet: AutoTimetableResult?, loading: Boolean) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+        // When the sheet was read, not only when it was posted. A timetable that is a week old and
+        // a timetable read an hour ago look identical without this line.
+        val readAt = sheet.fetchedAt.takeIf { it > 0 }?.let {
+            java.text.SimpleDateFormat("d MMM, h:mm a", java.util.Locale.getDefault())
+                .format(java.util.Date(it))
+        }
+        if (!readAt.isNullOrBlank()) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = "Read from the college's sheet $readAt. It is fetched once a day; pull to " +
+                    "refresh for a fresh copy.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics(mergeDescendants = true) {
+                    contentDescription = "Sheet read $readAt. Fetched once a day; pull to refresh."
+                }
+            )
+        }
         Spacer(Modifier.height(4.dp))
         Text(
             text = "Wrong course, semester or section? Change it in the sheet settings on this screen.",
