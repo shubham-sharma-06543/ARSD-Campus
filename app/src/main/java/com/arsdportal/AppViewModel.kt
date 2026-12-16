@@ -210,7 +210,7 @@ sealed interface AppRoute {
  * How far the update download has got.
  *
  * Kept out of AppUiState on purpose. A download reports its progress several times a second, and
- * every report used to replace the whole app state, which redrew every screen that reads it —
+ * every report used to replace the whole app state, which redrew every screen that reads it,
  * the worst of it during a download, which is exactly when the phone is already busy. Only the
  * update dialog collects this, so only the update dialog redraws.
  */
@@ -760,68 +760,76 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun activePortalCookies(): String = repo.activeCookies()
 
-    fun loadScholarships(force: Boolean = false) {
-        if (_state.value.scholarshipsLoading) return
-        viewModelScope.launch {
-            _state.update { it.copy(scholarshipsLoading = true) }
+    /**
+     * The one shape every public page is loaded in.
+     *
+     * Seven pages read from the college's website: scholarships, the calendar, events, the help
+     * desk, the syllabi, the societies and the departments. Each had the same thirty lines: one
+     * read at a time, a loading flag, the saved copy kept when a read fails, and the one-line
+     * notice that says how current the page is. Written once here, so a fix to one is a fix to all
+     * seven and they cannot drift apart.
+     *
+     * [save] is given the new list, or null when the read failed: null means keep what is already
+     * on screen, because a failed refresh must never empty a page that has a good copy.
+     */
+    private fun <T> loadPublicPage(
+        source: PublicSource,
+        busy: (AppUiState) -> Boolean,
+        setLoading: (AppUiState, Boolean) -> AppUiState,
+        savedCount: (AppUiState) -> Int,
+        save: (AppUiState, List<T>?, PublicLoadNotice) -> AppUiState,
+        fetch: suspend () -> PublicFetch<T>
+    ): Job? {
+        if (busy(_state.value)) return null
+        return viewModelScope.launch {
+            _state.update { setLoading(it, true) }
             try {
-                val fetched = ReadGate.turn { repo.fetchScholarships(force = force) }
-                _state.update {
-                    it.copy(
-                        scholarships = fetched.items,
-                        publicNotices = it.publicNotices.withNotice(
-                            PublicSource.Scholarships,
-                            publicLoadNotice(PublicSource.Scholarships, fetched.items.size, fetched.outcome)
-                        )
-                    )
+                val fetched = ReadGate.turn { fetch() }
+                _state.update { cur ->
+                    save(cur, fetched.items, publicLoadNotice(source, fetched.items.size, fetched.outcome))
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                _state.update {
-                    it.copy(
-                        publicNotices = it.publicNotices.withNotice(
-                            PublicSource.Scholarships,
-                            publicLoadNotice(PublicSource.Scholarships, it.scholarships.size, PublicFetchOutcome.Failed)
-                        )
-                    )
+                _state.update { cur ->
+                    save(cur, null, publicLoadNotice(source, savedCount(cur), PublicFetchOutcome.Failed))
                 }
             } finally {
-                _state.update { it.copy(scholarshipsLoading = false) }
+                _state.update { setLoading(it, false) }
             }
         }
     }
 
+    fun loadScholarships(force: Boolean = false) {
+        loadPublicPage(
+            source = PublicSource.Scholarships,
+            busy = { it.scholarshipsLoading },
+            setLoading = { cur, on -> cur.copy(scholarshipsLoading = on) },
+            savedCount = { it.scholarships.size },
+            save = { cur, items, notice ->
+                cur.copy(
+                    scholarships = items ?: cur.scholarships,
+                    publicNotices = cur.publicNotices.withNotice(PublicSource.Scholarships, notice)
+                )
+            },
+            fetch = { repo.fetchScholarships(force = force) }
+        )
+    }
+
     fun loadCalendar(force: Boolean = false) {
-        if (_state.value.calendarLoading) return
-        viewModelScope.launch {
-            _state.update { it.copy(calendarLoading = true) }
-            try {
-                val fetched = ReadGate.turn { repo.fetchCalendar(force = force) }
-                _state.update {
-                    it.copy(
-                        calendarItems = fetched.items,
-                        publicNotices = it.publicNotices.withNotice(
-                            PublicSource.Calendar,
-                            publicLoadNotice(PublicSource.Calendar, fetched.items.size, fetched.outcome)
-                        )
-                    )
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                _state.update {
-                    it.copy(
-                        publicNotices = it.publicNotices.withNotice(
-                            PublicSource.Calendar,
-                            publicLoadNotice(PublicSource.Calendar, it.calendarItems.size, PublicFetchOutcome.Failed)
-                        )
-                    )
-                }
-            } finally {
-                _state.update { it.copy(calendarLoading = false) }
-            }
-        }
+        loadPublicPage(
+            source = PublicSource.Calendar,
+            busy = { it.calendarLoading },
+            setLoading = { cur, on -> cur.copy(calendarLoading = on) },
+            savedCount = { it.calendarItems.size },
+            save = { cur, items, notice ->
+                cur.copy(
+                    calendarItems = items ?: cur.calendarItems,
+                    publicNotices = cur.publicNotices.withNotice(PublicSource.Calendar, notice)
+                )
+            },
+            fetch = { repo.fetchCalendar(force = force) }
+        )
     }
 
     /**
@@ -859,165 +867,90 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun loadEvents(force: Boolean = false) {
-        if (_state.value.eventsLoading) return
-        viewModelScope.launch {
-            _state.update { it.copy(eventsLoading = true) }
-            try {
-                val fetched = ReadGate.turn { repo.fetchEvents(force = force) }
-                _state.update {
-                    it.copy(
-                        events = fetched.items,
-                        publicNotices = it.publicNotices.withNotice(
-                            PublicSource.Events,
-                            publicLoadNotice(PublicSource.Events, fetched.items.size, fetched.outcome)
-                        )
-                    )
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                _state.update {
-                    it.copy(
-                        publicNotices = it.publicNotices.withNotice(
-                            PublicSource.Events,
-                            publicLoadNotice(PublicSource.Events, it.events.size, PublicFetchOutcome.Failed)
-                        )
-                    )
-                }
-            } finally {
-                _state.update { it.copy(eventsLoading = false) }
-            }
-        }
+        loadPublicPage(
+            source = PublicSource.Events,
+            busy = { it.eventsLoading },
+            setLoading = { cur, on -> cur.copy(eventsLoading = on) },
+            savedCount = { it.events.size },
+            save = { cur, items, notice ->
+                cur.copy(
+                    events = items ?: cur.events,
+                    publicNotices = cur.publicNotices.withNotice(PublicSource.Events, notice)
+                )
+            },
+            fetch = { repo.fetchEvents(force = force) }
+        )
     }
 
     fun loadHelpDesk(force: Boolean = false) {
-        if (_state.value.helpDeskLoading) return
-        viewModelScope.launch {
-            _state.update { it.copy(helpDeskLoading = true) }
-            try {
-                val fetched = ReadGate.turn { repo.fetchHelpDesk(force = force) }
-                _state.update {
-                    it.copy(
-                        helpDeskContacts = fetched.items,
-                        publicNotices = it.publicNotices.withNotice(
-                            PublicSource.HelpDesk,
-                            publicLoadNotice(PublicSource.HelpDesk, fetched.items.size, fetched.outcome)
-                        )
-                    )
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                _state.update {
-                    it.copy(
-                        publicNotices = it.publicNotices.withNotice(
-                            PublicSource.HelpDesk,
-                            publicLoadNotice(PublicSource.HelpDesk, it.helpDeskContacts.size, PublicFetchOutcome.Failed)
-                        )
-                    )
-                }
-            } finally {
-                _state.update { it.copy(helpDeskLoading = false) }
-            }
-        }
+        loadPublicPage(
+            source = PublicSource.HelpDesk,
+            busy = { it.helpDeskLoading },
+            setLoading = { cur, on -> cur.copy(helpDeskLoading = on) },
+            savedCount = { it.helpDeskContacts.size },
+            save = { cur, items, notice ->
+                cur.copy(
+                    helpDeskContacts = items ?: cur.helpDeskContacts,
+                    publicNotices = cur.publicNotices.withNotice(PublicSource.HelpDesk, notice)
+                )
+            },
+            fetch = { repo.fetchHelpDesk(force = force) }
+        )
     }
 
     fun loadSyllabi(force: Boolean = false) {
-        if (_state.value.syllabiLoading) return
-        syllabiJob = viewModelScope.launch {
-            _state.update { it.copy(syllabiLoading = true) }
-            try {
-                val fetched = ReadGate.turn { repo.fetchSyllabi(force = force) }
-                _state.update {
-                    it.copy(
-                        syllabi = fetched.items,
-                        publicNotices = it.publicNotices.withNotice(
-                            PublicSource.Syllabi,
-                            publicLoadNotice(PublicSource.Syllabi, fetched.items.size, fetched.outcome)
-                        )
-                    )
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                _state.update {
-                    it.copy(
-                        publicNotices = it.publicNotices.withNotice(
-                            PublicSource.Syllabi,
-                            publicLoadNotice(PublicSource.Syllabi, it.syllabi.size, PublicFetchOutcome.Failed)
-                        )
-                    )
-                }
-            } finally {
-                _state.update { it.copy(syllabiLoading = false) }
-            }
-        }
+        syllabiJob = loadPublicPage(
+            source = PublicSource.Syllabi,
+            busy = { it.syllabiLoading },
+            setLoading = { cur, on -> cur.copy(syllabiLoading = on) },
+            savedCount = { it.syllabi.size },
+            save = { cur, items, notice ->
+                cur.copy(
+                    syllabi = items ?: cur.syllabi,
+                    publicNotices = cur.publicNotices.withNotice(PublicSource.Syllabi, notice)
+                )
+            },
+            fetch = { repo.fetchSyllabi(force = force) }
+        )
     }
 
     fun loadSocieties(force: Boolean = false) {
-        if (_state.value.societiesLoading) return
-        viewModelScope.launch {
-            _state.update { it.copy(societiesLoading = true) }
-            try {
-                val fetched = ReadGate.turn { repo.fetchSocieties(force = force) }
-                _state.update {
-                    it.copy(
-                        societies = fetched.items,
-                        publicNotices = it.publicNotices.withNotice(
-                            PublicSource.Societies,
-                            publicLoadNotice(PublicSource.Societies, fetched.items.size, fetched.outcome)
-                        )
-                    )
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                _state.update {
-                    it.copy(
-                        publicNotices = it.publicNotices.withNotice(
-                            PublicSource.Societies,
-                            publicLoadNotice(PublicSource.Societies, it.societies.size, PublicFetchOutcome.Failed)
-                        )
-                    )
-                }
-            } finally {
-                _state.update { it.copy(societiesLoading = false) }
-            }
-        }
+        loadPublicPage(
+            source = PublicSource.Societies,
+            busy = { it.societiesLoading },
+            setLoading = { cur, on -> cur.copy(societiesLoading = on) },
+            savedCount = { it.societies.size },
+            save = { cur, items, notice ->
+                cur.copy(
+                    societies = items ?: cur.societies,
+                    publicNotices = cur.publicNotices.withNotice(PublicSource.Societies, notice)
+                )
+            },
+            fetch = { repo.fetchSocieties(force = force) }
+        )
     }
 
     fun loadDepartments(force: Boolean = false) {
-        if (_state.value.departmentsLoading) return
-        viewModelScope.launch {
-            _state.update { it.copy(departmentsLoading = true) }
-            try {
-                val online = NetworkClient.isOnline(getApplication())
-                val fetched = ReadGate.turn { repo.fetchDepartments(force = force) }
-                _state.update {
-                    it.copy(
-                        departments = fetched.items,
-                        departmentsFetched = fetched.items.isNotEmpty() || online,
-                        publicNotices = it.publicNotices.withNotice(
-                            PublicSource.Departments,
-                            publicLoadNotice(PublicSource.Departments, fetched.items.size, fetched.outcome)
-                        )
-                    )
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                _state.update {
-                    it.copy(
-                        publicNotices = it.publicNotices.withNotice(
-                            PublicSource.Departments,
-                            publicLoadNotice(PublicSource.Departments, it.departments.size, PublicFetchOutcome.Failed)
-                        )
-                    )
-                }
-            } finally {
-                _state.update { it.copy(departmentsLoading = false) }
-            }
-        }
+        loadPublicPage(
+            source = PublicSource.Departments,
+            busy = { it.departmentsLoading },
+            setLoading = { cur, on -> cur.copy(departmentsLoading = on) },
+            savedCount = { it.departments.size },
+            save = { cur, items, notice ->
+                cur.copy(
+                    departments = items ?: cur.departments,
+                    // An empty list is only explained when a read actually ran, so a failed read
+                    // leaves this as it was.
+                    departmentsFetched = if (items != null) {
+                        items.isNotEmpty() || NetworkClient.isOnline(getApplication())
+                    } else {
+                        cur.departmentsFetched
+                    },
+                    publicNotices = cur.publicNotices.withNotice(PublicSource.Departments, notice)
+                )
+            },
+            fetch = { repo.fetchDepartments(force = force) }
+        )
     }
 
     private fun defaultStudyQuery(): String {

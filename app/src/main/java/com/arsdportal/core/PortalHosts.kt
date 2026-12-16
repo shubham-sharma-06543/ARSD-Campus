@@ -39,8 +39,8 @@ object PortalHosts {
 
     /**
      * True when a portal cookie may be set for [domain]. The old check was
-     * endsWith("arsdcollege.in"), which accepted "evilarsdcollege.in" — a different site that
-     * merely ends in the same letters — and would have handed it the portal's session.
+     * endsWith("arsdcollege.in"), which accepted "evilarsdcollege.in", a different site that
+     * merely ends in the same letters, and would have handed it the portal's session.
      */
     fun isCollegeCookieDomain(domain: String): Boolean {
         val d = domain.trim().lowercase().trimStart('.').trimEnd('.')
