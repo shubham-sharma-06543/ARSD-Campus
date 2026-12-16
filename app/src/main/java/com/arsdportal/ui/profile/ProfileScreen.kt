@@ -99,6 +99,9 @@ fun ProfileScreen(
     onOpenHelpDesk: () -> Unit,
     onOpenScholarships: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenPrivacy: () -> Unit = {},
+    onOpenTerms: () -> Unit = {},
+    onOpenDisclaimer: () -> Unit = {},
     onExportPdf: suspend () -> PdfExportOutcome,
     onSignOut: () -> Unit,
     onMessage: (String) -> Unit,
@@ -293,90 +296,6 @@ fun ProfileScreen(
             }
 
             item {
-                // Whether a post can reach this phone, in one line he can hear, with the time of
-                // the last try and the reason when it failed. No record data is in this line.
-                val ctx = LocalContext.current
-                var pushTick by remember { mutableIntStateOf(0) }
-                val pushState = remember(pushTick) {
-                    val store = com.arsdportal.data.SecureStore(ctx)
-                    Triple(store.pushToken.isNotBlank(), store.pushRegisteredAt, store.pushLastError)
-                }
-                val (hasToken, registeredAt, pushError) = pushState
-                val ready = hasToken && registeredAt > 0L
-                // A push that arrives while notifications are off in Android itself looks exactly
-                // like a broken push, so that case says so and offers the system page.
-                val blocked = !com.arsdportal.notifications.ArsdAlerts.canPostNotifications(ctx) ||
-                    !androidx.core.app.NotificationManagerCompat.from(ctx).areNotificationsEnabled()
-                val line = when {
-                    blocked -> "Notifications: blocked in system settings"
-                    ready -> "Notifications: on"
-                    hasToken && pushError.isNotBlank() -> "Notifications: off, tap to retry. Last try failed: $pushError"
-                    hasToken -> "Notifications: off, tap to retry"
-                    else -> "Notifications: off, tap to retry. This phone has no push token yet"
-                }
-                CleanSurfaceCard(
-                    onClick = {
-                        if (blocked) {
-                            val intent = android.content.Intent(
-                                android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS
-                            ).apply {
-                                putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)
-                                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                            runCatching { ctx.startActivity(intent) }
-                        } else {
-                            com.arsdportal.notifications.PushRegistration.start(
-                                ctx,
-                                com.arsdportal.data.SecureStore(ctx)
-                            )
-                            pushTick++
-                        }
-                    }
-                ) {
-                    Column {
-                        Text(
-                            text = line,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = if (ready) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = when {
-                                blocked -> "Tap to open the notification settings for this app"
-                                registeredAt > 0L -> "Last registered ${formatRelativeSyncTime(registeredAt)}"
-                                else -> "Not registered yet"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-
-            item {
-                SectionHeader(stringResource(R.string.you_section_app))
-                // Which build is on this phone, answered here rather than by hunting: the version
-                // a student quotes in a bug report has to be the one they are actually running.
-                val version = com.arsdportal.BuildConfig.VERSION_NAME
-                val build = com.arsdportal.BuildConfig.VERSION_CODE
-                CleanSurfaceCard {
-                    Column {
-                        Text(
-                            text = "ARSD Campus $version (build $build)",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.semantics {
-                                contentDescription = "App version $version, build number $build"
-                            }
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = "This is the build on this phone.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
                 CleanSurfaceCard {
                     CompactActionRow(
                         title = stringResource(R.string.you_settings_title),
@@ -413,6 +332,24 @@ fun ProfileScreen(
                     )
                     SubtleDivider()
                     CompactActionRow(
+                        title = "Privacy Policy",
+                        subtitle = "What is kept on your phone, what leaves it, and how to delete it",
+                        onClick = onOpenPrivacy
+                    )
+                    SubtleDivider()
+                    CompactActionRow(
+                        title = "Terms and Conditions",
+                        subtitle = "What this app is for, and what it does not promise",
+                        onClick = onOpenTerms
+                    )
+                    SubtleDivider()
+                    CompactActionRow(
+                        title = "Disclaimer",
+                        subtitle = "Not an official college app, and where the official record is",
+                        onClick = onOpenDisclaimer
+                    )
+                    SubtleDivider()
+                    CompactActionRow(
                         title = stringResource(R.string.you_logout_title),
                         subtitle = stringResource(R.string.you_logout_subtitle),
                         icon = Icons.AutoMirrored.Filled.ExitToApp,
@@ -423,6 +360,23 @@ fun ProfileScreen(
                         onClick = { confirmLogout = true }
                     )
                 }
+                // The build on this phone, where every app puts it: last, under the way out.
+                Spacer(Modifier.height(12.dp))
+                val version = com.arsdportal.BuildConfig.VERSION_NAME
+                val build = com.arsdportal.BuildConfig.VERSION_CODE
+                Text(
+                    text = "ARSD Campus $version (build $build)",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.semantics {
+                        contentDescription = "App version $version, build number $build"
+                    }
+                )
+                Text(
+                    text = "© 2026 Shubham Sharma. Built by a student; not an official college app.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

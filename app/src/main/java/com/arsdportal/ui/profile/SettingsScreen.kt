@@ -206,6 +206,29 @@ fun SettingsScreen(
                 }
             )
             SubtleDivider()
+            // The notification state belongs with the other settings, not on the You tab. What it
+            // shows is the phone's own permission, because that is what actually decides.
+            val ctx = LocalContext.current
+            val notificationsOn = com.arsdportal.notifications.PushRegistration.notificationsGranted(ctx) &&
+                androidx.core.app.NotificationManagerCompat.from(ctx).areNotificationsEnabled()
+            CompactActionRow(
+                title = "Notifications",
+                subtitle = if (notificationsOn) {
+                    "On. Tap to change this in the phone's settings."
+                } else {
+                    "Off. Tap to turn them on in the phone's settings."
+                },
+                onClick = {
+                    val intent = android.content.Intent(
+                        android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS
+                    ).apply {
+                        putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+                        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    runCatching { ctx.startActivity(intent) }
+                }
+            )
+            SubtleDivider()
             AccessibleSwitchRow(
                 title = "Changes to my record",
                 subtitle = "One quiet note when a check finds a change in your attendance, marks or exams. Never for a check that found nothing.",
