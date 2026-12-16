@@ -568,8 +568,38 @@ object ExamsRepository {
         return out.sortedByDescending { it.score } + rest
     }
 
-    private fun norm(s: String): String =
-        s.lowercase(Locale.US).replace("&", "and").filter { it.isLetterOrDigit() }
+    /**
+     * A course name folded to the form two spellings of the same course share.
+     *
+     * The university writes one course several ways on one page - "B.Com (Hons)" and "B.Com (Hons) -
+     * SOL", "B.A. (Vocation)" on a file named "Bachelor of Vocation (B.Voc)" - and one of its titles
+     * carries a Cyrillic А in "B.А. (HONS.)", which looks identical and compares as a different
+     * letter. Folding here means: decompose, drop the accents, map the letters that are drawn the
+     * same in another alphabet onto the Latin one, then keep letters and digits.
+     *
+     * The fold cannot turn "Vocation" into "Voc": that is a different word, not a different spelling,
+     * and inventing a synonym would be a guess about his course.
+     */
+    internal fun norm(s: String): String {
+        val decomposed = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFKD)
+        val out = StringBuilder(decomposed.length)
+        for (ch in decomposed) {
+            // Combining accents, which NFKD has just separated from their letter.
+            if (ch.code in 0x0300..0x036F) continue
+            out.append(homoglyphOf(ch) ?: ch)
+        }
+        return out.toString().lowercase(Locale.US).replace("&", "and").filter { it.isLetterOrDigit() }
+    }
+
+    /** Letters another alphabet draws exactly like a Latin one, mapped back to the Latin letter. */
+    private fun homoglyphOf(ch: Char): Char? = when (ch) {
+        'А' -> 'A'; 'В' -> 'B'; 'Е' -> 'E'; 'К' -> 'K'; 'М' -> 'M'; 'Н' -> 'H'
+        'О' -> 'O'; 'Р' -> 'P'; 'С' -> 'C'; 'Т' -> 'T'; 'У' -> 'Y'; 'Х' -> 'X'
+        'а' -> 'a'; 'е' -> 'e'; 'о' -> 'o'; 'р' -> 'p'; 'с' -> 'c'; 'у' -> 'y'; 'х' -> 'x'
+        'Α' -> 'A'; 'Β' -> 'B'; 'Ε' -> 'E'; 'Ζ' -> 'Z'; 'Η' -> 'H'; 'Ι' -> 'I'; 'Κ' -> 'K'
+        'Μ' -> 'M'; 'Ν' -> 'N'; 'Ο' -> 'O'; 'Ρ' -> 'P'; 'Τ' -> 'T'; 'Υ' -> 'Y'; 'Χ' -> 'X'
+        else -> null
+    }
 
     /**
      * Words that mark a sheet as belonging to another kind of candidate than a regular student of
