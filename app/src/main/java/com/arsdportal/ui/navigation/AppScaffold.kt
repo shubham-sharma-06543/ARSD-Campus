@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -209,6 +210,13 @@ fun MainAppScaffold(
     }
     val activeTab = route.parentTab
     val showBack = state.isSecondaryRoute
+    // A subject is a full-screen detail: no bottom bar under it, its own name in the bar, and a
+    // way back that says "Back" instead of an arrow that only a sighted reader can follow.
+    val subjectPaper = (route as? AppRoute.SubjectDetail)?.let { detail ->
+        state.snapshot?.attendance?.firstOrNull { it.id == detail.paperId }
+    }
+    val isSubjectDetail = route is AppRoute.SubjectDetail
+    val barTitle = subjectPaper?.paperName ?: route.title
 
     Scaffold(
         topBar = {
@@ -219,7 +227,7 @@ fun MainAppScaffold(
                     ),
                     title = {
                         Text(
-                            text = route.title,
+                            text = barTitle,
                             style = MaterialTheme.typography.headlineSmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -227,7 +235,11 @@ fun MainAppScaffold(
                         )
                     },
                     navigationIcon = {
-                        if (showBack) {
+                        if (showBack && isSubjectDetail) {
+                            TextButton(onClick = { onNavigateBack() }) {
+                                Text("Back")
+                            }
+                        } else if (showBack) {
                             TappableIconButton(onClick = { onNavigateBack() }) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -266,11 +278,15 @@ fun MainAppScaffold(
             }
         },
         bottomBar = {
-            BottomTabBar(
-                activeTab = activeTab,
-                unreadCount = state.newNoticeIds.size,
-                onSelect = selectTabOnce
-            )
+            // Hidden while a subject is open: the subject is the whole screen, and a bar under it
+            // would offer tabs that leave it.
+            if (!isSubjectDetail) {
+                BottomTabBar(
+                    activeTab = activeTab,
+                    unreadCount = state.newNoticeIds.size,
+                    onSelect = selectTabOnce
+                )
+            }
         },
     ) { innerPadding ->
         Box(
