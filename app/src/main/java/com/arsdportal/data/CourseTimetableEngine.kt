@@ -213,6 +213,14 @@ object CourseTimetableEngine {
                     ", so this is section $chosenSection's timetable, not yours."
             )
             targetSheet = pickBestSheet(coreWorkbook.sheets, targetSem, chosenSection) ?: targetSheet
+            // Say when the semester came from a tab name rather than from the sheet's own body,
+            // because a tab name is not evidence: "II(H)A" has held third-semester rows.
+            if (bodySemester(targetSheet) == null) {
+                warnings.add(
+                    "The \"${targetSheet.name}\" tab does not state its semester inside the sheet, " +
+                        "so semester $targetSem was taken from the tab name. Check it against your portal record."
+                )
+            }
         }
         if (targetSheet == null) {
             targetSheet = coreWorkbook.sheets.firstOrNull { it.daySchedules.isNotEmpty() } ?: coreWorkbook.sheets.first()
@@ -515,6 +523,29 @@ object CourseTimetableEngine {
         }.maxByOrNull { it.first }?.second
     }
 
+    /**
+     * The semester a sheet's own body states, or null when it states none.
+     *
+     * The tab name is not evidence: in the Mathematics workbook "II(H)A" holds third-semester rows
+     * and "IV(H)" holds seventh-semester rows. So the body is read first - "Semester I", "First Year
+     * / I Semester", "3rd sem", a course-and-semester label row - and the tab name is only a
+     * tie-break when the body says nothing. Null means unknown, which is different from "not this
+     * semester" and must stay different.
+     */
+    internal fun bodySemester(sheet: XlsxSheetContent): Int? {
+        val body = sheet.subtitle.uppercase(Locale.US)
+        if (body.isBlank()) return null
+        // "SEMESTER I", "I SEMESTER", "SEM-3", "3RD SEM", "III SEM".
+        Regex("\\bSEM(?:ESTER)?\\.?\\s*[- ]?\\s*([IVX]{1,4}|\\d{1,2})\\b").find(body)?.let { m ->
+            return parseSemesterToken(m.groupValues[1])
+        }
+        Regex("\\b([IVX]{1,4}|\\d{1,2}(?:ST|ND|RD|TH)?)\\s*SEM(?:ESTER)?\\b").find(body)?.let { m ->
+            return parseSemesterToken(m.groupValues[1])
+        }
+        // A bare "First Year" is a year, not a semester, so it fixes nothing and is left unknown.
+        return null
+    }
+
     internal fun pickBestSheet(
         sheets: List<XlsxSheetContent>,
         targetSem: Int,
@@ -550,7 +581,12 @@ object CourseTimetableEngine {
             val subtitleNorm = sheet.subtitle.uppercase(Locale.US)
             val subtitleSemHit = Regex("\\b(?:$targetSem(?:ST|ND|RD|TH)?|$romanSem)\\s*SEM").containsMatchIn(subtitleNorm)
 
-            if (yearBasedWorkbook) {
+            // The body outranks the tab name, always. A sheet whose body states the semester is
+            // scored on that statement alone; a tab name is only used when the body says nothing.
+            val stated = bodySemester(sheet)
+            if (stated != null) {
+                score += if (stated == targetSem) 140 else -60
+            } else if (yearBasedWorkbook) {
                 // This workbook names its tabs by year, as I-A, III-B or II(H)A, so a bare "III"
                 // is the third year and not the third semester. Reading it as a semester is how a
                 // second year student was handed the third year tab.
