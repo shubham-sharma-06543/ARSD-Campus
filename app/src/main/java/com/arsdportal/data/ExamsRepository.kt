@@ -495,7 +495,6 @@ object ExamsRepository {
      * names cannot be checked against each other. It is a switch rather than a rule because the
      * owner decides the trade, and the rest of the fail-closed rule does not move either way.
      */
-    internal var acceptUnverifiableNames: Boolean = true
 
     private fun editDistance(x: String, y: String): Int {
         var prev = IntArray(y.length + 1) { it }
@@ -1316,8 +1315,11 @@ object ExamsRepository {
                     rowName,
                     expectedNames[code].orEmpty()
                 )
+                // A name that agrees, or one that cannot be compared because the two sides are written
+                // in different scripts, is kept; the row then says the name was not confirmed. A name
+                // that disagrees, or a row with no name to check at all, is dropped.
                 val nameAcceptable = verdict == NameVerdict.SAME ||
-                    (acceptUnverifiableNames && verdict == NameVerdict.UNVERIFIABLE)
+                    verdict == NameVerdict.UNVERIFIABLE
                 if (!nameAcceptable) continue
                 // The name could not be checked across scripts, so the row is kept on the checks
                 // that did run and the screen says the name was not confirmed.
