@@ -84,7 +84,10 @@ object ExamsRepository {
         forceRefresh: Boolean = false,
         // His own semester, as the portal states it. The university prints one paper code for
         // several semesters, so a sitting can only be his if the semester agrees.
-        semester: String = ""
+        semester: String = "",
+        // The category the portal gives each paper - AEC, SEC, VAC, GE, DSE - keyed by code. Hindi
+        // is published on both the AEC and the GE sheet, and this is what decides which is his.
+        categories: Map<String, String> = emptyMap()
     ): ExamResult = withContext(Dispatchers.IO) {
         val normalizedPapers = LinkedHashMap<String, String>()
         val unusableCodes = ArrayList<String>()
@@ -188,7 +191,10 @@ object ExamsRepository {
         }
 
         // Exact digit normalization fallback (never borrow another paper's date by name)
-        val missingTargets = targets.filter { !found.containsKey(it) }
+        // found is keyed "code|date", so asking whether it contains a bare code never matched and
+        // this fallback never ran.
+        val foundCodes = found.values.map { digitsOnly(it.code) }.toSet()
+        val missingTargets = targets.filter { digitsOnly(it) !in foundCodes }
         if (missingTargets.isNotEmpty() && catalog.isNotEmpty()) {
             val byCode = catalog.values
                 .filter { it.code.isNotBlank() }
@@ -202,8 +208,22 @@ object ExamsRepository {
             }
         }
 
-        val entries = found.values
+        val resolved = found.values
             .map { it.copy(paperName = normalizedPapers[it.code]?.ifBlank { it.paperName } ?: it.paperName) }
+
+        // One code can sit on two sheets: Hindi is published for AEC and for GE. Where the portal
+        // names the paper's category, only the sheet of that category is his. Where it does not,
+        // both are kept and each row carries its sheet's name, so nothing is picked silently.
+        val entries = resolved
+            .groupBy { digitsOnly(it.code) }
+            .flatMap { (code, rows) ->
+                val wanted = categories[code]?.let { categoryOfSheet(it) }.orEmpty()
+                if (wanted.isBlank() || rows.size == 1) rows
+                else {
+                    val preferred = rows.filter { categoryOfSheet(it.sheetLabel) == wanted }
+                    if (preferred.isNotEmpty()) preferred else rows
+                }
+            }
             .sortedBy { if (it.whenMillis == 0L) Long.MAX_VALUE else it.whenMillis }
 
         val problem = when {
@@ -503,6 +523,19 @@ object ExamsRepository {
      * Read from the label the university prints, not from a fixed list of URLs: the folder name
      * changes every season, the words on the link do not.
      */
+    /** The category a sheet or a portal record names, as one of AEC, SEC, VAC, GE, DSE, or blank. */
+    internal fun categoryOfSheet(label: String): String {
+        val u = label.uppercase()
+        return when {
+            Regex("\\bAEC\\b|ABILITY ENHANCEMENT").containsMatchIn(u) -> "AEC"
+            Regex("\\bSEC\\b|SKILL ENHANCEMENT").containsMatchIn(u) -> "SEC"
+            Regex("\\bVAC\\b|VALUE ADDITION").containsMatchIn(u) -> "VAC"
+            Regex("\\bGE\\b|GENERIC ELECTIVE").containsMatchIn(u) -> "GE"
+            Regex("\\bDSE\\b|DISCIPLINE SPECIFIC ELECTIVE").containsMatchIn(u) -> "DSE"
+            else -> ""
+        }
+    }
+
     internal fun isElectiveSheetLabel(label: String): Boolean {
         val u = label.uppercase()
         return Regex("\\b(AEC|SEC|VAC|GE|DSE|GENERIC ELECTIVE|SKILL ENHANCEMENT|VALUE ADDITION|" +
