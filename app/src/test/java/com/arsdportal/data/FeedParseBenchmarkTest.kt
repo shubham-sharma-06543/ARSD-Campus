@@ -24,11 +24,9 @@ class FeedParseBenchmarkTest {
                 "\"size_bytes\": 812345, \"mime_type\": \"image/jpeg\", \"width\": 1080, \"height\": 1350}]}"
         }
         return "{\"schema\": 1, \"generated_at\": \"2026-12-15T14:03:11+05:30\", " +
-            "\"channel\": {\"id\": 1, \"title\": \"ARSD College 1st Year (2026-2030 Batch)\", \"post_count\": $posts}, " +
-            "\"posts\": [$items], " +
-            "\"announcements\": {\"generated_at\": \"2026-12-15T14:00:00+05:30\", " +
-            "\"channel\": {\"id\": 2, \"title\": \"ARSD Campus Updates\", \"post_count\": 1}, " +
-            "\"posts\": [{\"id\": 900, \"date\": \"2026-12-15T12:00:00+05:30\", \"text\": \"Our own post\", \"media\": []}]}}"
+            "\"announcements\": {\"generated_at\": \"2026-12-15T14:03:11+05:30\", " +
+            "\"channel\": {\"id\": 2, \"title\": \"ARSD Campus Updates\", \"post_count\": $posts}, " +
+            "\"posts\": [$items]}}"
     }
 
     @Test
@@ -50,6 +48,7 @@ class FeedParseBenchmarkTest {
                 "|held_kb=" + ((after - before) / 1024)
         )
         assertEquals(210, feed.posts.size)
-        assertEquals(1, feed.own?.posts?.size)
+        // One channel: nothing else is read out of the document.
+        assertEquals(null, feed.own)
     }
 }

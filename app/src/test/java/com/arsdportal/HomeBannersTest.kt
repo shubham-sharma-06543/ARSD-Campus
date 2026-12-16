@@ -53,14 +53,16 @@ class HomeBannersTest {
     }
 
     @Test
-    fun `a feed without the own channel adds nothing, so the bundled pictures stand alone`() {
-        val collegeOnly = CollegeFeed(
-            channel = FeedChannel("college", "College channel", null, 1),
-            posts = listOf(post("c1", 1L, "An achievement of the college", listOf(photo("u")))),
+    fun `a feed with no usable picture adds nothing, so the bundled pictures stand alone`() {
+        // The app carries one channel now, so a feed with words and no picture is the case that
+        // matters: it contributes no banner and no achievement card.
+        val wordsOnly = CollegeFeed(
+            channel = FeedChannel("own", "ARSD Campus Updates", null, 1),
+            posts = listOf(post("c1", 1L, "The reading room stays open till six.")),
             generatedAtText = "16 Dec 2026"
         )
-        assertEquals(CampusPhotos.all.size, bannersOf(collegeOnly).size)
-        assertTrue(achievementsOf(collegeOnly).isEmpty())
+        assertEquals(CampusPhotos.all.size, bannersOf(wordsOnly).size)
+        assertTrue(achievementsOf(wordsOnly).isEmpty())
     }
 
     @Test
