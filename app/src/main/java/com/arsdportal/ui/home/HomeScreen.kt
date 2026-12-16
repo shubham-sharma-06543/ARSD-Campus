@@ -323,11 +323,15 @@ fun HomeScreen(
                 val sMin = TimetableCodec.minutes(focus.start)
                 val eMin = TimetableCodec.minutes(focus.end)
                 val running = nowMinutes in sMin until eMin
-                val trailing = when {
+                // The countdown is the number a sighted student reads first, so it is kept
+                // apart from the fallback text below: the sentence reads it out, and the
+                // fallback start time is already in the range and is not repeated.
+                val countdown = when {
                     running -> "${eMin - nowMinutes} min left"
                     sMin - nowMinutes <= 60 -> "In ${sMin - nowMinutes} min"
-                    else -> TimetableCodec.formatDisplay(focus.start, is24Hour)
+                    else -> null
                 }
+                val trailing = countdown ?: TimetableCodec.formatDisplay(focus.start, is24Hour)
                 // Today's classes after this one, in time order. A slot whose time cannot be read
                 // is skipped rather than drawn with a blank time.
                 val rest = todayClasses
@@ -344,6 +348,11 @@ fun HomeScreen(
                     if (room != null) {
                         append(", room ")
                         append(room)
+                    }
+                    if (countdown != null) {
+                        // The same words the card draws on the right.
+                        append(", ")
+                        append(countdown)
                     }
                     rest.forEach { later ->
                         append(". Then ")
