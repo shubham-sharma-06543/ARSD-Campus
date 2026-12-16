@@ -553,6 +553,13 @@ object CourseTimetableEngine {
      * Riemann-RKB (R-36)" - and not in a header row: in the Mathematics workbook the title block is
      * only the college name and the department. So the evidence is counted, not read once.
      */
+    /** A cell that names a category and not a paper. */
+    private val PLACEHOLDER = Regex(
+        "^(?:GE|SEC|VAC|AEC|DSE)(?:\\s*/\\s*(?:GE|SEC|VAC|AEC|DSE))?" +
+            "(?:\\s*[-–]?\\s*(?:THEORY|PRACTICAL|LAB|TUTORIAL|TUT))?(?:\\s*/\\s*(?:THEORY|PRACTICAL|LAB|TUTORIAL|TUT))?$",
+        RegexOption.IGNORE_CASE
+    )
+
     internal data class SemesterEvidence(
         val semester: Int?,
         val count: Int,
@@ -986,11 +993,10 @@ object CourseTimetableEngine {
         val flat = normalizedRaw.replace('\n', ' ').replace(Regex("\\s+"), " ").trim()
         val upper = flat.uppercase(Locale.US)
 
-        val isElectivePlaceholder = upper == "GE" ||
-            upper.startsWith("GE-") || upper.startsWith("GE ") ||
-            upper == "SEC" || upper.startsWith("SEC-") || upper.startsWith("SEC ") ||
-            upper == "VAC" || upper.startsWith("VAC-") || upper.startsWith("VAC ") ||
-            upper == "AEC" || upper.startsWith("AEC-") || upper.startsWith("AEC ")
+        // A slot that says only which category it is, not which paper: "GE", "GE/DSE",
+        // "SEC theory/ Lab", "VAC Theory/Lab". Measured shapes from the elective workbooks. Never a
+        // paper, and never something to match a paper name against.
+        val isElectivePlaceholder = PLACEHOLDER.matches(upper.trim())
 
         val type = when {
             Regex("\\b(PRAC|PRACTICAL|LAB|L/P)\\b", RegexOption.IGNORE_CASE).containsMatchIn(flat) -> "Practical"
