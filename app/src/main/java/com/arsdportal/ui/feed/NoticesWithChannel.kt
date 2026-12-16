@@ -76,16 +76,16 @@ fun NoticesWithChannel(
     // batch does not have, and no "ARSD Campus Updates" tab before the feed carries it.
     // Built once per change in what exists, not on every recomposition: a list that changed
     // identity under the screen is what made a swipe land somewhere else.
-    // Three tabs, in the order they have always been. The first one used to show the college's
-    // Telegram channel; that content is gone and one line stands in its place.
+    // Three tabs. The screen opens on his own channel, which is the one he built. The restricted
+    // one sits last: someone who taps it reads the line, someone who does not loses nothing.
     val sections = remember(own != null) {
         buildList {
-            add(UpdatesSection.BATCH)
             add(UpdatesSection.OWN)
             add(UpdatesSection.WEBSITE)
+            add(UpdatesSection.BATCH)
         }
     }
-    val initial = sections.indexOf(startSection ?: UpdatesSection.BATCH).let { if (it >= 0) it else 0 }
+    val initial = sections.indexOf(startSection ?: UpdatesSection.OWN).let { if (it >= 0) it else 0 }
     // The section is plain state, not a pager's page: a swipe moves it by exactly one and it stays
     // there, and nothing can move it on its own.
     var current by rememberSaveable { mutableIntStateOf(initial) }
@@ -183,9 +183,9 @@ enum class UpdatesSection { BATCH, OWN, WEBSITE }
  * scale. The full channel name is the heading of the section itself, where there is room for it.
  */
 private fun labelOf(section: UpdatesSection, feed: CollegeFeed?): String = when (section) {
-    UpdatesSection.BATCH -> "College"
     UpdatesSection.OWN -> "Updates"
     UpdatesSection.WEBSITE -> "Notices"
+    UpdatesSection.BATCH -> "Coming Soon"
 }
 
 /**

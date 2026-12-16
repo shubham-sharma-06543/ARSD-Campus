@@ -3,7 +3,7 @@
 ## [2.5.26] - 2026-12-16 (Waiting On Approval)
 
 ### Changed
-- **The college's channel content is gone from the app, and two lines stand in its place.** The Updates screen keeps its three tabs. The first, which used to carry the college's channel, now says: "Some features are currently restricted. They will come back once the college approves the app", and that it is a good feature that returns with approval. The other two tabs are unchanged. No college channel post is shown anywhere, and the home screen carries the same line.
+- **The college's channel content is gone from the app.** The Updates screen keeps three tabs and opens on "Updates", your own channel. A new last tab, "Coming Soon", says: "Some features are currently restricted. They will come back once the college approves the app", and that it is a good feature that returns with approval. The "Notices" tab, which reads the college's public website, is unchanged. No college channel post is shown anywhere, and the home screen carries the same line.
 - **The app icon is the artwork you chose:** the cap, the ARSD book and the college, with a single-colour layer for themed icons and a copy at every screen density.
 - **Background sync is off until you turn it on.** The app no longer refreshes your record in the background by default; the Settings switch turns it on and sets how often.
 - **Notifications follow the phone's own permission.** If you have already allowed notifications, this phone registers quietly; if you have not, the app asks once, and a refusal is the end of it until you turn it on in the phone's Settings. Signing out deletes the token from the phone and from Firebase.
