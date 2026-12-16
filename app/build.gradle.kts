@@ -31,8 +31,8 @@ android {
         applicationId = "com.arsdportal"
         minSdk = 23
         targetSdk = 35
-        versionCode = 178
-        versionName = "2.5.28"
+        versionCode = 179
+        versionName = "2.5.29"
         multiDexEnabled = true
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -137,6 +137,9 @@ tasks.register<Test>("renderScreens") {
 
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
+    // The phone's own splash screen, so the first frame is drawn by the system instead of a blank
+    // window. Nothing here waits: the splash leaves as soon as the app can draw.
+    implementation("androidx.core:core-splashscreen:1.0.1")
     implementation("androidx.activity:activity-compose:1.9.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.2")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.2")

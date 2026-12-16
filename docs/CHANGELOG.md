@@ -1,5 +1,15 @@
 # Changelog
 
+ HEAD
+## [2.5.29] - 2026-12-16 (It Starts On Its Own Icon)
+
+Designed and tested with Ankit Pal, who suggested the campus photo idea, the outside sources idea and the startup work, and who reviewed the design.
+
+### Added
+- **The phone's own splash screen.** Tapping the icon now shows the app's icon on the app's own background from the first moment, instead of a blank window, and it leaves the instant the app can draw. Nothing waits on purpose.
+- **A campus photo strip at the top of Updates.** Pictures published on the app's own channel, each with the caption written for it. A picture with no caption is not shown at all. A photo keeps its own shape: it is fitted inside a 16:9 window and letterboxed rather than cropped, so nothing is cut off. "See all" shows the full set as a plain list.
+- **Three pictures at the end of Home,** under "Campus in pictures", and nothing else on Home changes.
+- **An achievements strip** above the posts on Updates: a post that uses the word achievement appears as a card with its words and its date.
 ## [2.5.28] - 2026-12-16 (Nothing Cut Off)
 
 ### Fixed
@@ -8,6 +18,7 @@
 
 ### Changed
 - **The build draws each welcome page at the normal text size and at the largest one,** so a page that runs out of room is caught here instead of on your phone.
+ origin/main
 
 ## [2.5.27] - 2026-12-16 (Plain Words)
 

@@ -1,0 +1,127 @@
+package com.arsdportal
+
+import com.arsdportal.data.CollegeFeed
+import com.arsdportal.data.FeedChannel
+import com.arsdportal.data.FeedMedia
+import com.arsdportal.data.FeedMediaKind
+import com.arsdportal.data.FeedPost
+import com.arsdportal.ui.home.achievementsOf
+import com.arsdportal.ui.home.bannersOf
+import com.arsdportal.ui.home.labelOf
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The two Home strips read nothing but the app's own channel, so these tests are about what
+ * reaches them and what must not: a picture makes a banner, the word achievement makes a card, and
+ * with no such post both strips are empty rather than blank boxes.
+ */
+class HomeBannersTest {
+
+    private fun channel(vararg posts: FeedPost) = CollegeFeed(
+        channel = FeedChannel("own", "ARSD Campus Updates", null, posts.size),
+        posts = posts.toList(),
+        generatedAtText = "16 Dec 2026"
+    )
+
+    private fun post(
+        id: String,
+        at: Long,
+        text: String,
+        media: List<FeedMedia> = emptyList()
+    ) = FeedPost(id, at, "16 Dec, 9:00 am", text, media)
+
+    private fun photo(url: String?) = FeedMedia(
+        kind = FeedMediaKind.PHOTO,
+        url = url,
+        fileName = "photo.jpg",
+        sizeBytes = 100_000L,
+        mimeType = "image/jpeg",
+        width = 1080,
+        height = 720
+    )
+
+    @Test
+    fun `no feed means no banners and no achievements`() {
+        assertTrue(bannersOf(null).isEmpty())
+        assertTrue(achievementsOf(null).isEmpty())
+    }
+
+    @Test
+    fun `a feed without the own channel shows nothing`() {
+        val collegeOnly = CollegeFeed(
+            channel = FeedChannel("college", "College channel", null, 1),
+            posts = listOf(post("c1", 1L, "An achievement of the college", listOf(photo("u")))),
+            generatedAtText = "16 Dec 2026"
+        )
+        assertTrue(bannersOf(collegeOnly).isEmpty())
+        assertTrue(achievementsOf(collegeOnly).isEmpty())
+    }
+
+    @Test
+    fun `only posts with a usable picture become banners, newest first`() {
+        val feed = CollegeFeed(
+            channel = FeedChannel("college", "College channel", null, 0),
+            posts = emptyList(),
+            generatedAtText = "16 Dec 2026",
+            own = channel(
+                post("old", 10L, "Older banner", listOf(photo("https://example.org/old.jpg"))),
+                post("new", 30L, "Newer banner", listOf(photo("https://example.org/new.jpg"))),
+                post("words", 20L, "No picture here"),
+                post("broken", 40L, "Picture the host refused", listOf(photo(null))),
+                post("notHosted", 50L, "Too big to host", listOf(photo("https://x/y.jpg").copy(hosted = false)))
+            )
+        )
+        val banners = bannersOf(feed)
+        assertEquals(listOf("new", "old"), banners.map { it.post.id })
+        assertEquals("Newer banner", banners.first().caption)
+        assertEquals("https://example.org/new.jpg", banners.first().photoUrl)
+    }
+
+    @Test
+    fun `a photo with no caption is refused rather than shown bare`() {
+        val feed = CollegeFeed(
+            channel = FeedChannel("college", "College channel", null, 0),
+            posts = emptyList(),
+            generatedAtText = "16 Dec 2026",
+            own = channel(
+                post("silent", 10L, "   ", listOf(photo("https://example.org/silent.jpg"))),
+                post("spoken", 20L, "The college gate on a winter morning.", listOf(photo("https://example.org/gate.jpg")))
+            )
+        )
+        assertEquals(listOf("spoken"), bannersOf(feed).map { it.post.id })
+    }
+
+    @Test
+    fun `a long caption keeps the whole post and only the label is cut`() {
+        val long = "A".repeat(120)
+        val feed = CollegeFeed(
+            channel = FeedChannel("college", "College channel", null, 0),
+            posts = emptyList(),
+            generatedAtText = "16 Dec 2026",
+            own = channel(post("p", 1L, "$long\nsecond line", listOf(photo("https://example.org/a.jpg"))))
+        )
+        assertEquals("$long\nsecond line", bannersOf(feed).single().caption)
+        val label = labelOf(bannersOf(feed).single().post)
+        assertEquals(90, label.length)
+        assertTrue(label.endsWith("…"))
+    }
+
+    @Test
+    fun `any post carrying the word achievement makes a card, newest first`() {
+        val feed = CollegeFeed(
+            channel = FeedChannel("college", "College channel", null, 0),
+            posts = emptyList(),
+            generatedAtText = "16 Dec 2026",
+            own = channel(
+                post("a", 10L, "Achievement: Ankit Sharma, first year, second place in the debate."),
+                post("b", 20L, "ACHIEVEMENTS this week: three papers presented."),
+                post("c", 30L, "Freshers' welcome on 18 December"),
+                post("d", 40L, "An achievement of the sort we do not have"),
+                post("e", 50L, "Congratulations to Ankit on his achievement.")
+            )
+        )
+        assertEquals(listOf("e", "d", "b", "a"), achievementsOf(feed).map { it.id })
+    }
+}

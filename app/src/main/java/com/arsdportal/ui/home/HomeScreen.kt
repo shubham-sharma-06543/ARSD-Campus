@@ -221,6 +221,10 @@ fun HomeScreen(
         onRefresh = onRefresh,
         modifier = Modifier.fillMaxSize()
     ) {
+        // The pictures that close Home, worked out once per feed rather than on every frame.
+        val banners = remember(state.feed) { bannersOf(state.feed) }
+        val ownChannelTitle = state.feed?.own?.channel?.title ?: "Updates"
+
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -885,6 +889,25 @@ fun HomeScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
+            }
+        }
+
+        // Three pictures from his own channel, at the very end and nowhere else on Home. The full
+        // set lives on Updates, where the whole strip is.
+        if (banners.isNotEmpty()) {
+            item {
+                SectionHeader("Campus in pictures")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    banners.take(3).forEach { banner ->
+                        Box(Modifier.weight(1f)) {
+                            HomePhotoThumb(
+                                banner = banner,
+                                channelTitle = ownChannelTitle,
+                                onDownloadBytes = onDownloadBytes
+                            )
+                        }
+                    }
+                }
             }
         }
         }

@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
@@ -70,6 +71,10 @@ class MainActivity : FragmentActivity() {
     private lateinit var biometricPrompt: BiometricPrompt
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The system splash is installed before anything else, so the window the phone shows while
+        // this activity starts is the app's own icon rather than a blank screen. It stays only as
+        // long as the app takes to be ready.
+        installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         biometricPrompt = BiometricPrompt(
