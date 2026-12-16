@@ -830,11 +830,16 @@ object CourseTimetableEngine {
         for (daySched in sheet.daySchedules) {
             val dayNum = dayNameToNumber(daySched.dayName) ?: continue
             for ((_, cell) in daySched.entries.withIndex()) {
-                val (start, end) = parseTimeRange(
+                // A class whose period the header gives no time for is still a class: it is shown
+                // under its day, ordered by its period, with the period named and no time. Losing a
+                // class is worse than showing one without a time, and the row says what is known.
+                val timed = parseTimeRange(
                     rawTime = cell.timeLabel,
                     rawDetails = cell.details,
                     headerTimes = headerTimes
-                ) ?: continue
+                )
+                val start = timed?.first ?: ""
+                val end = timed?.second ?: ""
 
                 val cleanedDetails = cell.details.replace(Regex("\\s*\\[until[^\\]]*]"), "").trim()
                 if (cleanedDetails.isBlank() || cleanedDetails == "-" ||

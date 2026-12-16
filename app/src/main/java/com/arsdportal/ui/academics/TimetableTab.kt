@@ -595,8 +595,10 @@ private fun WeekClassRow(
         slot.room.takeIf { it.isNotBlank() }?.let { "Room $it" },
         slot.teacher.takeIf { it.isNotBlank() }
     ).joinToString(" · ")
+    val untimed = slot.start.isBlank() || slot.end.isBlank()
+    val timeLabel = if (untimed) "No time printed" else TimetableCodec.formatRange(slot, is24Hour)
     val spoken = buildString {
-        append(TimetableCodec.formatRange(slot, is24Hour))
+        append(timeLabel)
         append(". ")
         append(slot.subject)
         if (meta.isNotBlank()) { append(". "); append(meta) }
@@ -629,7 +631,7 @@ private fun WeekClassRow(
                 .padding(end = 8.dp)
         ) {
             Text(
-                text = TimetableCodec.formatRange(slot, is24Hour),
+                text = timeLabel,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
                 // A time range is one fact; it does not break after the start time.
