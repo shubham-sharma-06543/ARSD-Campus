@@ -337,7 +337,8 @@ fun HomeScreen(
                 CleanSurfaceCard(
                     onClick = { onOpenAcademicsTab(AcademicsTab.TIMETABLE) },
                     modifier = Modifier.semantics(mergeDescendants = true) {
-                        heading()
+                        // No heading(): the card is a button, and a button in the heading list is a
+                        // control a reader cannot tell from a title.
                         contentDescription = spoken
                     }
                 ) {
@@ -409,7 +410,7 @@ fun HomeScreen(
             } else {
                 CleanSurfaceCard(
                     onClick = { onOpenAcademicsTab(AcademicsTab.TIMETABLE) },
-                    modifier = Modifier.semantics(mergeDescendants = true) { heading() }
+                    modifier = Modifier.semantics(mergeDescendants = true) { }
                 ) {
                     Icon(
                         imageVector = Icons.Filled.DateRange,
@@ -513,7 +514,7 @@ fun HomeScreen(
                 containerColor = if (isShortOverall) sem.warningContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f),
                 borderColor = if (isShortOverall) sem.warning else MaterialTheme.colorScheme.outline,
                 modifier = Modifier.semantics(mergeDescendants = true) {
-                    heading()
+                    // No heading(): this card opens the Attendance tab.
                     contentDescription = spoken
                 }
             ) {
