@@ -506,8 +506,8 @@ fun HomeScreen(
                     append(", ")
                     append(snap.overallAttended)
                     append(" of ")
-                    append(snap.overallHeld)
-                    append(" classes, target ")
+                    append(counted(snap.overallHeld, "class", "classes"))
+                    append(", target ")
                     append(state.targetAttendancePercent)
                     append(" percent. ")
                 } else {
@@ -535,8 +535,8 @@ fun HomeScreen(
                             append(" · ")
                             append(snap.overallAttended)
                             append(" of ")
-                            append(snap.overallHeld)
-                            append(" classes · Target ")
+                            append(counted(snap.overallHeld, "class", "classes"))
+                            append(" · Target ")
                             append(state.targetAttendancePercent)
                             append("%")
                         }
