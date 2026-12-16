@@ -216,6 +216,44 @@ fun ProfileScreen(
                 }
             }
 
+            // The mentor the portal names, when it names one. The same pattern as the teacher under
+            // each paper on Marks: shown when the record carries it, absent when it does not, and
+            // never a placeholder row for a fact the college has not published.
+            val mentor = state.snapshot?.profile?.mentor
+            if (mentor != null && mentor.name.isNotBlank()) {
+                item {
+                    CleanSurfaceCard(modifier = Modifier.semantics(mergeDescendants = true) {}) {
+                        Text(
+                            text = stringResource(R.string.you_mentor_label),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(Spacing.tight))
+                        Text(
+                            text = mentor.name,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        if (mentor.department.isNotBlank()) {
+                            Spacer(Modifier.height(Spacing.hairline))
+                            Text(
+                                text = mentor.department,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (mentor.email.isNotBlank()) {
+                            Spacer(Modifier.height(Spacing.hairline))
+                            Text(
+                                text = mentor.email,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
             item {
                 SectionHeader(stringResource(R.string.you_section_studies))
                 CleanSurfaceCard {
@@ -223,6 +261,10 @@ fun ProfileScreen(
                         title = if (exporting) stringResource(R.string.you_export_busy) else stringResource(R.string.you_export_title),
                         subtitle = stringResource(R.string.you_export_subtitle),
                         icon = Icons.Filled.Share,
+                        // Nothing synced, nothing to export: the row says so before the tap rather
+                        // than after it.
+                        enabled = state.snapshot != null,
+                        disabledReason = stringResource(R.string.you_export_disabled),
                         onClick = {
                             if (exporting) return@CompactActionRow
                             scope.launch {

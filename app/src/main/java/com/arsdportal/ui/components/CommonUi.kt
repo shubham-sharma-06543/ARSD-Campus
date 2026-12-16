@@ -357,6 +357,13 @@ fun CompactActionRow(
     showsChevron: Boolean = true,
     /** Set for a destructive row so its title carries the warning colour. */
     titleColor: Color = Color.Unspecified,
+    /**
+     * A row that cannot act yet. Disabled rather than hidden, because a row that disappears leaves the
+     * student wondering whether the feature exists, and a row that stays and explains is a fact.
+     * [disabledReason] is spoken, so a reader hears why rather than meeting a silent grey row.
+     */
+    enabled: Boolean = true,
+    disabledReason: String? = null,
     onClick: () -> Unit
 ) {
     // One stop per row. Without the merge a row with a title, a subtitle and a trailing value was
@@ -365,9 +372,11 @@ fun CompactActionRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = Spacing.touchTarget)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = Spacing.screen, vertical = Spacing.betweenCards)
-            .semantics(mergeDescendants = true) {},
+            .semantics(mergeDescendants = true) {
+                if (!enabled && !disabledReason.isNullOrBlank()) stateDescription = disabledReason
+            },
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {
