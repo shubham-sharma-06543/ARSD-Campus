@@ -123,8 +123,10 @@ fun InAppWebScreen(
             }) {
                 Icon(Icons.Filled.Refresh, contentDescription = "Reload page")
             }
+            // The button opens whichever browser the phone is set to use, so it does not name
+            // one. Naming Chrome was a promise the app cannot keep.
             TextButton(onClick = { openInCustomTabOrBrowser(context, currentUrl, toolbarColor, onMessage) }) {
-                Text("Chrome")
+                Text("Open in browser")
             }
         }
         if (progress in 1..99) {
@@ -138,7 +140,7 @@ fun InAppWebScreen(
         if (!initialUrl.startsWith("https://", ignoreCase = true)) {
             EmptyOrErrorState(
                 title = "That page was not opened",
-                body = "ARSD Campus only opens the college own secure pages."
+                body = "This page is not on the college's own secure site, so it was not opened here."
             )
             return
         }
@@ -159,7 +161,7 @@ fun InAppWebScreen(
                     onClick = { openInCustomTabOrBrowser(context, currentUrl, toolbarColor, onMessage) },
                     modifier = Modifier.padding(horizontal = 24.dp)
                 ) {
-                    Text("Open in Chrome tab")
+                    Text("Open in your browser")
                 }
             }
         }
@@ -207,8 +209,8 @@ fun InAppWebScreen(
                                 url.equals("about:blank", ignoreCase = true)
                             ) return true
                             view?.stopLoading()
-                            onMessage("Blocked an unencrypted redirect.")
-                            loadError = "This page tried to open an unencrypted address, so it was blocked."
+                            onMessage("Blocked a redirect to an insecure page.")
+                            loadError = "That page tried to open an insecure address, so it was blocked."
                             return false
                         }
 

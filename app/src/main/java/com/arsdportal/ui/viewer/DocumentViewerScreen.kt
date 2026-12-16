@@ -280,7 +280,7 @@ fun DocumentViewerScreen(
                         onClick = { openInCustomTabOrBrowser(context, document.url, toolbarColor, onMessage) },
                         modifier = Modifier.padding(horizontal = 24.dp)
                     ) {
-                        Text("Open in Chrome tab")
+                        Text("Open in your browser")
                     }
                 }
             }
@@ -1044,7 +1044,7 @@ private suspend fun loadPdfPayload(
         downloadBytes(url)
     } catch (e: DocumentTooLargeException) {
         return@withContext ViewerPayload.Failed(
-            "${e.message ?: "This PDF exceeds the in-app size limit."} Tap Open in Chrome tab or Web below to view or download it."
+            "${e.message ?: "This PDF is too large to open inside the app."} Tap Open in your browser or Web below to view or download it."
         )
     }
     if (bytes == null) {

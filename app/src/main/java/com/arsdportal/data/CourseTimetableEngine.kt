@@ -139,7 +139,7 @@ object CourseTimetableEngine {
                 section = detectedSection,
                 coreWorkbookTitle = coreLink.title,
                 coreWorkbookUrl = coreLink.url,
-                problem = "${coreLink.title} is in legacy .xls binary format. Tap 'Open source Excel' below to view.",
+                problem = "${coreLink.title} is an old-format Excel file, which this app cannot read. Tap 'Open source Excel' below to view it in your browser.",
                 fetchedAt = nowMillis
             )
         }
@@ -913,10 +913,10 @@ object CourseTimetableEngine {
         val bytes = loadBytes(link.url, forceDownload, store, http)
             ?: return emptyList<AutoElectiveSchedule>() to "${link.title} could not be downloaded right now."
         if (isLegacyXls(bytes)) {
-            return emptyList<AutoElectiveSchedule>() to "${link.title} uses legacy .xls format."
+            return emptyList<AutoElectiveSchedule>() to "${link.title} is an old-format Excel file, which this app cannot read."
         }
         val wb = runCatching { XlsxWorkbookParser.parse(bytes) }.getOrNull()
-            ?: return emptyList<AutoElectiveSchedule>() to "${link.title} could not be parsed."
+            ?: return emptyList<AutoElectiveSchedule>() to "${link.title} could not be read. Try again later."
 
         val romanSem = arrayOf("", "I", "II", "III", "IV", "V", "VI", "VII", "VIII")[targetSem.coerceIn(1, 8)]
         val matchingSheets = wb.sheets.filter { s ->

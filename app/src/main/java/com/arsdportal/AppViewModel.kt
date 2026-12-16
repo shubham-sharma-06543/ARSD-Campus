@@ -1702,7 +1702,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         notices = items,
                         newNoticeIds = newIds,
                         noticesFetchedAt = fetchedAt,
-                        noticesError = if (items.isEmpty()) "No official notices were found right now." else null
+                        noticesError = if (items.isEmpty()) "The college website has no notices right now." else null
                     )
                 }
             } catch (e: CancellationException) {
@@ -1712,7 +1712,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     cur.copy(
                         noticesLoading = false,
                         noticesError = if (cur.notices.isEmpty()) {
-                            "Could not load official notices from arsdcollege.ac.in."
+                            "Could not load notices from the college website. Check your connection and try again."
                         } else {
                             "Could not refresh notices. Showing saved notices."
                         }
@@ -2110,7 +2110,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 autoTimetable = null
             )
         }
-        showTransient("Cached notices and offline documents cleared.")
+        showTransient("Saved notices and documents cleared from this phone.")
     }
 
     suspend fun exportPdfRecord(): PdfExportOutcome {

@@ -52,7 +52,7 @@ class BackgroundStatusTest {
 
     @Test
     fun aFailureIsSaidRatherThanSilence() {
-        assertEquals("No official notices were found right now.", status(noticesError = "No official notices were found right now."))
+        assertEquals("The college website has no notices right now.", status(noticesError = "The college website has no notices right now."))
         assertEquals("Could not read the date sheet.", status(examProblem = "Could not read the date sheet."))
     }
 
@@ -60,7 +60,7 @@ class BackgroundStatusTest {
     fun whatIsHappeningNowOutranksWhatFailedBefore() {
         assertEquals(
             "Loading notices.",
-            status(noticesLoading = true, noticesError = "No official notices were found right now.")
+            status(noticesLoading = true, noticesError = "The college website has no notices right now.")
         )
     }
 }
