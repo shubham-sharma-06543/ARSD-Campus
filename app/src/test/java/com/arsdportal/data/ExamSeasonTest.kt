@@ -28,9 +28,12 @@ class ExamSeasonTest {
     }
 
     @Test
-    fun januaryStillBelongsToTheWinterSessionOfItsOwnYear() {
+    fun januaryBelongsToTheWinterSittingOfTheYearBefore() {
+        // The "nd26" folder is the December 2026 sitting, and in January 2027 those are still the
+        // exams being held. Building "nd27" pointed at a folder that does not exist yet.
         val folders = ExamsRepository.seasonFolders(at(2027, Calendar.JANUARY))
-        assertEquals("https://misc.exam.du.ac.in/datesheetnd27/", folders.first())
+        assertEquals("https://misc.exam.du.ac.in/datesheetnd26/", folders.first())
+        assertEquals("December 2026", ExamsRepository.seasonLabel(at(2027, Calendar.JANUARY)))
     }
 
     @Test

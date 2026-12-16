@@ -36,8 +36,15 @@ object ExamsRepository {
     fun seasonFolders(now: java.util.Calendar = java.util.Calendar.getInstance()): List<String> {
         val yy = now.get(java.util.Calendar.YEAR) % 100
         val month = now.get(java.util.Calendar.MONTH) + 1
-        val winter = month >= 9 || month <= 2
-        val folder = if (winter) "nd$yy" else "mj$yy"
+        // January and February belong to the winter sitting of the year before: the "nd26" folder is
+        // the December 2026 sitting, and on 1 January 2027 it is still that sitting's exams. Building
+        // "nd27" for those two months pointed the app at a folder that does not exist yet, while
+        // seasonLabel called the same sitting December 2026 - the two disagreed for two months a year.
+        val folder = when {
+            month >= 9 -> "nd$yy"
+            month <= 2 -> "nd${yy - 1}"
+            else -> "mj$yy"
+        }
         // One folder, the current season's. The older seasons used to be tried as fallbacks, and all
         // of them answer 404 now: a fallback that cannot answer is a slower way to fail, and it also
         // let a past season's sheet be read as if it were this one's.

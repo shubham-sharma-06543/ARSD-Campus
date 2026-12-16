@@ -29,11 +29,12 @@ class ExamSeasonLabelTest {
     }
 
     @Test
-    fun januaryIsStillTheWinterSittingOfItsYear() {
-        // The existing year rule, unchanged: January belongs to the winter session of its own year.
-        assertEquals("December 2027", ExamsRepository.seasonLabel(at(2027, Calendar.JANUARY)))
+    fun januaryIsTheWinterSittingOfTheYearBefore() {
+        // The folder and the words agree now: nd26 is the December 2026 sitting, and January 2027 is
+        // still that sitting. Before this they disagreed for two months a year.
+        assertEquals("December 2026", ExamsRepository.seasonLabel(at(2027, Calendar.JANUARY)))
         assertEquals(
-            "https://misc.exam.du.ac.in/datesheetnd27/",
+            "https://misc.exam.du.ac.in/datesheetnd26/",
             ExamsRepository.seasonFolders(at(2027, Calendar.JANUARY)).single()
         )
     }
