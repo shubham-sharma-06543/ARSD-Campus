@@ -359,12 +359,15 @@ fun CompactActionRow(
     titleColor: Color = Color.Unspecified,
     onClick: () -> Unit
 ) {
+    // One stop per row. Without the merge a row with a title, a subtitle and a trailing value was
+    // three focus stops for one action, so a reader walked through the same row three times.
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .heightIn(min = Spacing.touchTarget)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = Spacing.screen, vertical = Spacing.betweenCards)
+            .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {

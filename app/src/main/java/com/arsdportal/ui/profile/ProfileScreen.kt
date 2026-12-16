@@ -76,6 +76,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.arsdportal.ui.components.TappableIconButton
+import com.arsdportal.ui.theme.Spacing
 
 /**
  * The You tab: his own record, in one place, and nothing else competing with it.
@@ -126,7 +127,7 @@ fun ProfileScreen(
             // A little more room at the bottom than at the sides, so the last row of a long list
             // ends above the tab bar instead of flush against it.
             contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards),
             modifier = Modifier.fillMaxSize()
         ) {
             // Pulling to refresh already spins its own indicator, and this tab is about his record
@@ -156,7 +157,7 @@ fun ProfileScreen(
                             .fillMaxWidth()
                             .heightIn(min = 64.dp)
                             .clickable(onClickLabel = openRecordLabel) { showRecord = true }
-                            .padding(vertical = 4.dp),
+                            .padding(vertical = Spacing.tight),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val photo = rememberProfileBitmap(state.hasPhoto, signature = false)
@@ -172,7 +173,7 @@ fun ProfileScreen(
                                     .size(54.dp)
                                     .clip(CircleShape)
                             )
-                            Spacer(Modifier.width(14.dp))
+                            Spacer(Modifier.width(Spacing.betweenCards))
                         } else if (initials.isNotBlank()) {
                             Box(
                                 modifier = Modifier
@@ -189,7 +190,7 @@ fun ProfileScreen(
                                     color = MaterialTheme.colorScheme.onPrimary
                                 )
                             }
-                            Spacer(Modifier.width(14.dp))
+                            Spacer(Modifier.width(Spacing.betweenCards))
                         }
                         Column(Modifier.weight(1f)) {
                             // The tab carries one entry, not his name and course read out on a
@@ -399,7 +400,7 @@ fun ProfileScreen(
                     )
                 }
                 // The build on this phone, where every app puts it: last, under the way out.
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(Spacing.betweenCards))
                 val version = com.arsdportal.BuildConfig.VERSION_NAME
                 val build = com.arsdportal.BuildConfig.VERSION_CODE
                 Text(
@@ -562,7 +563,7 @@ internal fun RecordDialog(
                         contentDescription = stringResource(R.string.you_close)
                     )
                 }
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(Spacing.tight))
                 Text(stringResource(R.string.you_record_title))
             }
         },
@@ -586,7 +587,7 @@ internal fun RecordDialog(
                             contentScale = ContentScale.Fit,
                             modifier = Modifier.height(96.dp)
                         )
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(Spacing.medium))
                     }
                     val signature = rememberProfileBitmap(hasSignature, signature = true)
                     if (signature != null) {
@@ -597,7 +598,7 @@ internal fun RecordDialog(
                             contentScale = ContentScale.Fit,
                             modifier = Modifier.height(56.dp)
                         )
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(Spacing.medium))
                     }
                     RecordContent(sections)
                 }
@@ -615,7 +616,7 @@ private fun RecordPictureHeading(text: String) {
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier
-            .padding(bottom = 6.dp)
+            .padding(bottom = Spacing.small)
             .semantics { heading() }
     )
 }
@@ -628,18 +629,18 @@ private fun RecordPictureHeading(text: String) {
 @Composable
 internal fun RecordContent(sections: List<RecordSection>) {
     sections.forEachIndexed { sectionIdx, section ->
-        if (sectionIdx > 0) Spacer(Modifier.height(12.dp))
+        if (sectionIdx > 0) Spacer(Modifier.height(Spacing.betweenCards))
         Text(
             text = section.title,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.semantics { heading() }
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(Spacing.tight))
         RecordRows(section.rows)
         if (section.more.isNotEmpty()) {
             var open by rememberSaveable { mutableStateOf(false) }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(Spacing.small))
             TextButton(onClick = { open = !open }) {
                 Text(
                     if (open) stringResource(R.string.you_hide_more)
@@ -658,7 +659,7 @@ private fun RecordRows(rows: List<Pair<String, String>>) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(vertical = 8.dp)
+                .padding(vertical = Spacing.insideCard)
                 // One stop per field. Drawn as two texts, a screen reader read the label and then
                 // the value as two separate swipes, and the field felt repeated. It is one fact,
                 // so it is one node, read as "Name, Shubham Sharma".
