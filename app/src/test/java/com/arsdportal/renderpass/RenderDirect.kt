@@ -236,13 +236,13 @@ class RenderDirect {
     private fun examResult() = ExamResult(
         entries = listOf(
             ExamEntry("1234", "Political Theory", "18 Dec 2026", "2:30 pm",
-                "B.A. (Hons.) Political Science, Semester III", "", millisOf("2026-12-18T14:30:00+05:30"), "III"),
+                "B.A. (Hons.) Political Science, Semester III", "", millisOf("2026-12-18T14:30:00+05:30")),
             ExamEntry("1235", "Indian Government and Politics", "20 Dec 2026", "9:30 am",
-                "B.A. (Hons.) Political Science, Semester III", "", millisOf("2026-12-20T09:30:00+05:30"), "III"),
+                "B.A. (Hons.) Political Science, Semester III", "", millisOf("2026-12-20T09:30:00+05:30")),
             ExamEntry("1236", "Comparative Government and Politics", "22 Dec 2026", "2:30 pm",
-                "B.A. (Hons.) Political Science, Semester III", "", millisOf("2026-12-22T14:30:00+05:30"), "III"),
+                "B.A. (Hons.) Political Science, Semester III", "", millisOf("2026-12-22T14:30:00+05:30")),
             ExamEntry("1237", "Introduction to Political Economy", "24 Dec 2026", "9:30 am",
-                "B.A. (Hons.) Political Science, Semester III", "", millisOf("2026-12-24T09:30:00+05:30"), "III")
+                "B.A. (Hons.) Political Science, Semester III", "", millisOf("2026-12-24T09:30:00+05:30"))
         ),
         sheetsRead = listOf("B.A. (Hons.) Political Science"),
         fetchedAt = now() - 5 * 60 * 1000L

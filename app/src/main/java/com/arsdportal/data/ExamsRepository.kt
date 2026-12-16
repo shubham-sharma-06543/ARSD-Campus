@@ -1347,7 +1347,6 @@ object ExamsRepository {
                         sheet = sheet,
                         sheetUrl = sheetUrl,
                         whenMillis = millisOf(date, time),
-                        semesterText = rowSemester,
                         semesterCarried = semesterCarried,
                         nameUnverified = nameUnverified
                     )

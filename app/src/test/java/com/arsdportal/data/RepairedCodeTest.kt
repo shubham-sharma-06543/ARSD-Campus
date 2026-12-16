@@ -54,6 +54,5 @@ class RepairedCodeTest {
         assertEquals(1, rows.size)
         assertEquals("61013921", rows.single().code)
         assertEquals("04-12-2026", rows.single().dateText)
-        assertEquals("3", rows.single().semesterText)
     }
 }

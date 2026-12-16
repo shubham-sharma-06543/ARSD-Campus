@@ -97,7 +97,9 @@ class DuSheetFormatTest {
             hisSemester = "3",
             expectedNames = mapOf("2322101101" to "UNDERSTANDING POLITICAL THEORY")
         )
-        assertEquals("3", rows.single().semesterText)
+        // The row exists because his semester matched, and it was printed on the row rather than
+        // carried down from a block above it - which is what proves the roman numeral was read.
+        assertFalse(rows.single().semesterCarried)
     }
 
     @Test

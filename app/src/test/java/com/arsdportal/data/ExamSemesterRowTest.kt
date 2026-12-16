@@ -1,6 +1,7 @@
 package com.arsdportal.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -41,7 +42,8 @@ class ExamSemesterRowTest {
         val rows = rowsFor("1")
         assertEquals(1, rows.size)
         assertEquals("23-12-2026", rows.single().dateText)
-        assertEquals("1", rows.single().semesterText)
+        // Kept because the row prints its own semester, not because one was carried down to it.
+        assertFalse(rows.single().semesterCarried)
     }
 
     @Test

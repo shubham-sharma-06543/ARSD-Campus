@@ -41,7 +41,6 @@ class SemesterCarryTest {
             mapOf("12113302" to "Effective Leadership")
         )
         assertEquals(1, rows.size)
-        assertEquals("3", rows.single().semesterText)
         assertTrue(rows.single().semesterCarried)
     }
 

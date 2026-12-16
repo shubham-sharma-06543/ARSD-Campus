@@ -217,8 +217,6 @@ data class ExamEntry(
     val sheet: String,
     val sheetUrl: String = "",
     val whenMillis: Long = 0L,
-    // The semester the sheet prints on this row.
-    val semesterText: String = "",
     // The sheet printed no semester on this row and it was carried down from the block above. The
     // date is real and the code is his, but the semester came from the layout, not from the row, and
     // the screen says so.
