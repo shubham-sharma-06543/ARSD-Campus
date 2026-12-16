@@ -110,7 +110,9 @@ object ExamsRepository {
         // odd code in the list sent it to the NEP sheets.
         val preferCbcs = targets.isNotEmpty() && targets.count { it.length == 8 } * 2 >= targets.size
         val indexUrl = discoverActiveDatesheetIndex(course)
-        val html = runCatching { http.get(indexUrl, retries = 2).body }.getOrNull()
+        val html = runCatching {
+            http.get(indexUrl, retries = 2, hostGuard = ExamHosts::allows).body
+        }.getOrNull()
             ?: return@withContext ExamResult(
                 sourceIndexUrl = indexUrl,
                 problem = "Could not reach the Delhi University date sheet page."
@@ -157,7 +159,7 @@ object ExamsRepository {
             val key = cacheKey(sheet.url)
             val cachedBytes = if (!forceRefresh) cacheStore?.loadCachedDocBytes(key) else null
             val bytes = cachedBytes ?: runCatching {
-                http.getBytes(sheet.url, MAX_SHEET_BYTES, retries = 2)
+                http.getBytes(sheet.url, MAX_SHEET_BYTES, retries = 2, hostGuard = ExamHosts::allows)
             }.getOrNull()?.also { fresh ->
                 cacheStore?.saveCachedDocBytes(key, fresh)
             }
@@ -256,7 +258,9 @@ object ExamsRepository {
 
     internal fun discoverActiveDatesheetIndex(course: String = ""): String {
         val wantPg = isPostgraduateCourse(course)
-        val html = runCatching { http.get(EXAM_PORTAL_INDEX, retries = 2).body }.getOrNull()
+        val html = runCatching {
+            http.get(EXAM_PORTAL_INDEX, retries = 2, hostGuard = ExamHosts::allows).body
+        }.getOrNull()
         if (html != null) {
             val doc = Jsoup.parse(html, EXAM_PORTAL_INDEX)
             val candidateIndexes = doc.select("a[href]")
@@ -266,6 +270,8 @@ object ExamsRepository {
                         ?: return@mapNotNull null
                     val lower = resolved.lowercase(Locale.US)
                     if (!lower.startsWith("https://")) return@mapNotNull null
+                    // A link off the university's hosts is not an index, however it is named.
+                    if (!ExamHosts.allows(resolved)) return@mapNotNull null
                     if (!lower.contains("datesheet")) return@mapNotNull null
                     if (lower.contains(".pdf") || lower.contains(".html") || lower.contains(".php") || lower.contains("spc")) return@mapNotNull null
                     val isPgLink = lower.contains("/pg")
@@ -279,7 +285,11 @@ object ExamsRepository {
         }
         val seasonCandidates = seasonFolders().map { if (wantPg) "${it}pg/" else it }
         for (url in seasonCandidates) {
-            if (runCatching { http.get(url, retries = 0).code in 200..299 }.getOrDefault(false)) {
+            if (!ExamHosts.allows(url)) continue
+            if (runCatching {
+                    http.get(url, retries = 0, hostGuard = ExamHosts::allows).code in 200..299
+                }.getOrDefault(false)
+            ) {
                 return url
             }
         }
@@ -441,6 +451,10 @@ object ExamsRepository {
             val encoded = encodePath(path)
             val url = runCatching { URL(URL(baseUrl), encoded).toString() }.getOrNull() ?: continue
             if (!url.startsWith("https://", ignoreCase = true)) continue
+            // The page can link anywhere. A sheet is only ever read from the university's own
+            // hosts, so a link to anyone else's PDF is dropped here, before it can be fetched,
+            // cached or shown as an exam date.
+            if (!ExamHosts.allows(url)) continue
             if (!seen.add(url)) continue
             onLink(label, path, url)
         }

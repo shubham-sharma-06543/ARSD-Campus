@@ -139,8 +139,19 @@ class NetworkClient(
         ensureNotCancelled()
     }
 
-    fun get(url: String, referer: String? = null, retries: Int = 2): HttpResponse {
+    /**
+     * [hostGuard] is the caller's own allowlist, applied to the address and to every redirect hop
+     * after it. The date sheet path passes one so that a page or a redirect cannot move the read to
+     * a host the caller never agreed to. Left null, the client behaves as before.
+     */
+    fun get(
+        url: String,
+        referer: String? = null,
+        retries: Int = 2,
+        hostGuard: ((String) -> Boolean)? = null
+    ): HttpResponse {
         requireHttps(url)
+        requireAllowed(url, hostGuard)
         // While the portal is down the app stops asking for a couple of minutes rather than
         // adding its retries to everyone else's.
         // Only the college's own hosts are counted: this client also reads GitHub, and three
@@ -152,7 +163,7 @@ class NetworkClient(
         var lastErr: IOException? = null
         for (attempt in 0..retries) {
             try {
-                val response = executeRequest("GET", url, null, referer, forceClose = attempt > 0)
+                val response = executeRequest("GET", url, null, referer, forceClose = attempt > 0, hostGuard = hostGuard)
                 if (countsForBreaker) PortalBreaker.recordSuccess()
                 return response
             } catch (e: javax.net.ssl.SSLException) {
@@ -227,14 +238,18 @@ class NetworkClient(
         url: String,
         maxBytes: Int,
         readTimeoutMs: Int = 45_000,
-        retries: Int = 2
+        retries: Int = 2,
+        hostGuard: ((String) -> Boolean)? = null
     ): ByteArray? {
         requireHttps(url)
+        requireAllowed(url, hostGuard)
         val countsForBreaker = isCollegeHost(RequestPolicy.hostOf(url).orEmpty())
         if (countsForBreaker && !PortalBreaker.mayTry()) return null
         for (attempt in 0..retries) {
             ensureNotCancelled()
-            val result = runCatching { downloadBytesAttempt(url, maxBytes, readTimeoutMs, forceClose = attempt > 0) }
+            val result = runCatching {
+                downloadBytesAttempt(url, maxBytes, readTimeoutMs, forceClose = attempt > 0, hostGuard = hostGuard)
+            }
             val bytes = result.getOrNull()
             if (bytes != null) {
                 if (countsForBreaker) PortalBreaker.recordSuccess()
@@ -258,7 +273,8 @@ class NetworkClient(
         url: String,
         maxBytes: Int,
         readTimeoutMs: Int,
-        forceClose: Boolean
+        forceClose: Boolean,
+        hostGuard: ((String) -> Boolean)? = null
     ): ByteArray? {
         var currentUrl = url
         for (hop in 0..4) {
@@ -277,6 +293,9 @@ class NetworkClient(
                 if (code in 300..399) {
                     val loc = conn.getHeaderField("Location") ?: return null
                     currentUrl = resolveHttpsRedirect(currentUrl, loc) ?: return null
+                    // Every hop is checked, not just the first: a redirect is the easiest way to
+                    // move a read onto a host the caller never allowed.
+                    if (hostGuard != null && !hostGuard(currentUrl)) return null
                     continue
                 }
                 if (code == 429 || code in 502..504) {
@@ -327,7 +346,8 @@ class NetworkClient(
         url: String,
         formBody: String?,
         referer: String?,
-        forceClose: Boolean = false
+        forceClose: Boolean = false,
+        hostGuard: ((String) -> Boolean)? = null
     ): HttpResponse {
         var currentUrl = url
         var currentMethod = method
@@ -377,6 +397,15 @@ class NetworkClient(
                 code,
                 currentUrl
             )
+                    // A caller's allowlist applies to every hop too: a redirect must not move a
+                    // read onto a host that caller never agreed to.
+                    if (hostGuard != null && !hostGuard(next)) {
+                        throw PortalUnavailableException(
+                            "The page tried to send the app to another site, so it was stopped.",
+                            code,
+                            currentUrl
+                        )
+                    }
                     // A 307 or a 308 keeps the method and the body, so a redirect to another host
                     // would post the password there. That hop is refused, not followed.
                     if (!RequestPolicy.mayFollowRedirect(url, next, currentBody != null)) {
@@ -480,6 +509,14 @@ class NetworkClient(
     }
 
     private fun cookieKey(domain: String, name: String): String = "$domain|$name"
+
+    private fun requireAllowed(url: String, hostGuard: ((String) -> Boolean)?) {
+        if (hostGuard != null && !hostGuard(url)) {
+            throw PortalUnavailableException(
+                "The app stopped a request to a site it does not read from. Try again, and if it keeps happening, sign in again."
+            )
+        }
+    }
 
     private fun requireHttps(url: String) {
         if (!url.startsWith("https://", ignoreCase = true)) {
