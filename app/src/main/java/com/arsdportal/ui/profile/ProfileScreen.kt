@@ -134,6 +134,25 @@ fun ProfileScreen(
                 val papers = snap?.papers.orEmpty().filter {
                     it.paperCode.isNotBlank() || it.paperName.isNotBlank()
                 }
+                if (papers.isNotEmpty()) {
+                    // The one fact the two views share, said once at the top: how much there is.
+                    val teacherCount = facultyGroups(papers).size
+                    item {
+                        Text(
+                            text = buildString {
+                                append(if (papers.size == 1) "1 paper" else "${papers.size} papers")
+                                append(", taught by ")
+                                append(
+                                    if (teacherCount == 1) "1 teacher"
+                                    else "$teacherCount teachers"
+                                )
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.semantics(mergeDescendants = true) {}
+                        )
+                    }
+                }
                 papersAndFacultyItems(papers, byFaculty)
             } else {
                 studentProfileItems(

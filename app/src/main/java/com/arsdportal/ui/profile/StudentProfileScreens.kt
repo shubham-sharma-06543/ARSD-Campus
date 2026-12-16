@@ -205,37 +205,17 @@ fun RecordDetailsScreen(state: AppUiState, onMessage: (String) -> Unit = {}) {
         modifier = Modifier.fillMaxSize()
     ) {
         item {
-            RecordContent(
-                sections = recordSections(profile),
-                heading = stringResource(R.string.you_record_copy_hint),
-                onCopy = copyField
-            )
-        }
-        val mentor = snapshot?.mentor
-        if (mentor != null && mentor.name.isNotBlank()) {
-            item {
-                RecordGroupCard(
-                    title = "Mentor",
-                    onCopy = copyField,
-                    rows = listOf(
-                        "Mentor" to recordValue(mentor.name),
-                        "Department" to recordValue(mentor.department),
-                        "Email" to recordValue(mentor.email)
-                    )
+            CleanSurfaceCard {
+                RecordContent(
+                    sections = recordSections(profile),
+                    heading = stringResource(R.string.you_record_copy_hint),
+                    onCopy = copyField
                 )
-            }
-        }
-        item {
-            val signature = rememberProfileBitmap(state.hasSignature, signature = true)
-            if (signature != null) {
-                CleanSurfaceCard {
-                    Text(
-                        text = "Signature on record",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Spacer(Modifier.height(Spacing.tight))
+                // The signature is one image and belongs with the identity it proves, not in a card
+                // of its own: a card with one picture in it is the nearly-empty card to avoid.
+                val signature = rememberProfileBitmap(state.hasSignature, signature = true)
+                if (signature != null) {
+                    SectionHeader(title = "Signature", spaceAbove = Spacing.betweenCards)
                     Image(
                         bitmap = signature,
                         contentDescription = "Your signature as the college holds it",
@@ -245,14 +225,25 @@ fun RecordDetailsScreen(state: AppUiState, onMessage: (String) -> Unit = {}) {
                 }
             }
         }
+        val mentor = snapshot?.mentor
+        if (mentor != null && mentor.name.isNotBlank()) {
+            item {
+                CleanSurfaceCard {
+                    SectionHeader(title = "Mentor", spaceAbove = Spacing.insideCard)
+                    RecordRows(
+                        rows = listOf(
+                            "Mentor" to recordValue(mentor.name),
+                            "Department" to recordValue(mentor.department),
+                            "Email" to recordValue(mentor.email)
+                        ),
+                        onCopy = copyField
+                    )
+                }
+            }
+        }
         if (papers.isNotEmpty()) {
             item {
-                Text(
-                    text = "Your papers",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.semantics { heading() }
-                )
+                SectionHeader(title = "Your papers")
             }
             items(papers) { paper ->
                 CleanSurfaceCard(modifier = Modifier.semantics(mergeDescendants = true) {}) {
@@ -287,22 +278,6 @@ internal fun paperFacts(paper: PaperDetail): String = listOfNotNull(
 
 /** A titled group of fields, drawn the way the record draws its own groups. */
 @Composable
-private fun RecordGroupCard(
-    title: String,
-    rows: List<Pair<String, String>>,
-    onCopy: ((String, String) -> Unit)? = null
-) {
-    CleanSurfaceCard {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.semantics { heading() }
-        )
-        Spacer(Modifier.height(Spacing.tight))
-        RecordRows(rows, onCopy)
-    }
-}
 
 /** One section of the record: what a student needs first, and the rest under a second group. */
 internal data class RecordSection(
@@ -415,14 +390,12 @@ internal fun RecordContent(
         Spacer(Modifier.height(Spacing.insideCard))
     }
     sections.forEachIndexed { sectionIdx, section ->
-        if (sectionIdx > 0) Spacer(Modifier.height(Spacing.betweenCards))
-        Text(
-            text = section.title,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.semantics { heading() }
+        // One heading style for the whole app, and the air above it comes with the heading rather
+        // than from a spacer here, so a group in a card and a section on a screen look the same.
+        SectionHeader(
+            title = section.title,
+            spaceAbove = if (sectionIdx == 0) Spacing.insideCard else Spacing.betweenCards
         )
-        Spacer(Modifier.height(Spacing.tight))
         RecordRows(section.rows, onCopy)
         if (section.more.isNotEmpty()) {
             var open by rememberSaveable { mutableStateOf(false) }
