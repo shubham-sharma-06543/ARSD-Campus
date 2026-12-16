@@ -300,16 +300,14 @@ internal fun TimetableTab(
                 else -> weekDays.filter { it.first == selectedView.removePrefix("d").toIntOrNull() }
             }
             val shownCount = shownDays.sumOf { it.second.size }
-            val statusText = when (selectedView) {
-                VIEW_WEEK -> "Week of $todayName. $shownCount classes."
-                VIEW_TODAY -> "Today, $todayName. $shownCount classes."
-                else -> {
-                    val day = selectedView.removePrefix("d").toIntOrNull() ?: 0
-                    val name = TimetableCodec.dayNames.getOrElse(day - 1) { "Day $day" }
-                    "$name. $shownCount classes."
-                }
+            // The live region carries the date and nothing else: it changes at midnight, which is
+            // the one thing nobody operated. The selection and the count are spoken by the trigger
+            // the student just used, so a day change is announced once, not twice.
+            val dateText = remember(todayDow) {
+                java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale.getDefault())
+                    .format(java.util.Date())
             }
-            item(key = "view_selector") {
+            if (weekDays.isNotEmpty()) item(key = "view_selector") {
                 Column {
                     CompactDropdownSelector(
                         activeLabel = viewOptions.first { it.first == selectedView }.second,
@@ -321,7 +319,7 @@ internal fun TimetableTab(
                         onExpandedChange = { viewExpanded = it }
                     )
                     Text(
-                        text = statusText,
+                        text = dateText,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
@@ -331,6 +329,21 @@ internal fun TimetableTab(
                                 liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite
                             }
                     )
+                }
+            }
+            if (weekDays.isNotEmpty() && shownDays.isEmpty()) {
+                item(key = "empty_view") {
+                    CleanSurfaceCard {
+                        Text(
+                            text = if (selectedView == VIEW_TODAY) {
+                                "No classes today. Choose Week to see the whole timetable."
+                            } else {
+                                "No classes on this day. Choose Week to see the whole timetable."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
             if (weekDays.isEmpty()) {
