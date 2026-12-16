@@ -83,6 +83,11 @@ class SecureStore(context: Context) {
 
     /** The college's staff list, cached as name and code lines so it survives a failed fetch. */
     /** The push token this phone was given, kept in the same encrypted store as everything else. */
+    /** How many registration attempts have failed in a row, so the next try waits longer. */
+    var pushFailures: Int
+        get() = prefs.getInt("pushFailures", 0).coerceIn(0, 20)
+        set(v) = prefs.edit().putInt("pushFailures", v.coerceIn(0, 20)).apply()
+
     /** Whether the one notification permission request has already been made. */
     var pushAskedOnce: Boolean
         get() = prefs.getBoolean("pushAskedOnce", false)
