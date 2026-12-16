@@ -108,19 +108,25 @@ fun NoticesScreen(
         counts
     }
 
-    val sourceOptions = remember(state.notices, state.newNoticeIds) {
+    // Read before the list is built: a resource lookup is composable, and the list is built inside
+    // remember { }, which is not.
+    val allSourcesLabel = stringResource(R.string.notices_source_all)
+    val unreadLabel = stringResource(R.string.notices_source_unread)
+    val arsdLabel = stringResource(R.string.notices_source_arsd)
+    val duLabel = stringResource(R.string.notices_source_du)
+    val sourceOptions = remember(state.notices, state.newNoticeIds, allSourcesLabel, unreadLabel, arsdLabel, duLabel) {
         buildList {
-            add("ALL" to "All sources")
+            add("ALL" to allSourcesLabel)
             if (state.newNoticeIds.isNotEmpty()) {
-                add("UNREAD" to "Unread (${state.newNoticeIds.size})")
+                add("UNREAD" to unreadLabel.format(state.newNoticeIds.size))
             }
             val arsdCount = state.notices.count { it.source.contains("arsdcollege", ignoreCase = true) }
             val duCount = state.notices.count { it.source.contains("exam.du", ignoreCase = true) }
-            if (arsdCount > 0) add("ARSD" to "ARSD College ($arsdCount)")
-            if (duCount > 0) add("DU" to "DU Exams ($duCount)")
+            if (arsdCount > 0) add("ARSD" to arsdLabel.format(arsdCount))
+            if (duCount > 0) add("DU" to duLabel.format(duCount))
         }
     }
-    val activeSourceLabel = sourceOptions.firstOrNull { it.first == sourceFilter }?.second ?: "All sources"
+    val activeSourceLabel = sourceOptions.firstOrNull { it.first == sourceFilter }?.second ?: allSourcesLabel
 
     val filtered = remember(sourceFiltered, state.noticeQuery, state.noticeCategory) {
         val q = state.noticeQuery.trim()
@@ -148,7 +154,7 @@ fun NoticesScreen(
 
             Column(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(Spacing.insideCard)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -281,7 +287,7 @@ fun NoticesScreen(
             } else {
                 LazyColumn(
                     contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards),
                     modifier = Modifier.fillMaxSize()
                 ) {
                     item {
@@ -336,9 +342,9 @@ fun NoticesScreen(
                             ) {
                                 @OptIn(ExperimentalLayoutApi::class)
                                 FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                    modifier = Modifier.weight(1f).padding(top = 4.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(Spacing.small),
+                                    verticalArrangement = Arrangement.spacedBy(Spacing.tight),
+                                    modifier = Modifier.weight(1f).padding(top = Spacing.tight)
                                 ) {
                                     if (isNew) {
                                         Surface(
@@ -409,7 +415,7 @@ fun NoticesScreen(
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(Spacing.tight))
                             Text(
                                 text = if (notice.source.contains("exam.du", true)) "DU Examination Branch" else "ARSD College",
                                 style = MaterialTheme.typography.bodySmall,

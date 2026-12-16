@@ -46,8 +46,6 @@ import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.FeedPost
 import com.arsdportal.data.NoticeCategory
 import com.arsdportal.ui.components.LoadingLine
-import com.arsdportal.ui.home.UpdateAchievementsStrip
-import com.arsdportal.ui.home.achievementsOf
 import com.arsdportal.ui.notices.NoticesScreen
 
 /**
@@ -95,7 +93,6 @@ fun NoticesWithChannel(
         }
     }
     var openPostChannel by rememberSaveable { mutableStateOf("") }
-    val achievements = remember(feed) { achievementsOf(feed) }
 
     Column(Modifier.fillMaxSize()) {
         // A row of buttons rather than a fixed tab strip. A fixed strip divides the width into
@@ -192,19 +189,9 @@ fun NoticesWithChannel(
                     feedNote = "Posts from the app itself. Every student sees this channel.",
                     onOpenPost = { openPostChannel = own?.channel?.title.orEmpty(); openPostId = it.id },
                     onDownloadBytes = onDownloadBytes,
-                    // Only achievements sit above the posts here. The pictures moved to Home, so
-                    // this tab is notices and posts from the first swipe: nothing has to be walked
-                    // past to reach a notice.
-                    header = if (achievements.isEmpty()) {
-                        null
-                    } else {
-                        {
-                            UpdateAchievementsStrip(
-                                posts = achievements,
-                                channelTitle = own?.channel?.title ?: "Updates"
-                            )
-                        }
-                    }
+                    // No achievements strip. It drew the same posts that are listed directly under
+                    // it, from the same feed - the one thing on this tab that repeated what was
+                    // beside it. An achievement worth showing belongs in the post it came from.
                 )
                 UpdatesSection.WEBSITE -> NoticesScreen(
                     state = state,
