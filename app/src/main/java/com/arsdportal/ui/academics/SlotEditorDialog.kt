@@ -47,13 +47,15 @@ internal fun SlotEditorDialog(
 ) {
     val context = LocalContext.current
     val is24Hour = android.text.format.DateFormat.is24HourFormat(context)
-    var day by remember(existing?.id, initialDay) { mutableIntStateOf(initialDay) }
-    var subject by remember(existing?.id) { mutableStateOf(existing?.subject ?: "") }
-    var start by remember(existing?.id) { mutableStateOf(existing?.start ?: "09:30") }
-    var end by remember(existing?.id) { mutableStateOf(existing?.end ?: "10:30") }
-    var room by remember(existing?.id) { mutableStateOf(existing?.room ?: "") }
-    var teacher by remember(existing?.id) { mutableStateOf(existing?.teacher ?: "") }
-    var classType by remember(existing?.id) { mutableStateOf(existing?.type ?: "Theory") }
+    // What the student typed is kept across a rotation: a half-filled slot is work in progress,
+    // and turning the phone should not empty it.
+    var day by rememberSaveable(existing?.id, initialDay) { mutableIntStateOf(initialDay) }
+    var subject by rememberSaveable(existing?.id) { mutableStateOf(existing?.subject ?: "") }
+    var start by rememberSaveable(existing?.id) { mutableStateOf(existing?.start ?: "09:30") }
+    var end by rememberSaveable(existing?.id) { mutableStateOf(existing?.end ?: "10:30") }
+    var room by rememberSaveable(existing?.id) { mutableStateOf(existing?.room ?: "") }
+    var teacher by rememberSaveable(existing?.id) { mutableStateOf(existing?.teacher ?: "") }
+    var classType by rememberSaveable(existing?.id) { mutableStateOf(existing?.type ?: "Theory") }
     var error by remember(existing?.id) { mutableStateOf<String?>(null) }
     var subjectMenuOpen by rememberSaveable { mutableStateOf(false) }
     var periodMenuOpen by rememberSaveable { mutableStateOf(false) }

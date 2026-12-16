@@ -133,7 +133,11 @@ fun HomePhotoStrip(
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(banners.take(3), key = { it.asset ?: it.photoUrl ?: it.caption }) { banner ->
                 Box(Modifier.width(150.dp)) {
-                    PhotoCard(banner, big = false, onDownloadBytes = onDownloadBytes) { }
+                    // Tapping a picture opens the list it belongs to. It used to be a card that
+                    // answered a tap with nothing at all.
+                    PhotoCard(banner, big = false, onDownloadBytes = onDownloadBytes) {
+                        showAll = true
+                    }
                 }
             }
         }
