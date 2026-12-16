@@ -465,103 +465,85 @@ fun HomeScreen(
             }
         }
 
-        // Attendance summary hero card with animated progress ring & tonal status pill
+        // Block 3: attendance, three lines, no ring and no pill. The percentage is a number, not
+        // a shape to read, and the plan sentence is the app's own arithmetic and says so.
         item {
             val hasClasses = snap.overallHeld > 0
             val isShortOverall = hasClasses && snap.overallPercentExact < target
-            val targetProgress = if (hasClasses) (snap.overallPercentExact / 100.0).toFloat().coerceIn(0f, 1f) else 0f
-            val animatedProgress by animateFloatAsState(
-                targetValue = targetProgress,
-                animationSpec = tween(durationMillis = 700),
-                label = "home_attendance_ring"
-            )
+            val plan = remember(snap, target) { AttendancePlanner.overallPlan(snap, target) }
+            val planLine = when {
+                !hasClasses -> null
+                plan.safe -> "You can miss ${counted(plan.canMiss, "more class", "more classes")}."
+                else -> "Attend the next ${counted(plan.mustAttend, "class", "classes")} to reach ${state.targetAttendancePercent}%."
+            }
+            val shortLine = when {
+                shortPapers.isEmpty() -> null
+                shortPapers.size == 1 ->
+                    "${shortPapers.first().paperName} (${formatPercent(shortPapers.first().percent)}) is below ${state.targetAttendancePercent}%"
+                else ->
+                    "${shortPapers.first().paperName} (${formatPercent(shortPapers.first().percent)}) and " +
+                        "${counted(shortPapers.size - 1, "more paper")} are below ${state.targetAttendancePercent}%"
+            }
+            val spoken = buildString {
+                if (hasClasses) {
+                    append(formatPercent(snap.overallPercentExact))
+                    append(", ")
+                    append(snap.overallAttended)
+                    append(" of ")
+                    append(snap.overallHeld)
+                    append(" classes, target ")
+                    append(state.targetAttendancePercent)
+                    append(" percent. ")
+                } else {
+                    append("No classes yet. ")
+                }
+                planLine?.let { append(it); append(" ") }
+                shortLine?.let { append(it); append(" ") }
+                append("Opens attendance.")
+            }
             CleanSurfaceCard(
                 onClick = { onSelectTab(PrimaryTab.ATTENDANCE) },
                 containerColor = if (isShortOverall) sem.warningContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f),
-                borderColor = if (isShortOverall) sem.warning else MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
-                modifier = Modifier.animateContentSize()
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(66.dp)
-                            .clearAndSetSemantics { },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator(
-                            progress = { animatedProgress },
-                            color = if (isShortOverall) sem.warning else MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.surface,
-                            strokeWidth = 6.dp,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                        // The ring is a shape, not a second reading: the percentage is stated
-                        // once, in the card's own text beside it.
-                    }
-                    Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = stringResource(R.string.home_overall_attendance),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Spacer(Modifier.width(Spacing.insideCard))
-                            if (hasClasses) {
-                                // The pill sits beside the overall percentage, so it says what
-                                // that percentage is: on track or short. A single paper below the
-                                // target is named in the line under the card instead of being
-                                // blamed on the total, which can be perfectly healthy.
-                                val short = isShortOverall
-                                Surface(
-                                    shape = MaterialTheme.shapes.extraSmall,
-                                    color = if (short) sem.warningContainer else sem.successContainer
-                                ) {
-                                    Text(
-                                        text = if (short) stringResource(R.string.home_shortage) else stringResource(R.string.home_on_track),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (short) sem.warning else sem.success,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = if (hasClasses) formatPercent(snap.overallPercentExact) else stringResource(R.string.home_no_classes_yet),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = if (isShortOverall) sem.warning else MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = if (hasClasses) {
-                                "${snap.overallAttended} of ${counted(snap.overallHeld, "class", "classes")} · Target ${state.targetAttendancePercent}%"
-                            } else {
-                                stringResource(R.string.home_attendance_empty)
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                borderColor = if (isShortOverall) sem.warning else MaterialTheme.colorScheme.outline,
+                modifier = Modifier.semantics(mergeDescendants = true) {
+                    heading()
+                    contentDescription = spoken
                 }
-                if (shortPapers.isNotEmpty()) {
-                    Spacer(Modifier.height(10.dp))
-                    SubtleDivider()
-                    Spacer(Modifier.height(8.dp))
+            ) {
+                Text(
+                    text = if (hasClasses) {
+                        androidx.compose.ui.text.buildAnnotatedString {
+                            androidx.compose.ui.text.withStyle(
+                                androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold)
+                            ) { append(formatPercent(snap.overallPercentExact)) }
+                            append(" · ")
+                            append(snap.overallAttended)
+                            append(" of ")
+                            append(snap.overallHeld)
+                            append(" classes · Target ")
+                            append(state.targetAttendancePercent)
+                            append("%")
+                        }
+                    } else {
+                        androidx.compose.ui.text.buildAnnotatedString {
+                            append(stringResource(R.string.home_no_classes_yet))
+                        }
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (planLine != null) {
+                    Spacer(Modifier.height(Spacing.tight))
                     Text(
-                        text = "${counted(shortPapers.size, "paper")} below ${state.targetAttendancePercent}%: " +
-                            "${shortPapers.first().paperName} (${formatPercent(shortPapers.first().percent)})" +
-                            if (shortPapers.size > 1) " and ${shortPapers.size - 1} more" else "",
+                        text = planLine,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (plan.safe) sem.success else sem.warning
+                    )
+                }
+                if (shortLine != null) {
+                    Spacer(Modifier.height(Spacing.tight))
+                    Text(
+                        text = shortLine,
                         style = MaterialTheme.typography.bodySmall,
                         color = sem.warning
                     )
