@@ -183,6 +183,13 @@ open class AuditTapTargets {
     private fun densityOf(host: android.view.View): Float =
         host.resources.displayMetrics.density
 
+    /** The words a node says, taken out of its semantics config, for the reading order. */
+    private fun spokenOf(label: String): String {
+        val text = Regex("Text : \\[([^\\]]*)\\]").find(label)?.groupValues?.get(1)
+        val desc = Regex("ContentDescription : \\[([^\\]]*)\\]").find(label)?.groupValues?.get(1)
+        return listOfNotNull(text, desc).joinToString(" ").replace(", ", " ").trim()
+    }
+
     private fun label(config: Any): String =
         config.toString()
             .replace('|', '/')
@@ -209,6 +216,7 @@ open class AuditTapTargets {
         var undersized = 0
         var unnamed = 0
         val dump = ArrayList<String>()
+        val order = ArrayList<Triple<Int, Int, String>>()
         var viewport = "?"
         for (cv in composeViews(view)) {
             val density = densityOf(cv)
@@ -228,6 +236,16 @@ open class AuditTapTargets {
                     ?.forEach { child -> if (child != null) stack.add(child) }
                 val config = runCatching { node.javaClass.getMethod("getConfig").invoke(node) }
                     .getOrNull() ?: continue
+                // Where it sits and what it says, for the order a screen reader walks the screen.
+                runCatching {
+                    val rect = node.javaClass.getMethod("getBoundsInRoot").invoke(node)
+                    val top = rect.javaClass.getMethod("getTop").invoke(rect) as Float
+                    val left = rect.javaClass.getMethod("getLeft").invoke(rect) as Float
+                    val text = spokenOf(label(config))
+                    if (text.isNotEmpty()) {
+                        order.add(Triple(Math.round(top / density), Math.round(left / density), text))
+                    }
+                }
                 val answers = runCatching {
                     config.javaClass.getMethod("contains", keyClass).invoke(config, onClick) as Boolean
                 }.getOrDefault(false)
@@ -249,8 +267,8 @@ open class AuditTapTargets {
                 val spoken = label(config)
                 // A control with nothing written on it is a stop in the reading order that says
                 // only "button", which is what a screen reader has to work with.
-                val named = spoken.contains("Text =") || spoken.contains("ContentDescription =") ||
-                    spoken.contains("EditableText =")
+                val named = spoken.contains("Text : [") || spoken.contains("ContentDescription : [") ||
+                    spoken.contains("EditableText : [")
                 if (!named) unnamed++
                 val line = "TAP|$screen|${wDp}x${hDp}dp|${if (ok) "ok" else "SMALL"}|" +
                     "${if (named) "named" else "UNNAMED"}|$spoken"
@@ -259,9 +277,12 @@ open class AuditTapTargets {
             }
         }
         println("TAPSUM|$screen|viewport=$viewport|targets=$total|undersized=$undersized|unnamed=$unnamed")
+        val readingOrder = order.sortedWith(compareBy({ it.first }, { it.second }))
+            .map { "ORDER|$screen|${it.first},${it.second}dp|${it.third}" }
         runCatching {
             File(outDir(), "semantics-$screen.txt").writeText(
-                dump.joinToString("\n") +
+                dump.joinToString("\n") + "\n" +
+                    readingOrder.joinToString("\n") +
                     "\nTAPSUM|$screen|viewport=$viewport|targets=$total|" +
                     "undersized=$undersized|unnamed=$unnamed\n"
             )
@@ -431,11 +452,22 @@ open class AuditTapTargets {
                                 )
                             },
                             label = {
+                                // The bar the app really draws: ten sp, no letter spacing, which
+                                // is what fits five labels on the narrowest phone.
                                 Text(
                                     text = tab.label,
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = androidx.compose.ui.unit.TextUnit(
+                                            10f, androidx.compose.ui.unit.TextUnitType.Sp
+                                        ),
+                                        letterSpacing = androidx.compose.ui.unit.TextUnit(
+                                            0f, androidx.compose.ui.unit.TextUnitType.Sp
+                                        )
+                                    ),
                                     maxLines = 1,
-                                    softWrap = false
+                                    softWrap = false,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
                                 )
                             }
                         )
@@ -842,6 +874,100 @@ open class AuditTapTargets {
             onSignIn = { _, _, _ -> },
             onCancel = {}
         )
+    }
+
+    // ---- nothing stored yet, on every tab: the first minute after signing in ----
+
+    private val nothingStored = AppUiState(onboardingComplete = true, signedIn = true)
+
+    @Test
+    fun attendanceNothingStored() = render("attendance-nothing-stored") {
+        AppFrame("Attendance", PrimaryTab.ATTENDANCE) {
+            AttendanceListScreen(state = nothingStored, onRefresh = {}, onSelectPaper = {})
+        }
+    }
+
+    @Test
+    fun noticesNothingStored() = render("notices-nothing-stored") {
+        AppFrame("Notices", PrimaryTab.NOTICES) {
+            NoticesWithChannel(
+                state = nothingStored,
+                onRefresh = {},
+                onQueryChange = {},
+                onCategoryChange = {},
+                onOpenNotice = {},
+                onMarkAllRead = {},
+                onDownloadBytes = null
+            )
+        }
+    }
+
+    @Test
+    fun timetableNothingStored() = render("timetable-nothing-stored") {
+        AppFrame("Academics", PrimaryTab.ACADEMICS) {
+            TimetableTab(
+                state = nothingStored,
+                onUpsertSlot = { _, _, _, _, _, _, _, _ -> },
+                onDeleteSlot = {},
+                onImportTimetable = { false },
+                onRefreshDeptTimetables = {},
+                onOpenDocument = {},
+                onMessage = {}
+            )
+        }
+    }
+
+    @Test
+    fun examsNothingStored() = render("exams-nothing-stored") {
+        AppFrame("Academics", PrimaryTab.ACADEMICS) {
+            ExamsTab(
+                state = nothingStored,
+                onRefreshExams = {},
+                onOpenDocument = {},
+                onOpenWebPortal = { _, _, _ -> }
+            )
+        }
+    }
+
+    @Test
+    fun youNothingStored() = render("you-nothing-stored") {
+        AppFrame("You", PrimaryTab.PROFILE) {
+            ProfileScreen(
+                state = nothingStored,
+                onOpenSettings = {},
+                onOpenCampusLinks = {},
+                onOpenCalendar = {},
+                onOpenHelpDesk = {},
+                onOpenScholarships = {},
+                onOpenAbout = {},
+                onExportPdf = { PdfExportOutcome.NoRecord },
+                onSignOut = {},
+                onMessage = {}
+            )
+        }
+    }
+
+    /** The same five screens at the largest text size, with nothing stored. */
+    @Test
+    fun attendanceNothingStoredLarge() = render("attendance-nothing-stored-large", fontScale = 2f) {
+        AppFrame("Attendance", PrimaryTab.ATTENDANCE) {
+            AttendanceListScreen(state = nothingStored, onRefresh = {}, onSelectPaper = {})
+        }
+    }
+
+    @Test
+    fun noticesNothingStoredLarge() = render("notices-nothing-stored-large", fontScale = 2f) {
+        AppFrame("Notices", PrimaryTab.NOTICES) {
+            NoticesWithChannel(
+                state = nothingStored,
+                onRefresh = {},
+                onQueryChange = {},
+                onCategoryChange = {},
+                onOpenNotice = {},
+                onMarkAllRead = {},
+                onDownloadBytes = null
+            )
+        }
     }
 
     @Test

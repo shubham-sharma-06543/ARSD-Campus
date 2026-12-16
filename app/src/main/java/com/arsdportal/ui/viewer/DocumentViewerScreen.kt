@@ -632,6 +632,10 @@ private fun PdfContentView(
                 body = "The phone could not draw this page. Try opening it in the page view above."
             )
         } else {
+            // Held in a local for the list below: the opened file can be closed while the list is
+            // still composed, and reading it back from the state each time could hand the page a
+            // null handle and take the app down.
+            val openHandle = handle ?: return@Column
             val horizScroll = rememberScrollState()
             val listModifier = if (zoom > 1.05f) {
                 Modifier
@@ -650,7 +654,7 @@ private fun PdfContentView(
             ) {
                 items(state.pageCount, key = { it }) { pageIndex ->
                     PdfPageCard(
-                        handle = handle!!,
+                        handle = openHandle,
                         pageIndex = pageIndex,
                         zoom = zoom,
                         cache = pageCache

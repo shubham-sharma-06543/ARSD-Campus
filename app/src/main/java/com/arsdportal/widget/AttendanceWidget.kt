@@ -52,8 +52,10 @@ class AttendanceWidget : AppWidgetProvider() {
         }
         val pending = goAsync()
         widgetScope.launch {
+            // A widget that cannot be drawn leaves the old one in place. It must never take the
+            // app down with it.
             try {
-                paintAllOffMain(appCtx, manager, ids)
+                runCatching { paintAllOffMain(appCtx, manager, ids) }
             } finally {
                 runCatching { pending?.finish() }
             }
@@ -149,7 +151,7 @@ class AttendanceWidget : AppWidgetProvider() {
             val ids = manager.getAppWidgetIds(ComponentName(appCtx, AttendanceWidget::class.java))
             if (ids.isEmpty()) return
             if (Looper.myLooper() == Looper.getMainLooper()) {
-                widgetScope.launch { paintAllOffMain(appCtx, manager, ids) }
+                widgetScope.launch { runCatching { paintAllOffMain(appCtx, manager, ids) } }
             } else {
                 paintAllOffMain(appCtx, manager, ids)
             }
