@@ -47,6 +47,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.arsdportal.AppUiState
+import com.arsdportal.core.formatOneDecimal
+import com.arsdportal.data.AttendanceMarks
 import com.arsdportal.data.AttendancePlanner
 import com.arsdportal.data.AttendanceRow
 import com.arsdportal.data.AttendanceSortOption
@@ -574,6 +576,23 @@ fun SubjectDetailScreen(
             } else null
             val sourceLine = "Attended and held come from the college page. " +
                 "${state.targetAttendancePercent}% is your target, set in Settings."
+            // The attendance marks the paper's percentage earns, from the university's own band
+            // table. It needs the paper's IA size, which the marks page prints; a paper whose
+            // size is not 30 or 25 has no published band, so the card says nothing.
+            val iaMax = state.snapshot?.marks
+                ?.firstOrNull {
+                    it.paperCode.isNotBlank() && it.paperCode.equals(paper.paperCode, ignoreCase = true)
+                }
+                ?.maxIa?.trim()?.toDoubleOrNull()?.toInt()
+            val markAward = if (paper.hasClasses) iaMax?.let { AttendanceMarks.award(paper.percentExact, it) } else null
+            val marksLine = markAward?.let { award ->
+                val outOf = formatOneDecimal(award.outOf)
+                if (award.earned <= 0.0) {
+                    "That is 0 of the $outOf attendance marks."
+                } else {
+                    "This is ${formatOneDecimal(award.earned)} of the $outOf attendance marks."
+                }
+            }
             val statusColor = when (status) {
                 PaperStatus.SHORT, PaperStatus.CLOSE -> sem.warning
                 PaperStatus.SAFE -> sem.success
@@ -599,6 +618,7 @@ fun SubjectDetailScreen(
                                     append(fractionLine)
                                     append(". ")
                                     planLine?.let { append(it); append(" ") }
+                                    marksLine?.let { append(it); append(" ") }
                                     outOfReachLine?.let { append(it); append(" ") }
                                     append(sourceLine)
                                 } else {
@@ -632,6 +652,14 @@ fun SubjectDetailScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = statusColor
                         )
+                        if (marksLine != null) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = marksLine,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         if (outOfReachLine != null) {
                             Spacer(Modifier.height(4.dp))
                             Text(
@@ -775,6 +803,16 @@ fun SubjectDetailScreen(
                     )
                     Text(
                         text = "${state.targetAttendancePercent}% is your own target, set in Settings. The college does not publish one.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Attendance marks start at 67%: 1.2 of 6 up to 70%, 2.4 up to 75%, 3.6 up to 80%, 4.8 up to 85%, and 6 above that.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "The university needs two thirds, 66.67%, to sit the exam, so between 66.67% and 67% you can sit but score no attendance marks.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )

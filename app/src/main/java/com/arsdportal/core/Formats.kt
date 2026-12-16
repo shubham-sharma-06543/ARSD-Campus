@@ -9,4 +9,10 @@ import java.util.Locale
  * screen and 73.21% on another reads as two different numbers. Callers that draw it in a column
  * ask for tabular figures themselves; the digits are the same either way.
  */
-fun formatPercent(value: Double): String = String.format(Locale.US, "%.1f%%", value)
+fun formatPercent(value: Double): String = formatOneDecimal(value) + "%"
+
+/**
+ * A plain number with one decimal, for the values that are not percentages: attendance marks are
+ * 1.2, 2.4, 3.6 and so on, and they are printed the same way everywhere for the same reason.
+ */
+fun formatOneDecimal(value: Double): String = String.format(Locale.US, "%.1f", value)
