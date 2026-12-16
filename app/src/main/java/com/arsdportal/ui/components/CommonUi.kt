@@ -759,7 +759,19 @@ fun PortalStatusBanners(
     onRefresh: (() -> Unit)?,
     onSignInAgain: () -> Unit
 ) {
-    if (sessionExpired) {
+    // These used to be an if / else if chain, so a student who was offline and whose session
+    // had expired saw only "Session expired" and a Sign in button that could not work without
+    // a connection, and nothing on the screen said why. Both facts are shown now, and when both
+    // are true the line says what the button is waiting for.
+    if (sessionExpired && isOffline) {
+        StatusBanner(
+            message = "Session expired, and you are offline — showing saved records. Signing in will work once there is a connection.",
+            isError = true,
+            actionLabel = "Sign in",
+            onAction = onSignInAgain,
+            announceOnAppear = true
+        )
+    } else if (sessionExpired) {
         StatusBanner(
             message = "Session expired — showing saved records",
             isError = true,
@@ -772,7 +784,9 @@ fun PortalStatusBanners(
             message = "You are offline — showing saved records",
             isError = false
         )
-    } else if (!syncError.isNullOrBlank()) {
+    }
+    // A sync error is a fact of its own, so it is no longer hidden behind the two above.
+    if (!syncError.isNullOrBlank()) {
         StatusBanner(
             message = syncError,
             isError = true,
