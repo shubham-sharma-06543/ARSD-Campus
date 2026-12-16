@@ -596,7 +596,29 @@ object ExamsRepository {
     private val codeRe = Regex("\\b(?:\\d{$PAPER_CODE_MIN,$PAPER_CODE_MAX}|\\d{3}-\\d{3}-\\d{4})\\b")
     private val fullDateRe = Regex("\\b(\\d{1,2})[-/.](\\d{1,2})[-/.](\\d{4})\\b")
     private val partDateRe = Regex("^(\\d{2})-(\\d{2})-$")
-    private val timeRe = Regex("\\b(\\d{1,2}:\\d{2})\\s*(AM|PM)\\b", RegexOption.IGNORE_CASE)
+    // A sheet prints a time as 9:00 AM, 9.00 AM, 09:00 hrs, or 14:30 on a 24-hour clock. The
+    // meridiem is optional for a colon, because a 24-hour sheet prints none. A dot needs one:
+    // "13.12.2026" is a date, and a dotted time with nothing after it cannot be told from one.
+    private const val MERIDIEM = "(?:AM|PM|A\\.M\\.?|P\\.M\\.?|HRS|HOURS|H\\.RS)"
+    private val timeRe = Regex(
+        "\\b(\\d{1,2})(?::(\\d{2})\\s*($MERIDIEM)?|\\.(\\d{2})\\s*($MERIDIEM))\\b",
+        RegexOption.IGNORE_CASE
+    )
+
+    private fun minuteOf(m: MatchResult): String = m.groupValues[2].ifBlank { m.groupValues[4] }
+
+    private fun meridiemOf(m: MatchResult): String = m.groupValues[3].ifBlank { m.groupValues[5] }
+
+    /**
+     * A time the sheet states plainly: one with AM, PM or hrs, or an hour past 12 that can only
+     * be a 24-hour clock. A bare "02:30" is left alone, because these sheets print that for an
+     * afternoon paper and the section heading says which; the caller waits for it.
+     */
+    internal fun statedTime(text: String): MatchResult? {
+        val m = timeRe.find(text) ?: return null
+        val hour = m.groupValues[1].toIntOrNull() ?: return null
+        return if (meridiemOf(m).isNotBlank() || hour > 12 || hour == 0) m else null
+    }
     private val bareTimeRe = Regex("\\b(\\d{1,2}:\\d{2})\\b")
     private val meridiemRe = Regex("^(AM|PM)$", RegexOption.IGNORE_CASE)
     private val headerRe = Regex("DATE\\s*OF\\s*EXAM\\s*:?\\s*(.+)", RegexOption.IGNORE_CASE)
@@ -673,7 +695,7 @@ object ExamsRepository {
             headerRe.find(line)?.let { m ->
                 val rest = m.groupValues[1]
                 headerDate = parseInlineDate(rest)
-                headerTime = timeRe.find(rest)?.value?.uppercase(Locale.US)
+                headerTime = statedTime(rest)?.value?.uppercase(Locale.US)
                 // Each section states its own session and time, so both are read fresh here. A
                 // morning time from an earlier section must never be carried into an evening one.
                 sectionMeridiem = when {
@@ -690,7 +712,7 @@ object ExamsRepository {
             // A line that states the commencement of the examinations as a whole is not any one
             // paper's time, so it neither sets nor carries a time for the rows below it.
             val documentWide = line.contains("COMMENCEMENT", true)
-            val timed = if (documentWide) null else timeRe.find(line)
+            val timed = if (documentWide) null else statedTime(line)
             if (timed != null) {
                 rowTime = timed.value.uppercase(Locale.US)
                 pendingTime = null
@@ -816,15 +838,15 @@ object ExamsRepository {
             var rowDate: String? = null
             var rowTime: String? = null
             if (docTime == null && line.contains("COMMENCEMENT", true)) {
-                timeRe.find(line)?.let { docTime = it.value.uppercase(Locale.US) }
+                statedTime(line)?.let { docTime = it.value.uppercase(Locale.US) }
             }
             headerRe.find(line)?.let { m ->
                 val rest = m.groupValues[1]
                 headerDate = parseInlineDate(rest)
-                headerTime = timeRe.find(rest)?.value?.uppercase(Locale.US)
+                headerTime = statedTime(rest)?.value?.uppercase(Locale.US)
                 announcedDate = null
             }
-            timeRe.find(line)?.let { rowTime = it.value.uppercase(Locale.US) }
+            statedTime(line)?.let { rowTime = it.value.uppercase(Locale.US) }
             val codesOnLine = codeRe.findAll(line).map { it.value }.toList()
             val ownDate = parseInlineDate(line)
             if (ownDate != null) {
@@ -884,12 +906,17 @@ object ExamsRepository {
     internal fun millisOf(dateText: String, timeText: String): Long {
         val hm = timeRe.find(timeText)
         val hhmm = if (hm != null) {
-            var h = hm.groupValues[1].split(':')[0].toInt()
-            val m = hm.groupValues[1].split(':')[1]
-            val pm = hm.groupValues[2].equals("PM", true)
-            if (pm && h < 12) h += 12
-            if (!pm && h == 12) h = 0
-            "${h.toString().padStart(2, '0')}:$m"
+            val minute = minuteOf(hm)
+            val mer = meridiemOf(hm).uppercase(Locale.US)
+            var h = hm.groupValues[1].toInt()
+            when {
+                mer.startsWith("P") -> if (h < 12) h += 12
+                mer.startsWith("A") -> if (h == 12) h = 0
+                // No meridiem, or "hrs": a 24-hour sheet, and the hour stands as printed.
+            }
+            val mins = minute.toIntOrNull()
+            if (h !in 0..23 || mins == null || mins !in 0..59) "00:00"
+            else "${h.toString().padStart(2, '0')}:$minute"
         } else "00:00"
         val fmt = SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.US).apply {
             timeZone = ist
@@ -899,7 +926,7 @@ object ExamsRepository {
     }
 
     /** True when the sheet printed a clock time for this sitting. */
-    internal fun hasPrintedTime(entry: ExamEntry): Boolean = timeRe.find(entry.timeText) != null
+    internal fun hasPrintedTime(entry: ExamEntry): Boolean = statedTime(entry.timeText) != null
 
     fun upcomingExams(entries: List<ExamEntry>, nowMillis: Long = System.currentTimeMillis()): List<ExamEntry> =
         entries
