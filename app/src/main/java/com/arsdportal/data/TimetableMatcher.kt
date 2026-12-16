@@ -10,7 +10,7 @@ data class RegisteredPaper(
 )
 
 /** How a cell in the college's sheet was matched to a registered paper. */
-enum class MatchKind { CODE, NAME, NORMALISED_NAME, SHORT_FORM, TEACHER }
+enum class MatchKind { CODE, NAME, NORMALISED_NAME, SHORT_FORM, NEAR_NAME, TEACHER }
 
 sealed interface TimetableMatch {
     data class Resolved(val paper: RegisteredPaper, val kind: MatchKind) : TimetableMatch
@@ -64,6 +64,19 @@ object TimetableMatcher {
     fun resolve(cellText: String, teacherText: String, registered: List<RegisteredPaper>): TimetableMatch {
         if (registered.isEmpty()) return TimetableMatch.Unresolved
 
+        // A cell must look like a class before any name, code or short form can be read from it:
+        // a subject token plus a place. A header, a department label or a teacher row has neither,
+        // and those are exactly the cells that were being claimed. The teacher rule below is the
+        // one exception, because a cell that names only a teacher is how some sheets write a class.
+        if (!CellSplitter.looksLikeClass(cellText)) {
+            val wanted = teacherKey(teacherText)
+            if (wanted.length >= 3) {
+                registered.filter { paper -> paper.teachers.any { teacherKey(it) == wanted } }
+                    .singleOrNull()?.let { return TimetableMatch.Resolved(it, MatchKind.TEACHER) }
+            }
+            return TimetableMatch.Unresolved
+        }
+
         // 1. A paper code anywhere in the cell, exact against the portal's own code.
         chunksOf(cellText).forEach { chunk ->
             val code = CourseTimetableEngine.normalizePaperCode(chunk)
@@ -94,7 +107,13 @@ object TimetableMatcher {
         // the same for every department.
         resolveByShortForm(cellText, registered)?.let { return TimetableMatch.Resolved(it, MatchKind.SHORT_FORM) }
 
-        // 5. The teacher, and only when that teacher belongs to exactly one registered paper.
+        // 5. A near name: the same number of significant words, every word equal but one, and that
+        // one within a couple of letters. This is for the portal's own spelling drift
+        // ("INSTITUTAION" for "INSTITUTION") and nothing wider: a different paper that happens to
+        // share its first word is not a match.
+        nearNameMatch(cellText, registered)?.let { return TimetableMatch.Resolved(it, MatchKind.NEAR_NAME) }
+
+        // 6. The teacher, and only when that teacher belongs to exactly one registered paper.
         val wanted = teacherKey(teacherText)
         if (wanted.length >= 3) {
             registered.filter { paper -> paper.teachers.any { teacherKey(it) == wanted } }
@@ -173,25 +192,63 @@ object TimetableMatcher {
         // A head that names a course, a category or a period can never name a paper, however well
         // its letters fit a derived form. One rule for all three, in one place.
         if (NOT_A_PAPER_HEAD.matches(head)) return null
-        val hits = registered.filter { paper ->
-            shortForms(paper.name).any { form -> form == head || formMatches(head, form) }
-        }
+        // Only a cell shaped like a class can carry a paper. A header, a department label or a
+        // teacher row has no section and no room, and those are exactly the cells that used to be
+        // claimed by a short form.
+        if (!CellSplitter.looksLikeClass(cellText)) return null
+        // The sheets print the derived form itself - UPT, IIIPT, CNI - so the match is the exact
+        // token and nothing else. A truncation direction let "COMMERCE" claim COM and
+        // "Understanding Intenational Relations" claim UND, which is a different paper.
+        val hits = registered.filter { paper -> head in shortForms(paper.name) }
         return hits.singleOrNull()
     }
 
     /**
-     * Whether a cell's token and a derived form are the same abbreviation, one truncated.
+     * How many letters a near name may differ by in the one word that differs.
      *
-     * A form may start the token (the sheet prints more than the form), or the token may start
-     * the form (the sheet prints less). A two-letter form is only allowed to stand for a longer
-     * token when it is the whole token: "PT" must not claim "PTCD", because a token that begins
-     * with two letters is not evidence that it is that paper. Three letters or more is.
+     * Two, because the portal's drift is a doubled letter or a transposition ("INSTITUTAION",
+     * "PRASAR" for "PRASHAR"). It is small on purpose: this rule is for one mistyped word in an
+     * otherwise identical name, not for deciding that two papers with similar words are the same.
      */
-    private fun formMatches(head: String, form: String): Boolean {
-        if (form == head) return true
-        if (form.startsWith(head)) return head.length >= 2
-        if (head.startsWith(form)) return form.length >= 3
-        return false
+    private const val NEAR_NAME_MAX_EDITS = 2
+
+    /** A registered paper whose name differs from the cell's by one word, or null. */
+    fun nearNameMatch(cellText: String, registered: List<RegisteredPaper>): RegisteredPaper? {
+        val cellWords = nameKey(cellText).split(' ').filter { it.isNotBlank() }
+        if (cellWords.size < 3) return null
+        val hits = registered.filter { paper ->
+            val words = nameKey(paper.name).split(' ').filter { it.isNotBlank() }
+            if (words.size != cellWords.size) return@filter false
+            var differing = 0
+            for (i in words.indices) {
+                if (words[i] == cellWords[i]) continue
+                if (editDistance(words[i], cellWords[i]) > NEAR_NAME_MAX_EDITS) return@filter false
+                differing++
+                if (differing > 1) return@filter false
+            }
+            differing == 1
+        }
+        return hits.singleOrNull()
+    }
+
+    /** Levenshtein distance, small enough here that the plain table is the cheapest way. */
+    private fun editDistance(a: String, b: String): Int {
+        if (a == b) return 0
+        if (a.isEmpty()) return b.length
+        if (b.isEmpty()) return a.length
+        var previous = IntArray(b.length + 1) { it }
+        var current = IntArray(b.length + 1)
+        for (i in 1..a.length) {
+            current[0] = i
+            for (j in 1..b.length) {
+                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+                current[j] = minOf(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost)
+            }
+            val swap = previous
+            previous = current
+            current = swap
+        }
+        return previous[b.length]
     }
 
     private val STOP_WORDS = setOf(

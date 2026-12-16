@@ -84,6 +84,10 @@ object CellSplitter {
         ROOM_NO.find(flat)?.let { return "ROOM-NO:${it.groupValues[1]}" }
         NAMED_LAB.find(flat)?.let { return "LAB:${it.groupValues[1].uppercase(Locale.US)}" }
         SectionMarker.fromText(flat)?.let { return "SEC:$it" }
+        // "I-A": a semester and section written as one token, which is how the core sheets mark a
+        // class's section.
+        flat.split(Regex("[\\s,;/]+")).firstOrNull { SECTION_TOKEN.matches(it) }
+            ?.let { return "SEC:${it.substringAfter('-').substringAfter('–').uppercase(Locale.US)}" }
         SEMESTER.find(flat)?.let { return "SEM:${normaliseSemester(it.value)}" }
         return null
     }
