@@ -15,13 +15,21 @@
         <item quantity="one">%1$d class</item>
         <item quantity="other">%1$d classes</item>
     </plurals>
+    <!--
+      The plan sentence, in both numbers. "Attend the next 1 class" was what a count plus a
+      plural gave, so the singular is its own sentence rather than a numeral in front of a word.
+    -->
+    <plurals name="attend_next">
+        <item quantity="one">Attend the next class to reach %2$s%%</item>
+        <item quantity="other">Attend the next %1$d classes to reach %2$s%%</item>
+    </plurals>
+    <plurals name="can_miss">
+        <item quantity="one">You can miss one class and stay at or above %2$s%%</item>
+        <item quantity="other">You can miss %1$d classes and stay at or above %2$s%%</item>
+    </plurals>
     <plurals name="more_classes">
         <item quantity="one">%1$d more class</item>
         <item quantity="other">%1$d more classes</item>
-    </plurals>
-    <plurals name="benefit_classes">
-        <item quantity="one">%1$d benefit class</item>
-        <item quantity="other">%1$d benefit classes</item>
     </plurals>
     <plurals name="papers">
         <item quantity="one">%1$d paper</item>

@@ -71,7 +71,7 @@ import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.PortalStatusBanners
 import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.SectionHeader
-import com.arsdportal.ui.components.formatPercent
+import com.arsdportal.core.formatPercent
 import com.arsdportal.ui.theme.LocalSemanticColors
 import com.arsdportal.ui.theme.Spacing
 import kotlinx.coroutines.delay

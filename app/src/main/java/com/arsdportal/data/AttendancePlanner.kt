@@ -1,6 +1,5 @@
 package com.arsdportal.data
 
-import java.util.Locale
 import kotlin.math.ceil
 
 data class PaperPlan(
@@ -201,33 +200,6 @@ object AttendancePlanner {
         }
         return left
     }
-
-    /**
-     * The classes the timetable still holds for one paper, or null when the timetable does not
-     * name it.
-     *
-     * The student types the subject himself, so the match is on the words he used: the paper's
-     * name and the slot's subject agreeing, either way round, once punctuation and case are
-     * taken out. Four letters is the floor, so a subject called "GE" cannot match everything.
-     * Null rather than 0 when nothing matches, because nothing is known about that paper's
-     * classes, and the sentence this feeds claims a target is out of reach.
-     */
-    fun remainingClassesFor(
-        paperName: String,
-        classes: List<ClassSlot>,
-        nowMillis: Long = System.currentTimeMillis()
-    ): Int? {
-        val wanted = normaliseName(paperName)
-        if (wanted.length < 4) return null
-        val mine = classes.filter { slot ->
-            val subject = normaliseName(slot.subject)
-            subject.length >= 4 && (subject.contains(wanted) || wanted.contains(subject))
-        }
-        return remainingClasses(mine, nowMillis)
-    }
-
-    private fun normaliseName(raw: String): String =
-        raw.lowercase(Locale.US).filter { it.isLetterOrDigit() }
 
     fun shortPapers(snapshot: Snapshot, targetPercent: Double = DEFAULT_TARGET): List<PaperPlan> =
         snapshot.attendance

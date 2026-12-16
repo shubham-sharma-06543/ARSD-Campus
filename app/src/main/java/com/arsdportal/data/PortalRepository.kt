@@ -2,6 +2,7 @@ package com.arsdportal.data
 
 import com.arsdportal.core.RequestCancelledException
 import com.arsdportal.core.SessionExpiredException
+import com.arsdportal.core.formatPercent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -27,7 +28,7 @@ private const val PRACTICAL_ONLY = "'PE'"
 private class AttendancePass(
     val option: String,
     val report: PortalParser.ParseReport<AttendanceRow>,
-    val collegePercent: Double?
+    val college: PortalParser.CollegeTotals?
 )
 
 class PortalRepository(
@@ -128,29 +129,26 @@ class PortalRepository(
         val appAttended = grouped.sumOf { it.effectiveAttended }
         if (appHeld <= 0) return null
         val appPercent = appAttended * 100.0 / appHeld
-        val collegeHeld = pass.report.summaryHeld
-        val collegeAttended = pass.report.summaryAttended
-        val collegePercent = pass.collegePercent
+        val collegeHeld = pass.college?.held
+        val collegeAttended = pass.college?.attended
+        val collegePercent = pass.college?.percent
         return when {
             collegeHeld != null && collegeAttended != null -> {
                 if (collegeHeld == appHeld && collegeAttended == appAttended) return null
-                val college = collegePercent?.let { " (${percentText(it)}%)" }.orEmpty()
+                val college = collegePercent?.let { " (${formatPercent(it)})" }.orEmpty()
                 "The college's own total reads $collegeHeld held and $collegeAttended attended$college. " +
                     "Your subjects add up to $appHeld held and $appAttended attended. " +
                     "The college's figures are the ones it will act on."
             }
             collegePercent != null -> {
                 if (kotlin.math.abs(collegePercent - appPercent) < 0.05) return null
-                "The college's own total reads ${percentText(collegePercent)}%. " +
-                    "Your subjects add up to ${percentText(appPercent)}%. " +
+                "The college's own total reads ${formatPercent(collegePercent)}. " +
+                    "Your subjects add up to ${formatPercent(appPercent)}. " +
                     "The college's figure is the one it will act on."
             }
             else -> null
         }
     }
-
-    /** One decimal, the way the college prints a percentage. */
-    private fun percentText(value: Double): String = String.format(java.util.Locale.US, "%.2f", value)
 
     private fun attendanceTypeLabel(option: String): String = when {
         option.contains("TE") && option.contains("TU") -> "theory and tutorial"
@@ -237,7 +235,7 @@ class PortalRepository(
                     )
                 }
                 val report = PortalParser.attendanceReport(doc, fallbackType = opt.replace("'", ""))
-                AttendancePass(opt, report, PortalParser.collegeAttendancePercent(doc))
+                AttendancePass(opt, report, PortalParser.collegeAttendanceTotals(doc))
             }
             val err = res.exceptionOrNull()
             if (err is SessionExpiredException) throw err
@@ -245,7 +243,15 @@ class PortalRepository(
             if (err is CancellationException) throw err
             res.onSuccess { pass ->
                 attSuccess = true
-                attendanceRows.addAll(pass.report.rows)
+                // A page with no paper-type column stamps every row with the label of the pass
+                // that asked for it, so a second pass would count the same papers again.
+                val merged = PortalParser.mergeAttendanceRows(
+                    attendanceRows.toList(),
+                    pass.report.rows,
+                    opt.replace("'", "")
+                )
+                attendanceRows.clear()
+                attendanceRows.addAll(merged)
                 if (pass.report.tableMissing) attendanceTableMissing = true
                 missingAttendanceColumns.addAll(pass.report.missingColumns)
             }
@@ -274,12 +280,11 @@ class PortalRepository(
                 readPass(opt)?.let { passes.add(it) }
             }
         }
-        // The college's own total only describes the whole record when one page carried all of
-        // it: the combined pass, and nothing added after it. A second pass that did bring rows
-        // means the first page did not have them, so its total is not the record's total.
-        val wholeRecordPass = if (passes.firstOrNull()?.option == bothOption &&
-            passes.drop(1).all { it.report.rows.isEmpty() }
-        ) passes.first() else null
+        // The college's totals are the whole term's and do not change with the paper type: the
+        // captured page returns 168, 123 and 73.21 for Theory, Tutorial, Practical and the
+        // combined option alike. So any pass that read the page carries the record's total, and
+        // the comparison is guarded instead on whether the app's own sum is whole (below).
+        val totalsPass = passes.firstOrNull { it.college != null }
         val attendance = if (attSuccess) {
             // A partial read must never look whole: the totals below only cover the parts that
             // were actually read, so the app says which part is missing.
@@ -303,8 +308,12 @@ class PortalRepository(
             val grouped = PortalParser.groupAttendance(attendanceRows)
             // The college prints its own overall total on the same page. When it disagrees with
             // what the subjects add up to, one strip says so: two numbers that quietly mean
-            // different things are worse than one that admits it is out.
-            attendanceTotalMismatch(wholeRecordPass, grouped)?.let { warnings.add(it) }
+            // different things are worse than one that admits it is out. A partial read is not a
+            // disagreement, so a failed pass silences the comparison rather than explaining a
+            // gap in the app's sum.
+            if (failedTypes.isEmpty() && !attendanceTableMissing) {
+                attendanceTotalMismatch(totalsPass, grouped)?.let { warnings.add(it) }
+            }
             grouped
         } else {
             warnings.add("Attendance page could not be refreshed.")

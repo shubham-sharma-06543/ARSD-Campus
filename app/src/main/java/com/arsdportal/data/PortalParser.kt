@@ -215,11 +215,15 @@ object PortalParser {
     data class ParseReport<T>(
         val rows: List<T>,
         val missingColumns: List<String> = emptyList(),
-        val tableMissing: Boolean = false,
-        /** The college's own total from a summary row on the page, when it prints one. */
-        val summaryHeld: Int? = null,
-        val summaryAttended: Int? = null
+        val tableMissing: Boolean = false
     )
+
+    /**
+     * The college's own figures for the whole record, printed in their own full-width rows
+     * outside the results grid: "Total Lect. Delivered: 168", "Total Lect. Attended (with all
+     * benefit including medical): 123", "Percent Attd. (Including Medical): 73.21".
+     */
+    data class CollegeTotals(val held: Int, val attended: Int, val percent: Double?)
 
     /**
      * The portal packs a teacher into one string: "DR. SUMIT PRASHER (PLSP), Paper Sec: A",
@@ -425,16 +429,60 @@ object PortalParser {
     }
 
     /**
-     * The overall attendance percentage the college prints on its own attendance page, in
-     * `#lbl_percentage`, as a number. Null when the page does not carry it, so the app says
-     * nothing rather than inventing a total.
+     * The college's own totals for the whole record, from the three spans it prints them in.
+     *
+     * They are bare numbers: "168", "123". Null when the page does not carry them, so the app
+     * says nothing rather than inventing a total.
+     *
+     * `#lblpercent0` sits in the same table and looks like a percentage; it holds the page's
+     * abbreviations ("TE= Theory; TU= Tutorial; PR= Practical") and is never read here. Every
+     * selector below is an exact id, so no prefix match can reach it.
+     */
+    fun collegeAttendanceTotals(doc: Document?): CollegeTotals? {
+        if (doc == null) return null
+        val held = strictInt(clean(doc.selectFirst("#lbl_Tot_LD")?.text()))
+        val attended = strictInt(clean(doc.selectFirst("#lbl_Tot_LA")?.text()))
+        if (held == null || attended == null) return null
+        return CollegeTotals(held, attended, collegeAttendancePercent(doc))
+    }
+
+    /**
+     * The overall attendance percentage, from `#lbl_percentage`, which holds the label and the
+     * number in one span: "Percent Attd. (Including Medical): 73.21". The number is what follows
+     * the last colon, so a digit inside the label can never be read as the figure.
      */
     fun collegeAttendancePercent(doc: Document?): Double? {
         if (doc == null) return null
         val text = clean(doc.selectFirst("#lbl_percentage")?.text())
         if (text.isBlank()) return null
-        val match = Regex("""(\d+(?:\.\d+)?)""").find(text) ?: return null
+        val figure = text.substringAfterLast(':', text)
+        val match = Regex("""(\d+(?:\.\d+)?)""").find(figure) ?: return null
         return match.groupValues[1].toDoubleOrNull()
+    }
+
+    /**
+     * Rows from one paper-type pass added to what earlier passes already brought.
+     *
+     * A page with no paper-type column stamps every row with the label of the pass that asked
+     * for it, so a second pass returns the same papers under a different label and each paper
+     * would appear twice in the record. A row that arrived without a type of its own, for a
+     * paper and month already counted, is therefore dropped. A row the page typed itself is
+     * always kept: a paper can hold theory and practical classes in the same month.
+     */
+    fun mergeAttendanceRows(
+        existing: List<AttendanceRow>,
+        incoming: List<AttendanceRow>,
+        fallbackType: String
+    ): List<AttendanceRow> {
+        if (existing.isEmpty()) return existing + incoming
+        val seen = existing.mapTo(HashSet()) { "${it.paperCode.ifBlank { it.paperName.trim().uppercase(Locale.US) }}|${it.month.trim().uppercase(Locale.US)}" }
+        val merged = ArrayList(existing)
+        incoming.forEach { row ->
+            val typedByThePage = row.paperType != fallbackType
+            val key = "${row.paperCode.ifBlank { row.paperName.trim().uppercase(Locale.US) }}|${row.month.trim().uppercase(Locale.US)}"
+            if (typedByThePage || seen.add(key)) merged.add(row)
+        }
+        return merged
     }
 
     fun hasNoAttendanceRecordMessage(doc: Document): Boolean {
@@ -484,21 +532,12 @@ object PortalParser {
             if (iName < 0 && iCode < 0) add("the paper name or code")
         }
 
-        // The page ends its grid with the college's own total ("Total", 168, 123, 73.21). It is
-        // not a paper, so it never becomes a row, but it is the figure the college will act on
-        // and the app compares its own sum against it.
-        var summaryHeld: Int? = null
-        var summaryAttended: Int? = null
+        // A row that is only a word ("Total", "Grand Total") is not a paper. The page's own
+        // totals are not in this grid at all: see collegeAttendanceTotals.
         val parsed = rows.mapNotNull { r ->
             val code = cleanPaperCode(cell(r, iCode))
             val name = cell(r, iName)
-            if ((code.isBlank() && name.isBlank()) || isSummaryRow(code, name)) {
-                if (isSummaryRow(code, name)) {
-                    summaryHeld = strictInt(cell(r, iHeld)) ?: summaryHeld
-                    summaryAttended = strictInt(cell(r, iAttd)) ?: summaryAttended
-                }
-                return@mapNotNull null
-            }
+            if ((code.isBlank() && name.isBlank()) || isSummaryRow(code, name)) return@mapNotNull null
             val rawHeld = strictInt(cell(r, iHeld)) ?: 0
             val rawAttended = strictInt(cell(r, iAttd)) ?: 0
             val parsedFinalHeld = strictInt(cell(r, iFinalHeld))
@@ -524,7 +563,7 @@ object PortalParser {
                 totalAttendedWithBenefit = strictInt(cell(r, iTotalBft)) ?: 0
             )
         }
-        return ParseReport(parsed, missing, summaryHeld = summaryHeld, summaryAttended = summaryAttended)
+        return ParseReport(parsed, missing)
     }
 
     fun groupAttendance(rows: List<AttendanceRow>): List<PaperAttendance> {

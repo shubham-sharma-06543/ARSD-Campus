@@ -570,7 +570,7 @@ fun DecorativeProgressBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(6.dp)
+            .height(4.dp)
             .clearAndSetSemantics { }
     ) {
         LinearProgressIndicator(
@@ -579,18 +579,24 @@ fun DecorativeProgressBar(
             trackColor = MaterialTheme.colorScheme.surfaceVariant,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(6.dp)
-                .clip(RoundedCornerShape(3.dp))
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp))
         )
         if (targetFraction != null) {
-            val tickColor = MaterialTheme.colorScheme.onSurface
+            // The tick crosses two surfaces, so it needs a colour for each. A single colour
+            // measured 1.59 to 1 where it crosses the fill in light mode, and 1.12 to 1 against
+            // the track in dark: the one mark that turns the bar into an answer was the one mark
+            // that could not be seen. Surface over the filled part, onSurface over the empty.
+            val overFill = MaterialTheme.colorScheme.surface
+            val overTrack = MaterialTheme.colorScheme.onSurface
             Box(
                 Modifier
                     .matchParentSize()
                     .drawBehind {
                         val x = size.width * targetFraction.coerceIn(0f, 1f)
+                        val fillEnd = size.width * animatedFraction
                         drawRect(
-                            color = tickColor,
+                            color = if (x <= fillEnd) overFill else overTrack,
                             topLeft = Offset(x - 1.dp.toPx(), 0f),
                             size = Size(2.dp.toPx(), size.height)
                         )
@@ -851,9 +857,6 @@ fun PortalStatusBanners(
         )
     }
 }
-
-fun formatPercent(value: Double): String =
-    String.format(Locale.US, "%.1f%%", value)
 
 /**
  * The sentence that says a saved list is being shown. Placed above the list so it is read

@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -51,6 +52,7 @@ import com.arsdportal.data.AttendanceRow
 import com.arsdportal.data.AttendanceSortOption
 import com.arsdportal.data.DataFreshness
 import com.arsdportal.data.PaperAttendance
+import com.arsdportal.data.PaperPlan
 import com.arsdportal.data.PaperStatus
 import com.arsdportal.data.Snapshot
 import com.arsdportal.ui.components.CleanSurfaceCard
@@ -62,7 +64,7 @@ import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.SubtleDivider
-import com.arsdportal.ui.components.formatPercent
+import com.arsdportal.core.formatPercent
 import com.arsdportal.ui.theme.LocalSemanticColors
 import com.arsdportal.ui.components.TappableIconButton
 import androidx.compose.ui.res.pluralStringResource
@@ -218,13 +220,15 @@ fun AttendanceListScreen(
             val isShort = hasClasses && snap.overallPercentExact < target
             val overallPlan = remember(snap, target) { AttendancePlanner.overallPlan(snap, target) }
             val heldText = pluralStringResource(R.plurals.classes, snap.overallHeld, snap.overallHeld)
-            val planLine = when {
-                !hasClasses -> "No classes recorded yet."
-                overallPlan.safe ->
-                    "You can miss ${pluralStringResource(R.plurals.more_classes, overallPlan.canMiss, overallPlan.canMiss)} and stay at or above ${state.targetAttendancePercent}%."
-                else ->
-                    "Attend the next ${pluralStringResource(R.plurals.classes, overallPlan.mustAttend, overallPlan.mustAttend)} to reach ${state.targetAttendancePercent}%."
+            // No plan sentence on a record with no classes: there are no numbers behind it.
+            val planLine = if (!hasClasses) {
+                "No classes recorded yet."
+            } else {
+                planClause(overallPlan, state.targetAttendancePercent)?.plus(".") ?: "No classes recorded yet."
             }
+            // A rate needs enough classes behind it to mean anything; below that the fraction
+            // stands alone rather than implying a swing of thirty points from one class.
+            val showsOverallPercent = hasClasses && snap.overallHeld >= RATE_NEEDS_CLASSES
             // Said only when the timetable proves it: every class left this term, attended, still
             // falls short. With no timetable there is nothing to prove.
             val classesLeft = remember(state.classes) { AttendancePlanner.remainingClasses(state.classes) }
@@ -244,8 +248,10 @@ fun AttendanceListScreen(
             // walking four separate texts.
             val spoken = buildString {
                 if (hasClasses) {
-                    append(formatPercent(snap.overallPercentExact))
-                    append(". ")
+                    if (showsOverallPercent) {
+                        append(formatPercent(snap.overallPercentExact))
+                        append(". ")
+                    }
                     append(snap.overallAttended)
                     append(" of ")
                     append(heldText)
@@ -270,12 +276,13 @@ fun AttendanceListScreen(
                             .semantics(mergeDescendants = true) { contentDescription = spoken }
                     ) {
                         Text(
-                            text = if (hasClasses) {
-                                "${formatPercent(snap.overallPercentExact)} · ${snap.overallAttended} of $heldText"
-                            } else {
-                                "No classes recorded yet"
+                            text = when {
+                                !hasClasses -> "No classes recorded yet"
+                                showsOverallPercent ->
+                                    "${formatPercent(snap.overallPercentExact)} · ${snap.overallAttended} of $heldText"
+                                else -> "${snap.overallAttended} of $heldText"
                             },
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
                             fontWeight = FontWeight.SemiBold,
                             color = if (isShort) sem.warning else MaterialTheme.colorScheme.onSurface
                         )
@@ -320,12 +327,10 @@ fun AttendanceListScreen(
         // Block 3: the heading says how many subjects and how many are below the target; the
         // sort control is the only control on this screen.
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SectionHeader("Subjects", modifier = Modifier.weight(1f))
+            // At large text a heading and a control on one line leave neither enough room, so
+            // the control drops below the heading instead of squeezing it.
+            val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+            val sortControl: @Composable (Modifier) -> Unit = { m ->
                 CompactDropdownSelector(
                     activeLabel = sortOption.label,
                     options = AttendanceSortOption.entries.map { it to it.label },
@@ -334,8 +339,23 @@ fun AttendanceListScreen(
                     accessibilityLabel = "Sort subjects",
                     expanded = sortMenuOpen,
                     onExpandedChange = { sortMenuOpen = it },
-                    modifier = Modifier.widthIn(min = 140.dp)
+                    modifier = m
                 )
+            }
+            if (largeText) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    SectionHeader("Subjects")
+                    sortControl(Modifier.fillMaxWidth())
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SectionHeader("Subjects", modifier = Modifier.weight(1f))
+                    sortControl(Modifier.widthIn(min = 140.dp))
+                }
             }
             val subjectsText = pluralStringResource(R.plurals.subjects, snap.attendance.size, snap.attendance.size)
             val belowText = if (shortCount == 0) {
@@ -391,27 +411,23 @@ private fun AttendanceRow(
     val plan = remember(paper, targetPercent) { AttendancePlanner.plan(paper, targetPercent.toDouble()) }
     val status = AttendancePlanner.statusOf(plan)
     val heldText = pluralStringResource(R.plurals.classes, paper.effectiveHeld, paper.effectiveHeld)
-    val percentText = if (paper.hasClasses) formatPercent(paper.percentExact) else "--"
+    // No percentage without a held count behind it.
+    val percentText = if (paper.hasClasses) formatPercent(paper.percentExact) else null
     val countedLine = if (paper.hasClasses) {
         "${paper.category.label} · ${paper.effectiveAttended} of $heldText"
     } else {
-        "${paper.category.label} · No classes yet"
+        "${paper.category.label} · no classes held"
     }
-    // The status word leads the sentence rather than sitting beside the number: the row gains
-    // nothing new to draw, and a reader hears the same word a sighted student reads.
-    val planLine = when (status) {
-        PaperStatus.SHORT ->
-            "Short. Attend the next ${pluralStringResource(R.plurals.classes, plan.mustAttend, plan.mustAttend)} to reach $targetPercent%."
-        PaperStatus.CLOSE ->
-            "Close. One more missed class puts you below $targetPercent%."
-        PaperStatus.SAFE ->
-            "Safe. You can miss ${pluralStringResource(R.plurals.more_classes, plan.canMiss, plan.canMiss)}."
-        PaperStatus.NO_CLASSES ->
-            "No classes recorded for this paper yet."
-    }
+    // No plan sentence on a paper with no classes: there is nothing to plan from. The status
+    // word leads the sentence rather than sitting beside the number, so a reader hears the same
+    // word a sighted student reads.
+    val planLine = if (paper.hasClasses) {
+        val clause = planClause(plan, targetPercent)
+        val word = statusWord(status)
+        if (clause != null && word != null) "$word. $clause." else null
+    } else null
     val statusColor = when (status) {
-        PaperStatus.SHORT -> sem.warning
-        PaperStatus.CLOSE -> sem.warning
+        PaperStatus.SHORT, PaperStatus.CLOSE -> sem.warning
         PaperStatus.SAFE -> sem.success
         PaperStatus.NO_CLASSES -> MaterialTheme.colorScheme.onSurfaceVariant
     }
@@ -420,7 +436,15 @@ private fun AttendanceRow(
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .semantics(mergeDescendants = true) {
-                contentDescription = "${paper.paperName}. $percentText. $countedLine. $planLine"
+                // Facts are separated by a full stop in speech, so a reader pauses between them.
+                contentDescription = buildString {
+                    append(paper.paperName)
+                    append(". ")
+                    percentText?.let { append(it); append(". ") }
+                    append(countedLine)
+                    append(". ")
+                    planLine?.let { append(it) }
+                }
             }
             .padding(vertical = 12.dp)
     ) {
@@ -435,12 +459,17 @@ private fun AttendanceRow(
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f).padding(end = 12.dp)
             )
-            Text(
-                text = percentText,
-                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                fontWeight = FontWeight.Bold,
-                color = statusColor
-            )
+            if (percentText != null) {
+                Text(
+                    text = percentText,
+                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.Bold,
+                    color = statusColor,
+                    // One number, one line: a percentage broken across two lines reads as two.
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
         Spacer(Modifier.height(2.dp))
         Text(
@@ -448,26 +477,33 @@ private fun AttendanceRow(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = planLine,
-            style = MaterialTheme.typography.bodySmall,
-            color = statusColor
-        )
+        if (planLine != null) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = planLine,
+                style = MaterialTheme.typography.bodySmall,
+                color = statusColor
+            )
+        }
     }
 }
 
 @Composable
 fun SubjectDetailScreen(
     paperId: String,
-    state: AppUiState
+    state: AppUiState,
+    onRefresh: () -> Unit = {}
 ) {
     val sem = LocalSemanticColors.current
     val paper = state.snapshot?.attendance?.firstOrNull { it.id == paperId }
     if (paper == null) {
+        // A paper from an earlier read keeps its state rather than becoming a blank screen: it
+        // says what happened and offers the one action that can bring it back.
         EmptyOrErrorState(
             title = "This subject is not in your record",
-            body = "It was in an earlier read of the portal and is not in the newest one. Refresh to check again."
+            body = "It was in an earlier read of the portal and is not in the newest one. Refresh to check again.",
+            actionLabel = "Refresh",
+            onAction = onRefresh
         )
         return
     }
@@ -484,7 +520,7 @@ fun SubjectDetailScreen(
     )
     val projectedHeld = paper.effectiveHeld + attendExtra + missExtra
     val projectedAttended = paper.effectiveAttended + attendExtra
-
+    val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -493,6 +529,8 @@ fun SubjectDetailScreen(
     ) {
         val detailWarnings = visiblePartialWarnings(state.snapshot)
         if (detailWarnings.isNotEmpty()) {
+            // A partial read is named above the card; the card itself never claims a total it
+            // knows is partial.
             item {
                 StatusBanner(
                     message = detailWarnings.joinToString(" "),
@@ -514,32 +552,34 @@ fun SubjectDetailScreen(
                 append(heldText)
                 benefitLine?.let { append(", "); append(it) }
             }
-            val planLine = when (status) {
-                PaperStatus.SHORT ->
-                    "Short. Attend the next ${pluralStringResource(R.plurals.classes, plan.mustAttend, plan.mustAttend)} to reach ${state.targetAttendancePercent}%."
-                PaperStatus.CLOSE ->
-                    "Close. One more missed class puts you below ${state.targetAttendancePercent}%."
-                PaperStatus.SAFE ->
-                    "Safe. You can miss ${pluralStringResource(R.plurals.more_classes, plan.canMiss, plan.canMiss)}."
-                PaperStatus.NO_CLASSES ->
-                    "No classes recorded for this paper yet."
-            }
-            val paperLeft = remember(paper.paperName, state.classes) {
-                AttendancePlanner.remainingClassesFor(paper.paperName, state.classes)
-            }
-            val outOfReach = paper.hasClasses && !plan.safe && paperLeft != null &&
-                AttendancePlanner.project(
-                    attended = paper.effectiveAttended,
-                    held = paper.effectiveHeld,
-                    attendExtra = paperLeft,
-                    missExtra = 0
-                ) < target
-            val outOfReachLine = if (outOfReach) {
-                "Even attending every class left this semester will not reach ${state.targetAttendancePercent}%."
+            // No plan sentence and no percentage on a paper with no classes: there are no
+            // numbers behind either.
+            val planLine = if (paper.hasClasses) {
+                planClause(plan, state.targetAttendancePercent)?.plus(".")
+            } else null
+            val classesLeft = remember(state.classes) { AttendancePlanner.remainingClasses(state.classes) }
+            // A paper's remaining classes are a subset of the term's, so the timetable can prove
+            // one case for a single paper: when the paper needs more classes than the whole
+            // timetable has left, no arrangement of the rest of the term reaches the target.
+            val outOfReach = paper.hasClasses && !plan.safe && classesLeft != null &&
+                plan.mustAttend > classesLeft
+            val outOfReachLine = if (outOfReach && classesLeft != null) {
+                "This paper cannot reach ${state.targetAttendancePercent}% this semester: it needs " +
+                    pluralStringResource(R.plurals.more_classes, plan.mustAttend, plan.mustAttend) +
+                    " and the timetable has " +
+                    pluralStringResource(R.plurals.classes, classesLeft, classesLeft) + " left."
             } else null
             val sourceLine = "Attended and held come from the college page. " +
                 "${state.targetAttendancePercent}% is your target, set in Settings."
-            val statusColor = if (isShort) sem.warning else sem.success
+            val statusColor = when (status) {
+                PaperStatus.SHORT, PaperStatus.CLOSE -> sem.warning
+                PaperStatus.SAFE -> sem.success
+                PaperStatus.NO_CLASSES -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            val typeLine = listOfNotNull(
+                paper.category.label,
+                paper.faculty.takeIf { it.isNotBlank() }
+            ).joinToString(" · ")
             CleanSurfaceCard {
                 Column(
                     modifier = Modifier
@@ -548,22 +588,19 @@ fun SubjectDetailScreen(
                             contentDescription = buildString {
                                 append(paper.paperName)
                                 append(". ")
-                                append(paper.category.label)
-                                if (paper.faculty.isNotBlank()) {
-                                    append(", ")
-                                    append(paper.faculty)
-                                }
+                                append(typeLine)
                                 append(". ")
                                 if (paper.hasClasses) {
                                     append(formatPercent(paper.percentExact))
                                     append(". ")
+                                    append(fractionLine)
+                                    append(". ")
+                                    planLine?.let { append(it); append(" ") }
+                                    outOfReachLine?.let { append(it); append(" ") }
+                                    append(sourceLine)
+                                } else {
+                                    append("No classes held yet.")
                                 }
-                                append(fractionLine)
-                                append(". ")
-                                append(planLine)
-                                append(" ")
-                                outOfReachLine?.let { append(it); append(" ") }
-                                append(sourceLine)
                             }
                         }
                 ) {
@@ -574,78 +611,82 @@ fun SubjectDetailScreen(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = listOfNotNull(
-                            paper.category.label,
-                            paper.faculty.takeIf { it.isNotBlank() }
-                        ).joinToString(" · "),
+                        text = typeLine,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = if (paper.hasClasses) {
-                            "${formatPercent(paper.percentExact)} · $fractionLine"
-                        } else {
-                            "No classes yet"
-                        },
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (paper.hasClasses) statusColor else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                     if (paper.hasClasses) {
-                        Spacer(Modifier.height(10.dp))
-                        DecorativeProgressBar(
-                            fraction = (paper.percentExact / 100.0).toFloat(),
-                            isWarning = isShort,
-                            targetFraction = (state.targetAttendancePercent / 100f)
-                        )
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = planLine,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (paper.hasClasses) statusColor else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (outOfReachLine != null) {
-                        Spacer(Modifier.height(4.dp))
                         Text(
-                            text = outOfReachLine,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = sem.warning
+                            text = "${formatPercent(paper.percentExact)} · $fractionLine",
+                            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.SemiBold,
+                            color = statusColor
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = planLine.orEmpty(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = statusColor
+                        )
+                        if (outOfReachLine != null) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = outOfReachLine,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = sem.warning
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = sourceLine,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Text(
+                            text = "No classes held yet.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = sourceLine,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
             }
         }
 
-        // Block 7: every month the college returns, in its own row. The fraction leads and the
-        // percentage follows in quieter type: a month with two classes can read 50% and mean
-        // nothing, so the count of classes has to be the first thing read.
-        if (paper.months.isNotEmpty()) {
+        // Block 7: every month the college returns, in its own row. The month and the fraction
+        // lead; the percentage follows in quieter type, and only when there are enough classes
+        // behind it for a rate to mean anything. A single month row still earns its place,
+        // because the month name is the one fact the card above does not carry.
+        val monthsToShow = paper.months
+        val showMonths = paper.hasClasses && (
+            monthsToShow.size > 1 || (monthsToShow.size == 1 && monthsToShow.first().month.isNotBlank())
+            )
+        if (showMonths) {
             item { SectionHeader("Monthly record") }
             item {
                 CleanSurfaceCard {
-                    paper.months.forEachIndexed { idx, m ->
+                    monthsToShow.forEachIndexed { idx, m ->
                         if (idx > 0) SubtleDivider()
-                        val fraction = "${m.attended} of " +
-                            pluralStringResource(R.plurals.classes, m.held, m.held)
-                        val percent = if (m.held > 0) formatPercent(m.attended * 100.0 / m.held) else ""
+                        val monthName = m.month.ifBlank { "Month ${idx + 1}" }
+                        val fraction = if (m.held > 0) {
+                            "${m.attended} of " + pluralStringResource(R.plurals.classes, m.held, m.held)
+                        } else {
+                            "no classes held"
+                        }
+                        val percent = if (m.held >= RATE_NEEDS_CLASSES) {
+                            formatPercent(m.attended * 100.0 / m.held)
+                        } else null
                         val benefits = benefitPhrase(benefitCounts(listOf(m)))
                         val withBenefit = if (m.totalAttendedWithBenefit > 0) {
                             "${m.totalAttendedWithBenefit} counted with the benefit"
                         } else null
                         val spoken = buildString {
-                            append(m.month.ifBlank { "Month ${idx + 1}" })
+                            append(monthName)
                             append(". ")
                             append(fraction)
                             append(". ")
-                            if (percent.isNotBlank()) { append(percent); append(". ") }
+                            percent?.let { append(it); append(". ") }
                             benefits?.let { append(it); append(". ") }
                             withBenefit?.let { append(it); append(".") }
                         }
@@ -655,27 +696,36 @@ fun SubjectDetailScreen(
                                 .semantics(mergeDescendants = true) { contentDescription = spoken }
                                 .padding(vertical = if (idx == 0) 0.dp else 12.dp)
                         ) {
-                            Text(
-                                text = m.month.ifBlank { "Month ${idx + 1}" },
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Row(verticalAlignment = Alignment.Bottom) {
+                            if (largeText) {
+                                // At large text the month keeps its own line and the numbers go
+                                // under it, rather than both competing for one line.
+                                Text(
+                                    text = monthName,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = fraction,
                                     style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
-                                if (percent.isNotBlank()) {
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        text = percent,
-                                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                            } else {
+                                Text(
+                                    text = "$monthName · $fraction",
+                                    style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            if (percent != null) {
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = percent,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                             val extra = listOfNotNull(benefits, withBenefit).joinToString(" · ")
                             if (extra.isNotBlank()) {
@@ -723,77 +773,99 @@ fun SubjectDetailScreen(
 
         // Block 9: the what-if. A plain line instead of the software disclaimer, no second
         // target readout (the target is set in Settings and named in the card above), and one
-        // live region, so a tap says the new projection once.
-        item {
-            SectionHeader("What if")
-            CleanSurfaceCard {
-                Text(
-                    text = "Try a number. Nothing here changes your record.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    StepperColumn(
-                        label = "Attend next",
-                        value = attendExtra,
-                        onDecrement = { if (attendExtra > 0) attendExtra-- },
-                        onIncrement = { if (attendExtra < 60) attendExtra++ },
-                        modifier = Modifier.weight(1f)
+        // live region, so a tap says the new projection once. No what-if on a paper with no
+        // classes: there is nothing to project from.
+        if (paper.hasClasses) {
+            item {
+                SectionHeader("What if")
+                CleanSurfaceCard {
+                    Text(
+                        text = "Try a number. Nothing here changes your record.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    StepperColumn(
-                        label = "Miss next",
-                        value = missExtra,
-                        onDecrement = { if (missExtra > 0) missExtra-- },
-                        onIncrement = { if (missExtra < 60) missExtra++ },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Spacer(Modifier.height(14.dp))
-                SubtleDivider()
-                Spacer(Modifier.height(12.dp))
-                val projLow = projectedHeld > 0 && projectedPercent < target
-                val projectedLine = if (projectedHeld > 0) {
-                    "${formatPercent(projectedPercent)} ($projectedAttended of $projectedHeld)" +
-                        if (projLow) " · below ${state.targetAttendancePercent}%" else " · on track"
-                } else {
-                    "No classes"
-                }
-                val projectedSpoken = if (projectedHeld > 0) {
-                    "Projected ${formatPercent(projectedPercent)}, $projectedAttended of $projectedHeld, " +
-                        if (projLow) "below ${state.targetAttendancePercent} percent." else "on track."
-                } else {
-                    "No classes."
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = "Projected attendance",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            // The colour says which way it is going; this says it in words too,
-                            // and it is the only live region in the block.
-                            text = projectedLine,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (projLow) sem.warning else sem.success,
-                            modifier = Modifier.semantics {
-                                liveRegion = LiveRegionMode.Polite
-                                contentDescription = projectedSpoken
-                            }
-                        )
+                    Spacer(Modifier.height(12.dp))
+                    if (largeText) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            StepperColumn(
+                                label = "Attend next",
+                                value = attendExtra,
+                                onDecrement = { if (attendExtra > 0) attendExtra-- },
+                                onIncrement = { if (attendExtra < 60) attendExtra++ },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            StepperColumn(
+                                label = "Miss next",
+                                value = missExtra,
+                                onDecrement = { if (missExtra > 0) missExtra-- },
+                                onIncrement = { if (missExtra < 60) missExtra++ },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            StepperColumn(
+                                label = "Attend next",
+                                value = attendExtra,
+                                onDecrement = { if (attendExtra > 0) attendExtra-- },
+                                onIncrement = { if (attendExtra < 60) attendExtra++ },
+                                modifier = Modifier.weight(1f)
+                            )
+                            StepperColumn(
+                                label = "Miss next",
+                                value = missExtra,
+                                onDecrement = { if (missExtra > 0) missExtra-- },
+                                onIncrement = { if (missExtra < 60) missExtra++ },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
-                    if (attendExtra > 0 || missExtra > 0) {
-                        TextButton(onClick = { attendExtra = 0; missExtra = 0 }) {
-                            Text("Reset")
+                    Spacer(Modifier.height(14.dp))
+                    SubtleDivider()
+                    Spacer(Modifier.height(12.dp))
+                    val projLow = projectedHeld > 0 && projectedPercent < target
+                    val projectedLine = if (projectedHeld > 0) {
+                        "${formatPercent(projectedPercent)} ($projectedAttended of $projectedHeld)" +
+                            if (projLow) " · below ${state.targetAttendancePercent}%" else " · on track"
+                    } else {
+                        "No classes"
+                    }
+                    val projectedSpoken = if (projectedHeld > 0) {
+                        "Projected ${formatPercent(projectedPercent)}, $projectedAttended of $projectedHeld, " +
+                            if (projLow) "below ${state.targetAttendancePercent} percent." else "on track."
+                    } else {
+                        "No classes."
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = "Projected attendance",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                // The colour says which way it is going; this says it in words
+                                // too, and it is the only live region in the block.
+                                text = projectedLine,
+                                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                                color = if (projLow) sem.warning else sem.success,
+                                modifier = Modifier.semantics {
+                                    liveRegion = LiveRegionMode.Polite
+                                    contentDescription = projectedSpoken
+                                }
+                            )
+                        }
+                        if (attendExtra > 0 || missExtra > 0) {
+                            TextButton(onClick = { attendExtra = 0; missExtra = 0 }) {
+                                Text("Reset")
+                            }
                         }
                     }
                 }
@@ -846,7 +918,9 @@ private fun SkeletonBar(widthFraction: Float, height: androidx.compose.ui.unit.D
             .fillMaxWidth(widthFraction)
             .height(height)
             .clip(MaterialTheme.shapes.small)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            // outlineVariant, not surfaceVariant: the surface variant measured 1.12 to 1 against
+            // the background in dark mode, which is a block nobody can see.
+            .background(MaterialTheme.colorScheme.outlineVariant)
     )
 }
 
@@ -906,6 +980,43 @@ private fun StepperColumn(
             }
         }
     }
+}
+
+/**
+ * Five classes is the floor for a rate. Below it a single class moves the number by tens, so the
+ * fraction stands alone rather than implying a swing that has not happened. A paper's own
+ * percentage is the exception: the plan sentence is computed from it, so it always shows.
+ */
+private const val RATE_NEEDS_CLASSES = 5
+
+/** Above this the text is large enough that a control and a heading cannot share a line. */
+private const val LARGE_TEXT_SCALE = 1.3f
+
+/**
+ * The clause a paper's state earns, without the full stop, or null when it has no classes.
+ *
+ * One builder for the list row, the subject card and the summary card, so the three cannot drift
+ * into three ways of saying the same thing. The counts go through the plurals, because "Attend
+ * the next 1 class" is what a numeral in front of a plural produces.
+ */
+@Composable
+private fun planClause(plan: PaperPlan, targetPercent: Int): String? = when {
+    !plan.hasClasses -> null
+    !plan.safe -> pluralStringResource(
+        R.plurals.attend_next, plan.mustAttend, plan.mustAttend, targetPercent.toString()
+    )
+    plan.canMiss == 0 -> "One more missed class puts you below $targetPercent%"
+    else -> pluralStringResource(
+        R.plurals.can_miss, plan.canMiss, plan.canMiss, targetPercent.toString()
+    )
+}
+
+/** The one word a row leads with, so the row and the sentence agree. */
+private fun statusWord(status: PaperStatus): String? = when (status) {
+    PaperStatus.SHORT -> "Short"
+    PaperStatus.CLOSE -> "Close"
+    PaperStatus.SAFE -> "Safe"
+    PaperStatus.NO_CLASSES -> null
 }
 
 /**

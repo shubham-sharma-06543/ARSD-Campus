@@ -370,7 +370,8 @@ fun MainAppScaffold(
                     // links in it any more. They live in their own tab.
                     is AppRoute.SubjectDetail -> SubjectDetailScreen(
                         paperId = route.paperId,
-                        state = state
+                        state = state,
+                        onRefresh = onRefreshPortal
                     )
                     is AppRoute.Academics -> AcademicsScreen(
                         state = state,
