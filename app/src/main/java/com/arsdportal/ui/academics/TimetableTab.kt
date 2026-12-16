@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -249,8 +250,14 @@ internal fun TimetableTab(
                         Text(if (state.classes.isEmpty()) "Import" else "Share / QR")
                     }
                     if (state.classes.isNotEmpty()) {
-                        TappableIconButton(onClick = { showImportDialog = true }) {
-                            Icon(Icons.Filled.QrCodeScanner, contentDescription = "Import a shared timetable")
+                        TextButton(onClick = { showImportDialog = true }) {
+                            Icon(
+                                Icons.Filled.QrCodeScanner,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text("Import")
                         }
                     }
                 }
@@ -351,12 +358,26 @@ internal fun TimetableTab(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Row {
-                                TappableIconButton(onClick = { editingSlotId = slot.id; showEditDialog = true }) {
-                                    Icon(Icons.Filled.Edit, contentDescription = "Edit ${slot.subject}")
+                            // Two actions a student has to be able to find without guessing at a
+                            // symbol, and one of them deletes. They say what they do.
+                            Column(horizontalAlignment = Alignment.End) {
+                                TextButton(onClick = { editingSlotId = slot.id; showEditDialog = true }) {
+                                    Icon(
+                                        Icons.Filled.Edit,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Edit")
                                 }
-                                TappableIconButton(onClick = { onDeleteSlot(slot.id) }) {
-                                    Icon(Icons.Filled.Delete, contentDescription = "Delete ${slot.subject}")
+                                TextButton(onClick = { onDeleteSlot(slot.id) }) {
+                                    Icon(
+                                        Icons.Filled.Delete,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Delete")
                                 }
                             }
                         }

@@ -143,7 +143,7 @@ fun NoticesWithChannel(
                     )
                 ) {
                     Text(
-                        text = labelOf(section, feed),
+                        text = labelOf(section),
                         style = MaterialTheme.typography.labelLarge,
                         color = if (isSelected) {
                             MaterialTheme.colorScheme.onPrimaryContainer
@@ -273,9 +273,9 @@ internal fun channelTabState(
  * The tab label: one short word, so it reads as the feed's name rather than as a sentence. The
  * full channel name is the heading of the section itself, where there is room for it.
  */
-private fun labelOf(section: UpdatesSection, feed: CollegeFeed?): String = when (section) {
-    UpdatesSection.OWN -> "Updates"
-    UpdatesSection.WEBSITE -> "Notices"
+private fun labelOf(section: UpdatesSection): String = when (section) {
+    UpdatesSection.OWN -> "App"
+    UpdatesSection.WEBSITE -> "College"
 }
 
 /**
