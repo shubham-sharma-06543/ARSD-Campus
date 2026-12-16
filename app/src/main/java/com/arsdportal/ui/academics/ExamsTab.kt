@@ -25,6 +25,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -538,9 +543,28 @@ private fun ExamEntryCard(
         daysLeft == 1 -> "Tomorrow"
         else -> "In $daysLeft days"
     }
+    // The calendar action exists only when the callback is present and the row is settled: an exam
+    // the sheet leaves unsettled may belong to another semester, so it is not offered. The three
+    // routes below are all built from that same condition, so none of them can drift from it.
+    val canAddToCalendar = onAddToCalendar != null && !entry.unsettled
+    var sheetOpen by remember { mutableStateOf(false) }
     CleanSurfaceCard(onClick = if (entry.sheetUrl.isNotBlank()) onOpenPdf else null) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (canAddToCalendar) {
+                        Modifier
+                            .combinedClickable(onClick = {}, onLongClick = { sheetOpen = true })
+                            .semantics {
+                                customActions = listOf(
+                                    androidx.compose.ui.semantics.CustomAccessibilityAction("Add to calendar") {
+                                        onAddToCalendar?.invoke(); true
+                                    }
+                                )
+                            }
+                    } else Modifier
+                ),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(
@@ -569,16 +593,34 @@ private fun ExamEntryCard(
                     )
                 }
             }
-            // A row the sheet leaves unsettled could be another semester's sitting or another
-            // paper, so it is not offered for the calendar.
-            if (onAddToCalendar != null && !entry.unsettled) {
-                TappableIconButton(onClick = onAddToCalendar) {
-                    Icon(
-                        imageVector = Icons.Filled.DateRange,
-                        contentDescription = "Add ${entry.paperName.ifBlank { entry.code }} exam to calendar"
-                    )
-                }
+            // Sighted users get the same action from a small button, cleared from the accessibility
+            // tree so it is not announced twice and is not an extra focus stop, or by a long press.
+            if (canAddToCalendar) {
+                Text(
+                    text = "⋮",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clickable { sheetOpen = true }
+                        .clearAndSetSemantics { }
+                )
             }
         }
+    }
+    if (sheetOpen) {
+        AlertDialog(
+            onDismissRequest = { sheetOpen = false },
+            title = { Text(entry.paperName.ifBlank { "Exam paper" }) },
+            text = { Text("Add this exam to your calendar?") },
+            confirmButton = {
+                TextButton(onClick = { sheetOpen = false; onAddToCalendar?.invoke() }) {
+                    Text("Add to calendar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { sheetOpen = false }) { Text("Cancel") }
+            }
+        )
     }
 }
