@@ -739,6 +739,30 @@ private fun TimetableSourceCard(sheet: AutoTimetableResult?, loading: Boolean) {
                 }
             )
         }
+        // What was read and what was assumed, in words. The picker works these out carefully and
+        // then used to say nothing about them, so a student had no way to tell an assumed section
+        // from a printed one.
+        Spacer(Modifier.height(4.dp))
+        val readFromPortal = buildString {
+            append("Course and semester are read from your portal record")
+            if (sheet.semester > 0) append(", semester ${sheet.semester}")
+            append(".")
+        }
+        Text(
+            text = readFromPortal,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = readFromPortal }
+        )
+        sheet.warnings.filter { it.isNotBlank() }.forEach { warning ->
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = warning,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = warning }
+            )
+        }
         Spacer(Modifier.height(4.dp))
         Text(
             text = "Wrong course, semester or section? Change it in the sheet settings on this screen.",
