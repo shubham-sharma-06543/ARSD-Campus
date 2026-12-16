@@ -38,7 +38,8 @@ fun AcademicsScreen(
     onMessage: (String) -> Unit,
     onRefreshSyllabi: () -> Unit = {},
     onOpenWebPortal: (String, String, Boolean) -> Unit = { _, _, _ -> },
-    onSignInAgain: () -> Unit = {}
+    onSignInAgain: () -> Unit = {},
+    onAssignTimetableCell: (String, String) -> Unit = { _, _ -> }
 ) {
     val allTabs = AcademicsTab.entries
     Column(modifier = Modifier.fillMaxSize()) {
@@ -66,7 +67,8 @@ fun AcademicsScreen(
                 onImportTimetable = onImportTimetable,
                 onRefreshDeptTimetables = onRefreshDeptTimetables,
                 onOpenDocument = onOpenDocument,
-                onMessage = onMessage
+                onMessage = onMessage,
+                onAssignCell = onAssignTimetableCell
             )
             AcademicsTab.MARKS -> MarksTab(state, onRefreshPortal, onSignInAgain)
             AcademicsTab.EXAMS -> ExamsTab(state, onRefreshExams, onOpenDocument, onOpenWebPortal)

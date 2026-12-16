@@ -2,6 +2,8 @@ package com.arsdportal.ui.academics
 
 import android.content.Intent
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -48,12 +50,15 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.arsdportal.AppUiState
+import com.arsdportal.data.AutoTimetableClass
 import com.arsdportal.data.AutoTimetableResult
 import com.arsdportal.data.ClassSlot
 import com.arsdportal.data.DocumentKind
 import com.arsdportal.data.ExportCache
 import com.arsdportal.data.InAppDocument
+import com.arsdportal.data.RegisteredPaper
 import com.arsdportal.data.TimetableCodec
+import com.arsdportal.data.TimetableMatcher
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.PullRefreshHost
@@ -78,7 +83,8 @@ internal fun TimetableTab(
     onImportTimetable: (String) -> Boolean,
     onRefreshDeptTimetables: () -> Unit,
     onOpenDocument: (InAppDocument) -> Unit,
-    onMessage: (String) -> Unit
+    onMessage: (String) -> Unit,
+    onAssignCell: (String, String) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -96,6 +102,12 @@ internal fun TimetableTab(
     }
     var showEditDialog by rememberSaveable { mutableStateOf(false) }
     var showShareDialog by rememberSaveable { mutableStateOf(false) }
+    // Classes the sheet names only by its own abbreviation. Listed once each, outside the week:
+    // an abbreviation nobody can read is not a class in the student's schedule.
+    val unresolvedClasses = state.autoTimetable?.classes
+        ?.filter { it.isUnresolved }
+        ?.distinctBy { TimetableMatcher.assignmentKey(it.rawDetails.ifBlank { it.subject }) }
+        .orEmpty()
     var showImportDialog by rememberSaveable { mutableStateOf(false) }
     var exportingIcs by rememberSaveable { mutableStateOf(false) }
 
@@ -165,6 +177,15 @@ internal fun TimetableTab(
             // corrected here. Seeing the source before the week is what lets a student catch a
             // sheet from the wrong section before they trust a single row of it.
             item { TimetableSourceCard(sheet = state.autoTimetable, loading = state.autoTimetableLoading) }
+            if (unresolvedClasses.isNotEmpty()) {
+                item(key = "unresolved_sheet_names") {
+                    UnresolvedSheetNamesCard(
+                        entries = unresolvedClasses,
+                        papers = TimetableMatcher.registeredPapers(state.snapshot),
+                        onAssign = onAssignCell
+                    )
+                }
+            }
             // The way back sits where the class was deleted and stays until another class is
             // deleted or it is used. A message that vanishes after four seconds is not an undo.
             state.lastDeletedSlot?.let { deleted ->
@@ -686,6 +707,104 @@ private fun TimetableSourceCard(sheet: AutoTimetableResult?, loading: Boolean) {
             text = "Wrong course, semester or section? Change it in the sheet settings on this screen.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/**
+ * The classes the college's sheet names only by its own abbreviation.
+ *
+ * Nothing is claimed about them beyond what the sheet printed: the app does not know which of the
+ * student's papers "PTCD" is, and guessing would put the wrong paper in his week. Each entry can be
+ * assigned to one of his registered papers once, and the choice is remembered for that workbook.
+ * The count of what is still unassigned is what the gap line above reports.
+ */
+@Composable
+private fun UnresolvedSheetNamesCard(
+    entries: List<AutoTimetableClass>,
+    papers: List<RegisteredPaper>,
+    onAssign: (String, String) -> Unit
+) {
+    var assigning by remember { mutableStateOf<AutoTimetableClass?>(null) }
+    CleanSurfaceCard {
+        SectionHeader(
+            title = "Classes the sheet names by abbreviation",
+            style = MaterialTheme.typography.titleSmall
+        )
+        Text(
+            text = "These are the college sheet's own short names. The app does not guess which of " +
+                "your papers they mean. Assign one once and it is remembered for this sheet.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        entries.forEach { c ->
+            val dayLabel = TimetableCodec.dayNames.getOrElse(c.day - 1) { "Day ${c.day}" }
+            val spoken = "Sheet name ${c.subject}. $dayLabel, ${c.start} to ${c.end}. " +
+                "The college sheet's own abbreviation, not one of your papers yet."
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 6.dp)
+                    .semantics(mergeDescendants = true) { contentDescription = spoken },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
+                ) {
+                    Text(c.subject, style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "$dayLabel · ${c.start}–${c.end} · the college sheet's own abbreviation",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                TextButton(
+                    onClick = { assigning = c },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .semantics { contentDescription = "Assign ${c.subject} to one of your papers" }
+                ) { Text("Assign") }
+            }
+        }
+    }
+    val target = assigning
+    if (target != null) {
+        AlertDialog(
+            onDismissRequest = { assigning = null },
+            title = { Text("Which paper is \"${target.subject}\"?") },
+            text = {
+                if (papers.isEmpty()) {
+                    Text("Your registered papers are not loaded yet, so there is nothing to assign this to.")
+                } else {
+                    Column(
+                        Modifier
+                            .heightIn(max = 360.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        papers.forEach { paper ->
+                            TextButton(
+                                onClick = {
+                                    onAssign(
+                                        TimetableMatcher.assignmentKey(target.rawDetails.ifBlank { target.subject }),
+                                        paper.code
+                                    )
+                                    assigning = null
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                            ) { Text(paper.name) }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { assigning = null }) { Text("Cancel") }
+            }
         )
     }
 }

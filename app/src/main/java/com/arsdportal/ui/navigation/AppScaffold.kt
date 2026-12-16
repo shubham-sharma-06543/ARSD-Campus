@@ -119,6 +119,7 @@ fun MainAppScaffold(
     onDeleteSlot: (String) -> Unit,
     onUndoDeleteSlot: () -> Unit = {},
     onImportTimetable: (String) -> Boolean,
+    onAssignTimetableCell: (String, String) -> Unit = { _, _ -> },
     onRefreshExams: () -> Unit,
     onRefreshDeptTimetables: () -> Unit,
     onRefreshCalendar: () -> Unit,
@@ -378,7 +379,8 @@ fun MainAppScaffold(
                         onMessage = onMessage,
                         onRefreshSyllabi = onRefreshSyllabi,
                         onOpenWebPortal = onOpenWebPortal,
-                        onSignInAgain = onSignInAgain
+                        onSignInAgain = onSignInAgain,
+                        onAssignTimetableCell = onAssignTimetableCell
                     )
                     AppRoute.Notices -> com.arsdportal.ui.feed.NoticesWithChannel(
                         state = state,

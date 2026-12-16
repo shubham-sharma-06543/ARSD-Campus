@@ -403,7 +403,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             isOffline = !NetworkClient.isOnline(app),
             classes = TimetableCodec.decodeJson(store.timetableJson),
             deptTimetables = store.loadDepartmentTimetables(),
-            autoTimetable = store.loadAutoTimetable(),
+            autoTimetable = withTimetableAssignments(store.loadAutoTimetable()),
             syllabi = store.loadSyllabi(),
             societies = store.loadSocieties(),
             departments = store.loadDepartments(),
@@ -1880,6 +1880,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
+    /**
+     * Applies the assignments the student already made to a timetable read from the college's
+     * sheet, so a class they named once keeps its paper name after every refresh.
+     */
+    private fun withTimetableAssignments(result: AutoTimetableResult?): AutoTimetableResult? {
+        if (result == null) return null
+        return CourseTimetableEngine.applyAssignments(
+            result = result,
+            assignments = store.loadTimetableAssignments(),
+            registered = TimetableMatcher.registeredPapers(_state.value.snapshot)
+        )
+    }
+
+    /**
+     * Names one class the college's sheet only abbreviates, once. The choice is remembered for
+     * that workbook, so the same abbreviation on another department's sheet is not inherited.
+     */
+    fun assignTimetableCell(cellKey: String, paperCode: String) {
+        val cur = _state.value.autoTimetable ?: return
+        if (cellKey.isBlank() || paperCode.isBlank()) return
+        store.putTimetableAssignment(
+            TimetableMatcher.assignmentStoreKey(cur.coreWorkbookUrl, cellKey),
+            paperCode
+        )
+        val updated = withTimetableAssignments(cur) ?: return
+        store.saveAutoTimetable(updated)
+        _state.update { it.copy(autoTimetable = updated) }
+    }
+
     fun loadAutoTimetable(
         force: Boolean = false,
         courseOverride: String = _state.value.autoTimetableCourseOverride,
@@ -1930,13 +1959,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         ?: "Could not build timetable from college Excel sheets."
                 )
             }
+            val withAssignments = withTimetableAssignments(result)
             if (result.problem.isBlank() && result.classes.isNotEmpty()) {
-                store.saveAutoTimetable(result)
+                store.saveAutoTimetable(withAssignments)
             }
             _state.update { stateNow ->
                 stateNow.copy(
                     autoTimetableLoading = false,
-                    autoTimetable = result,
+                    autoTimetable = withAssignments,
                     autoTimetableError = result.problem.ifBlank { null },
                     deptTimetables = store.loadDepartmentTimetables().ifEmpty { stateNow.deptTimetables }
                 )
@@ -1947,6 +1977,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun importAutoTimetableToPersonal() {
         val auto = _state.value.autoTimetable ?: return
         val candidateSlots = auto.classes.mapNotNull { c ->
+            // A class the app could not name is not imported: an abbreviation nobody can read is
+            // not a class in the student's week. It is offered for assignment on the Timetable tab.
+            if (c.isUnresolved) return@mapNotNull null
             if (!TimetableCodec.isValidRange(c.start, c.end) || c.subject.isBlank()) return@mapNotNull null
             ClassSlot(
                 id = UUID.randomUUID().toString(),
