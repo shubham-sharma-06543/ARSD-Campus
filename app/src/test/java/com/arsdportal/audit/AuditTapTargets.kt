@@ -530,45 +530,27 @@ open class AuditTapTargets {
         }
     }
 
-    /** The photo and achievement strips as the Updates tab draws them. */
+    /** The achievements strip as the Updates tab draws it. Pictures are not on that tab. */
     @Test
-    fun updatesStrips() = render("updates-strips") {
+    fun updatesAchievements() = render("updates-achievements") {
         val own = demoFeed().copy(own = ownFeed())
         AppFrame("Updates", PrimaryTab.NOTICES) {
-            androidx.compose.foundation.layout.Column(
-                Modifier.fillMaxSize().padding(16.dp),
-                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)
-            ) {
-                com.arsdportal.ui.home.UpdatePhotoStrip(
-                    banners = com.arsdportal.ui.home.bannersOf(own),
-                    channelTitle = "ARSD Campus Updates",
-                    onDownloadBytes = null
-                )
-                com.arsdportal.ui.home.UpdateAchievementsStrip(
-                    posts = com.arsdportal.ui.home.achievementsOf(own),
-                    channelTitle = "ARSD Campus Updates"
-                )
-            }
+            com.arsdportal.ui.home.UpdateAchievementsStrip(
+                posts = com.arsdportal.ui.home.achievementsOf(own),
+                channelTitle = "ARSD Campus Updates"
+            )
         }
     }
 
-    /** The same strips at the largest text size. */
+    /** The picture strip on its own, with the fifteen pictures that ship in the app. */
     @Test
-    fun updatesStripsLarge() = render("updates-strips-large", fontScale = 2f) {
-        val own = demoFeed().copy(own = ownFeed())
-        AppFrame("Updates", PrimaryTab.NOTICES) {
-            androidx.compose.foundation.layout.Column(
-                Modifier.fillMaxSize().padding(16.dp),
-                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)
-            ) {
-                com.arsdportal.ui.home.UpdatePhotoStrip(
-                    banners = com.arsdportal.ui.home.bannersOf(own),
+    fun homePhotoStrip() = render("home-photo-strip") {
+        AppFrame("Home", PrimaryTab.HOME) {
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(16.dp)) {
+                com.arsdportal.ui.home.HomePhotoStrip(
+                    banners = com.arsdportal.ui.home.bannersOf(null),
                     channelTitle = "ARSD Campus Updates",
                     onDownloadBytes = null
-                )
-                com.arsdportal.ui.home.UpdateAchievementsStrip(
-                    posts = com.arsdportal.ui.home.achievementsOf(own),
-                    channelTitle = "ARSD Campus Updates"
                 )
             }
         }

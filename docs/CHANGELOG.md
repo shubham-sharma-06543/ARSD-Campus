@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.5.31] - 2026-12-16 (Pictures In Their Place)
+
+### Changed
+- **The pictures have left the Updates tab.** They sat above the notices, so reaching a notice meant going past every photo first. Updates is notices, posts and achievements again, and nothing is in the way.
+- **The pictures are on Home, at the very end,** as a short strip with a "See all" button. "See all" opens the whole set as a list of rows, one picture and its caption at a time, never a grid. Nothing advances on its own, and each picture is one stop in the reading order.
+
 ## [2.5.30] - 2026-12-16 (Who Helped, And How Fast It Opens)
 
 Designed and tested with Ankit Pal, who suggested the campus photo idea, the outside sources idea and the startup work, and who reviewed the design.

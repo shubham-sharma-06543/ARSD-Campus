@@ -892,22 +892,15 @@ fun HomeScreen(
             }
         }
 
-        // Three pictures from his own channel, at the very end and nowhere else on Home. The full
-        // set lives on Updates, where the whole strip is.
+        // The pictures, at the very end of Home and nowhere else: a short strip, with "See all"
+        // for the whole set as a list of rows. Everything above this stays as it was.
         if (banners.isNotEmpty()) {
             item {
-                SectionHeader("Campus in pictures")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    banners.take(3).forEach { banner ->
-                        Box(Modifier.weight(1f)) {
-                            HomePhotoThumb(
-                                banner = banner,
-                                channelTitle = ownChannelTitle,
-                                onDownloadBytes = onDownloadBytes
-                            )
-                        }
-                    }
-                }
+                HomePhotoStrip(
+                    banners = banners,
+                    channelTitle = ownChannelTitle,
+                    onDownloadBytes = onDownloadBytes
+                )
             }
         }
         }
