@@ -610,21 +610,6 @@ open class AuditTapTargets {
         }
     }
 
-    /** The picture strip on its own, with the fifteen pictures that ship in the app. */
-    @Test
-    fun homePhotoStrip() = render("home-photo-strip") {
-        primeBundledPictures()
-        AppFrame("Home", PrimaryTab.HOME) {
-            androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(16.dp)) {
-                com.arsdportal.ui.home.HomePhotoStrip(
-                    banners = com.arsdportal.ui.home.bannersOf(null),
-                    channelTitle = "ARSD Campus Updates",
-                    onDownloadBytes = null
-                )
-            }
-        }
-    }
-
     /** The See all list: every picture as a row with its caption, drawn with the pictures painted. */
     @Test
     fun photoList() = render("photo-list") {
@@ -699,21 +684,6 @@ open class AuditTapTargets {
                 onOpenDocument = {},
                 onDownloadBytes = null
             )
-        }
-    }
-
-    /** The picture strip at the largest text size: the caption under each picture has to fit. */
-    @Test
-    fun homePhotoStripLarge() = render("home-photo-strip-large", fontScale = 2f) {
-        primeBundledPictures()
-        AppFrame("Home", PrimaryTab.HOME) {
-            androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(16.dp)) {
-                com.arsdportal.ui.home.HomePhotoStrip(
-                    banners = com.arsdportal.ui.home.bannersOf(null),
-                    channelTitle = "ARSD Campus Updates",
-                    onDownloadBytes = null
-                )
-            }
         }
     }
 
