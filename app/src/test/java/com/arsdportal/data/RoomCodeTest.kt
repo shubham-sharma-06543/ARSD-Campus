@@ -30,6 +30,10 @@ class RoomCodeTest {
         assertNull(RoomCode.decode("Dr."))
         assertNull(RoomCode.decode("Tutorial"))
         assertNull(RoomCode.decode("I-A"))
+        // A standalone number is a period index or a strength far more often than a room.
+        assertNull(RoomCode.decode("21"))
+        assertNull(RoomCode.decode("06"))
+        assertNull(RoomCode.decode("1L"))
     }
 
     @Test

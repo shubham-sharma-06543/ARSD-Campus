@@ -41,6 +41,10 @@ object RoomCode {
         // is a room only when it says which one: a number, or a tutorial room with none printed.
         if (number.isEmpty() && tutorial.isEmpty()) return null
         if (hall.isEmpty() && number.isEmpty()) return null
+        // A bare number is not a room. The sheets are full of standalone numbers - a period index,
+        // a strength, part of another code - and reading one as a room would strip it out of the
+        // paper's name and print it as a room the student does not have.
+        if (prefix.isEmpty() && tutorial.isEmpty() && hall.isEmpty()) return null
         val core = hall + number
         return when {
             tutorial.isNotEmpty() -> if (core.isEmpty()) "R-T" else "R-T-$core"
