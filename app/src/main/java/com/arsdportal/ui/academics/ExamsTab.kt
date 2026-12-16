@@ -26,7 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.layout.heightIn
@@ -38,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.semantics
@@ -555,7 +556,9 @@ private fun ExamEntryCard(
                 .then(
                     if (canAddToCalendar) {
                         Modifier
-                            .combinedClickable(onClick = {}, onLongClick = { sheetOpen = true })
+                            // A long press only: an empty onClick here would swallow the card's own
+                            // tap, which opens the date sheet.
+                            .pointerInput(Unit) { detectTapGestures(onLongPress = { sheetOpen = true }) }
                             .semantics {
                                 customActions = listOf(
                                     androidx.compose.ui.semantics.CustomAccessibilityAction("Add to calendar") {
