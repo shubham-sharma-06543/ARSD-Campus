@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.arsdportal.ui.theme.Spacing
 import kotlinx.coroutines.launch
 
 /**
@@ -142,7 +143,7 @@ fun FirstLaunchOnboardingScreen(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 52.dp)
+                    .heightIn(min = Spacing.touchTarget)
             ) {
                 Text(if (last) "Get started" else "Next")
             }

@@ -68,6 +68,7 @@ import com.arsdportal.ui.components.CompactDropdownSelector
 import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.TappableIconButton
+import com.arsdportal.ui.theme.Spacing
 
 @Composable
 fun LoginScreen(
@@ -254,7 +255,7 @@ fun LoginScreen(
                         shape = MaterialTheme.shapes.medium,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 52.dp)
+                            .heightIn(min = Spacing.touchTarget)
                             .semantics { liveRegion = LiveRegionMode.Polite }
                     ) {
                         if (busy) {

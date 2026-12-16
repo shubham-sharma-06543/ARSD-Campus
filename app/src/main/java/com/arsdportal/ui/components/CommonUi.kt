@@ -330,7 +330,7 @@ fun CleanSurfaceCard(
     if (onClick != null) {
         Surface(
             onClick = onClick,
-            modifier = base.heightIn(min = 52.dp),
+            modifier = base.heightIn(min = Spacing.touchTarget),
             shape = MaterialTheme.shapes.medium,
             color = containerColor,
             border = BorderStroke(1.5.dp, borderColor)
@@ -1019,8 +1019,10 @@ fun SectionSwitchRow(
                     } else {
                         MaterialTheme.colorScheme.onSurface
                     },
-                    // No ellipsis at a large font setting: the label wraps inside its own tab.
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)
+                    // No ellipsis at a large font setting: the label wraps inside its own tab. The
+                    // vertical padding puts the tab at Spacing.touchTarget with a labelLarge line,
+                    // so a tab and a button are the same height to tap.
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 16.dp)
                 )
             }
         }

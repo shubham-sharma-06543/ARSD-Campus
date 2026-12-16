@@ -54,6 +54,7 @@ import com.arsdportal.ui.login.LoginScreen
 import com.arsdportal.ui.navigation.MainAppScaffold
 import com.arsdportal.ui.onboarding.FirstLaunchOnboardingScreen
 import com.arsdportal.ui.theme.ArsdCampusTheme
+import com.arsdportal.ui.theme.Spacing
 
 class MainActivity : FragmentActivity() {
 
@@ -545,7 +546,7 @@ private fun AppLockScreen(
                 onClick = onUnlock,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 52.dp)
+                    .heightIn(min = Spacing.touchTarget)
             ) {
                 Text(stringResource(R.string.unlock_button))
             }

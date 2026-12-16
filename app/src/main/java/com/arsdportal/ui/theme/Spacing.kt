@@ -31,7 +31,12 @@ object Spacing {
     /** Inside a compact block, where insideCard would crowd it. */
     val medium = 10.dp
 
-    /** The least height a row or tile should have to stay comfortable to tap. */
+    /**
+     * The least height a row, a button or a tab should have: 52dp, which is what the app's primary
+     * buttons already set for themselves and what a row keeps even when its text is small. The
+     * accessibility audit's floor is 48dp, so this clears it with room. One number, so a screen never
+     * has to choose between a row that is 52 and a button that is 48.
+     */
     val touchTarget = 52.dp
 
     /** A shortcut tile's least height, so a two-line label does not shrink it. */
