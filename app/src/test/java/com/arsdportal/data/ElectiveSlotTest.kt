@@ -32,4 +32,16 @@ class ElectiveSlotTest {
     fun aPaperIsNotASlot() {
         assertFalse(parse("UPT I-A R-T-10 DR. SUMIT PRASAR").isElectivePlaceholder)
     }
+
+    @Test
+    fun aSeparatorIsNotAName() {
+        val slash = parse("GE/HINDI")
+        assertTrue(slash.isElectivePlaceholder)
+        assertEquals("HINDI", slash.electiveName)
+    }
+
+    @Test
+    fun aWordThatMerelyStartsWithACategoryIsNotASlot() {
+        assertFalse(parse("GEOLOGY I-A R-T-1").isElectivePlaceholder)
+    }
 }

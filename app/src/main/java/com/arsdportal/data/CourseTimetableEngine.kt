@@ -567,7 +567,9 @@ object CourseTimetableEngine {
     /** A cell that names a category and not a paper. */
     private val PLACEHOLDER = Regex(
         "^(?:GE|SEC|VAC|AEC|DSE)(?:\\s*/\\s*(?:GE|SEC|VAC|AEC|DSE))?" +
-            "(?:\\s*[-–]?\\s*(?:THEORY|PRACTICAL|LAB|TUTORIAL|TUT))?(?:\\s*/\\s*(?:THEORY|PRACTICAL|LAB|TUTORIAL|TUT))?$",
+            "(?:\\s*[-–]?\\s*(?:THEORY|PRACTICAL|LAB|TUTORIAL|TUT))?(?:\\s*/\\s*(?:THEORY|PRACTICAL|LAB|TUTORIAL|TUT))?" +
+            // A trailing separator is not a name: "GE-" is the same slot as "GE".
+            "(?:[\\s\\-–/:.]*)$",
         RegexOption.IGNORE_CASE
     )
 
