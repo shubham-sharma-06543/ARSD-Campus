@@ -2,7 +2,9 @@ package com.arsdportal.ui.attendance
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -36,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -80,6 +83,10 @@ fun AttendanceListScreen(
     val target = state.targetAttendancePercent.toDouble()
 
     if (snap == null) {
+        // The first read of a session. Three grey rows say work is happening where a blank
+        // screen used to; they are shapes, not numbers, so they are kept out of the reading
+        // order and one polite line says it once instead.
+        val firstLoad = state.syncing
         PullRefreshHost(
             isRefreshing = state.syncing,
             onRefresh = onRefresh,
@@ -90,13 +97,25 @@ fun AttendanceListScreen(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
             ) {
-                if (state.syncing) LinearProgressIndicator(Modifier.fillMaxWidth())
-                EmptyOrErrorState(
-                    title = "Attendance unavailable",
-                    body = state.syncError ?: "Pull down or tap Refresh to download your attendance from the college portal.",
-                    actionLabel = if (!state.syncing) "Refresh" else null,
-                    onAction = onRefresh
-                )
+                if (firstLoad) {
+                    AttendanceSkeletonRows()
+                } else {
+                    Column(Modifier.padding(horizontal = 16.dp)) {
+                        PortalStatusBanners(
+                            sessionExpired = state.sessionExpired,
+                            isOffline = state.isOffline,
+                            syncError = state.syncError,
+                            onRefresh = onRefresh,
+                            onSignInAgain = onSignInAgain
+                        )
+                    }
+                    EmptyOrErrorState(
+                        title = "Attendance unavailable",
+                        body = state.syncError ?: "Pull down or tap Refresh to download your attendance from the college portal.",
+                        actionLabel = "Refresh",
+                        onAction = onRefresh
+                    )
+                }
             }
         }
         return
@@ -751,6 +770,54 @@ fun SubjectDetailScreen(
             }
         }
     }
+}
+
+/**
+ * Three grey rows where the numbers will be, drawn while the first read is in flight.
+ *
+ * Static blocks, not a shimmer: the screen already has one progress line, and two moving things
+ * on a quiet screen read as a fault. Cleared from semantics, because the shapes carry nothing a
+ * reader can use; the one polite line beside them says the same thing in words.
+ */
+@Composable
+private fun AttendanceSkeletonRows() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = "Loading attendance",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+        )
+        repeat(3) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clearAndSetSemantics { }
+                    .padding(vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SkeletonBar(widthFraction = 0.62f, height = 18.dp)
+                SkeletonBar(widthFraction = 0.38f, height = 14.dp)
+            }
+        }
+    }
+}
+
+/** One grey block of a skeleton row. No animation: it is a place, not a signal. */
+@Composable
+private fun SkeletonBar(widthFraction: Float, height: androidx.compose.ui.unit.Dp) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth(widthFraction)
+            .height(height)
+            .clip(MaterialTheme.shapes.small)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+    )
 }
 
 @Composable
