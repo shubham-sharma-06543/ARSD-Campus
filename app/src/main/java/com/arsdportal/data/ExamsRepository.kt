@@ -876,8 +876,20 @@ object ExamsRepository {
         return runCatching { fmt.parse("$dateText $hhmm")?.time ?: 0L }.getOrDefault(0L)
     }
 
+    /** True when the sheet printed a clock time for this sitting. */
+    internal fun hasPrintedTime(entry: ExamEntry): Boolean = timeRe.find(entry.timeText) != null
+
     fun upcomingExams(entries: List<ExamEntry>, nowMillis: Long = System.currentTimeMillis()): List<ExamEntry> =
-        entries.filter { it.whenMillis >= nowMillis }.sortedBy { it.whenMillis }
+        entries
+            // A row the sheet prints without a time was stored as 00:00, so from 00:01 on the
+            // morning of the exam it stopped counting as upcoming and disappeared from Home and
+            // from the date sheet on the one day it mattered. A sitting with no printed time is
+            // now kept for the whole of its day; one with a time still ends when it starts.
+            .filter { entry ->
+                if (hasPrintedTime(entry)) entry.whenMillis >= nowMillis
+                else istDaysUntil(entry.whenMillis, nowMillis) >= 0
+            }
+            .sortedBy { it.whenMillis }
 
     /** Calendar-day difference in Asia/Kolkata so an exam tomorrow morning never shows "Today". */
     fun istDaysUntil(targetMillis: Long, nowMillis: Long = System.currentTimeMillis()): Int {
