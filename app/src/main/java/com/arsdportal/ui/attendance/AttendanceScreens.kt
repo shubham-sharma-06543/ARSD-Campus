@@ -535,7 +535,11 @@ fun SubjectDetailScreen(
                         if (paper.hasClasses) {
                             Text(
                                 text = if (paper.totalBenefit > 0) {
-                                    "${paper.effectiveAttended} of ${counted(paper.effectiveHeld, "class", "classes")} counted, ${counted(paper.totalBenefit, "class", "classes")} counted from other papers"
+                                    // The Bft. Med./ECA/Sports/NCC/NSS columns are classes the
+                                    // college credits to this paper for medical or activity
+                                    // reasons. They are not another paper's lectures, and the
+                                    // old wording said they were.
+                                    "${paper.effectiveAttended} of ${counted(paper.effectiveHeld, "class", "classes")} counted, plus ${counted(paper.totalBenefit, "class", "classes")} for attendance benefits"
                                 } else {
                                     "${paper.effectiveAttended} of ${counted(paper.effectiveHeld, "class", "classes")} counted"
                                 },
@@ -725,8 +729,11 @@ fun SubjectDetailScreen(
                             if (benefits.isNotEmpty()) {
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = "Classes attended ${m.attended} of ${m.held} · counted from other papers: ${benefits.joinToString(", ")}" +
-                                        if (m.totalAttendedWithBenefit > 0) " · total attended with benefit ${m.totalAttendedWithBenefit}" else "",
+                                    // Same wording rule as the paper header above: these are
+                                    // attendance benefits credited to this paper, not lectures
+                                    // from a different paper.
+                                    text = "Classes attended ${m.attended} of ${m.held} · attendance benefits: ${benefits.joinToString(", ")}" +
+                                        if (m.totalAttendedWithBenefit > 0) " · total attended with benefits ${m.totalAttendedWithBenefit}" else "",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
