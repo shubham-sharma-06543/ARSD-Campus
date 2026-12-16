@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
@@ -25,7 +24,6 @@ import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -36,7 +34,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,22 +43,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.arsdportal.AppUiState
-import com.arsdportal.R
+import com.arsdportal.data.AutoTimetableResult
 import com.arsdportal.data.ClassSlot
 import com.arsdportal.data.DocumentKind
 import com.arsdportal.data.ExportCache
 import com.arsdportal.data.InAppDocument
 import com.arsdportal.data.TimetableCodec
 import com.arsdportal.ui.components.CleanSurfaceCard
-import com.arsdportal.ui.components.CompactDropdownSelector
 import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.QrCodeImage
@@ -91,10 +84,6 @@ internal fun TimetableTab(
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val is24Hour = android.text.format.DateFormat.is24HourFormat(context)
-    val initialDay = TimetableCodec.todayIndex().coerceIn(1, 7)
-
-    var selectedDay by rememberSaveable { mutableIntStateOf(initialDay) }
-    var weekView by rememberSaveable { mutableStateOf(false) }
     var deptQuery by rememberSaveable { mutableStateOf("") }
     var showOfficialSheets by rememberSaveable { mutableStateOf(false) }
     // The slot being edited is remembered by its id, so a rotation keeps editing that slot
@@ -109,10 +98,6 @@ internal fun TimetableTab(
     var showShareDialog by rememberSaveable { mutableStateOf(false) }
     var showImportDialog by rememberSaveable { mutableStateOf(false) }
     var exportingIcs by rememberSaveable { mutableStateOf(false) }
-
-    val daySlots = remember(state.classes, selectedDay) {
-        TimetableCodec.forDay(state.classes, selectedDay)
-    }
 
     val knownSubjects = remember(state.snapshot, state.classes) {
         val set = LinkedHashSet<String>()
@@ -175,55 +160,11 @@ internal fun TimetableTab(
                     StatusBanner(message = "You are offline — personal timetable works normally", isError = false)
                 }
             }
-            item {
-                var dayMenuOpen by rememberSaveable { mutableStateOf(false) }
-                val dayLabel = if (weekView) {
-                    "Week overview (${pluralStringResource(R.plurals.classes, state.classes.size, state.classes.size)})"
-                } else {
-                    val count = daySlots.size
-                    val tag = if (selectedDay == initialDay) " · Today" else ""
-                    "${TimetableCodec.dayNames[selectedDay - 1]}$tag ($count)"
-                }
-                val dayOptions = remember(state.classes, initialDay) {
-                    buildList {
-                        add(0 to "Week overview (${state.classes.size})")
-                        TimetableCodec.dayNames.forEachIndexed { index, name ->
-                            val dayIdx = index + 1
-                            val cnt = TimetableCodec.forDay(state.classes, dayIdx).size
-                            val todayTag = if (dayIdx == initialDay) " (Today)" else ""
-                            add(dayIdx to "$name$todayTag · $cnt")
-                        }
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CompactDropdownSelector(
-                        activeLabel = dayLabel,
-                        options = dayOptions,
-                        selectedKey = if (weekView) 0 else selectedDay,
-                        onSelect = { key ->
-                            if (key == 0) weekView = true else {
-                                weekView = false
-                                selectedDay = key
-                            }
-                        },
-                        accessibilityLabel = "Select timetable day",
-                        expanded = dayMenuOpen,
-                        onExpandedChange = { dayMenuOpen = it },
-                        modifier = Modifier.weight(1f)
-                    )
-                    FilterChip(
-                        modifier = Modifier.heightIn(min = 48.dp),
-                        selected = weekView,
-                        onClick = { weekView = !weekView },
-                        label = { Text("Week") }
-                    )
-                }
-            }
-
+            // The sheet the week comes from, named at the top and always visible: which course,
+            // semester and section, when the college posted it, and that a wrong guess can be
+            // corrected here. Seeing the source before the week is what lets a student catch a
+            // sheet from the wrong section before they trust a single row of it.
+            item { TimetableSourceCard(sheet = state.autoTimetable, loading = state.autoTimetableLoading) }
             // The way back sits where the class was deleted and stays until another class is
             // deleted or it is used. A message that vanishes after four seconds is not an undo.
             state.lastDeletedSlot?.let { deleted ->
@@ -289,135 +230,45 @@ internal fun TimetableTab(
                 }
             }
 
-            if (weekView) {
-                val activeDays = (1..7).map { d -> d to TimetableCodec.forDay(state.classes, d) }
+            val weekDays = remember(state.classes) {
+                (1..7).map { day -> day to TimetableCodec.forDay(state.classes, day) }
                     .filter { it.second.isNotEmpty() }
-                if (activeDays.isEmpty()) {
-                    item {
-                        CleanSurfaceCard {
-                            EmptyOrErrorState(
-                                title = "Your weekly timetable is empty",
-                                body = "Tap Add class to put one in, or open the college department timetable below and add a whole day at once."
-                            )
-                        }
-                    }
-                } else {
-                    items(activeDays, key = { "day_${it.first}" }) { (dayNum, slots) ->
-                        CleanSurfaceCard(onClick = { weekView = false; selectedDay = dayNum }) {
-                            Text(
-                                text = "${TimetableCodec.dayNames[dayNum - 1]} (${slots.size})",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            slots.forEachIndexed { i, slot ->
-                                if (i > 0) SubtleDivider()
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 6.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = slot.subject,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Medium,
-                                        modifier = Modifier.weight(1f).padding(end = 8.dp)
-                                    )
-                                    Text(
-                                        text = TimetableCodec.formatRange(slot, is24Hour),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        // A time range is one fact. It used to break after the
-                                        // start time at a large text size, leaving "10:20 AM" on
-                                        // a line of its own under a subject.
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            } else if (daySlots.isEmpty()) {
+            }
+            if (weekDays.isEmpty()) {
                 item {
                     CleanSurfaceCard {
                         EmptyOrErrorState(
-                            title = "No classes on ${TimetableCodec.dayNames[selectedDay - 1]}",
-                            body = "Add classes for your own schedule, import from a classmate, or open an official department sheet below."
+                            title = "Your weekly timetable is empty",
+                            body = "Add a class, import one from a classmate, or open a department sheet below.",
+                            actionLabel = "Add a class",
+                            onAction = { editingSlotId = null; showEditDialog = true }
                         )
                     }
                 }
             } else {
-                items(daySlots, key = { it.id }) { slot ->
-                    CleanSurfaceCard {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            Column(
-                                Modifier
-                                    .weight(1f)
-                                    .padding(end = 8.dp)
-                                    .semantics(mergeDescendants = true) {}
-                            ) {
-                                Text(
-                                    text = TimetableCodec.formatRange(slot, is24Hour),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary
+                // The whole week in one scroll, Monday first, with today's heading saying Today.
+                // No day picker and no week switch: a week that needs a control to be a week is a
+                // list of days.
+                val today = TimetableCodec.todayIndex()
+                weekDays.forEach { (dayNum, slots) ->
+                    val dayName = TimetableCodec.dayNames.getOrElse(dayNum - 1) { "Day $dayNum" }
+                    item(key = "week_head_$dayNum") {
+                        SectionHeader(
+                            title = if (dayNum == today) "Today" else dayName,
+                            style = MaterialTheme.typography.titleMedium,
+                            spaceAbove = 20.dp
+                        )
+                    }
+                    item(key = "week_rows_$dayNum") {
+                        CleanSurfaceCard {
+                            slots.forEachIndexed { i, slot ->
+                                if (i > 0) SubtleDivider()
+                                WeekClassRow(
+                                    slot = slot,
+                                    is24Hour = is24Hour,
+                                    onEdit = { editingSlotId = slot.id; showEditDialog = true },
+                                    onDelete = { pendingDelete = slot }
                                 )
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = slot.subject,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                val meta = listOfNotNull(
-                                    slot.type,
-                                    slot.room.takeIf { it.isNotBlank() }?.let { "Room $it" },
-                                    slot.teacher.takeIf { it.isNotBlank() }
-                                ).joinToString(" · ")
-                                Text(
-                                    text = meta,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            // Two actions a student has to be able to find without guessing at a
-                            // symbol, and one of them deletes. They say what they do.
-                            Column(horizontalAlignment = Alignment.End) {
-                                TextButton(
-                                    onClick = { editingSlotId = slot.id; showEditDialog = true },
-                                    // The mark is decoration; the words carry the action, and the
-                                    // spoken label names the class so a screen reader says which.
-                                    modifier = Modifier.semantics {
-                                        contentDescription = "Edit ${slot.subject}"
-                                    }
-                                ) {
-                                    Icon(
-                                        Icons.Filled.Edit,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Edit")
-                                }
-                                TextButton(
-                                    onClick = { pendingDelete = slot },
-                                    modifier = Modifier.semantics {
-                                        contentDescription = "Delete ${slot.subject}"
-                                    }
-                                ) {
-                                    Icon(
-                                        Icons.Filled.Delete,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Delete")
-                                }
                             }
                         }
                     }
@@ -527,7 +378,7 @@ internal fun TimetableTab(
 
     if (showEditDialog) {
         SlotEditorDialog(
-            initialDay = editingSlot?.day ?: selectedDay,
+            initialDay = editingSlot?.day ?: TimetableCodec.todayIndex().coerceIn(1, 7),
             existing = editingSlot,
             allSlots = state.classes,
             knownSubjects = knownSubjects,
@@ -535,8 +386,6 @@ internal fun TimetableTab(
             onDismiss = { showEditDialog = false },
             onSave = { day, start, end, subject, teacher, room, type ->
                 onUpsertSlot(editingSlot?.id, day, start, end, subject, teacher, room, type)
-                selectedDay = day
-                weekView = false
                 showEditDialog = false
             }
         )
@@ -705,4 +554,138 @@ private fun writeTimetableIcs(cacheDir: File, slots: List<ClassSlot>): File {
     sb.appendLine("END:VCALENDAR")
     outFile.writeText(sb.toString(), Charsets.UTF_8)
     return outFile
+}
+
+/**
+ * One class in the week: the time, the paper, and where and with whom, on one stop.
+ *
+ * The two actions say what they do in words rather than in a symbol, and each spoken label names
+ * the class, so a reader knows which row a button belongs to before tapping it.
+ */
+@Composable
+private fun WeekClassRow(
+    slot: ClassSlot,
+    is24Hour: Boolean,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val meta = listOfNotNull(
+        slot.type.takeIf { it.isNotBlank() },
+        slot.room.takeIf { it.isNotBlank() }?.let { "Room $it" },
+        slot.teacher.takeIf { it.isNotBlank() }
+    ).joinToString(" · ")
+    val spoken = buildString {
+        append(TimetableCodec.formatRange(slot, is24Hour))
+        append(". ")
+        append(slot.subject)
+        if (meta.isNotBlank()) { append(". "); append(meta) }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top
+    ) {
+        Column(
+            Modifier
+                .weight(1f)
+                .padding(end = 8.dp)
+                .semantics(mergeDescendants = true) { contentDescription = spoken }
+        ) {
+            Text(
+                text = TimetableCodec.formatRange(slot, is24Hour),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                // A time range is one fact; it does not break after the start time.
+                maxLines = 1,
+                softWrap = false
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = slot.subject,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            if (meta.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = meta,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            TextButton(
+                onClick = onEdit,
+                modifier = Modifier.semantics { contentDescription = "Edit ${slot.subject}" }
+            ) { Text("Edit") }
+            TextButton(
+                onClick = onDelete,
+                modifier = Modifier.semantics { contentDescription = "Delete ${slot.subject}" }
+            ) { Text("Delete") }
+        }
+    }
+}
+
+/**
+ * Where the week came from: the course, semester and section the college's sheet was read for,
+ * and when it was posted.
+ *
+ * Always visible rather than tucked into a menu, because a sheet for the wrong section looks
+ * exactly like a sheet for the right one and the student is the only one who can tell. Nothing is
+ * claimed before the sheet has been read: the card says that instead.
+ */
+@Composable
+private fun TimetableSourceCard(sheet: AutoTimetableResult?, loading: Boolean) {
+    CleanSurfaceCard {
+        if (sheet == null || sheet.courseLabel.isBlank()) {
+            Text(
+                text = if (loading) {
+                    "Reading the college's timetable sheet..."
+                } else {
+                    "The college's timetable sheet has not been read yet. Pull to refresh."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            return@CleanSurfaceCard
+        }
+        val where = listOfNotNull(
+            sheet.courseLabel.takeIf { it.isNotBlank() },
+            "Semester ${sheet.semester}".takeIf { sheet.semester > 0 },
+            sheet.section.takeIf { it.isNotBlank() }?.let { "Section $it" }
+        ).joinToString(" · ")
+        Text(
+            text = where,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.semantics(mergeDescendants = true) {
+                contentDescription = "Timetable from $where"
+            }
+        )
+        val posted = sheet.sourceUpdatedAt.ifBlank {
+            sheet.fetchedAt.takeIf { it > 0 }
+                ?.let {
+                    java.text.SimpleDateFormat("d MMM, h:mm a", java.util.Locale.getDefault())
+                        .format(java.util.Date(it))
+                }
+                .orEmpty()
+        }
+        if (posted.isNotBlank()) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = "Posted $posted",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "Wrong course, semester or section? Change it in the sheet settings on this screen.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }
