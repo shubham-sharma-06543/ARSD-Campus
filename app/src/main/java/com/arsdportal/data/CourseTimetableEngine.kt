@@ -209,15 +209,34 @@ object CourseTimetableEngine {
         }
         if (targetSheet == null) {
             targetSheet = coreWorkbook.sheets.firstOrNull { it.daySchedules.isNotEmpty() } ?: coreWorkbook.sheets.first()
-            warnings.add(
-                "The college's workbook has no sheet for semester $targetSem, so this is the \"${targetSheet.name}\" sheet instead. Check that it is your semester."
-            )
+            // A sheet that holds several timetables names its semester inside each block, so the
+            // block picker below is the one that answers; only a single-timetable sheet is a guess.
+            if (splitBlocks(targetSheet).size <= 1) {
+                warnings.add(
+                    "The college's workbook has no sheet for semester $targetSem, so this is the \"${targetSheet.name}\" sheet instead. Check that it is your semester."
+                )
+            }
         }
 
         sourceSheets.add("${coreLink.title} (${targetSheet.name})")
 
         val facultyPapers = buildFacultyLookup(snapshot)
-        val extraction = extractClassesFromSheet(targetSheet, facultyPapers, snapshot)
+        // One sheet can hold several timetables stacked one under another. The block for this
+        // student's semester and section is the one read; when no block says which it is, the
+        // sheet is not read at all, because a week built from every block is four semesters in one.
+        val chosenBlock = pickBlock(targetSheet, targetSem, chosenSection)
+        if (chosenBlock == null) {
+            warnings.add(
+                "The \"${targetSheet.name}\" sheet holds several timetables and none of them says which semester and section it is, so no periods are shown."
+            )
+        } else if (chosenBlock !== targetSheet) {
+            warnings.add(
+                "The \"${targetSheet.name}\" sheet holds several timetables; the one shown is the block for semester $targetSem" +
+                    (if (chosenSection.isBlank()) "" else " section $chosenSection") + "."
+            )
+        }
+        val extraction = chosenBlock?.let { extractClassesFromSheet(it, facultyPapers, snapshot) }
+            ?: SheetExtraction(emptyList(), emptyList(), 0)
         val parsedClasses = extraction.classes
         if (parsedClasses.isEmpty()) {
             warnings.add(
@@ -475,7 +494,7 @@ object CourseTimetableEngine {
         targetSem: Int,
         section: String
     ): XlsxSheetContent? {
-        val valid = sheets.filterNot { it.name.trim().matches(Regex("Sheet\\d+", RegexOption.IGNORE_CASE)) }
+        val valid = sheets.filter { it.daySchedules.isNotEmpty() }.ifEmpty { sheets }
             .ifEmpty { sheets }
         if (valid.isEmpty()) return null
 
@@ -510,17 +529,24 @@ object CourseTimetableEngine {
                 // This workbook names its tabs by year, as I-A, III-B or II(H)A, so a bare "III"
                 // is the third year and not the third semester. Reading it as a semester is how a
                 // second year student was handed the third year tab.
+                // A bare token here is a year, not a semester, so it cannot be used. The semester
+                // printed in the sheet's own header can be, and that is all a workbook whose tabs
+                // are called "Sheet1" and "Sheet2" has to go on.
                 if (yearToken) score += 100
-                else if (semesterWord) score += 85
+                else if (semesterWord || subtitleSemHit) score += 85
             } else {
                 if (bareSemesterToken || semesterWord) score += 100
                 else if (subtitleSemHit) score += 85
             }
 
             if (secUpper.isNotBlank()) {
+                // A section is read only from a section marker or from a trailing letter token.
+                // "B.Sc(H) PH- Sec-A 1st Sem" used to match section B because the "B" of "B.Sc" is
+                // a token equal to the letter, so a section-B student was handed section A's sheet
+                // whenever the two scored the same and the listing order decided it.
                 val secMatch = toks.lastOrNull() == secUpper ||
-                    toks.any { it == secUpper || it == "SEC$secUpper" } ||
-                    Regex("(?:SEC|SEM|\\))\\s*$secUpper\\b").containsMatchIn(u)
+                    toks.any { it == "SEC$secUpper" || it == "SECTION$secUpper" } ||
+                    Regex("(?:SEC|SECTION)\\.?\\s*[- ]?\\s*$secUpper\\b").containsMatchIn(u)
                 if (secMatch) score += 40
             }
             if (sheet.daySchedules.isNotEmpty()) score += 10
@@ -528,8 +554,61 @@ object CourseTimetableEngine {
         }.maxByOrNull { it.first }?.takeIf { it.first >= 40 }?.second
     }
 
+    /**
+     * The timetables inside a sheet that holds more than one, or the sheet itself when it holds
+     * one.
+     *
+     * A block starts where the day run starts again. The Chemistry workbook puts all four odd
+     * semesters, both sections of each, into one sheet, each block repeating Monday to Saturday,
+     * so reading the sheet whole merges every semester into one week. A sheet that merely lists a
+     * day twice keeps its single block: a split only counts when every part looks like a week.
+     */
+    internal fun splitBlocks(sheet: XlsxSheetContent): List<XlsxSheetContent> {
+        if (sheet.daySchedules.size <= 1) return listOf(sheet)
+        val blocks = ArrayList<MutableList<XlsxDaySchedule>>()
+        var previousDay = Int.MAX_VALUE
+        sheet.daySchedules.forEach { day ->
+            val index = dayNameToNumber(day.dayName) ?: previousDay
+            if (blocks.isEmpty() || index <= previousDay) blocks.add(ArrayList())
+            blocks.last().add(day)
+            previousDay = index
+        }
+        val weeks = blocks.filter { block -> block.map { it.dayName }.distinct().size >= 3 }
+        if (blocks.size <= 1 || weeks.size != blocks.size) return listOf(sheet)
+        return blocks.map { sheet.copy(daySchedules = it) }
+    }
+
+    /**
+     * The block of a stacked sheet that belongs to this student, or null when no block says which
+     * semester and section it is.
+     *
+     * Null is a real answer: it means the sheet cannot be read for this student, and the caller
+     * shows nothing rather than a week made of four semesters.
+     */
+    internal fun pickBlock(sheet: XlsxSheetContent, targetSem: Int, section: String): XlsxSheetContent? {
+        val blocks = splitBlocks(sheet)
+        if (blocks.size <= 1) return sheet
+        val roman = arrayOf("", "I", "II", "III", "IV", "V", "VI", "VII", "VIII")[targetSem.coerceIn(1, 8)]
+        val semPattern = Regex("\\b(?:SEM|SEMESTER)\\.?\\s*(?:$targetSem|$roman)\\b", RegexOption.IGNORE_CASE)
+        val secPattern = if (section.isBlank()) {
+            null
+        } else {
+            Regex("\\bSEC(?:TION)?\\.?\\s*[- ]?\\s*$section\\b", RegexOption.IGNORE_CASE)
+        }
+        val best = blocks.map { block ->
+            val text = block.daySchedules.joinToString(" ") { day ->
+                day.entries.joinToString(" ") { it.details }
+            }
+            var score = 0
+            if (semPattern.containsMatchIn(text)) score += 2
+            if (secPattern != null && secPattern.containsMatchIn(text)) score += 1
+            score to block
+        }.maxByOrNull { it.first } ?: return null
+        return if (best.first >= 2) best.second else null
+    }
+
     internal fun extractAvailableSections(sheets: List<XlsxSheetContent>, targetSem: Int): List<String> {
-        val valid = sheets.filterNot { it.name.trim().matches(Regex("Sheet\\d+", RegexOption.IGNORE_CASE)) }
+        val valid = sheets.filter { it.daySchedules.isNotEmpty() }.ifEmpty { sheets }
         val romanSem = arrayOf("", "I", "II", "III", "IV", "V", "VI", "VII", "VIII")[targetSem.coerceIn(1, 8)]
         val yearBased = valid.none { s ->
             Regex("\\b(?:V|VI|VII|VIII|5TH|6TH|7TH|8TH|5|6|7|8)\\b").containsMatchIn(s.name.uppercase(Locale.US))
