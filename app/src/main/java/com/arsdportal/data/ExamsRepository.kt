@@ -1100,6 +1100,17 @@ object ExamsRepository {
         // The time a block states once for all its rows - the SOL sheets stack a weekday, a date and a
         // time in one right-hand column, so the time can sit on the line under the date.
         var blockTime: String? = null
+        // A sheet that states more than one session time has no single hour that belongs to every
+        // row, so the top-of-document time is not used as a fallback on it. Measured over the 41
+        // sheets on the December 2026 page: every one states a single time, so this guard costs
+        // nothing today and stops the first two-session sheet from being read with the morning hour
+        // on an evening paper.
+        val statedSessionTimes = Regex(
+            "(?:TIME\\s+OF\\s+COMMENCEMENT|DATE\\s+OF\\s+EXAM)[^0-9]{0,40}" +
+                "(\\d{1,2}[:.]\\d{2}\\s*(?:AM|PM|A\\.M\\.?|P\\.M\\.?))",
+            RegexOption.IGNORE_CASE
+        ).findAll(text).map { it.groupValues[1].uppercase(Locale.US).replace(".", "") }.toSet()
+        val headerTimeApplies = statedSessionTimes.size <= 1
         for ((lineIdx, rawLine) in lines.withIndex()) {
             // Checked every so often rather than every line: cheap, and fine enough to stop a slow
             // sheet from holding the refresh open.
@@ -1296,7 +1307,9 @@ object ExamsRepository {
                 // A time stated once for the whole document is not any one paper's time, and
                 // using it is how a morning default reached an evening paper. A row with no
                 // printed time keeps an empty time and the screen says it is not published.
-                val time = rowTime ?: carryTime ?: blockTime ?: headerTime ?: ""
+                val time = rowTime ?: carryTime ?: blockTime
+                    ?: (if (headerTimeApplies) headerTime else null)
+                    ?: ""
                 // No printed time means no sitting to show: a paper without a time would put an
                 // exam in his calendar that he cannot sit.
                 if (time.isBlank()) continue
