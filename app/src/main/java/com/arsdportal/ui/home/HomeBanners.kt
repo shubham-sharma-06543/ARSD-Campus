@@ -128,34 +128,6 @@ fun PhotoListContent(
     }
 }
 
-@Composable
-private fun PhotoCard(
-    banner: HomeBanner,
-    big: Boolean,
-    onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)?,
-    onClick: () -> Unit
-) {
-    CleanSurfaceCard(
-        modifier = Modifier.fillMaxWidth(),
-        onClick = onClick
-    ) {
-        PhotoWindow(banner = banner, onDownloadBytes = onDownloadBytes)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = banner.caption,
-            style = if (big) {
-                MaterialTheme.typography.bodyMedium
-            } else {
-                MaterialTheme.typography.bodySmall
-            },
-            fontWeight = FontWeight.Medium,
-            maxLines = if (big) 8 else 4,
-            overflow = TextOverflow.Ellipsis,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-    }
-}
-
 /** A fixed 16:9 window with the picture fitted inside it, so nothing is cropped or stretched. */
 @Composable
 private fun PhotoWindow(

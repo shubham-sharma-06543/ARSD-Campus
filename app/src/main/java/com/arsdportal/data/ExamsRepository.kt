@@ -1267,7 +1267,6 @@ object ExamsRepository {
                 if (rowSemester.trimStart('0') != hisSemester.trimStart('0')) continue
                 // A subject that has no written paper has no sitting to show.
                 if (PRACTICAL_ONLY_RE.containsMatchIn(line)) continue
-                val unverified = false
                 // The name on the sheet has to be this paper's name too. Case, spacing,
                 // punctuation and a line wrap are not a difference; a genuinely different name
                 // for the same code stays visible instead of one of them being picked.
@@ -1326,7 +1325,6 @@ object ExamsRepository {
                         sheetUrl = sheetUrl,
                         whenMillis = millisOf(date, time),
                         semesterText = rowSemester,
-                        semesterUnverified = unverified,
                         semesterCarried = semesterCarried,
                         nameUnverified = nameUnverified
                     )

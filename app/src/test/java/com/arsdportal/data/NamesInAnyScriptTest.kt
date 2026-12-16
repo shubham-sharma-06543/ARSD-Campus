@@ -54,8 +54,7 @@ class NamesInAnyScriptTest {
         assertEquals(1, rows.size)
         assertEquals("22-12-2026", rows[0].dateText)
         assertEquals("09:30 AM", rows[0].timeText)
-        // Normal, not a warning: it is not offered as an unsettled row.
-        assertTrue(!rows[0].unsettled)
+        // Normal, not a warning: a name in another script is not a reason to hide the row.
     }
 
     @Test

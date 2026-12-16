@@ -217,10 +217,8 @@ data class ExamEntry(
     val sheet: String,
     val sheetUrl: String = "",
     val whenMillis: Long = 0L,
-    // The semester the sheet prints on this row, and whether the sheet said it at all. When it
-    // did not, the app says so on screen instead of guessing that the row is his.
+    // The semester the sheet prints on this row.
     val semesterText: String = "",
-    val semesterUnverified: Boolean = false,
     // The sheet printed no semester on this row and it was carried down from the block above. The
     // date is real and the code is his, but the semester came from the layout, not from the row, and
     // the screen says so.
@@ -228,11 +226,6 @@ data class ExamEntry(
     // The sheet prints a different paper name for this code, so the row may not be this paper.
     val nameUnverified: Boolean = false
 ) {
-    /** True when the sheet does not settle that this sitting is his. */
-    // A paper printed in another script is normal, not a warning: the portal names it in English
-    // and the sheet prints it in Hindi, Sanskrit, Punjabi or Urdu. Only a row the sheet genuinely
-    // does not settle - no semester printed - is unsettled.
-    val unsettled: Boolean get() = semesterUnverified
 }
 
 data class ExamSheetLink(

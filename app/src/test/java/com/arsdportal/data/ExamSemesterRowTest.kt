@@ -42,7 +42,6 @@ class ExamSemesterRowTest {
         assertEquals(1, rows.size)
         assertEquals("23-12-2026", rows.single().dateText)
         assertEquals("1", rows.single().semesterText)
-        assertTrue(!rows.single().semesterUnverified)
     }
 
     @Test
@@ -137,7 +136,6 @@ class ExamSemesterRowTest {
             mapOf("2344001101" to "Programming using C++")
         )
         assertEquals(1, rows.size)
-        assertTrue(!rows.single().unsettled)
     }
 
     @Test

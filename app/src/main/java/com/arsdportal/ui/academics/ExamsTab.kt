@@ -673,10 +673,11 @@ private fun ExamEntryCard(
         daysLeft == 1 -> "Tomorrow"
         else -> "In $daysLeft days"
     }
-    // The calendar action exists only when the callback is present and the row is settled: an exam
-    // the sheet leaves unsettled may belong to another semester, so it is not offered. The three
-    // routes below are all built from that same condition, so none of them can drift from it.
-    val canAddToCalendar = onAddToCalendar != null && !entry.unsettled
+    // The calendar action exists when the caller offers it. It used to be hidden for rows the sheet
+    // "left unsettled", but nothing ever set that flag - it was hardcoded false - so the condition
+    // claimed a check that never happened. A row whose semester was carried rather than printed says
+    // so in words instead, which is the honest version of the same concern.
+    val canAddToCalendar = onAddToCalendar != null
     var sheetOpen by remember { mutableStateOf(false) }
     // One stop per exam. The card itself is the single accessibility node, so a screen reader reads
     // the exam once, in the order a student asks the question: the date, which paper, which shift,
@@ -738,14 +739,6 @@ private fun ExamEntryCard(
                         text = countdown,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                if (entry.unsettled) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "This row does not print a semester, so it may belong to another semester.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 if (entry.semesterCarried) {
