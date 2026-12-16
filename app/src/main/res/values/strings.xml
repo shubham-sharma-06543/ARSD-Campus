@@ -174,4 +174,6 @@
 
     <string name="you_pictures_title">Campus in pictures</string>
     <string name="you_pictures_subtitle">Fifteen pictures of the college, each described in words</string>
+
+    <string name="home_attendance_heading">Attendance</string>
 </resources>

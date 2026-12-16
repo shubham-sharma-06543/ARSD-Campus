@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.School
@@ -310,6 +311,8 @@ fun HomeScreen(
         }
 
 
+        item { SectionHeader(stringResource(R.string.home_today), icon = Icons.Filled.DateRange) }
+
         // Block 2: today, the largest thing on the screen. At most five lines: the label row,
         // the class that is happening or next, up to two more of today's classes, and the way to
         // the timetable. The whole card is one stop, and its one sentence is the same facts.
@@ -423,6 +426,13 @@ fun HomeScreen(
                     onClick = { onOpenAcademicsTab(AcademicsTab.TIMETABLE) },
                     modifier = Modifier.semantics(mergeDescendants = true) { heading() }
                 ) {
+                    Icon(
+                        imageVector = Icons.Filled.DateRange,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(Modifier.height(Spacing.tight))
                     Text(
                         text = if (state.classes.isEmpty()) {
                             stringResource(R.string.home_no_timetable)
@@ -455,6 +465,8 @@ fun HomeScreen(
                 }
             }
         }
+
+        item { SectionHeader(stringResource(R.string.home_attendance_heading), icon = Icons.Filled.CheckCircle) }
 
         // Block 3: attendance, three lines, no ring and no pill. The percentage is a number, not
         // a shape to read, and the plan sentence is the app's own arithmetic and says so.
@@ -531,6 +543,29 @@ fun HomeScreen(
                         color = if (plan.safe) sem.success else sem.warning
                     )
                 }
+                if (hasClasses) {
+                    // A thin line under the numbers: progress to the target, in the colour the
+                    // sentence uses. It replaces the ring, it is not the ring back: no circle, no
+                    // animation, and the card's own sentence already says the percentage and the
+                    // target, so nothing is left to be read from the line alone.
+                    Spacer(Modifier.height(Spacing.tight))
+                    val fraction = (snap.overallPercentExact / 100.0).toFloat().coerceIn(0f, 1f)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(MaterialTheme.shapes.extraSmall)
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(fraction)
+                                .height(4.dp)
+                                .clip(MaterialTheme.shapes.extraSmall)
+                                .background(if (isShortOverall) sem.warning else sem.success)
+                        )
+                    }
+                }
                 if (shortLine != null) {
                     Spacer(Modifier.height(Spacing.tight))
                     Text(
@@ -541,6 +576,8 @@ fun HomeScreen(
                 }
             }
         }
+
+        item { SectionHeader(stringResource(R.string.home_exam_section), icon = Icons.Filled.School) }
 
         // Block 4: the next exam, in one row that never disappears and is never merged, because
         // a merged row swallows the button inside it.
@@ -567,6 +604,15 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (exam == null) {
+                    Icon(
+                        imageVector = Icons.Filled.DateRange,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
                 Text(
                     text = line,
                     style = MaterialTheme.typography.bodyMedium,
@@ -583,7 +629,7 @@ fun HomeScreen(
 
         // Block 5: Notifications. His own channel, the newest post, and the way into the rest.
         item {
-            SectionHeader(stringResource(R.string.home_notifications))
+            SectionHeader(stringResource(R.string.home_notifications), icon = Icons.Filled.Notifications)
             val ownFeed = state.feed?.own ?: state.feed
             val post = ownFeed?.posts?.firstOrNull()
             CleanSurfaceCard(onClick = { onOpenUpdates("OWN") }) {
@@ -599,11 +645,20 @@ fun HomeScreen(
                             Text(stringResource(R.string.home_try_again))
                         }
                     }
-                    post == null -> Text(
-                        text = stringResource(R.string.home_nothing_posted),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    post == null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Filled.Notifications,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.home_nothing_posted),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     else -> {
                         Text(
                             text = post.text,
@@ -635,7 +690,7 @@ fun HomeScreen(
 
         // Block 6: Updates. The newest college circular, and the way into the rest.
         item {
-            SectionHeader(stringResource(R.string.home_updates))
+            SectionHeader(stringResource(R.string.home_updates), icon = Icons.Filled.Campaign)
             val latest = state.notices.firstOrNull { it.id in state.newNoticeIds }
                 ?: state.notices.firstOrNull()
             CleanSurfaceCard(onClick = { onOpenUpdates("WEBSITE") }) {
@@ -650,11 +705,20 @@ fun HomeScreen(
                             Text(stringResource(R.string.home_try_again))
                         }
                     }
-                    latest == null -> Text(
-                        text = stringResource(R.string.home_no_circulars),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    latest == null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Filled.Campaign,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.home_no_circulars),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     else -> {
                         Text(
                             text = latest.title,
@@ -884,14 +948,14 @@ private fun QuickTile(
                     imageVector = icon,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(24.dp)
                 )
             } else if (painter != null) {
                 Icon(
                     painter = painter,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(24.dp)
                 )
             }
             Spacer(Modifier.height(6.dp))

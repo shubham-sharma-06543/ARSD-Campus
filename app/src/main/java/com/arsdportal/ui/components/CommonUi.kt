@@ -234,7 +234,33 @@ fun saveBytesToDownloads(
 }
 
 @Composable
-fun SectionHeader(title: String, modifier: Modifier = Modifier) {
+fun SectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    /** A mark that says what the section is. Decoration to a screen reader: the words say it. */
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null
+) {
+    if (icon != null) {
+        Row(
+            modifier = modifier.padding(top = 12.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.semantics { heading() }
+            )
+        }
+        return
+    }
     Text(
         text = title,
         // A heading reads as a heading: larger than body text, in the main ink colour, with the
