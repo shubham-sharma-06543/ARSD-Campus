@@ -154,11 +154,12 @@ object ExamsRepository {
                 skipped.add(sheet.label)
                 continue
             }
-            val cachedBytes = if (!forceRefresh) cacheStore?.loadCachedDocBytes(sheet.url) else null
+            val key = cacheKey(sheet.url)
+            val cachedBytes = if (!forceRefresh) cacheStore?.loadCachedDocBytes(key) else null
             val bytes = cachedBytes ?: runCatching {
                 http.getBytes(sheet.url, MAX_SHEET_BYTES, retries = 2)
             }.getOrNull()?.also { fresh ->
-                cacheStore?.saveCachedDocBytes(sheet.url, fresh)
+                cacheStore?.saveCachedDocBytes(key, fresh)
             }
             if (bytes == null) {
                 skipped.add(sheet.label)
@@ -535,6 +536,19 @@ object ExamsRepository {
             else -> ""
         }
     }
+
+    /**
+     * The cache key for one sheet.
+     *
+     * The URL alone would serve a sheet parsed by an older reader after a parsing change, silently
+     * showing shapes the current code no longer produces. The version is bumped whenever the reader
+     * changes what it can understand, so an old cache is simply not found and the sheet is read
+     * again - a cache that heals itself instead of one that has to be cleared by hand.
+     */
+    private fun cacheKey(url: String): String = "exam-sheet-v$SHEET_PARSER_VERSION|$url"
+
+    /** Bumped when the reader's understanding changes, never for an unrelated change. */
+    private const val SHEET_PARSER_VERSION = 2
 
     internal fun isElectiveSheetLabel(label: String): Boolean {
         val u = label.uppercase()
