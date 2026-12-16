@@ -511,7 +511,11 @@ fun HomeScreen(
             }
             CleanSurfaceCard(
                 onClick = { onSelectTab(PrimaryTab.ATTENDANCE) },
-                containerColor = if (isShortOverall) sem.warningContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f),
+                // No tinted container. A translucent container darkens toward the background in dark
+                // mode instead of lifting off it, so the same card read as a highlight in light mode
+                // and as a smudge in dark. The warning border and the words already carry the fact;
+                // the fill was decoration that only worked in one theme.
+                containerColor = MaterialTheme.colorScheme.surface,
                 borderColor = if (isShortOverall) sem.warning else MaterialTheme.colorScheme.outline,
                 modifier = Modifier.semantics(mergeDescendants = true) {
                     // No heading(): this card opens the Attendance tab.

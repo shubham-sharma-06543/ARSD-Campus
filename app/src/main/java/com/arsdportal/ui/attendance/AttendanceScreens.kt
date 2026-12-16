@@ -975,51 +975,48 @@ private fun StepperColumn(
     onIncrement: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
+    // A flat block, not a second card. This used to be a shapes.small surface with a 1dp border and
+    // 10dp of padding inside a CleanSurfaceCard, which is shapes.medium with a 1.5dp border and 16dp
+    // of padding: two corner radii and two border weights on one screen, and the inner one read as a
+    // card inside a card. The dividers above and below separate it now.
+    Column(
         modifier = modifier,
-        shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(
-            modifier = Modifier.padding(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(6.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(6.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            OutlinedButton(
+                onClick = onDecrement,
+                enabled = value > 0,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                modifier = Modifier.semantics { contentDescription = "Decrease $label" }
             ) {
-                OutlinedButton(
-                    onClick = onDecrement,
-                    enabled = value > 0,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                    modifier = Modifier.semantics { contentDescription = "Decrease $label" }
-                ) {
-                    Text("-", style = MaterialTheme.typography.titleMedium, modifier = Modifier.clearAndSetSemantics { })
-                }
-                // Read before the modifier: a resource lookup is composable, and the lambda
-                // inside semantics { } is not.
-                val valueText = "$label: " + pluralStringResource(R.plurals.classes, value, value)
-                Text(
-                    text = value.toString(),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.semantics { contentDescription = valueText }
-                )
-                OutlinedButton(
-                    onClick = onIncrement,
-                    enabled = value < 60,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                    modifier = Modifier.semantics { contentDescription = "Increase $label" }
-                ) {
-                    Text("+", style = MaterialTheme.typography.titleMedium, modifier = Modifier.clearAndSetSemantics { })
-                }
+                Text("-", style = MaterialTheme.typography.titleMedium, modifier = Modifier.clearAndSetSemantics { })
+            }
+            // Read before the modifier: a resource lookup is composable, and the lambda
+            // inside semantics { } is not.
+            val valueText = "$label: " + pluralStringResource(R.plurals.classes, value, value)
+            Text(
+                text = value.toString(),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.semantics { contentDescription = valueText }
+            )
+            OutlinedButton(
+                onClick = onIncrement,
+                enabled = value < 60,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                modifier = Modifier.semantics { contentDescription = "Increase $label" }
+            ) {
+                Text("+", style = MaterialTheme.typography.titleMedium, modifier = Modifier.clearAndSetSemantics { })
             }
         }
     }
