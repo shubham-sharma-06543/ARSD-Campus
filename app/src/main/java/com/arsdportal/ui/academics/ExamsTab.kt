@@ -603,6 +603,14 @@ internal fun provenanceLine(exams: com.arsdportal.data.ExamResult): String {
                 described.joinToString("; ") + "."
         )
     }
+    if (exams.excludedNonRegular > 0) {
+        parts.add(
+            "${exams.excludedNonRegular} " +
+                (if (exams.excludedNonRegular == 1) "sitting is" else "sittings are") +
+                " for SOL or NCWEB students only and " +
+                (if (exams.excludedNonRegular == 1) "is" else "are") + " not shown."
+        )
+    }
     if (exams.skippedSheets.isNotEmpty()) {
         parts.add(
             (if (exams.skippedSheets.size == 1) "One sheet" else "${exams.skippedSheets.size} sheets") +

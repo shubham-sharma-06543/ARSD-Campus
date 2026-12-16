@@ -271,6 +271,10 @@ data class ExamResult(
     val sheetVersions: List<SheetVersion> = emptyList(),
     // The sitting the list is for, in words - "December 2026" - so the screen can say it once.
     val seasonLabel: String = "",
+    // How many rows the sheets limit to students who are not regular students here - SOL, NCWEB,
+    // ex-students, reappear and improvement candidates. Counted so the screen can say once what it
+    // left out instead of hiding it.
+    val excludedNonRegular: Int = 0,
     val allSheets: List<ExamSheetLink> = emptyList(),
     val catalog: List<ExamEntry> = emptyList(),
     val sourceIndexUrl: String = "",

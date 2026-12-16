@@ -171,6 +171,7 @@ object ExamsRepository {
         val skipped = ArrayList<String>()
         val garbled = ArrayList<String>()
         val versions = ArrayList<SheetVersion>()
+        val excludedNonRegular = ArrayList<String>()
         var total = 0
         val readStartedAt = System.currentTimeMillis()
 
@@ -239,6 +240,7 @@ object ExamsRepository {
                 val rows = runCatching {
                     parsePdfText(
                         text, sheet.label, sheet.url, targets, hisSemester, normalizedPapers,
+                        excludedNonRegular = excludedNonRegular,
                         deadlineAtMillis = sheetDeadline
                     )
                 }
@@ -331,6 +333,7 @@ object ExamsRepository {
             garbledSheets = garbled,
             sheetVersions = versions,
             seasonLabel = seasonLabel(),
+            excludedNonRegular = excludedNonRegular.size,
             allSheets = browsableSheets,
             catalog = catalog.values.sortedBy { if (it.whenMillis == 0L) Long.MAX_VALUE else it.whenMillis },
             sourceIndexUrl = indexUrl,
@@ -864,6 +867,25 @@ object ExamsRepository {
         return "${m.groupValues[1]}-${m.groupValues[2]}-${m.groupValues[3]}"
     }
 
+    /**
+     * Whether a row's own words limit it to students who are not regular students of this college.
+     *
+     * The December 2026 SEC sheet prints three Communication in Everyday Life rows marked "(MEANT FOR
+     * SOL STUDENTS ONLY AD. IN 2022)" - the same paper code a regular student holds, on a sitting that
+     * is not his. One of them looked, for a moment, like his paper for tomorrow.
+     *
+     * The limit is read from the row and the lines that belong to it, never from a guess about the
+     * programme name: "REGULAR & SOL" is a sitting for both and is kept; "SOL STUDENTS ONLY" is not.
+     */
+    internal fun isNonRegularRow(context: String): Boolean {
+        val c = context.uppercase(Locale.US)
+        if (EXAM_TYPE_OTHER_RE.containsMatchIn(c)) return true
+        // "MEANT FOR SOL STUDENTS ONLY", "FOR NCWEB STUDENTS ONLY", "SOL STUDENTS ONLY AD. IN 2022".
+        if (Regex("\\b(?:SOL|NCWEB|NON[- ]?COLLEGIATE)\\b[^.]{0,60}?\\bONLY\\b").containsMatchIn(c)) return true
+        if (Regex("\\bMEANT\\s+FOR\\s+(?:THE\\s+)?(?:SOL|NCWEB)\\b").containsMatchIn(c)) return true
+        return false
+    }
+
     internal fun headingsLookGarbled(text: String): Boolean {
         var tokens = 0
         var junk = 0
@@ -1034,6 +1056,9 @@ object ExamsRepository {
         // The paper names the portal gives for these codes, so a row can be checked against the
         // paper it claims to be and not only against its code.
         expectedNames: Map<String, String> = emptyMap(),
+        // Rows the sheet limits to students who are not regular students here. Collected rather than
+        // silently dropped, so the screen can say once what it left out.
+        excludedNonRegular: MutableList<String>? = null,
         // Wall-clock time after which the parse stops and returns what it has. A deliberately slow
         // sheet held the whole refresh open with nothing on screen and no way out; the caller sets
         // this per sheet and for the whole read, and names the sheet it had to stop.
@@ -1065,6 +1090,9 @@ object ExamsRepository {
         // says it was carried rather than printed.
         var blockSubject = ""
         var blockSemester = ""
+        // The time a block states once for all its rows - the SOL sheets stack a weekday, a date and a
+        // time in one right-hand column, so the time can sit on the line under the date.
+        var blockTime: String? = null
         for ((lineIdx, rawLine) in lines.withIndex()) {
             // Checked every so often rather than every line: cheap, and fine enough to stop a slow
             // sheet from holding the refresh open.
@@ -1092,6 +1120,16 @@ object ExamsRepository {
                 pendingTime = null
                 carryTime = null
                 announcedDate = null
+            }
+            // A banner that states the semester for the section under it, printed and not inferred.
+            if (codesOnLine.isEmpty()) {
+                Regex("\\bSEM(?:ESTER)?\\.?\\s*[-:]?\\s*(I{1,3}|IV|V|VI{0,3}|\\d{1,2})\\b", RegexOption.IGNORE_CASE)
+                    .find(line)
+                    ?.groupValues
+                    ?.get(1)
+                    ?.let { SemesterText.arabic(it) }
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { blockSemester = it }
             }
             commencementRe.find(line)?.let { m ->
                 statedTime(m.groupValues[1])?.let { t ->
@@ -1141,12 +1179,35 @@ object ExamsRepository {
                         ?.get(1)
                         ?.let { SemesterText.arabic(it) }
                         .orEmpty()
+                    // The block's time: stated on the date line, or on the line directly under it.
+                    // Never the line above - that is the previous block's end time, and taking it was
+                    // what made the first attempt at this rule read the wrong shift.
+                    blockTime = statedTime(line)?.value?.uppercase(Locale.US)
+                        ?: lines.getOrNull(lineIdx + 1)
+                            ?.takeIf { !codeRe.containsMatchIn(it) }
+                            ?.let { statedTime(it)?.value?.uppercase(Locale.US) }
                 } else {
                     rowDate = ownDate
                 }
             }
             for ((rawCode, code) in codesOnLine) {
                 if (code !in targetSet) continue
+                // The row's own words, plus the wrapped lines that belong to it: a description in
+                // this sheet runs onto the lines below and carries the limiting phrase with it.
+                val rowContext = buildString {
+                    append(line)
+                    for (k in 1..2) {
+                        val j = lineIdx + k
+                        if (j >= lines.size) break
+                        val next = lines[j]
+                        if (next.isEmpty() || codeRe.containsMatchIn(next)) break
+                        append(' ').append(next)
+                    }
+                }
+                if (isNonRegularRow(rowContext)) {
+                    excludedNonRegular?.add(sheet)
+                    continue
+                }
                 // The live sheets print one paper code several times, on different dates and in
                 // different sessions (the same Generic Elective paper sits on the 19th at 9:30
                 // and on the 23rd at 2:30). Dropping every repeat after the first is what showed
@@ -1228,7 +1289,7 @@ object ExamsRepository {
                 // A time stated once for the whole document is not any one paper's time, and
                 // using it is how a morning default reached an evening paper. A row with no
                 // printed time keeps an empty time and the screen says it is not published.
-                val time = rowTime ?: carryTime ?: headerTime ?: ""
+                val time = rowTime ?: carryTime ?: blockTime ?: headerTime ?: ""
                 // No printed time means no sitting to show: a paper without a time would put an
                 // exam in his calendar that he cannot sit.
                 if (time.isBlank()) continue
@@ -1416,6 +1477,7 @@ object ExamsRepository {
         }
         o.put("versions", versionsArr)
         o.put("season", r.seasonLabel)
+        o.put("excluded", r.excludedNonRegular)
         val arr = JSONArray()
         r.entries.forEach { e ->
             arr.put(JSONObject().apply {
@@ -1521,6 +1583,7 @@ object ExamsRepository {
                 o.optJSONArray("garbled")?.optString(it)
             },
             seasonLabel = o.optString("season"),
+            excludedNonRegular = o.optInt("excluded", 0),
             sheetVersions = (0 until (o.optJSONArray("versions")?.length() ?: 0)).mapNotNull { i ->
                 o.optJSONArray("versions")?.optJSONObject(i)?.let { v ->
                     SheetVersion(

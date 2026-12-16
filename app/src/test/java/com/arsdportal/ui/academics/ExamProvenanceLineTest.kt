@@ -58,6 +58,21 @@ class ExamProvenanceLineTest {
     }
 
     @Test
+    fun theSittingsThatAreNotForRegularStudentsAreNamedOnce() {
+        // The December 2026 SEC sheet prints three Communication in Everyday Life rows marked "MEANT
+        // FOR SOL STUDENTS ONLY". They are excluded, and the line says so rather than hiding them.
+        val line = provenanceLine(
+            ExamResult(
+                seasonLabel = "December 2026",
+                sheetsRead = listOf("Skill Enhancement (SEC) · December 2026"),
+                sheetVersions = listOf(SheetVersion("Skill Enhancement (SEC) · December 2026")),
+                excludedNonRegular = 3
+            )
+        )
+        assertTrue(line.contains("3 sittings are for SOL or NCWEB students only and are not shown."))
+    }
+
+    @Test
     fun nothingToSayIsAnEmptyLineNotAStrayFullStop() {
         assertEquals("", provenanceLine(ExamResult()))
     }
