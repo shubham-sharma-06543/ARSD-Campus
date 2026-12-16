@@ -169,9 +169,24 @@ object TimetableMatcher {
         if (head.length < 2) return null
         if (CATEGORY_CODE.matches(head)) return null
         val hits = registered.filter { paper ->
-            shortForms(paper.name).any { form -> head.startsWith(form) || form.startsWith(head) }
+            shortForms(paper.name).any { form -> form == head || formMatches(head, form) }
         }
         return hits.singleOrNull()
+    }
+
+    /**
+     * Whether a cell's token and a derived form are the same abbreviation, one truncated.
+     *
+     * A form may start the token (the sheet prints more than the form), or the token may start
+     * the form (the sheet prints less). A two-letter form is only allowed to stand for a longer
+     * token when it is the whole token: "PT" must not claim "PTCD", because a token that begins
+     * with two letters is not evidence that it is that paper. Three letters or more is.
+     */
+    private fun formMatches(head: String, form: String): Boolean {
+        if (form == head) return true
+        if (form.startsWith(head)) return head.length >= 2
+        if (head.startsWith(form)) return form.length >= 3
+        return false
     }
 
     private val STOP_WORDS = setOf(

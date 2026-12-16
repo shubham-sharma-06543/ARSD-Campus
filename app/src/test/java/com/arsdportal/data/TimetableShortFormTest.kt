@@ -63,4 +63,18 @@ class TimetableShortFormTest {
         assertEquals("Colonialism and Nationalism in India", name("CNI I-A", papers))
         assertEquals("Colonialism and Nationalism in India", name("CN", papers))
     }
+
+    @Test
+    fun aTwoLetterFormDoesNotClaimALongerToken() {
+        val papers = listOf(RegisteredPaper("7", "Political Theory"))
+        // "Political Theory" derives PT. A cell token that merely begins with PT is not that paper.
+        assertNull(name("PTCD III-A Tutorial R-T-3", papers))
+        assertEquals("Political Theory", name("PT I-A R-T-1", papers))
+    }
+
+    @Test
+    fun theSheetMayPrintMoreThanTheForm() {
+        val papers = listOf(RegisteredPaper("8", "Modern Indian Political Thought"))
+        assertEquals("Modern Indian Political Thought", name("MIPT V-A R-T-3 Tutorial Dr. Bhawna", papers))
+    }
 }
