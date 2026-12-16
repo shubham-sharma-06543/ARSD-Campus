@@ -396,7 +396,9 @@ fun AttendanceListScreen(
                                 append(" · No classes yet")
                             }
                             if (paper.totalBenefit > 0) {
-                                append(" · +${paper.totalBenefit} benefit lectures")
+                                // One word on this screen: classes. These are classes credited
+                                // to the paper, not lectures from another one.
+                                append(" · +${counted(paper.totalBenefit, "benefit class", "benefit classes")}")
                             }
                         }
                         val metaSpoken = buildString {
@@ -407,7 +409,7 @@ fun AttendanceListScreen(
                                 append(", no classes yet")
                             }
                             if (paper.totalBenefit > 0) {
-                                append(", plus ${paper.totalBenefit} benefit lectures")
+                                append(", plus ${counted(paper.totalBenefit, "benefit class", "benefit classes")}")
                             }
                         }
                         Text(
