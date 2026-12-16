@@ -149,6 +149,9 @@
     <string name="home_tile_notes">Notes &amp; PYQs</string>
     <string name="home_tile_notes_sub">Notes and past papers</string>
     <string name="home_refresh_records">Refresh college records</string>
+    <string name="home_tile_syllabus_sub">Course &amp; subjects</string>
+    <!-- %1$d is the number of syllabus documents found for the course. -->
+    <string name="home_tile_syllabus_count">%1$d for course</string>
 
     <string name="home_notifications">Notifications</string>
     <string name="home_updates">Updates</string>

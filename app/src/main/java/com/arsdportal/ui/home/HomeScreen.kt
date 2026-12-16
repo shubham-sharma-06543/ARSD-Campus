@@ -648,7 +648,10 @@ fun HomeScreen(
             SectionHeader(stringResource(R.string.home_notifications), icon = Icons.Filled.Notifications)
             val ownFeed = state.feed?.own ?: state.feed
             val post = ownFeed?.posts?.firstOrNull()
-            CleanSurfaceCard(onClick = { onOpenUpdates("OWN") }) {
+            val ownFeedFailed = post == null && !state.feedProblem.isNullOrBlank()
+            // With nothing to open, the card is not a button: the "Try again" inside it is the one
+            // action, and a card that also taps through would give one card two verbs.
+            CleanSurfaceCard(onClick = if (ownFeedFailed) null else ({ onOpenUpdates("OWN") })) {
                 when {
                     post == null && !state.feedProblem.isNullOrBlank() -> {
                         // A failed read says it failed, with the way back.
@@ -709,7 +712,8 @@ fun HomeScreen(
             SectionHeader(stringResource(R.string.home_updates), icon = Icons.Filled.Campaign)
             val latest = state.notices.firstOrNull { it.id in state.newNoticeIds }
                 ?: state.notices.firstOrNull()
-            CleanSurfaceCard(onClick = { onOpenUpdates("WEBSITE") }) {
+            val noticesFailed = latest == null && !state.noticesError.isNullOrBlank()
+            CleanSurfaceCard(onClick = if (noticesFailed) null else ({ onOpenUpdates("WEBSITE") })) {
                 when {
                     latest == null && !state.noticesError.isNullOrBlank() -> {
                         Text(
@@ -791,7 +795,11 @@ fun HomeScreen(
                     }
                     QuickTile(
                         title = stringResource(R.string.home_tile_syllabus),
-                        subtitle = if (mySyllabusCount > 0) "$mySyllabusCount for course" else "Course & subjects",
+                        subtitle = if (mySyllabusCount > 0) {
+                            stringResource(R.string.home_tile_syllabus_count, mySyllabusCount)
+                        } else {
+                            stringResource(R.string.home_tile_syllabus_sub)
+                        },
                         // A document, not the graduation cap: the cap belongs to the Exam
                         // heading now, and two tiles reading as the same mark is the thing this
                         // change is for. MenuBook is already the Notes & PYQs tile.
