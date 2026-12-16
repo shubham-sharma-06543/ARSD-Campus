@@ -49,21 +49,22 @@ fun LegalScreen(title: String, body: String) {
         androidx.compose.foundation.text.selection.SelectionContainer {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 blocks.forEach { line ->
-            if (line.startsWith("## ")) {
-                Text(
-                    text = line.removePrefix("## ").trim(),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .padding(top = 8.dp)
-                        .semantics { heading() }
-                )
-            } else {
-                    Text(
-                        text = line,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    if (line.startsWith("## ")) {
+                        Text(
+                            text = line.removePrefix("## ").trim(),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .padding(top = 8.dp)
+                                .semantics { heading() }
+                        )
+                    } else {
+                        Text(
+                            text = line,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                 }
             }
         }
