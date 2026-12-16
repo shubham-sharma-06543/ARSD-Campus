@@ -429,11 +429,15 @@ fun MainAppScaffold(
                         onSignOut = onSignOut,
                         onMessage = onMessage,
                         onOpenSocieties = { navigateOnce(AppRoute.Societies) },
+                        onOpenPapersAndFaculty = { navigateOnce(AppRoute.PapersAndFaculty) },
                         onOpenCampusPictures = { navigateOnce(AppRoute.CampusPictures) },
                         onRefresh = onRefreshPortal,
                         onSignInAgain = onSignInAgain,
                         onCheckForUpdates = onCheckForUpdates,
                         onOpenUpdateDialog = onOpenUpdateDialog
+                    )
+                    AppRoute.PapersAndFaculty -> com.arsdportal.ui.profile.PapersAndFacultyScreen(
+                        state = state
                     )
                     AppRoute.Settings -> SettingsScreen(
                         state = state,

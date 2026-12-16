@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
@@ -89,6 +90,7 @@ fun ProfileScreen(
     state: AppUiState,
     onOpenSettings: () -> Unit,
     onOpenCampusLinks: () -> Unit,
+    onOpenPapersAndFaculty: () -> Unit = {},
     onOpenCalendar: () -> Unit,
     onOpenHelpDesk: () -> Unit,
     onOpenScholarships: () -> Unit,
@@ -257,6 +259,16 @@ fun ProfileScreen(
             item {
                 SectionHeader(stringResource(R.string.you_section_studies))
                 CleanSurfaceCard {
+                    // Papers and faculty are one list read from two ends, so they are one row into
+                    // one screen rather than two rows into two screens that would show the same
+                    // portal data twice.
+                    CompactActionRow(
+                        title = stringResource(R.string.you_papers_title),
+                        subtitle = stringResource(R.string.you_papers_subtitle),
+                        icon = Icons.AutoMirrored.Filled.MenuBook,
+                        onClick = onOpenPapersAndFaculty
+                    )
+                    SubtleDivider()
                     CompactActionRow(
                         title = if (exporting) stringResource(R.string.you_export_busy) else stringResource(R.string.you_export_title),
                         subtitle = stringResource(R.string.you_export_subtitle),

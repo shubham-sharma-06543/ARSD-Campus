@@ -31,6 +31,8 @@
 
     <!-- Updater -->
     <string name="you_section_studies">Your studies</string>
+    <string name="you_papers_title">Papers &amp; faculty</string>
+    <string name="you_papers_subtitle">Your registered papers, and who teaches them</string>
     <string name="you_export_title">Export attendance &amp; marks PDF</string>
     <string name="you_export_busy">Exporting PDF...</string>
     <string name="you_export_subtitle">Generate an offline academic summary</string>
