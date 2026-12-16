@@ -240,7 +240,9 @@ private fun DayVisual() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+            // 20dp matched no shape in the theme, so this panel was the one place with a
+            // corner nothing else used.
+            .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
