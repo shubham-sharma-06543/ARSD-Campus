@@ -140,6 +140,15 @@
 
     <string name="home_no_exams">No exams scheduled right now</string>
     <string name="home_all_exams">All exams</string>
+    <!-- The shortcut tiles. Every word a student reads on Home is in this file, so a tile cannot
+         drift into a second wording of the same thing. -->
+    <string name="home_tile_exams">Exams</string>
+    <string name="home_tile_syllabus">Syllabus</string>
+    <string name="home_tile_marks">Marks</string>
+    <string name="home_tile_marks_sub">Internal assessment</string>
+    <string name="home_tile_notes">Notes &amp; PYQs</string>
+    <string name="home_tile_notes_sub">Notes and past papers</string>
+    <string name="home_refresh_records">Refresh college records</string>
 
     <string name="home_notifications">Notifications</string>
     <string name="home_updates">Updates</string>

@@ -253,7 +253,7 @@ fun HomeScreen(
                 TappableIconButton(onClick = onRefresh, enabled = !state.syncing) {
                     Icon(
                         imageVector = Icons.Filled.Refresh,
-                        contentDescription = "Refresh college records"
+                        contentDescription = stringResource(R.string.home_refresh_records)
                     )
                 }
             }
@@ -780,7 +780,7 @@ fun HomeScreen(
                     // The Timetable tile is gone: the Today card above already answers that
                     // question, and showing both was the duplicate he saw twice on one screen.
                     QuickTile(
-                        title = "Exams",
+                        title = stringResource(R.string.home_tile_exams),
                         subtitle = examTileSubtitle,
                         icon = Icons.Filled.DateRange,
                         modifier = Modifier
@@ -790,7 +790,7 @@ fun HomeScreen(
                         onOpenAcademicsTab(AcademicsTab.EXAMS)
                     }
                     QuickTile(
-                        title = "Syllabus",
+                        title = stringResource(R.string.home_tile_syllabus),
                         subtitle = if (mySyllabusCount > 0) "$mySyllabusCount for course" else "Course & subjects",
                         // A document, not the graduation cap: the cap belongs to the Exam
                         // heading now, and two tiles reading as the same mark is the thing this
@@ -812,8 +812,8 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     QuickTile(
-                        title = "Marks",
-                        subtitle = "Internal assessment",
+                        title = stringResource(R.string.home_tile_marks),
+                        subtitle = stringResource(R.string.home_tile_marks_sub),
                         icon = Icons.Filled.CheckCircle,
                         modifier = Modifier
                             .weight(1f)
@@ -822,8 +822,8 @@ fun HomeScreen(
                         onOpenAcademicsTab(AcademicsTab.MARKS)
                     }
                     QuickTile(
-                        title = "Notes & PYQs",
-                        subtitle = if (myPyqCount > 0) "${pluralStringResource(R.plurals.papers, myPyqCount, myPyqCount)} from past exams" else "Notes and past papers",
+                        title = stringResource(R.string.home_tile_notes),
+                        subtitle = if (myPyqCount > 0) "${pluralStringResource(R.plurals.papers, myPyqCount, myPyqCount)} from past exams" else stringResource(R.string.home_tile_notes_sub),
                         icon = Icons.AutoMirrored.Filled.MenuBook,
                         modifier = Modifier
                             .weight(1f)
