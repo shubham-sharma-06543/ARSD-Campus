@@ -664,6 +664,7 @@ class SecureStore(context: Context) {
             put("sourceUpdatedAt", res.sourceUpdatedAt)
             put("sourceSha256", res.sourceSha256)
             put("unmatchedCells", res.unmatchedCells)
+            put("semesterWasDerived", res.semesterWasDerived)
             put("classes", JSONArray().apply {
                 res.classes.forEach { c ->
                     put(JSONObject().apply {
@@ -759,7 +760,8 @@ class SecureStore(context: Context) {
                 fetchedAt = o.optLong("fetchedAt", 0L),
                 sourceUpdatedAt = o.optString("sourceUpdatedAt"),
                 sourceSha256 = o.optString("sourceSha256"),
-                unmatchedCells = o.optInt("unmatchedCells", 0)
+                unmatchedCells = o.optInt("unmatchedCells", 0),
+                semesterWasDerived = o.optBoolean("semesterWasDerived", false)
             )
         }.getOrNull()
     }

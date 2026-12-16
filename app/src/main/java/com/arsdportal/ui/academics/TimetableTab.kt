@@ -746,10 +746,19 @@ private fun TimetableSourceCard(sheet: AutoTimetableResult?, loading: Boolean) {
         // then used to say nothing about them, so a student had no way to tell an assumed section
         // from a printed one.
         Spacer(Modifier.height(4.dp))
-        val readFromPortal = buildString {
-            append("Course and semester are read from your portal record")
-            if (sheet.semester > 0) append(", semester ${sheet.semester}")
-            append(".")
+        // One sentence, chosen by what actually happened. When the portal printed a semester it says
+        // so; when the app worked one out from the part and the term it says that instead, because
+        // two sentences that contradict each other are worse than none.
+        val readFromPortal = if (sheet.semesterWasDerived) {
+            "Your course is read from your portal record. The semester was worked out from your part " +
+                "and the current term, because the portal does not print one" +
+                (if (sheet.semester > 0) ", and is semester ${sheet.semester}." else ".")
+        } else {
+            buildString {
+                append("Course and semester are read from your portal record")
+                if (sheet.semester > 0) append(", semester ${sheet.semester}")
+                append(".")
+            }
         }
         Text(
             text = readFromPortal,

@@ -456,5 +456,11 @@ data class AutoTimetableResult(
      * Counted rather than shown, so the timetable can say how many and why instead of printing a
      * code nobody can read.
      */
-    val unmatchedCells: Int = 0
+    val unmatchedCells: Int = 0,
+    /**
+     * True when the portal printed no semester and the app worked one out from the part and the
+     * current term. The source card uses it to say which of the two happened, so the card can never
+     * claim the semester was read when it was worked out.
+     */
+    val semesterWasDerived: Boolean = false
 )

@@ -401,7 +401,8 @@ object CourseTimetableEngine {
             fetchedAt = nowMillis,
             sourceUpdatedAt = formattedFetchDate,
             sourceSha256 = contentHash,
-            unmatchedCells = extraction.unmatched
+            unmatchedCells = extraction.unmatched,
+            semesterWasDerived = !portalSemStated && semesterOverride == null
         )
     }
 
