@@ -1850,7 +1850,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             cur.copy(classes = updated, lastDeletedSlot = removed)
         }
         refreshWidgetsAsync()
-        showTransient("Deleted ${removed.subject}. Undo is on the timetable.")
+        // No transient message here: the timetable's snackbar carries the message and the Undo
+        // action, and two announcements - one of them pointing at a place Undo no longer is -
+        // is worse than none.
     }
 
     /** Puts back the class the last delete removed, in its own place in the week. */

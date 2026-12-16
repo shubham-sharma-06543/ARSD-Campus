@@ -846,6 +846,9 @@ object CourseTimetableEngine {
         // The sheet's own period-to-time header, read once. A cell with no time of its own takes
         // its period's time from here, and a period the header does not name stays untimed.
         val headerTimes = PeriodTimes.fromRows(sheet.fallbackRows + listOf(listOf(sheet.subtitle)))
+        // A period label we could not read is a sheet shape we have not seen. Counted once per sheet
+        // and left in the log, so it leaves a trace instead of being invisible.
+        var indexFallbacks = 0
 
         for (daySched in sheet.daySchedules) {
             val dayNum = dayNameToNumber(daySched.dayName) ?: continue
@@ -883,7 +886,10 @@ object CourseTimetableEngine {
                         // The printed period, not the index among cells that produced a class: a
                         // free period makes no cell, so an index would number every later class one
                         // too low and place an untimed class a slot early.
-                        periodNumber = periodNumberFrom(cell.periodLabel) ?: (idx + 1),
+                        periodNumber = periodNumberFrom(cell.periodLabel) ?: run {
+                            indexFallbacks++
+                            idx + 1
+                        },
                         subject = parsed.subject,
                         rawDetails = part,
                         teacher = parsed.teacher,
@@ -915,6 +921,13 @@ object CourseTimetableEngine {
                     }
                 }
             }
+        }
+        if (indexFallbacks > 0) {
+            android.util.Log.w(
+                "CourseTimetableEngine",
+                "Sheet \"${sheet.name}\": $indexFallbacks class(es) had no readable period label, so " +
+                    "their period came from the cell index."
+            )
         }
         return SheetExtraction(
             classes = filterProgrammeSheetIfMultiDiscipline(out, sheet.name, registeredNames),
