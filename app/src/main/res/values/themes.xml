@@ -5,4 +5,13 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
+
+    <!-- The system splash, shown from the moment the icon is tapped until the app can draw its
+         own first frame. It is the app icon on the app's own background, and it ends when the app
+         is ready rather than after a fixed time. -->
+    <style name="Theme.ArsdPortal.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/window_background_light</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="postSplashScreenTheme">@style/Theme.ArsdPortal</item>
+    </style>
 </resources>
