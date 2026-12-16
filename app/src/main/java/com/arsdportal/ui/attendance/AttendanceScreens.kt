@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.arsdportal.AppUiState
 import com.arsdportal.data.AttendancePlanner
+import com.arsdportal.data.AttendanceRow
 import com.arsdportal.data.AttendanceSortOption
 import com.arsdportal.data.DataFreshness
 import com.arsdportal.data.PaperAttendance
@@ -697,55 +698,64 @@ fun SubjectDetailScreen(
             }
         }
 
-        // Monthly breakdown
+        // Block 7: every month the college returns, in its own row. The fraction leads and the
+        // percentage follows in quieter type: a month with two classes can read 50% and mean
+        // nothing, so the count of classes has to be the first thing read.
         if (paper.months.isNotEmpty()) {
             item { SectionHeader("Monthly record") }
             item {
                 CleanSurfaceCard {
                     paper.months.forEachIndexed { idx, m ->
                         if (idx > 0) SubtleDivider()
+                        val fraction = "${m.attended} of " +
+                            pluralStringResource(R.plurals.classes, m.held, m.held)
+                        val percent = if (m.held > 0) formatPercent(m.attended * 100.0 / m.held) else ""
+                        val benefits = benefitPhrase(benefitCounts(listOf(m)))
+                        val withBenefit = if (m.totalAttendedWithBenefit > 0) {
+                            "${m.totalAttendedWithBenefit} counted with the benefit"
+                        } else null
+                        val spoken = buildString {
+                            append(m.month.ifBlank { "Month ${idx + 1}" })
+                            append(". ")
+                            append(fraction)
+                            append(". ")
+                            if (percent.isNotBlank()) { append(percent); append(". ") }
+                            benefits?.let { append(it); append(". ") }
+                            withBenefit?.let { append(it); append(".") }
+                        }
                         Column(
                             Modifier
                                 .fillMaxWidth()
-                                .semantics(mergeDescendants = true) {}
-                                .padding(vertical = if (idx == 0) 0.dp else 10.dp)
+                                .semantics(mergeDescendants = true) { contentDescription = spoken }
+                                .padding(vertical = if (idx == 0) 0.dp else 12.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
+                            Text(
+                                text = m.month.ifBlank { "Month ${idx + 1}" },
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Row(verticalAlignment = Alignment.Bottom) {
                                 Text(
-                                    text = m.month.ifBlank { "Month ${idx + 1}" },
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Medium
+                                    text = fraction,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
-                                // The month's own numbers, not the paper's Final columns: the
-                                // portal repeats the paper total on every month row, so
-                                // effectiveHeld here printed 25 next to a line that said 8 of 10.
-                                val monthPct = if (m.held > 0) formatPercent(m.attended * 100.0 / m.held) else "--"
-                                Text(
-                                    text = "${m.attended}/${m.held} ($monthPct)",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                if (percent.isNotBlank()) {
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = percent,
+                                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
-                            // The portal prints these as Bft. Med., Bft. ECA and so on. Here they
-                            // are written out, because a shortened heading is not a word.
-                            val benefits = buildList {
-                                if (m.medical > 0) add("medical ${m.medical}")
-                                if (m.eca > 0) add("extra-curricular activities ${m.eca}")
-                                if (m.sports > 0) add("sports ${m.sports}")
-                                if (m.ncc > 0) add("National Cadet Corps ${m.ncc}")
-                                if (m.nss > 0) add("National Service Scheme ${m.nss}")
-                            }
-                            if (benefits.isNotEmpty()) {
+                            val extra = listOfNotNull(benefits, withBenefit).joinToString(" · ")
+                            if (extra.isNotBlank()) {
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    // Same wording rule as the paper header above: these are
-                                    // attendance benefits credited to this paper, not lectures
-                                    // from a different paper.
-                                    text = "Classes attended ${m.attended} of ${m.held} · attendance benefits: ${benefits.joinToString(", ")}" +
-                                        if (m.totalAttendedWithBenefit > 0) " · total attended with benefits ${m.totalAttendedWithBenefit}" else "",
+                                    text = extra,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -870,18 +880,26 @@ private fun StepperColumn(
  * The words name the columns the college actually printed, so a sports credit never reads as a
  * medical one. It is one clause after the fraction, and only when there is something to credit.
  */
-private fun benefitPhrase(paper: PaperAttendance): String? {
+private fun benefitPhrase(paper: PaperAttendance): String? =
+    benefitPhrase(benefitCounts(paper.months))
+
+/** The benefit columns the college printed, by name, summed over the rows given. */
+private fun benefitCounts(rows: List<AttendanceRow>): Map<String, Int> {
     val kinds = LinkedHashMap<String, Int>()
     fun add(name: String, value: Int) {
         if (value > 0) kinds[name] = (kinds[name] ?: 0) + value
     }
-    paper.months.forEach { m ->
+    rows.forEach { m ->
         add("medical", m.medical)
         add("extra-curricular", m.eca)
         add("sports", m.sports)
         add("National Cadet Corps", m.ncc)
         add("National Service Scheme", m.nss)
     }
+    return kinds
+}
+
+private fun benefitPhrase(kinds: Map<String, Int>): String? {
     val total = kinds.values.sum()
     if (total <= 0) return null
     val reasons = when (kinds.size) {
