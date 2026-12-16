@@ -614,7 +614,7 @@ object ExamsRepository {
     internal fun cacheKey(url: String): String = "exam-sheet-v$SHEET_PARSER_VERSION|$url"
 
     /** Bumped when the reader's understanding changes, never for an unrelated change. */
-    private const val SHEET_PARSER_VERSION = 2
+    private const val SHEET_PARSER_VERSION = 3
 
     internal fun isElectiveSheetLabel(label: String): Boolean {
         val u = label.uppercase()
@@ -874,6 +874,14 @@ object ExamsRepository {
         // line that printed nothing but a date. It is never carried over from the previous
         // paper row: that is how one paper's date ended up on another paper.
         var announcedDate: String? = null
+        // The CBCS sheets print a subject's semester once, on the first row of its block, and leave
+        // it blank on every row below. Those rows were dropped for printing nothing, which is how a
+        // paper he holds went missing from the list. Measured on the December 2026 BA(H) sheet: 75
+        // of 539 code rows print no semester, and 71 of those sit in a block whose semester is known.
+        // The semester is carried down within one date block and one subject group only, and the row
+        // says it was carried rather than printed.
+        var blockSubject = ""
+        var blockSemester = ""
         for ((lineIdx, rawLine) in lines.withIndex()) {
             // Checked every so often rather than every line: cheap, and fine enough to stop a slow
             // sheet from holding the refresh open.
@@ -937,7 +945,14 @@ object ExamsRepository {
             partDateRe.find(line)?.let { pendingDate = it.value }
             if (ownDate != null) {
                 pendingDate = null
-                if (codesOnLine.isEmpty()) announcedDate = ownDate else rowDate = ownDate
+                if (codesOnLine.isEmpty()) {
+                    announcedDate = ownDate
+                    // A date separator starts a new block, so nothing is carried across it.
+                    blockSubject = ""
+                    blockSemester = ""
+                } else {
+                    rowDate = ownDate
+                }
             }
             for (rawCode in codesOnLine) {
                 val code = rawCode.filter { it.isDigit() }
@@ -959,7 +974,23 @@ object ExamsRepository {
                 // print a digit semester and 464 print a roman one.
                 val semPrinted = Regex("(?:^|\\s)(\\d{1,2})\\s*$").find(beforeCode)?.groupValues?.get(1)
                     ?: Regex("(?:^|\\s)(I{1,3}|IV|V|VI{0,3})\\s*$").find(beforeCode)?.groupValues?.get(1)
-                val rowSemester = semPrinted?.let { SemesterText.arabic(it) }.orEmpty()
+                val printedSemester = semPrinted?.let { SemesterText.arabic(it) }.orEmpty()
+                // The subject column, which is what a block is grouped by: everything before the
+                // semester column when the row prints one, and the whole left column when it does
+                // not. A row that names no subject of its own continues the block above it.
+                val subjectPrinted = if (semPrinted != null) {
+                    beforeCode.substring(0, beforeCode.lastIndexOf(semPrinted)).trim()
+                } else {
+                    beforeCode.trim()
+                }
+                if (subjectPrinted.length >= 2 && subjectPrinted != blockSubject) {
+                    blockSubject = subjectPrinted
+                    blockSemester = printedSemester
+                }
+                // Carried only when the block's semester is known; a row in a block that never
+                // prints one stays dropped, because there is nothing to carry.
+                val semesterCarried = printedSemester.isBlank() && blockSemester.isNotBlank()
+                val rowSemester = if (printedSemester.isNotBlank()) printedSemester else blockSemester
                 // Fail closed: a row is shown only when every check passes. A row with no
                 // semester printed, or with a semester that is not his, is dropped rather than
                 // shown with a caveat, because a wrong exam date costs him an exam.
@@ -1014,7 +1045,8 @@ object ExamsRepository {
                 out.add(
                     ExamEntry(
                         code, extractPaperDesc(line, rawCode), date, time, sheet, sheetUrl,
-                        millisOf(date, time), rowSemester, unverified, nameUnverified
+                        millisOf(date, time), rowSemester, unverified, nameUnverified,
+                        semesterCarried = semesterCarried
                     )
                 )
             }
@@ -1193,6 +1225,7 @@ object ExamsRepository {
                 put("sheet", e.sheet)
                 put("sheetUrl", e.sheetUrl)
                 put("when", e.whenMillis)
+                put("carried", e.semesterCarried)
             })
         }
         o.put("entries", arr)
@@ -1214,6 +1247,7 @@ object ExamsRepository {
                 put("sheet", e.sheet)
                 put("sheetUrl", e.sheetUrl)
                 put("when", e.whenMillis)
+                put("carried", e.semesterCarried)
             })
         }
         o.put("catalog", catArr)
@@ -1237,7 +1271,8 @@ object ExamsRepository {
                     timeText = e.optString("time"),
                     sheet = e.optString("sheet"),
                     sheetUrl = e.optString("sheetUrl"),
-                    whenMillis = e.optLong("when")
+                    whenMillis = e.optLong("when"),
+                    semesterCarried = e.optBoolean("carried", false)
                 )
             )
         }

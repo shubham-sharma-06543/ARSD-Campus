@@ -694,6 +694,17 @@ private fun ExamEntryCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                if (entry.semesterCarried) {
+                    Spacer(Modifier.height(4.dp))
+                    // The date and the code are on the row; the semester came from the block above
+                    // it. Saying which fact came from the layout is what keeps a carried row
+                    // honest without hiding it.
+                    Text(
+                        text = "The sheet does not print a semester on this row; it is the same as the rows above it in this block.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
             // Sighted users get the same action from a small button, cleared from the accessibility
             // tree so it is not announced twice and is not an extra focus stop, or by a long press.

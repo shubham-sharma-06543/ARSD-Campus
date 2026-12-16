@@ -221,6 +221,10 @@ data class ExamEntry(
     // did not, the app says so on screen instead of guessing that the row is his.
     val semesterText: String = "",
     val semesterUnverified: Boolean = false,
+    // The sheet printed no semester on this row and it was carried down from the block above. The
+    // date is real and the code is his, but the semester came from the layout, not from the row, and
+    // the screen says so.
+    val semesterCarried: Boolean = false,
     // The sheet prints a different paper name for this code, so the row may not be this paper.
     val nameUnverified: Boolean = false
 ) {
