@@ -46,12 +46,22 @@ class CourseNameFoldTest {
     }
 
     @Test
-    fun theFoldCannotBridgeADifferentWord() {
-        // "Vocation" and "Voc" are different words, not two spellings of one. Folding them together
-        // would be a guess about his course, so it is left as a known gap rather than invented here.
-        assertNotEquals(
+    fun theOneStatedPairOfNamesForOneCourseAgrees() {
+        // "Vocation" and "Voc" are different words, so no fold can join them. The university's page
+        // calls the course "B.A. (Vocation)" and its file is named "Bachelor of Vocation (B.Voc)", so
+        // that one equivalence is written down as a stated pair, not inferred.
+        assertEquals("bvoc", ExamsRepository.norm("B.A. (Vocation)"))
+        assertEquals("bvoc", ExamsRepository.norm("Bachelor of Vocation (B.Voc)"))
+        assertEquals(
             ExamsRepository.norm("B.A. (Vocation)"),
             ExamsRepository.norm("Bachelor of Vocation (B.Voc)")
         )
+    }
+
+    @Test
+    fun anUnrelatedCourseIsNotAliased() {
+        // The map holds one pair. Nothing else may be swept into it by a loose match.
+        assertNotEquals("bvoc", ExamsRepository.norm("B.A. (Hons)"))
+        assertNotEquals("bvoc", ExamsRepository.norm("B.Com (Prog)"))
     }
 }

@@ -613,8 +613,22 @@ object ExamsRepository {
             if (ch.code in 0x0300..0x036F) continue
             out.append(homoglyphOf(ch) ?: ch)
         }
-        return out.toString().lowercase(Locale.US).replace("&", "and").filter { it.isLetterOrDigit() }
+        val folded = out.toString().lowercase(Locale.US).replace("&", "and").filter { it.isLetterOrDigit() }
+        return courseAliases[folded] ?: folded
     }
+
+    /**
+     * Two names the university uses for one course, stated rather than inferred.
+     *
+     * The page lists "B.A. (Vocation)" while the file is named "Bachelor of Vocation (B.Voc)". No fold
+     * can turn one into the other - they are different words - so the equivalence is written down
+     * here, with its reason, instead of being guessed by a fuzzy match. A second pair goes in this
+     * same map; there is no synonym engine and there should not be one for two names.
+     */
+    private val courseAliases = mapOf(
+        "bavocation" to "bvoc",
+        "bachelorofvocationbvoc" to "bvoc"
+    )
 
     /** Letters another alphabet draws exactly like a Latin one, mapped back to the Latin letter. */
     private fun homoglyphOf(ch: Char): Char? = when (ch) {
