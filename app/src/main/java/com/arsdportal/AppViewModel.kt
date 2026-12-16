@@ -15,7 +15,6 @@ import com.arsdportal.core.LoginFailedException
 import com.arsdportal.core.NetworkClient
 import com.arsdportal.core.NetworkUnavailableException
 import com.arsdportal.core.PortalCertificate
-import com.arsdportal.core.PortalBreaker
 import com.arsdportal.core.PortalCertificateState
 import com.arsdportal.core.PortalUnavailableException
 import com.arsdportal.core.ReadGate

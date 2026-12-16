@@ -52,7 +52,6 @@ import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.SearchBarField
 import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.formatRelativeAge
-import com.arsdportal.ui.components.formatRelativeSyncTime
 import com.arsdportal.ui.components.TappableIconButton
 
 @Composable
