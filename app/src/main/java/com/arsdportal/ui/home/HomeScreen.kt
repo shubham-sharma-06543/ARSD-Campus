@@ -447,9 +447,11 @@ fun HomeScreen(
                             )
                             Spacer(Modifier.width(Spacing.insideCard))
                             if (hasClasses) {
-                                // The pill and the line under the card have to agree: a paper
-                                // below the target is a shortage even when the total is not.
-                                val short = isShortOverall || shortPapers.isNotEmpty()
+                                // The pill sits beside the overall percentage, so it says what
+                                // that percentage is: on track or short. A single paper below the
+                                // target is named in the line under the card instead of being
+                                // blamed on the total, which can be perfectly healthy.
+                                val short = isShortOverall
                                 Surface(
                                     shape = MaterialTheme.shapes.extraSmall,
                                     color = if (short) sem.warningContainer else sem.successContainer
@@ -982,7 +984,11 @@ private fun NextUpCard(
                 Text(
                     text = trailing,
                     style = MaterialTheme.typography.labelLarge,
-                    color = if (running) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (running) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    // "In 45 min" and "10:20 AM" are one fact each; at a large text size they
+                    // were breaking in two beside the label.
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }

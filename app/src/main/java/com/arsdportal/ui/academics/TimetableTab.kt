@@ -294,7 +294,12 @@ internal fun TimetableTab(
                                     Text(
                                         text = TimetableCodec.formatRange(slot, is24Hour),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        // A time range is one fact. It used to break after the
+                                        // start time at a large text size, leaving "10:20 AM" on
+                                        // a line of its own under a subject.
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
