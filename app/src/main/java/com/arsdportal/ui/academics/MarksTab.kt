@@ -192,6 +192,21 @@ internal fun MarksTab(
                     }
                 }
             }
+            // Where the numbers come from, said once. Nothing on this screen is calculated by the
+            // app: every mark is the college's own figure, read from the page.
+            item(key = "marks_source") {
+                Text(
+                    text = "Marks are read from the college page. The app calculates none of them.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics(mergeDescendants = true) {
+                            contentDescription =
+                                "Marks are read from the college page. The app calculates none of them."
+                        }
+                )
+            }
             val confirmStatus = snap.iaConfirmStatus
             val confirmDate = snap.iaConfirmDate
             if (confirmStatus.isNotBlank() || confirmDate.isNotBlank()) {
@@ -225,6 +240,21 @@ internal fun MarksTab(
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
+                    // The teacher the portal names for this paper, when it names one. Under the
+                    // paper, where it belongs, rather than in a separate list of staff.
+                    val teacher = remember(m.paperCode, snap.papers) {
+                        snap.papers.firstOrNull {
+                            m.paperCode.isNotBlank() && it.paperCode.equals(m.paperCode, ignoreCase = true)
+                        }?.faculty?.trim().orEmpty()
+                    }
+                    if (teacher.isNotBlank()) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = teacher,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Spacer(Modifier.height(10.dp))
                     MarkMetricRow("Internal assessment", m.ia, m.maxIa, componentExists = m.maxIa.isNotBlank() || m.ia.isNotBlank())
                     SubtleDivider()
