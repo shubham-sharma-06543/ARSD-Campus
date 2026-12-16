@@ -317,8 +317,13 @@ object XlsxWorkbookParser {
                     entries.add(
                         XlsxPeriodCell(
                             periodLabel = cleanPeriod.ifBlank { "Slot $col" },
-                            timeLabel = time.ifBlank { rawPeriod },
-                            details = lines.joinToString("\n")
+                            // One cell is one class: an embedded newline is spacing the sheet's
+                            // author used to fit the text, not a boundary between two classes.
+                            timeLabel = time.ifBlank { rawPeriod }.replace(Regex("\\s*\\n\\s*"), " "),
+                            // One cell is one class. An embedded newline is the author fitting the
+                            // text into the cell, not a boundary between two classes, so it becomes
+                            // a space here and the cell is never split by it later.
+                            details = lines.joinToString(" ").replace(Regex("\\s{2,}"), " ").trim()
                         )
                     )
                 }
