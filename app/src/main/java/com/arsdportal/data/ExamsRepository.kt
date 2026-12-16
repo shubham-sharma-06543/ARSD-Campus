@@ -2,6 +2,7 @@ package com.arsdportal.data
 
 import android.content.Context
 import com.arsdportal.core.NetworkClient
+import com.arsdportal.core.SemesterText
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -359,16 +360,15 @@ object ExamsRepository {
         return prev[y.length]
     }
 
-    internal fun arabicSemester(raw: String): String {
-        val v = raw.trim().uppercase(Locale.US)
-        if (v.isEmpty()) return ""
-        v.toIntOrNull()?.let { return it.toString() }
-        return when (v) {
-            "I" -> "1"; "II" -> "2"; "III" -> "3"; "IV" -> "4"
-            "V" -> "5"; "VI" -> "6"; "VII" -> "7"; "VIII" -> "8"
-            else -> ""
-        }
-    }
+    /**
+     * The semester the portal states, as the digits the sheets print.
+     *
+     * This used to be its own reader that accepted only a bare numeral or a bare roman
+     * numeral, while the timetable read the same field with a parser that understood
+     * "Semester V". The two now share one reader, so a portal printing "Semester V" reads as
+     * 5 in both places instead of as nothing here.
+     */
+    internal fun arabicSemester(raw: String): String = SemesterText.arabic(raw)
 
     internal fun isPostgraduateCourse(course: String): Boolean {
         val c = course.trim().uppercase(Locale.US)

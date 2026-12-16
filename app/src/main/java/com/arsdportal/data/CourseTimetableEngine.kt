@@ -1,6 +1,7 @@
 package com.arsdportal.data
 
 import com.arsdportal.core.NetworkClient
+import com.arsdportal.core.SemesterText
 import com.arsdportal.core.RequestCancelledException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -106,8 +107,21 @@ object CourseTimetableEngine {
         val warnings = ArrayList<String>()
         val sourceSheets = ArrayList<String>()
         val rawPortalSem = semesterOverride ?: resolveSemesterNumber(profile.semester, profile.part, session.isOddTerm)
-        val detectedSection = sectionOverride.trim().uppercase(Locale.US)
-            .ifBlank { inferStudentSection(snapshot) }
+        val statedSection = sectionOverride.trim().ifBlank { inferStudentSection(snapshot) }
+        val detectedSection = statedSection.uppercase(Locale.US).ifBlank { "A" }
+        // Neither of these is the student's own unless the portal said so. A section it does
+        // not print, and a semester worked out from the part instead of read, both mean the
+        // sheet below may belong to somebody else, and the screen says which sheet it is.
+        if (statedSection.isBlank()) {
+            warnings.add(
+                "Your section is not printed on the portal, so this is section A's timetable. If you are in another section, pick yours above."
+            )
+        }
+        if (semesterOverride == null && parseSemesterToken(profile.semester) == null) {
+            warnings.add(
+                "Your semester is not printed on the portal, so this is the timetable for semester $rawPortalSem, worked out from your part. Check that it is yours."
+            )
+        }
 
         val coreLink = pickCourseWorkbook(links, desiredCourse, session)
             ?: return@withContext AutoTimetableResult(
@@ -184,11 +198,20 @@ object CourseTimetableEngine {
             availSections.first()
         }
         if (chosenSection != detectedSection) {
+            // The section the student is in has no sheet, so another section's is shown. That is
+            // somebody else's timetable, and it says so rather than passing for his.
+            warnings.add(
+                "The college's workbook for semester $targetSem has no section $detectedSection sheet" +
+                    (if (availSections.isNotEmpty()) " (it has ${availSections.joinToString(", ")})" else "") +
+                    ", so this is section $chosenSection's timetable, not yours."
+            )
             targetSheet = pickBestSheet(coreWorkbook.sheets, targetSem, chosenSection) ?: targetSheet
         }
         if (targetSheet == null) {
             targetSheet = coreWorkbook.sheets.firstOrNull { it.daySchedules.isNotEmpty() } ?: coreWorkbook.sheets.first()
-            warnings.add("Exact Sem $targetSem sheet not found in ${coreLink.title}; showing '${targetSheet.name}'.")
+            warnings.add(
+                "The college's workbook has no sheet for semester $targetSem, so this is the \"${targetSheet.name}\" sheet instead. Check that it is your semester."
+            )
         }
 
         sourceSheets.add("${coreLink.title} (${targetSheet.name})")
@@ -196,7 +219,9 @@ object CourseTimetableEngine {
         val facultyPapers = buildFacultyLookup(snapshot)
         val parsedClasses = extractClassesFromSheet(targetSheet, facultyPapers, snapshot)
         if (parsedClasses.isEmpty()) {
-            warnings.add("No timed period grid detected inside '${targetSheet.name}' — tap 'Open source Excel' to inspect raw table.")
+            warnings.add(
+                "No class times could be read from the \"${targetSheet.name}\" sheet, so no periods are shown. Tap 'Open source Excel' to look at the sheet itself."
+            )
         }
 
         // Capture placeholder timings (e.g. GE / SEC / VAC slots in the core timetable)
@@ -370,32 +395,17 @@ object CourseTimetableEngine {
      * year beside one. Digits and roman numerals are read independently: a field like
      * "V (2026-27)" carries both and used to fall through to the part-derived semester.
      */
-    internal fun parseSemesterToken(raw: String): Int? {
-        Regex("\\d+").find(raw)?.value?.toIntOrNull()?.let { if (it in 1..8) return it }
-        return Regex("\\b(VIII|VII|VI|IV|V|III|II|I)\\b", RegexOption.IGNORE_CASE)
-            .findAll(raw)
-            .mapNotNull { romanToNumber(it.value) }
-            .firstOrNull { it in 1..8 }
-    }
+    internal fun parseSemesterToken(raw: String): Int? = SemesterText.number(raw)
 
     /** Roman numerals I to VIII, as the portal and the college sheets print them. */
-    internal fun romanToNumber(raw: String): Int? {
-        val cleaned = raw.trim().uppercase(Locale.US).trimEnd('.')
-        return when (cleaned) {
-            "I" -> 1
-            "II" -> 2
-            "III" -> 3
-            "IV" -> 4
-            "V" -> 5
-            "VI" -> 6
-            "VII" -> 7
-            "VIII" -> 8
-            else -> null
-        }
-    }
+    internal fun romanToNumber(raw: String): Int? = SemesterText.roman(raw)
 
+    /**
+     * The section the portal prints for this student, or "" when it prints none. A guess used
+     * to be returned as "A" here, which read downstream as though the portal had said A.
+     */
     internal fun inferStudentSection(snapshot: Snapshot?): String {
-        if (snapshot == null) return "A"
+        if (snapshot == null) return ""
         val counts = HashMap<String, Int>()
         fun countSection(raw: String) {
             val cleaned = raw.trim().uppercase(Locale.US)
@@ -412,7 +422,7 @@ object CourseTimetableEngine {
         }
         snapshot.papers.forEach { countSection(it.section) }
         snapshot.tentative.forEach { countSection(it.combination) }
-        return counts.maxByOrNull { it.value }?.key ?: "A"
+        return counts.maxByOrNull { it.value }?.key.orEmpty()
     }
 
     internal fun pickCourseWorkbook(
