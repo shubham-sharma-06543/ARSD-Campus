@@ -610,6 +610,10 @@ fun HomeScreen(
                 listOf(
                     exam.paperName.ifBlank { "Paper ${exam.code}" },
                     date,
+                    // The time the sheet prints, between the date and the countdown: without
+                    // it a 9:00 AM paper and a 2:00 PM paper on the same day read the same.
+                    // A sitting with no printed time is shown without one, not guessed.
+                    exam.timeText.trim(),
                     countdown
                 ).filter { it.isNotBlank() }.joinToString(" · ")
             }
