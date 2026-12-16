@@ -160,7 +160,9 @@ fun ProfileScreen(
                             .fillMaxWidth()
                             .heightIn(min = 64.dp)
                             .clickable(onClickLabel = openRecordLabel) { showRecord = true }
-                            .padding(vertical = Spacing.tight),
+                            .padding(vertical = Spacing.tight)
+                            // One stop: the name, the course and the chevron are one row, not three.
+                            .semantics(mergeDescendants = true) {},
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val photo = rememberProfileBitmap(state.hasPhoto, signature = false)
