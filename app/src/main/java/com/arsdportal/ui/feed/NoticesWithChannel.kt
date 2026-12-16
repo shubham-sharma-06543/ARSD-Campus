@@ -394,7 +394,7 @@ fun ChannelTab(
             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                 if (fetchedAt > 0L) {
                     Text(
-                        text = "Read ${clockLine(fetchedAt)}",
+                        text = "Last checked ${clockLine(fetchedAt)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

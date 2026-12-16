@@ -565,17 +565,26 @@ fun QrCodeImage(content: String, sizeDp: Int = 200) {
     }
 }
 
-fun formatRelativeSyncTime(millis: Long): String {
-    if (millis <= 0L) return "Not synced yet"
+/**
+ * How long ago something was fetched, with no verb of its own: "just now", "5 min ago", or the
+ * clock time when it is older than a day. A line that names its own subject ("Date sheet checked
+ * ...") reads as one sentence instead of two glued together.
+ */
+fun formatRelativeAge(millis: Long): String {
+    if (millis <= 0L) return "never"
     val diff = System.currentTimeMillis() - millis
     val mins = diff / 60_000L
     return when {
-        mins < 1 -> "Synced just now"
-        mins < 60 -> "Synced $mins min ago"
-        mins < 24 * 60 -> "Synced ${mins / 60} h ago"
-        else -> "Synced " + SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date(millis))
+        mins < 1 -> "just now"
+        mins < 60 -> "$mins min ago"
+        mins < 24 * 60 -> "${mins / 60} h ago"
+        else -> SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date(millis))
     }
 }
+
+/** The same age with the word the sync lines use, so "Synced" is written in one place. */
+fun formatRelativeSyncTime(millis: Long): String =
+    if (millis <= 0L) "Not synced yet" else "Synced " + formatRelativeAge(millis)
 
 @Composable
 fun RemoteThumbnailImage(

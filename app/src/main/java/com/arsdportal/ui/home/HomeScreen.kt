@@ -77,6 +77,7 @@ import com.arsdportal.data.InAppDocument
 import com.arsdportal.data.QBankMatcher
 import com.arsdportal.data.TimetableCodec
 import com.arsdportal.ui.components.CleanSurfaceCard
+import com.arsdportal.ui.components.formatRelativeAge
 import com.arsdportal.ui.feed.FeedSection
 import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.PortalStatusBanners
@@ -522,7 +523,7 @@ fun HomeScreen(
                 val sheetCheckedAt = state.exams?.fetchedAt ?: 0L
                 if (sheetCheckedAt > 0L) {
                     Text(
-                        text = "Date sheet checked ${formatRelativeSyncTime(sheetCheckedAt)}",
+                        text = "Date sheet checked ${formatRelativeAge(sheetCheckedAt)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

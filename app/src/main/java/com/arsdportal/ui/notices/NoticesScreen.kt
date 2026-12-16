@@ -271,7 +271,10 @@ fun NoticesScreen(
                                     onClick = onMarkAllRead,
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                                 ) {
-                                    Text("Mark ${state.newNoticeIds.size} read")
+                                    Text(
+                                        if (state.newNoticeIds.size == 1) "Mark as read"
+                                        else "Mark all ${state.newNoticeIds.size} as read"
+                                    )
                                 }
                             }
                         }
