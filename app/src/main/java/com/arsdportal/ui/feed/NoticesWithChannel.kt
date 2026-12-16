@@ -76,16 +76,16 @@ fun NoticesWithChannel(
     // batch does not have, and no "ARSD Campus Updates" tab before the feed carries it.
     // Built once per change in what exists, not on every recomposition: a list that changed
     // identity under the screen is what made a swipe land somewhere else.
-    // His own channel is the first tab and the one the screen opens on. The college's Telegram
-    // channel is gone: the second tab carries one line saying the feature is restricted for now.
+    // Three tabs, in the order they have always been. The first one used to show the college's
+    // Telegram channel; that content is gone and one line stands in its place.
     val sections = remember(own != null) {
         buildList {
-            add(UpdatesSection.OWN)
             add(UpdatesSection.BATCH)
+            add(UpdatesSection.OWN)
             add(UpdatesSection.WEBSITE)
         }
     }
-    val initial = sections.indexOf(startSection ?: UpdatesSection.OWN).let { if (it >= 0) it else 0 }
+    val initial = sections.indexOf(startSection ?: UpdatesSection.BATCH).let { if (it >= 0) it else 0 }
     // The section is plain state, not a pager's page: a swipe moves it by exactly one and it stays
     // there, and nothing can move it on its own.
     var current by rememberSaveable { mutableIntStateOf(initial) }
@@ -138,6 +138,12 @@ fun NoticesWithChannel(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "It is a good feature, and it returns the moment the college approves it.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
                 UpdatesSection.OWN -> ChannelTab(
@@ -177,8 +183,8 @@ enum class UpdatesSection { BATCH, OWN, WEBSITE }
  * scale. The full channel name is the heading of the section itself, where there is room for it.
  */
 private fun labelOf(section: UpdatesSection, feed: CollegeFeed?): String = when (section) {
-    UpdatesSection.OWN -> "ARSD Campus updates"
-    UpdatesSection.BATCH -> "College Notices"
+    UpdatesSection.BATCH -> "College"
+    UpdatesSection.OWN -> "Updates"
     UpdatesSection.WEBSITE -> "Notices"
 }
 
