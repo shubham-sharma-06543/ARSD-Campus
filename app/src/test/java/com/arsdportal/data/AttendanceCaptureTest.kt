@@ -127,6 +127,25 @@ class AttendanceCaptureTest {
     }
 
     @Test
+    fun aPageThatSaysNoRecordFoundIsAnEmptyAnswerAndNotAFault() {
+        // The college prints this in #lblmsg when the sign-in has no attendance yet. It is not a
+        // parse failure: nothing is missing from the page, there is nothing on it.
+        val doc = Jsoup.parse(
+            """
+            <html><body>
+            <table><tr><td colspan="2"><span id="lblmsg" class="lbl">No Record Found</span></td></tr></table>
+            <table id="gvshow">$gridHeader</table>
+            </body></html>
+            """.trimIndent()
+        )
+        val report = PortalParser.attendanceReport(doc, fallbackType = "TE,TU")
+        assertTrue(report.noRecord)
+        assertTrue(report.rows.isEmpty())
+        assertTrue(report.missingColumns.isEmpty())
+        assertEquals(false, report.tableMissing)
+    }
+
+    @Test
     fun theCombinedDropdownValueIsTheOneThePageCarries() {
         val doc = Jsoup.parse(typedPage())
         assertEquals(

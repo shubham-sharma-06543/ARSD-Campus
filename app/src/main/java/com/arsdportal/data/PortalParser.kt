@@ -215,7 +215,12 @@ object PortalParser {
     data class ParseReport<T>(
         val rows: List<T>,
         val missingColumns: List<String> = emptyList(),
-        val tableMissing: Boolean = false
+        val tableMissing: Boolean = false,
+        /**
+         * The page said it has nothing to show ("no record found"), which is an answer, not a
+         * fault: no warning belongs on the screen and there is nothing more to ask it for.
+         */
+        val noRecord: Boolean = false
     )
 
     /**
@@ -495,7 +500,7 @@ object PortalParser {
 
     /** As [attendance], and also says which required columns the page did not have. */
     fun attendanceReport(doc: Document, fallbackType: String = ""): ParseReport<AttendanceRow> {
-        if (hasNoAttendanceRecordMessage(doc)) return ParseReport(emptyList())
+        if (hasNoAttendanceRecordMessage(doc)) return ParseReport(emptyList(), noRecord = true)
         val primary = tableData(doc, "LECT_HELD")
         val (header, rows) = if (primary.first.isNotEmpty()) primary else tableData(doc, "Lecture Delivered")
         if (header.isEmpty()) {

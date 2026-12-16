@@ -266,7 +266,12 @@ class PortalRepository(
         val bothOption = PortalParser.attendanceBothOption(attLandingDoc) ?: COMBINED_THEORY_TUTORIAL
         val passes = ArrayList<AttendancePass>()
         val combinedPass = readPass(bothOption, recordFailure = false)
-        if (combinedPass != null && combinedPass.report.rows.isNotEmpty()) {
+        if (combinedPass != null && combinedPass.report.noRecord) {
+            // The page said it has no record for this sign-in. That is the answer: asking three
+            // more paper types for the same nothing only makes the sync slower, and a warning
+            // strip would report a fault that did not happen.
+            passes.add(combinedPass)
+        } else if (combinedPass != null && combinedPass.report.rows.isNotEmpty()) {
             passes.add(combinedPass)
             val sawPractical = combinedPass.report.rows.any {
                 PaperCategory.fromCode(it.paperType) == PaperCategory.PRACTICAL
