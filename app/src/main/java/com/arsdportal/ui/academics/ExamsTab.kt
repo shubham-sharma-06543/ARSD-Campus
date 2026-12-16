@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -761,15 +763,22 @@ private fun ExamEntryCard(
             // Sighted users get the same action from a small button, cleared from the accessibility
             // tree so it is not announced twice and is not an extra focus stop, or by a long press.
             if (canAddToCalendar) {
-                Text(
-                    text = "⋮",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                // A 48dp square, not a glyph with a height: the touch target was about ten pixels
+                // wide. Still cleared from the tree, because the custom action is the screen
+                // reader's route to the same verb.
+                Box(
                     modifier = Modifier
-                        .heightIn(min = 48.dp)
+                        .size(48.dp)
                         .clickable { sheetOpen = true }
-                        .clearAndSetSemantics { }
-                )
+                        .clearAndSetSemantics { },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "⋮",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }

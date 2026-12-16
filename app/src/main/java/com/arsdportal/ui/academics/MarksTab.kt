@@ -117,22 +117,6 @@ internal fun MarksTab(
         }
     }
 
-    val iaScoredTotal = remember(mergedRows) {
-        var got = 0.0
-        var max = 0.0
-        var count = 0
-        mergedRows.forEach { (_, r) ->
-            val v = PortalParser.strictDecimal(r.ia)
-            val m = PortalParser.strictDecimal(r.maxIa)
-            if (v != null && m != null && m > 0.0) {
-                got += v
-                max += m
-                count++
-            }
-        }
-        if (count > 0 && max > 0.0) PortalParser.formatMark(got) to PortalParser.formatMark(max) else null
-    }
-
     PullRefreshHost(isRefreshing = state.syncing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
@@ -158,7 +142,8 @@ internal fun MarksTab(
             }
             item {
                 val publishedCount = mergedRows.count { (_, it) ->
-                    it.ia.isNotBlank() || it.classTest.isNotBlank() || it.tu.isNotBlank()
+                    it.ia.isNotBlank() || it.classTest.isNotBlank() || it.tu.isNotBlank() ||
+                        it.assignment.isNotBlank()
                 }
                 CleanSurfaceCard(modifier = Modifier.semantics(mergeDescendants = true) {}) {
                     Row(
@@ -180,13 +165,6 @@ internal fun MarksTab(
                                 text = "$publishedCount of ${mergedRows.size} ${if (mergedRows.size == 1) "paper" else "papers"} ${if (publishedCount == 1) "has" else "have"} marks",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        if (iaScoredTotal != null) {
-                            Text(
-                                text = "${iaScoredTotal.first} of ${iaScoredTotal.second} internal assessment marks",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
@@ -256,15 +234,15 @@ internal fun MarksTab(
                         )
                     }
                     Spacer(Modifier.height(10.dp))
-                    MarkMetricRow("Internal assessment", m.ia, m.maxIa, componentExists = m.maxIa.isNotBlank() || m.ia.isNotBlank())
+                    MarkMetricRow("Internal assessment", m.ia, m.maxIa)
                     SubtleDivider()
-                    MarkMetricRow("Tutorial", m.tu, m.maxTu, componentExists = m.maxTu.isNotBlank() || m.tu.isNotBlank())
+                    MarkMetricRow("Tutorial", m.tu, m.maxTu)
                     if (m.classTest.isNotBlank() || m.assignment.isNotBlank()) {
                         SubtleDivider()
-                        MarkMetricRow("Class test", m.classTest, m.maxClassTest, componentExists = m.maxClassTest.isNotBlank() || m.classTest.isNotBlank())
+                        MarkMetricRow("Class test", m.classTest, m.maxClassTest)
                         if (m.assignment.isNotBlank()) {
                             SubtleDivider()
-                            MarkMetricRow("Assignment", m.assignment, m.maxAssignment, componentExists = m.maxAssignment.isNotBlank() || m.assignment.isNotBlank())
+                            MarkMetricRow("Assignment", m.assignment, m.maxAssignment)
                         }
                     }
                 }
@@ -277,11 +255,7 @@ internal fun MarksTab(
 private fun MarkMetricRow(
     label: String,
     value: String,
-    max: String,
-    // A paper with no internal assessment component at all is not a paper whose marks are
-    // missing. The portal prints nothing for such a component, so "not published" would tell
-    // him the college is late with marks that will never exist.
-    componentExists: Boolean = true
+    max: String
 ) {
     Row(
         modifier = Modifier
@@ -297,8 +271,9 @@ private fun MarkMetricRow(
         )
         val formattedVal = PortalParser.strictDecimal(value)?.let { PortalParser.formatMark(it) } ?: value.trim()
         val formattedMax = PortalParser.strictDecimal(max)?.let { PortalParser.formatMark(it) } ?: max.trim()
+        // A blank in the portal is a mark that has not been published, not a component that does not
+        // exist. The app cannot tell the two apart from the page, so it says the one it knows.
         val shown = when {
-            value.isBlank() && !componentExists -> "No ${label.lowercase()} component for this paper"
             value.isBlank() -> "Not published"
             formattedMax.isNotBlank() -> "$formattedVal / $formattedMax"
             else -> formattedVal

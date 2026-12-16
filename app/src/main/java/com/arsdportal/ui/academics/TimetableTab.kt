@@ -628,15 +628,22 @@ private fun WeekClassRow(
         }
         // The three-dot button is for sighted users only: the custom actions above already give a
         // screen reader both verbs, so this is cleared from the tree and is not a focus stop.
-        Text(
-            text = "⋮",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // A 48dp square, not a glyph with a height: the touch target was about ten pixels wide and
+        // the whole of it had to be hit. The button is still cleared from the tree, because the
+        // custom action above is the screen reader's route to the same verb.
+        Box(
             modifier = Modifier
-                .heightIn(min = 48.dp)
+                .size(48.dp)
                 .clickable { sheetOpen = true }
-                .clearAndSetSemantics { }
-        )
+                .clearAndSetSemantics { },
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "⋮",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 
     if (confirmDelete) {
