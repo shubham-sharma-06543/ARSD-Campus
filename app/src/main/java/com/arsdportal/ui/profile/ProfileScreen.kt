@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Call
@@ -99,6 +100,7 @@ fun ProfileScreen(
     onSignOut: () -> Unit,
     onMessage: (String) -> Unit,
     onOpenSocieties: () -> Unit = {},
+    onOpenCampusPictures: () -> Unit = {},
     onRefresh: () -> Unit = {},
     onSignInAgain: () -> Unit = {},
     onCheckForUpdates: () -> Unit = {},
@@ -313,6 +315,13 @@ fun ProfileScreen(
                         subtitle = stringResource(R.string.you_societies_subtitle),
                         icon = Icons.Filled.Groups,
                         onClick = onOpenSocieties
+                    )
+                    SubtleDivider()
+                    CompactActionRow(
+                        title = stringResource(R.string.you_pictures_title),
+                        subtitle = stringResource(R.string.you_pictures_subtitle),
+                        icon = Icons.Filled.Star,
+                        onClick = onOpenCampusPictures
                     )
                 }
             }

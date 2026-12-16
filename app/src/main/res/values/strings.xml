@@ -171,4 +171,7 @@
     <string name="home_install">Install</string>
     <string name="home_update">Update</string>
     <string name="home_hide_update">Hide until next time</string>
+
+    <string name="you_pictures_title">Campus in pictures</string>
+    <string name="you_pictures_subtitle">Fifteen pictures of the college, each described in words</string>
 </resources>

@@ -107,85 +107,6 @@ internal fun labelOf(post: FeedPost): String {
     return if (first.length > 90) first.take(89).trimEnd() + "…" else first
 }
 
-/**
- * The pictures at the very bottom of Home: a short strip with the first few, and "See all" for the
- * whole set as a plain list of rows. One stop per picture, nothing advances on its own, and the
- * strip comes after everything else on the screen so it is never in the way of the record.
- */
-@Composable
-fun HomePhotoStrip(
-    banners: List<HomeBanner>,
-    channelTitle: String,
-    onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)?,
-    modifier: Modifier = Modifier
-) {
-    if (banners.isEmpty()) return
-    // Kept across a rotation: the list stays open instead of closing itself.
-    var showAll by rememberSaveable { mutableStateOf(false) }
-
-    Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            SectionHeader("Campus in pictures", Modifier.weight(1f))
-            TextButton(onClick = { showAll = true }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("See all")
-            }
-        }
-        // A caption has to fit the card it sits in. At the largest text size a narrow card broke
-        // its words in the middle, so the cards are wider there and the strip scrolls further.
-        val wide = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(banners.take(3), key = { it.asset ?: it.photoUrl ?: it.caption }) { banner ->
-                Box(Modifier.width(if (wide) 240.dp else 150.dp)) {
-                    // Tapping a picture opens the list it belongs to. It used to be a card that
-                    // answered a tap with nothing at all.
-                    PhotoCard(banner, big = false, onDownloadBytes = onDownloadBytes) {
-                        showAll = true
-                    }
-                }
-            }
-        }
-    }
-
-    if (showAll) {
-        PhotoListDialog(banners = banners, onClose = { showAll = false })
-    }
-}
-
-/** Every picture as its own row, with the words written for it. Not a grid: one picture, one row. */
-@Composable
-private fun PhotoListDialog(banners: List<HomeBanner>, onClose: () -> Unit) {
-    androidx.compose.ui.window.Dialog(
-        onDismissRequest = onClose,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        androidx.compose.material3.Surface(
-            modifier = Modifier.fillMaxWidth().fillMaxHeight(),
-            color = MaterialTheme.colorScheme.surface
-        ) {
-            Column(Modifier.fillMaxWidth().fillMaxHeight()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Campus in pictures",
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("Close")
-                    }
-                }
-                PhotoListContent(
-                    banners = banners,
-                    onDownloadBytes = null,
-                    modifier = Modifier.fillMaxWidth().weight(1f)
-                )
-            }
-        }
-    }
-}
-
 /** Every picture as a row with its caption. Its own composable, so it can be drawn and looked at. */
 @Composable
 fun PhotoListContent(
@@ -371,4 +292,21 @@ fun UpdateAchievementsStrip(
             onClose = { openPostId = null }
         )
     }
+}
+
+/**
+ * The college's pictures as their own screen, reached from the You tab. Full width, one picture
+ * per row with the words written for it, and back returns to You because the route's parent tab
+ * is You. Nothing advances on its own and nothing is a slideshow.
+ */
+@Composable
+fun CampusPicturesScreen(
+    onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)? = null
+) {
+    val banners = remember { bannersOf(null) }
+    PhotoListContent(
+        banners = banners,
+        onDownloadBytes = onDownloadBytes,
+        modifier = Modifier.fillMaxSize()
+    )
 }

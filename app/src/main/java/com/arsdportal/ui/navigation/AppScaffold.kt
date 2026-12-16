@@ -394,6 +394,7 @@ fun MainAppScaffold(
                     onSignOut = onSignOut,
                     onMessage = onMessage,
                     onOpenSocieties = { navigateOnce(AppRoute.Societies) },
+                    onOpenCampusPictures = { navigateOnce(AppRoute.CampusPictures) },
                     onRefresh = onRefreshPortal,
                     onSignInAgain = onSignInAgain,
                     onCheckForUpdates = onCheckForUpdates,
@@ -414,6 +415,9 @@ fun MainAppScaffold(
                     onRefreshNow = onRefreshPortal,
                     onClearPublicCache = onClearPublicCache,
                     onSignInAgain = onSignInAgain
+                )
+                AppRoute.CampusPictures -> CampusPicturesScreen(
+                    onDownloadBytes = onDownloadDocumentBytes
                 )
                 AppRoute.CampusLinks -> CampusLinksScreen(
                     portalLinks = state.snapshot?.portalLinks.orEmpty(),

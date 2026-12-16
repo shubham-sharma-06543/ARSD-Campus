@@ -144,6 +144,11 @@ sealed interface AppRoute {
         override val parentTab = PrimaryTab.PROFILE
         override val title = "Settings"
     }
+    /** The college's pictures, reachable from the You tab. */
+    data object CampusPictures : AppRoute {
+        override val parentTab = PrimaryTab.PROFILE
+        override val title = "Campus in pictures"
+    }
     data object CampusLinks : AppRoute {
         override val parentTab = PrimaryTab.PROFILE
         override val title = "Campus services"
