@@ -165,7 +165,6 @@ fun AttendanceListScreen(
 
     // Section headings on this tab are a step larger and heavier than the rest of the app's, with
     // more air above them, so the blocks read as separate instead of running into each other.
-    val sectionStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
 
     val shortCount = remember(snap.attendance, target) {
         snap.attendance.count { it.isShort(target) }
@@ -347,7 +346,7 @@ fun AttendanceListScreen(
         // Block 3: the heading says how many subjects and how many are below the target; the
         // sort control is the only control on this screen.
         item {
-            SectionHeader("Subjects", style = sectionStyle, spaceAbove = SECTION_SPACE_ABOVE)
+            SectionHeader("Subjects")
             val subjectsText = pluralStringResource(R.plurals.subjects, snap.attendance.size, snap.attendance.size)
             val belowText = if (shortCount == 0) {
                 "none below ${state.targetAttendancePercent}%"
@@ -513,7 +512,6 @@ fun SubjectDetailScreen(
     val projectedHeld = paper.effectiveHeld + attendExtra + missExtra
     val projectedAttended = paper.effectiveAttended + attendExtra
     val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
-    val sectionStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -687,7 +685,7 @@ fun SubjectDetailScreen(
             monthsToShow.size > 1 || (monthsToShow.size == 1 && monthsToShow.first().month.isNotBlank())
             )
         if (showMonths) {
-            item { SectionHeader("Monthly record", style = sectionStyle, spaceAbove = SECTION_SPACE_ABOVE) }
+            item { SectionHeader("Monthly record") }
             item {
                 CleanSurfaceCard {
                     monthsToShow.forEachIndexed { idx, m ->
@@ -768,7 +766,7 @@ fun SubjectDetailScreen(
         // Block 8: how the college counts, once, in four lines. Not a table and not a
         // footnote: the two numbers on this screen mean what this says they mean.
         item {
-            SectionHeader("How the college counts", style = sectionStyle, spaceAbove = SECTION_SPACE_ABOVE)
+            SectionHeader("How the college counts")
             CleanSurfaceCard {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -821,7 +819,7 @@ fun SubjectDetailScreen(
         // classes: there is nothing to project from.
         if (paper.hasClasses) {
             item {
-                SectionHeader("What if", style = sectionStyle, spaceAbove = SECTION_SPACE_ABOVE)
+                SectionHeader("What if")
                 CleanSurfaceCard {
                     Text(
                         text = "Try a number. Nothing here changes your record.",
@@ -1038,7 +1036,6 @@ private const val RATE_NEEDS_CLASSES = 5
 private const val LARGE_TEXT_SCALE = 1.3f
 
 /** The air above a section heading on this tab, so one block does not run into the next. */
-private val SECTION_SPACE_ABOVE = 24.dp
 
 /**
  * The clause a paper's state earns, without the full stop, or null when it has no classes.

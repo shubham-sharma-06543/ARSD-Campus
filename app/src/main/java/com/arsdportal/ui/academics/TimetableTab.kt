@@ -213,15 +213,11 @@ internal fun TimetableTab(
                             " not shown.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        // No contentDescription here: it repeated the sentence below word for word,
+                        // so a reader heard the same fact twice in one breath.
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 6.dp)
-                            .semantics(mergeDescendants = true) {
-                                contentDescription = "The sheet had $unmatched " +
-                                    (if (unmatched == 1) "entry that did not match any of your papers, so it is"
-                                    else "entries that did not match any of your papers, so they are") +
-                                    " not shown."
-                            }
                     )
                 }
             }

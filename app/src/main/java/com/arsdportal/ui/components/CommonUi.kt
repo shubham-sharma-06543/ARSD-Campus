@@ -246,12 +246,17 @@ fun SectionHeader(
     /** A mark that says what the section is. Decoration to a screen reader: the words say it. */
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     /**
-     * How the heading is drawn, and how much air it gets above it. Defaults are the heading the
-     * rest of the app uses, so a screen that wants its sections to read as separate blocks passes
-     * a larger style and more space without every other screen moving.
+     * How the heading is drawn, and how much air it gets above it.
+     *
+     * One style for the whole app: titleMedium at SemiBold, with the same air above it. There used to
+     * be four treatments for the same job - labelLarge here, a SemiBold titleMedium in Attendance, a
+     * different gap again in Timetable, and nothing at all in Marks - and four headings that mean the
+     * same thing should look the same. A screen with a reason to differ can still pass one.
      */
-    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.labelLarge,
-    spaceAbove: androidx.compose.ui.unit.Dp = 12.dp
+    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.titleMedium.copy(
+        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+    ),
+    spaceAbove: androidx.compose.ui.unit.Dp = 16.dp
 ) {
     if (icon != null) {
         Row(

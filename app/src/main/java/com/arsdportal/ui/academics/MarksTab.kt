@@ -29,6 +29,7 @@ import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.PortalStatusBanners
 import com.arsdportal.ui.components.PullRefreshHost
+import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.SubtleDivider
 
 @Composable
@@ -145,6 +146,10 @@ internal fun MarksTab(
                     it.ia.isNotBlank() || it.classTest.isNotBlank() || it.tu.isNotBlank() ||
                         it.assignment.isNotBlank()
                 }
+                // The heading the rest of the app uses, instead of a small caption inside the card:
+                // on this screen the cards were the only structure, so a reader had no sections to
+                // move between.
+                SectionHeader("Assessment summary")
                 CleanSurfaceCard(modifier = Modifier.semantics(mergeDescendants = true) {}) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -156,11 +161,6 @@ internal fun MarksTab(
                                 .weight(1f)
                                 .padding(end = 8.dp)
                         ) {
-                            Text(
-                                text = "Assessment summary",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                             Text(
                                 text = "$publishedCount of ${mergedRows.size} ${if (mergedRows.size == 1) "paper" else "papers"} ${if (publishedCount == 1) "has" else "have"} marks",
                                 style = MaterialTheme.typography.titleSmall,
@@ -211,6 +211,7 @@ internal fun MarksTab(
                     }
                 }
             }
+            item(key = "marks_papers_hdr") { SectionHeader("Your papers") }
             items(mergedRows, key = { it.first }) { (_, m) ->
                 CleanSurfaceCard {
                     Text(
