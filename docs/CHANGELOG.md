@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.5.27] - 2026-12-16 (Plain Words)
+
+### Changed
+- **The welcome screen is three short pages.** What the app does, what it takes from you and why, one line per item, and that the whole app is open source with a button that opens the repository. Skip on every page, dots for position, and it shows once.
+- **The privacy page names the file that handles each kind of data,** so anyone can read the code and check the claim instead of trusting it.
+- **The notification path handles failure properly.** A refused token is dropped and asked for again instead of sitting broken; a network failure or a server error is retried after fifteen minutes, then longer each time, up to six hours; only one attempt runs at a time, so nothing spins in the background.
+- **The README now describes this app as it is,** including what leaves the phone and where each kind of data is handled.
+
 ## [2.5.26] - 2026-12-16 (Waiting On Approval)
 
 ### Changed
