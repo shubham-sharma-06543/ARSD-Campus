@@ -242,7 +242,10 @@ internal fun TimetableTab(
                 add(VIEW_WEEK to "Week")
             }
             var viewExpanded by remember { mutableStateOf(false) }
-            val selectedView = if (viewOptions.any { it.first == viewKey }) viewKey else VIEW_WEEK
+            // The saved view can stop being an option: pick Tuesday, and a day with no classes has no
+            // entry in this list. Falling back to the whole week showed him every day when he had
+            // chosen one - and when the saved view was Today, it silently showed the week instead.
+            val selectedView = if (viewOptions.any { it.first == viewKey }) viewKey else VIEW_TODAY
             val shownDays = when (selectedView) {
                 VIEW_WEEK -> weekDays
                 VIEW_TODAY -> weekDays.filter { it.first == todayDow }
