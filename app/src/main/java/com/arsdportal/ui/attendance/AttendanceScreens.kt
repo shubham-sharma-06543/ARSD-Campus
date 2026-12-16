@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -29,7 +30,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -51,7 +51,6 @@ import com.arsdportal.data.AttendancePlanner
 import com.arsdportal.data.AttendanceSortOption
 import com.arsdportal.data.DataFreshness
 import com.arsdportal.data.PaperAttendance
-import com.arsdportal.data.PaperCategory
 import com.arsdportal.data.Snapshot
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.CompactDropdownSelector
@@ -59,13 +58,11 @@ import com.arsdportal.ui.components.DecorativeProgressBar
 import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.PortalStatusBanners
 import com.arsdportal.ui.components.PullRefreshHost
-import com.arsdportal.ui.components.SearchBarField
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.formatPercent
 import com.arsdportal.ui.theme.LocalSemanticColors
-import java.util.Locale
 import com.arsdportal.ui.components.TappableIconButton
 import androidx.compose.ui.res.pluralStringResource
 import com.arsdportal.R
@@ -153,62 +150,25 @@ fun AttendanceListScreen(
         return
     }
 
-    var filter by rememberSaveable { mutableStateOf("ALL") }
     var sortOption by rememberSaveable { mutableStateOf(AttendanceSortOption.LOWEST_FIRST) }
-    var query by rememberSaveable { mutableStateOf("") }
-    var filterMenuOpen by rememberSaveable { mutableStateOf(false) }
     var sortMenuOpen by rememberSaveable { mutableStateOf(false) }
 
     val shortCount = remember(snap.attendance, target) {
         snap.attendance.count { it.isShort(target) }
     }
-    val theoryCount = remember(snap.attendance) {
-        snap.attendance.count { it.category == PaperCategory.THEORY }
-    }
-    val practicalCount = remember(snap.attendance) {
-        snap.attendance.count { it.category == PaperCategory.PRACTICAL }
-    }
-    val tutorialCount = remember(snap.attendance) {
-        snap.attendance.count { it.category == PaperCategory.TUTORIAL }
-    }
 
-    val filterOptions = remember(snap.attendance.size, shortCount, theoryCount, practicalCount, tutorialCount, state.targetAttendancePercent) {
-        buildList {
-            add("ALL" to "All (${snap.attendance.size})")
-            add("SHORT" to "Below ${state.targetAttendancePercent}% ($shortCount)")
-            if (theoryCount > 0) add("THEORY" to "Theory ($theoryCount)")
-            if (practicalCount > 0) add("PRACTICAL" to "Practical ($practicalCount)")
-            if (tutorialCount > 0) add("TUTORIAL" to "Tutorial ($tutorialCount)")
-        }
-    }
-    val activeFilterLabel = filterOptions.firstOrNull { it.first == filter }?.second ?: "All (${snap.attendance.size})"
-
-    LaunchedEffect(filterOptions, snap.attendance.size) {
-        if (filterOptions.none { it.first == filter }) filter = "ALL"
-        if (snap.attendance.size <= 4 && query.isNotEmpty()) query = ""
-    }
-
-    val filteredPapers = remember(snap.attendance, filter, sortOption, query, target) {
-        val base = when (filter) {
-            "SHORT" -> snap.attendance.filter { it.isShort(target) }
-            "THEORY" -> snap.attendance.filter { it.category == PaperCategory.THEORY }
-            "PRACTICAL" -> snap.attendance.filter { it.category == PaperCategory.PRACTICAL }
-            "TUTORIAL" -> snap.attendance.filter { it.category == PaperCategory.TUTORIAL }
-            else -> snap.attendance
-        }
-        val searched = if (query.isBlank()) base else {
-            val q = query.trim().lowercase(Locale.US)
-            base.filter { it.paperName.lowercase(Locale.US).contains(q) || it.faculty.lowercase(Locale.US).contains(q) }
-        }
+    // There is no filter and no search: six rows do not need either, and the heading line
+    // already says how many are below the target.
+    val sortedPapers = remember(snap.attendance, sortOption) {
         when (sortOption) {
-            AttendanceSortOption.LOWEST_FIRST -> searched.sortedWith(
+            AttendanceSortOption.LOWEST_FIRST -> snap.attendance.sortedWith(
                 compareBy<PaperAttendance>({ !it.hasClasses }, { it.percentExact }, { it.paperName })
             )
-            AttendanceSortOption.HIGHEST_FIRST -> searched.sortedWith(
+            AttendanceSortOption.HIGHEST_FIRST -> snap.attendance.sortedWith(
                 compareByDescending<PaperAttendance> { if (it.hasClasses) it.percentExact else -1.0 }
                     .thenBy { it.paperName }
             )
-            AttendanceSortOption.NAME_AZ -> searched.sortedWith(
+            AttendanceSortOption.NAME_AZ -> snap.attendance.sortedWith(
                 compareBy({ it.paperName }, { it.category.ordinal })
             )
         }
@@ -349,69 +309,49 @@ fun AttendanceListScreen(
             }
         }
 
-        // Clean Filter + Sort Dropdowns + Search bar (uncluttered)
+        // Block 3: the heading says how many subjects and how many are below the target; the
+        // sort control is the only control on this screen.
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CompactDropdownSelector(
-                        activeLabel = activeFilterLabel,
-                        options = filterOptions,
-                        selectedKey = filter,
-                        onSelect = { filter = it },
-                        accessibilityLabel = "Filter subjects",
-                        expanded = filterMenuOpen,
-                        onExpandedChange = { filterMenuOpen = it },
-                        modifier = Modifier.weight(1f)
-                    )
-                    CompactDropdownSelector(
-                        activeLabel = sortOption.label,
-                        options = AttendanceSortOption.entries.map { it to it.label },
-                        selectedKey = sortOption,
-                        onSelect = { sortOption = it },
-                        accessibilityLabel = "Sort subjects",
-                        expanded = sortMenuOpen,
-                        onExpandedChange = { sortMenuOpen = it },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                if (snap.attendance.size > 4) {
-                    SearchBarField(
-                        query = query,
-                        onQueryChange = { query = it },
-                        placeholder = "Search subject or faculty",
-                        clearDescription = "Clear attendance search",
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SectionHeader("Subjects", modifier = Modifier.weight(1f))
+                CompactDropdownSelector(
+                    activeLabel = sortOption.label,
+                    options = AttendanceSortOption.entries.map { it to it.label },
+                    selectedKey = sortOption,
+                    onSelect = { sortOption = it },
+                    accessibilityLabel = "Sort subjects",
+                    expanded = sortMenuOpen,
+                    onExpandedChange = { sortMenuOpen = it },
+                    modifier = Modifier.widthIn(min = 140.dp)
+                )
             }
+            val subjectsText = pluralStringResource(R.plurals.subjects, snap.attendance.size, snap.attendance.size)
+            val belowText = if (shortCount == 0) {
+                "none below ${state.targetAttendancePercent}%"
+            } else {
+                "${shortCount} below ${state.targetAttendancePercent}%"
+            }
+            val countLine = "$subjectsText, $belowText"
+            Text(
+                text = countLine,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .semantics {
+                        // The sort is in the spoken line, so changing it says what the list now
+                        // is instead of leaving the reader to work it out from the rows.
+                        liveRegion = LiveRegionMode.Polite
+                        contentDescription = "$countLine, ${sortOption.label}"
+                    }
+            )
         }
 
-        if (filteredPapers.isEmpty()) {
-            item {
-                CleanSurfaceCard {
-                    EmptyOrErrorState(
-                        title = "No matching subjects",
-                        body = if (filter == "SHORT") {
-                            "Every recorded subject is currently at or above ${state.targetAttendancePercent}%."
-                        } else {
-                            "Try clearing your search or switching the filter."
-                        },
-                        actionLabel = if (filter != "ALL" || query.isNotEmpty()) "Reset filters" else null,
-                        onAction = {
-                            filter = "ALL"
-                            query = ""
-                        }
-                    )
-                }
-            }
-        }
-
-        itemsIndexed(filteredPapers, key = { _, it -> "${it.id}|${it.paperName}" }) { _, paper ->
+        itemsIndexed(sortedPapers, key = { _, it -> "${it.id}|${it.paperName}" }) { _, paper ->
             val plan = AttendancePlanner.plan(paper, target)
             val isShort = paper.hasClasses && !plan.safe
             CleanSurfaceCard(

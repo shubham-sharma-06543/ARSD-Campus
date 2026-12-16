@@ -63,6 +63,10 @@
         <item quantity="one">%1$d section</item>
         <item quantity="other">%1$d sections</item>
     </plurals>
+    <plurals name="subjects">
+        <item quantity="one">%1$d subject</item>
+        <item quantity="other">%1$d subjects</item>
+    </plurals>
     <plurals name="timetable_slots">
         <item quantity="one">%1$d timetable slot</item>
         <item quantity="other">%1$d timetable slots</item>
