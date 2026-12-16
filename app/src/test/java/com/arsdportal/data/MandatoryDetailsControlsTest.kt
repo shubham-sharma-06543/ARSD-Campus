@@ -21,16 +21,16 @@ class MandatoryDetailsControlsTest {
             <select id="ddlgendar"><option selected="selected" value="M">M</option>
               <option value="F">F</option><option value="OTHER">OTHER</option></select></td></tr>
           <tr><td>Admission Category</td><td>
-            <select id="ddlcat"><option value="GE">GE</option><option selected="selected" value="PH">PH</option>
-              <option value="SC">SC</option></select></td></tr>
+            <select id="ddlcat"><option value="GE">GE</option><option value="PH">PH</option>
+              <option selected="selected" value="SC">SC</option></select></td></tr>
           <tr><td>Date of Birth (DOB) *</td><td>
-            <select id="ddldd"><option>1</option><option selected="selected">20</option></select>
-            <select id="ddlmm"><option>1</option><option selected="selected">8</option></select>
-            <select id="ddlyy"><option>2005</option><option selected="selected">2006</option></select>
+            <select id="ddldd"><option>1</option><option selected="selected">14</option></select>
+            <select id="ddlmm"><option>1</option><option selected="selected">2</option></select>
+            <select id="ddlyy"><option>2000</option><option selected="selected">2001</option></select>
             DD MM YYYY</td></tr>
           <tr><td>Home State *</td><td>
             <select id="ddlstate"><option>--</option><option>Andhra Pradesh</option>
-              <option selected="selected">Delhi</option></select></td></tr>
+              <option selected="selected">Karnataka</option></select></td></tr>
           <tr><td>Father's Name (English) *</td><td><input id="txtfname" value="MOHAN MEHTA"/></td></tr>
           <tr><td>Mother's Name (English) *</td><td><input id="txtmname" value="KAVITA MEHTA"/></td></tr>
           <tr><td>Student Mobile No. *</td><td><input id="txtmobileno" value="0000000000"/></td></tr>
@@ -53,7 +53,7 @@ class MandatoryDetailsControlsTest {
         assertEquals("10001@EXAMPLE.COM", p.collegeEmail)
         assertEquals("0000000001", p.fatherMobile)
         assertEquals("FATHER@EXAMPLE.COM", p.fatherEmail)
-        assertEquals("Delhi", p.homeState)
+        assertEquals("Karnataka", p.homeState)
         assertEquals("0000000000", p.studentMobile)
         assertEquals("MOHAN MEHTA", p.fathersName)
         assertEquals("FLAT 1, EXAMPLE NAGAR, SAMPLE CITY - 000000", p.correspondenceAddress)
@@ -62,7 +62,12 @@ class MandatoryDetailsControlsTest {
 
     @Test
     fun theAdmissionCategoryIsTheSelectedCodeInPlainWords() {
-        assertEquals("PH (Physically Handicapped)", parsed().admissionCategory)
+        assertEquals("SC (Scheduled Caste)", parsed().admissionCategory)
+    }
+
+    @Test
+    fun theDisabilityCategoryStillExpandsInPlainWords() {
+        assertEquals("PH (Physically Handicapped)", PortalParser.plainCategory("PH"))
     }
 
     @Test

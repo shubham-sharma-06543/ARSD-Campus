@@ -55,7 +55,7 @@ class StorageBudgetTest {
                 courseName = "(NEP) B.A.(HONS.) POLITICAL SCIENCE",
                 semester = "I",
                 dateOfBirth = "14 Feb 2001",
-                studentEmailPersonal = "shubham.ss06543@gmail.com",
+                studentEmailPersonal = "student@example.com",
                 correspondenceAddress = "FLAT 1, EXAMPLE NAGAR, SAMPLE CITY - 000000"
             ),
             attendance = papers,

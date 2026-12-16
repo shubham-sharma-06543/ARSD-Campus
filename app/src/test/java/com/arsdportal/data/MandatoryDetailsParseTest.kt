@@ -17,19 +17,19 @@ class MandatoryDetailsParseTest {
           <tr><td>Student Name in Hindi</td><td><span id="lblnamehindi">आरव मेहता</span></td></tr>
           <tr><td>Mother's Name</td><td><span id="lblmname">KAVITA MEHTA</span></td></tr>
           <tr><td>Gender</td><td><span id="lblgender">Male</span></td></tr>
-          <tr><td>Admission Category</td><td><span id="lblcategory">PH</span></td></tr>
-          <tr><td>Home State</td><td><span id="lblhomestate">Delhi</span></td></tr>
+          <tr><td>Admission Category</td><td><span id="lblcategory">SC</span></td></tr>
+          <tr><td>Home State</td><td><span id="lblhomestate">Karnataka</span></td></tr>
           <tr><td>Student Mobile No.</td><td><span id="lblmobileno">0000000000</span></td></tr>
-          <tr><td>Student Email Id (Personal)</td><td><span id="lblemail">shubham.ss06543@gmail.com</span></td></tr>
+          <tr><td>Student Email Id (Personal)</td><td><span id="lblemail">student@example.com</span></td></tr>
           <tr><td>Student Email Id (College)</td><td><span id="lblemail_alt">10001@EXAMPLE.COM</span></td></tr>
           <tr><td>Father's Mobile No.</td><td><span id="lblfmobileno">0000000001</span></td></tr>
           <tr><td>Correspondence Address</td><td><span id="lbladdress_corr">FLAT 1, EXAMPLE NAGAR, SAMPLE CITY - 000000</span></td></tr>
           <tr><td>Exam Type</td><td><span id="lblexamtype">CBCS_NEP</span></td></tr>
           <tr><td>Date of Birth</td><td>14DD2MM2001YYYY</td></tr>
         </table>
-        <select id="ddldd"><option selected="selected">20</option></select>
-        <select id="ddlmm"><option selected="selected">8</option></select>
-        <select id="ddlyy"><option selected="selected">2006</option></select>
+        <select id="ddldd"><option selected="selected">14</option></select>
+        <select id="ddlmm"><option selected="selected">2</option></select>
+        <select id="ddlyy"><option selected="selected">2001</option></select>
         </body></html>
     """.trimIndent()
 
@@ -40,10 +40,10 @@ class MandatoryDetailsParseTest {
         assertEquals("आरव मेहता", p.nameHindi)
         assertEquals("KAVITA MEHTA", p.motherName)
         assertEquals("Male", p.gender)
-        assertEquals("PH", p.admissionCategory)
-        assertEquals("Delhi", p.homeState)
+        assertEquals("SC", p.admissionCategory)
+        assertEquals("Karnataka", p.homeState)
         assertEquals("0000000000", p.studentMobile)
-        assertEquals("shubham.ss06543@gmail.com", p.studentEmailPersonal)
+        assertEquals("student@example.com", p.studentEmailPersonal)
         assertEquals("10001@EXAMPLE.COM", p.collegeEmail)
         assertEquals("0000000001", p.fatherMobile)
         assertEquals("FLAT 1, EXAMPLE NAGAR, SAMPLE CITY - 000000", p.correspondenceAddress)
@@ -70,11 +70,11 @@ class MandatoryDetailsParseTest {
         <html><body><table>
           <tr><td>
             <span id="lbldate">Date of Birth (DOB) *</span>
-            <select id="ddldd"><option>1</option><option selected="selected">20</option></select>
+            <select id="ddldd"><option>1</option><option selected="selected">14</option></select>
             <span id="lblmsg20">DD</b></span>
-            <select id="ddlmm"><option>1</option><option selected="selected">8</option></select>
+            <select id="ddlmm"><option>1</option><option selected="selected">2</option></select>
             <span id="lblmsg21">MM</b></span>
-            <select id="ddlyy"><option>2006</option><option selected="selected">2006</option></select>
+            <select id="ddlyy"><option>2000</option><option selected="selected">2001</option></select>
             <span id="lblmsg22">YYYY</b></span>
           </td></tr>
         </table></body></html>

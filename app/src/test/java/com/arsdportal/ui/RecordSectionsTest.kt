@@ -11,14 +11,14 @@ class RecordSectionsTest {
 
     private val full = Profile(
         name = "AARAV MEHTA",
-        collegeRoll = "62590",
+        collegeRoll = "10001",
         courseName = "B.A. (Hons.) Political Science",
         semester = "I",
         dateOfBirth = "14 Feb 2001",
         studentMobile = "0000000000",
-        studentEmailPersonal = "shubham.ss06543@gmail.com",
+        studentEmailPersonal = "student@example.com",
         fathersName = "RAJESH SHARMA",
-        homeState = "Delhi",
+        homeState = "Karnataka",
         nameHindi = "आरव मेहता"
     )
 

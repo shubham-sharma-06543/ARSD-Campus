@@ -388,7 +388,7 @@ class PortalParserTest {
     @Test
     fun aSavedProfileFromAnOlderBuildLosesItsPlaceholders() {
         val saved = Profile(
-            name = "Shubham Sharma",
+            name = "Aarav Mehta",
             fathersName = "NILL",
             dateOfBirth = "DD/MM/YYYY",
             category = "DD",
@@ -396,7 +396,7 @@ class PortalParserTest {
             homeState = "Delhi"
         )
         val clean = PortalParser.sanitizeProfile(saved)
-        assertEquals("Shubham Sharma", clean.name)
+        assertEquals("Aarav Mehta", clean.name)
         assertEquals("", clean.fathersName)
         assertEquals("", clean.dateOfBirth)
         assertEquals("", clean.category)

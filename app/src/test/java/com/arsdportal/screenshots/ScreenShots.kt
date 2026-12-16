@@ -77,7 +77,7 @@ class ScreenShots {
                 part = "1",
                 collegeEmail = "aarav.sharma@arsd.du.ac.in",
                 fathersName = "Rajesh Sharma",
-                mobile = "9810000000"
+                mobile = "0000000000"
             ),
             attendance = listOf(
                 PaperAttendance(
@@ -308,10 +308,10 @@ class ScreenShots {
         semester = "I",
         examType = "CBCS_NEP",
         gender = "Male",
-        admissionCategory = "PH",
-        homeState = "Delhi",
+        admissionCategory = "SC",
+        homeState = "Karnataka",
         studentMobile = "0000000000",
-        studentEmailPersonal = "shubham.ss06543@gmail.com",
+        studentEmailPersonal = "student@example.com",
         collegeEmail = "10001@EXAMPLE.COM",
         fatherMobile = "0000000001",
         fatherEmail = "",

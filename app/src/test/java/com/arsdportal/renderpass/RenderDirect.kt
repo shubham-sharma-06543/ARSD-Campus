@@ -163,7 +163,7 @@ class RenderDirect {
         examType = "CBCS_NEP",
         gender = "Male",
         homeState = "Delhi",
-        studentMobile = "9810000001",
+        studentMobile = "0000000000",
         collegeEmail = "60001@ARSD.DU.AC.IN",
         dateOfBirth = "12 Mar 2006"
     )
