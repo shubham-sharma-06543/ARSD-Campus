@@ -73,7 +73,6 @@ import com.arsdportal.PrimaryTab
 import com.arsdportal.R
 import com.arsdportal.data.ActivationGuard
 import com.arsdportal.data.ArticleDetail
-import com.arsdportal.data.AttendanceSortOption
 import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.DataFreshness
 import com.arsdportal.data.InAppDocument
@@ -173,7 +172,6 @@ fun MainAppScaffold(
     // The Attendance list's sort and scroll position live here, above the screens, because a
     // subject opens as its own screen: the list is disposed while it is open, and without this
     // it came back sorted from the start and scrolled to the top.
-    var attendanceSort by rememberSaveable { mutableStateOf(AttendanceSortOption.LOWEST_FIRST) }
     val attendanceListState = rememberLazyListState()
     val selectAcademicsTabOnce: (AcademicsTab) -> Unit = { tab ->
         if (activation.allow(key = "academics:" + tab.name)) onSelectAcademicsTab(tab)
@@ -353,8 +351,6 @@ fun MainAppScaffold(
                         onRefresh = onRefreshPortal,
                         onSelectPaper = { paper -> navigateOnce(AppRoute.SubjectDetail(paper.id)) },
                         onSignInAgain = onSignInAgain,
-                        sortOption = attendanceSort,
-                        onSortChange = { attendanceSort = it },
                         listState = attendanceListState
                     )
                     // No study callbacks: the Attendance flow has no Notes, PYQs or Syllabus

@@ -55,7 +55,6 @@ import com.arsdportal.core.formatTwoDecimals
 import com.arsdportal.data.AttendanceMarks
 import com.arsdportal.data.AttendancePlanner
 import com.arsdportal.data.AttendanceRow
-import com.arsdportal.data.AttendanceSortOption
 import com.arsdportal.data.DataFreshness
 import com.arsdportal.data.PaperAttendance
 import com.arsdportal.data.PaperPlan
@@ -84,8 +83,6 @@ fun AttendanceListScreen(
     onSignInAgain: () -> Unit = {},
     // The sort and the scroll position are owned above this screen, so opening a subject and
     // coming back lands where the student left off instead of at the top of a reset list.
-    sortOption: AttendanceSortOption = AttendanceSortOption.LOWEST_FIRST,
-    onSortChange: (AttendanceSortOption) -> Unit = {},
     listState: LazyListState = rememberLazyListState()
 ) {
     val snap = state.snapshot
@@ -166,7 +163,6 @@ fun AttendanceListScreen(
         return
     }
 
-    var sortMenuOpen by rememberSaveable { mutableStateOf(false) }
     // Section headings on this tab are a step larger and heavier than the rest of the app's, with
     // more air above them, so the blocks read as separate instead of running into each other.
     val sectionStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
@@ -175,22 +171,11 @@ fun AttendanceListScreen(
         snap.attendance.count { it.isShort(target) }
     }
 
-    // There is no filter and no search: six rows do not need either, and the heading line
-    // already says how many are below the target.
-    val sortedPapers = remember(snap.attendance, sortOption) {
-        when (sortOption) {
-            AttendanceSortOption.LOWEST_FIRST -> snap.attendance.sortedWith(
-                compareBy<PaperAttendance>({ !it.hasClasses }, { it.percentExact }, { it.paperName })
-            )
-            AttendanceSortOption.HIGHEST_FIRST -> snap.attendance.sortedWith(
-                compareByDescending<PaperAttendance> { if (it.hasClasses) it.percentExact else -1.0 }
-                    .thenBy { it.paperName }
-            )
-            AttendanceSortOption.NAME_AZ -> snap.attendance.sortedWith(
-                compareBy({ it.paperName }, { it.category.ordinal })
-            )
-        }
-    }
+    // The portal's own order, latest first, with nothing reordering it: no search, no filter, no
+    // sort. A list of six papers needs none of them, and a reordering is a claim the portal never
+    // made. The low-percentage line and the college-total line are statements about numbers, not
+    // about order, so they stay.
+    val papers = snap.attendance
 
     PullRefreshHost(
         isRefreshing = state.syncing,
@@ -362,41 +347,7 @@ fun AttendanceListScreen(
         // Block 3: the heading says how many subjects and how many are below the target; the
         // sort control is the only control on this screen.
         item {
-            // At large text a heading and a control on one line leave neither enough room, so
-            // the control drops below the heading instead of squeezing it.
-            val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
-            val sortControl: @Composable (Modifier) -> Unit = { m ->
-                CompactDropdownSelector(
-                    activeLabel = sortOption.label,
-                    options = AttendanceSortOption.entries.map { it to it.label },
-                    selectedKey = sortOption,
-                    onSelect = { onSortChange(it) },
-                    accessibilityLabel = "Sort subjects",
-                    expanded = sortMenuOpen,
-                    onExpandedChange = { sortMenuOpen = it },
-                    modifier = m
-                )
-            }
-            if (largeText) {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    SectionHeader("Subjects", style = sectionStyle, spaceAbove = SECTION_SPACE_ABOVE)
-                    sortControl(Modifier.fillMaxWidth())
-                }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SectionHeader(
-                        "Subjects",
-                        modifier = Modifier.weight(1f),
-                        style = sectionStyle,
-                        spaceAbove = SECTION_SPACE_ABOVE
-                    )
-                    sortControl(Modifier.widthIn(min = 140.dp))
-                }
-            }
+            SectionHeader("Subjects", style = sectionStyle, spaceAbove = SECTION_SPACE_ABOVE)
             val subjectsText = pluralStringResource(R.plurals.subjects, snap.attendance.size, snap.attendance.size)
             val belowText = if (shortCount == 0) {
                 "none below ${state.targetAttendancePercent}%"
@@ -411,10 +362,11 @@ fun AttendanceListScreen(
                 modifier = Modifier
                     .padding(top = 2.dp)
                     .semantics {
-                        // The sort is in the spoken line, so changing it says what the list now
-                        // is instead of leaving the reader to work it out from the rows.
+                        // The line says how many subjects and how many are below the target. It is
+                        // a polite live region so a refresh that changes the count is announced,
+                        // and there is no sort to name any more.
                         liveRegion = LiveRegionMode.Polite
-                        contentDescription = "$countLine, ${sortOption.label}"
+                        contentDescription = countLine
                     }
             )
         }
@@ -423,7 +375,7 @@ fun AttendanceListScreen(
         // inside a box for six numbers; the line does the same work and leaves the numbers room.
         item {
             CleanSurfaceCard {
-                sortedPapers.forEachIndexed { index, paper ->
+                papers.forEachIndexed { index, paper ->
                     if (index > 0) SubtleDivider()
                     AttendanceRow(
                         paper = paper,
