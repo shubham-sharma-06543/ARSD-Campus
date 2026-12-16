@@ -560,10 +560,6 @@ object CourseTimetableEngine {
         if (valid.isEmpty()) return null
 
         val romanSem = arrayOf("", "I", "II", "III", "IV", "V", "VI", "VII", "VIII")[targetSem.coerceIn(1, 8)]
-        val yearBasedWorkbook = valid.none { s ->
-            val u = s.name.uppercase(Locale.US)
-            Regex("\\b(?:V|VI|VII|VIII|5TH|6TH|7TH|8TH|5|6|7|8)\\b").containsMatchIn(u)
-        }
         val secUpper = section.trim().uppercase(Locale.US)
 
         return valid.map { sheet ->
