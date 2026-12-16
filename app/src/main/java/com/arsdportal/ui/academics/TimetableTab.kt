@@ -77,6 +77,7 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.arsdportal.ui.theme.Spacing
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -188,7 +189,7 @@ internal fun TimetableTab(
     ) {
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards),
             modifier = Modifier.fillMaxSize()
         ) {
             if (state.isOffline) {
@@ -217,7 +218,7 @@ internal fun TimetableTab(
                         // so a reader heard the same fact twice in one breath.
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 6.dp)
+                            .padding(vertical = Spacing.small)
                     )
                 }
             }
@@ -272,7 +273,7 @@ internal fun TimetableTab(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 6.dp)
+                            .padding(top = Spacing.small)
                             .semantics {
                                 liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite
                             }
@@ -395,7 +396,7 @@ internal fun TimetableTab(
             text = {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     QrCodeImage(content = shareUri, sizeDp = 190)
@@ -459,7 +460,7 @@ internal fun TimetableTab(
             onDismissRequest = { showImportDialog = false },
             title = { Text("Import timetable") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.insideCard)) {
                     OutlinedTextField(
                         value = importText,
                         onValueChange = { importText = it; importError = null },
@@ -582,14 +583,14 @@ private fun WeekClassRow(
                     }
                 )
             }
-            .padding(vertical = 10.dp),
+            .padding(vertical = Spacing.medium),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Top
     ) {
         Column(
             Modifier
                 .weight(1f)
-                .padding(end = 8.dp)
+                .padding(end = Spacing.insideCard)
         ) {
             Text(
                 text = timeLabel,
@@ -599,14 +600,14 @@ private fun WeekClassRow(
                 maxLines = 1,
                 softWrap = false
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(Spacing.hairline))
             Text(
                 text = slot.subject,
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface
             )
             if (meta.isNotBlank()) {
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(Spacing.hairline))
                 Text(
                     text = meta,
                     style = MaterialTheme.typography.bodySmall,
@@ -614,7 +615,7 @@ private fun WeekClassRow(
                 )
             }
             if (clashesWith.isNotEmpty()) {
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(Spacing.hairline))
                 Text(
                     text = "Clashes with " + clashesWith.joinToString(" and ") + " at the same time",
                     style = MaterialTheme.typography.bodySmall,
@@ -664,13 +665,13 @@ private fun WeekClassRow(
             onDismissRequest = { sheetOpen = false },
             sheetState = sheetState
         ) {
-            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(Spacing.screen)) {
                 Text(
                     text = slot.subject,
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.semantics { heading() }
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(Spacing.insideCard))
                 TextButton(
                     onClick = { sheetOpen = false; onEdit() },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -729,7 +730,7 @@ private fun TimetableSourceCard(sheet: AutoTimetableResult?, loading: Boolean) {
                 .orEmpty()
         }
         if (posted.isNotBlank()) {
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(Spacing.hairline))
             Text(
                 text = "Posted $posted",
                 style = MaterialTheme.typography.bodySmall,
@@ -743,7 +744,7 @@ private fun TimetableSourceCard(sheet: AutoTimetableResult?, loading: Boolean) {
                 .format(java.util.Date(it))
         }
         if (!readAt.isNullOrBlank()) {
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(Spacing.hairline))
             Text(
                 text = "Read from the college's sheet $readAt. It is fetched once a day; pull to " +
                     "refresh for a fresh copy.",
@@ -757,7 +758,7 @@ private fun TimetableSourceCard(sheet: AutoTimetableResult?, loading: Boolean) {
         // What was read and what was assumed, in words. The picker works these out carefully and
         // then used to say nothing about them, so a student had no way to tell an assumed section
         // from a printed one.
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(Spacing.tight))
         // One sentence, chosen by what actually happened. When the portal printed a semester it says
         // so; when the app worked one out from the part and the term it says that instead, because
         // two sentences that contradict each other are worse than none.
@@ -779,7 +780,7 @@ private fun TimetableSourceCard(sheet: AutoTimetableResult?, loading: Boolean) {
             modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = readFromPortal }
         )
         sheet.warnings.filter { it.isNotBlank() }.forEach { warning ->
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(Spacing.hairline))
             Text(
                 text = warning,
                 style = MaterialTheme.typography.bodySmall,

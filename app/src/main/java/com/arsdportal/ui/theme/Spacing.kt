@@ -25,6 +25,12 @@ object Spacing {
     /** The smallest gap used, for chips and inline pairs. */
     val hairline = 2.dp
 
+    /** A gap between a label and its stepper, where tight is too close and insideCard too wide. */
+    val small = 6.dp
+
+    /** Inside a compact block, where insideCard would crowd it. */
+    val medium = 10.dp
+
     /** The least height a row or tile should have to stay comfortable to tap. */
     val touchTarget = 52.dp
 

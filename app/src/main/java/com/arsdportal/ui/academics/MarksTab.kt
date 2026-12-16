@@ -31,6 +31,7 @@ import com.arsdportal.ui.components.PortalStatusBanners
 import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.SubtleDivider
+import com.arsdportal.ui.theme.Spacing
 
 @Composable
 internal fun MarksTab(
@@ -43,11 +44,11 @@ internal fun MarksTab(
         PullRefreshHost(isRefreshing = state.syncing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
             LazyColumn(
                 contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards),
                 modifier = Modifier.fillMaxSize()
             ) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.insideCard)) {
                         PortalStatusBanners(
                             sessionExpired = state.sessionExpired,
                             isOffline = state.isOffline || state.freshness == DataFreshness.OFFLINE,
@@ -121,7 +122,7 @@ internal fun MarksTab(
     PullRefreshHost(isRefreshing = state.syncing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards),
             modifier = Modifier.fillMaxSize()
         ) {
             if (state.syncing) {
@@ -129,7 +130,7 @@ internal fun MarksTab(
             }
             if (state.sessionExpired || state.isOffline || state.freshness == DataFreshness.OFFLINE || !state.syncError.isNullOrBlank() || snap.partialWarnings.isNotEmpty()) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.insideCard)) {
                         PortalStatusBanners(
                             sessionExpired = state.sessionExpired,
                             isOffline = state.isOffline || state.freshness == DataFreshness.OFFLINE,
@@ -159,7 +160,7 @@ internal fun MarksTab(
                         Column(
                             Modifier
                                 .weight(1f)
-                                .padding(end = 8.dp)
+                                .padding(end = Spacing.insideCard)
                         ) {
                             Text(
                                 text = "$publishedCount of ${mergedRows.size} ${if (mergedRows.size == 1) "paper" else "papers"} ${if (publishedCount == 1) "has" else "have"} marks",
@@ -201,7 +202,7 @@ internal fun MarksTab(
                             color = if (confirmed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         if (!confirmed) {
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(Spacing.hairline))
                             Text(
                                 text = "Open the college page to confirm them once your teachers have entered the marks.",
                                 style = MaterialTheme.typography.bodySmall,
@@ -227,14 +228,14 @@ internal fun MarksTab(
                         }?.faculty?.trim().orEmpty()
                     }
                     if (teacher.isNotBlank()) {
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(Spacing.hairline))
                         Text(
                             text = teacher,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(Spacing.medium))
                     MarkMetricRow("Internal assessment", m.ia, m.maxIa)
                     SubtleDivider()
                     MarkMetricRow("Tutorial", m.tu, m.maxTu)
@@ -262,7 +263,7 @@ private fun MarkMetricRow(
         modifier = Modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {}
-            .padding(vertical = 6.dp),
+            .padding(vertical = Spacing.small),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(

@@ -43,6 +43,7 @@ import com.arsdportal.ui.components.SearchBarField
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.TappableIconButton
+import com.arsdportal.ui.theme.Spacing
 
 @Composable
 internal fun SyllabusTab(
@@ -142,7 +143,7 @@ internal fun SyllabusTab(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(Spacing.insideCard)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -213,7 +214,7 @@ internal fun SyllabusTab(
             } else {
                 LazyColumn(
                     contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.insideCard),
                     modifier = Modifier.fillMaxSize()
                 ) {
                     // Study is Syllabus today, plus the two sections that are not built yet. They
@@ -226,7 +227,7 @@ internal fun SyllabusTab(
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(Spacing.small))
                             Text(
                                 text = "Notes and previous year papers are coming, and will appear here when they do.",
                                 style = MaterialTheme.typography.bodySmall,
@@ -268,7 +269,7 @@ internal fun SyllabusTab(
                                         text = item.course,
                                         style = MaterialTheme.typography.titleSmall,
                                         color = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                        modifier = Modifier.weight(1f).padding(end = Spacing.insideCard)
                                     )
                                     if (match != null && match.reason.isNotBlank()) {
                                         Surface(
@@ -284,7 +285,7 @@ internal fun SyllabusTab(
                                         }
                                     }
                                 }
-                                Spacer(Modifier.height(2.dp))
+                                Spacer(Modifier.height(Spacing.hairline))
                                 val meta = listOf(item.semester, item.department)
                                     .filter { it.isNotBlank() }
                                     .joinToString(" · ")
@@ -318,7 +319,7 @@ internal fun SyllabusTab(
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
-                                Spacer(Modifier.height(2.dp))
+                                Spacer(Modifier.height(Spacing.hairline))
                                 val meta = listOf(item.semester, item.department)
                                     .filter { it.isNotBlank() }
                                     .joinToString(" · ")

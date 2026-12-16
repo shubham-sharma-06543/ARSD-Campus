@@ -74,6 +74,7 @@ import com.arsdportal.ui.theme.LocalSemanticColors
 import com.arsdportal.ui.components.TappableIconButton
 import androidx.compose.ui.res.pluralStringResource
 import com.arsdportal.R
+import com.arsdportal.ui.theme.Spacing
 
 @Composable
 fun AttendanceListScreen(
@@ -107,7 +108,7 @@ fun AttendanceListScreen(
                 if (firstLoad) {
                     AttendanceSkeletonRows()
                 } else {
-                    Column(Modifier.padding(horizontal = 16.dp)) {
+                    Column(Modifier.padding(horizontal = Spacing.screen)) {
                         PortalStatusBanners(
                             sessionExpired = state.sessionExpired,
                             isOffline = state.isOffline,
@@ -140,7 +141,7 @@ fun AttendanceListScreen(
                     .verticalScroll(rememberScrollState())
             ) {
                 if (state.syncing) LinearProgressIndicator(Modifier.fillMaxWidth())
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.padding(Spacing.screen), verticalArrangement = Arrangement.spacedBy(Spacing.insideCard)) {
                     PortalStatusBanners(
                         sessionExpired = state.sessionExpired,
                         isOffline = state.isOffline,
@@ -184,7 +185,7 @@ fun AttendanceListScreen(
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards),
             modifier = Modifier.fillMaxSize()
         ) {
         if (state.syncing) {
@@ -192,7 +193,7 @@ fun AttendanceListScreen(
         }
         if (state.sessionExpired || state.isOffline || state.freshness == DataFreshness.OFFLINE || !state.syncError.isNullOrBlank() || snap.partialWarnings.isNotEmpty()) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.insideCard)) {
                     PortalStatusBanners(
                         sessionExpired = state.sessionExpired,
                         isOffline = state.isOffline || state.freshness == DataFreshness.OFFLINE,
@@ -302,14 +303,14 @@ fun AttendanceListScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(Spacing.small))
                         Text(
                             text = planLine,
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (hasClasses && !overallPlan.safe) sem.warning else MaterialTheme.colorScheme.onSurface
                         )
                         if (outOfReachLine != null) {
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(Spacing.tight))
                             Text(
                                 text = outOfReachLine,
                                 style = MaterialTheme.typography.bodySmall,
@@ -320,7 +321,7 @@ fun AttendanceListScreen(
                         // as the rate itself. A two-class record with a bar would show exactly the
                         // 50% the rule above exists to stop implying.
                         if (showsOverallPercent) {
-                            Spacer(Modifier.height(10.dp))
+                            Spacer(Modifier.height(Spacing.medium))
                             DecorativeProgressBar(
                                 fraction = (snap.overallPercentExact / 100.0).toFloat(),
                                 isWarning = isShort,
@@ -329,7 +330,7 @@ fun AttendanceListScreen(
                                 targetFraction = (state.targetAttendancePercent / 100f)
                             )
                         }
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(Spacing.insideCard))
                         Text(
                             text = sourceLine,
                             style = MaterialTheme.typography.labelSmall,
@@ -359,7 +360,7 @@ fun AttendanceListScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
-                    .padding(top = 2.dp)
+                    .padding(top = Spacing.hairline)
                     .semantics {
                         // The line says how many subjects and how many are below the target. It is
                         // a polite live region so a refresh that changes the count is announced,
@@ -437,7 +438,7 @@ private fun AttendanceRow(
                     planLine?.let { append(it) }
                 }
             }
-            .padding(vertical = 16.dp)
+            .padding(vertical = Spacing.screen)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -448,7 +449,7 @@ private fun AttendanceRow(
                 text = paper.paperName,
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f).padding(end = 12.dp)
+                modifier = Modifier.weight(1f).padding(end = Spacing.betweenCards)
             )
             if (percentText != null) {
                 Text(
@@ -462,14 +463,14 @@ private fun AttendanceRow(
                 )
             }
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(Spacing.tight))
         Text(
             text = countedLine,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (planLine != null) {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(Spacing.tight))
             Text(
                 text = planLine,
                 style = MaterialTheme.typography.bodySmall,
@@ -515,7 +516,7 @@ fun SubjectDetailScreen(
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards),
         modifier = Modifier.fillMaxSize()
     ) {
         val detailWarnings = visiblePartialWarnings(state.snapshot)
@@ -623,13 +624,13 @@ fun SubjectDetailScreen(
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(Spacing.tight))
                     Text(
                         text = typeLine,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(Spacing.betweenCards))
                     if (paper.hasClasses) {
                         Text(
                             text = "${formatPercent(paper.percentExact)} · $fractionLine",
@@ -637,14 +638,14 @@ fun SubjectDetailScreen(
                             fontWeight = FontWeight.SemiBold,
                             color = statusColor
                         )
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(Spacing.medium))
                         Text(
                             text = planLine.orEmpty(),
                             style = MaterialTheme.typography.bodyMedium,
                             color = statusColor
                         )
                         if (marksLine != null) {
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(Spacing.tight))
                             Text(
                                 text = marksLine,
                                 style = MaterialTheme.typography.bodySmall,
@@ -652,14 +653,14 @@ fun SubjectDetailScreen(
                             )
                         }
                         if (outOfReachLine != null) {
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(Spacing.tight))
                             Text(
                                 text = outOfReachLine,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = sem.warning
                             )
                         }
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(Spacing.insideCard))
                         Text(
                             text = sourceLine,
                             style = MaterialTheme.typography.labelSmall,
@@ -727,7 +728,7 @@ fun SubjectDetailScreen(
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
-                                Spacer(Modifier.height(2.dp))
+                                Spacer(Modifier.height(Spacing.hairline))
                                 Text(
                                     text = fraction,
                                     style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
@@ -742,7 +743,7 @@ fun SubjectDetailScreen(
                                 )
                             }
                             if (percent != null) {
-                                Spacer(Modifier.height(2.dp))
+                                Spacer(Modifier.height(Spacing.hairline))
                                 Text(
                                     text = percent,
                                     style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
@@ -751,7 +752,7 @@ fun SubjectDetailScreen(
                             }
                             val extra = listOfNotNull(benefits, withBenefit).joinToString(" · ")
                             if (extra.isNotBlank()) {
-                                Spacer(Modifier.height(2.dp))
+                                Spacer(Modifier.height(Spacing.hairline))
                                 Text(
                                     text = extra,
                                     style = MaterialTheme.typography.bodySmall,
@@ -768,7 +769,7 @@ fun SubjectDetailScreen(
         item {
             SectionHeader("How the college counts")
             CleanSurfaceCard {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.insideCard)) {
                     Text(
                         text = "The college counts the lectures it held for a paper, and the ones you attended.",
                         style = MaterialTheme.typography.bodySmall,
@@ -826,9 +827,9 @@ fun SubjectDetailScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(Spacing.betweenCards))
                     if (largeText) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.insideCard)) {
                             StepperColumn(
                                 label = "Attend next",
                                 value = attendExtra,
@@ -847,7 +848,7 @@ fun SubjectDetailScreen(
                     } else {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.betweenCards)
                         ) {
                             StepperColumn(
                                 label = "Attend next",
@@ -865,9 +866,9 @@ fun SubjectDetailScreen(
                             )
                         }
                     }
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(Spacing.betweenCards))
                     SubtleDivider()
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(Spacing.betweenCards))
                     val projLow = projectedHeld > 0 &&
                         !AttendancePlanner.meetsTarget(projectedAttended, projectedHeld, target)
                     val projectedLine = if (projectedHeld > 0) {
@@ -929,8 +930,8 @@ private fun AttendanceSkeletonRows() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(Spacing.screen),
+        verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards)
     ) {
         Text(
             text = "Loading attendance",
@@ -943,8 +944,8 @@ private fun AttendanceSkeletonRows() {
                 modifier = Modifier
                     .fillMaxWidth()
                     .clearAndSetSemantics { }
-                    .padding(vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(vertical = Spacing.small),
+                verticalArrangement = Arrangement.spacedBy(Spacing.insideCard)
             ) {
                 SkeletonBar(widthFraction = 0.62f, height = 18.dp)
                 SkeletonBar(widthFraction = 0.38f, height = 14.dp)
@@ -988,10 +989,10 @@ private fun StepperColumn(
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(Spacing.small))
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(Spacing.insideCard)
         ) {
             OutlinedButton(
                 onClick = onDecrement,

@@ -73,6 +73,7 @@ import java.util.TimeZone
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.arsdportal.ui.theme.Spacing
 
 @Composable
 internal fun ExamsTab(
@@ -134,7 +135,7 @@ internal fun ExamsTab(
             }
             LazyColumn(
                 contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards),
                 modifier = Modifier.fillMaxSize()
             ) {
                 item(key = "exams_header") {
@@ -146,7 +147,7 @@ internal fun ExamsTab(
                         Column(
                             Modifier
                                 .weight(1f)
-                                .padding(end = 8.dp)
+                                .padding(end = Spacing.insideCard)
                                 .semantics(mergeDescendants = true) {}
                         ) {
                             Text(
@@ -274,7 +275,7 @@ internal fun ExamsTab(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier
-                                    .padding(horizontal = 4.dp)
+                                    .padding(horizontal = Spacing.tight)
                                     .semantics(mergeDescendants = true) {}
                             )
                         }
@@ -294,7 +295,7 @@ internal fun ExamsTab(
                                     ". Their dates and paper codes were readable and are below.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 4.dp)
+                                modifier = Modifier.padding(horizontal = Spacing.tight)
                             )
                         }
                     }
@@ -302,11 +303,11 @@ internal fun ExamsTab(
                     if (upcoming.isNotEmpty()) {
 
                         item(key = "sec_upcoming") {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
                                 SectionHeader("Upcoming exams")
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(Spacing.insideCard)
                                 ) {
                                     OutlinedButton(
                                         onClick = {
@@ -426,7 +427,7 @@ internal fun ExamsTab(
                                     style = MaterialTheme.typography.titleSmall,
                                     color = sem.warning
                                 )
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(Spacing.tight))
                                 Text(
                                     // The code on the portal is not the shape the university
                                     // prints, so no date can be found for these papers. Saying
@@ -639,14 +640,14 @@ private fun ExamMissingRow(name: String, code: String) {
             style = MaterialTheme.typography.bodyMedium,
             color = sem.onSurface
         )
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(Spacing.hairline))
         Text(
             text = "No exam date has been published for this paper yet.",
             style = MaterialTheme.typography.bodySmall,
             color = sem.onSurfaceVariant
         )
         if (code.isNotBlank() && code != name) {
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(Spacing.hairline))
             Text(
                 text = code,
                 style = MaterialTheme.typography.bodySmall,
@@ -712,21 +713,21 @@ private fun ExamEntryCard(
             Column(
                 Modifier
                     .weight(1f)
-                    .padding(end = 8.dp)
+                    .padding(end = Spacing.insideCard)
             ) {
                 Text(
                     text = dateLabel,
                     style = MaterialTheme.typography.titleSmall,
                     color = if (isPast) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(Spacing.hairline))
                 Text(
                     text = entry.paperName.ifBlank { "Exam paper" },
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (isPast) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
                 )
                 if (entry.timeText.isNotBlank()) {
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(Spacing.hairline))
                     Text(
                         text = entry.timeText,
                         style = MaterialTheme.typography.bodySmall,
@@ -734,7 +735,7 @@ private fun ExamEntryCard(
                     )
                 }
                 if (countdown.isNotBlank()) {
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(Spacing.hairline))
                     Text(
                         text = countdown,
                         style = MaterialTheme.typography.bodySmall,
@@ -742,7 +743,7 @@ private fun ExamEntryCard(
                     )
                 }
                 if (entry.semesterCarried) {
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(Spacing.tight))
                     // The date and the code are on the row; the semester came from the block above
                     // it. Saying which fact came from the layout is what keeps a carried row
                     // honest without hiding it.
@@ -781,13 +782,13 @@ private fun ExamEntryCard(
             onDismissRequest = { sheetOpen = false },
             sheetState = sheetState
         ) {
-            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(Spacing.screen)) {
                 Text(
                     text = entry.paperName.ifBlank { "Exam paper" },
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.semantics { heading() }
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(Spacing.insideCard))
                 TextButton(
                     onClick = { sheetOpen = false; onAddToCalendar?.invoke() },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)

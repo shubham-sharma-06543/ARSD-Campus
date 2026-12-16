@@ -40,6 +40,7 @@ import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.SearchBarField
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.StatusBanner
+import com.arsdportal.ui.theme.Spacing
 
 @Composable
 internal fun StudyAndPyqTab(
@@ -88,7 +89,7 @@ internal fun StudyAndPyqTab(
                     clearDescription = "Clear notes search",
                     modifier = Modifier.weight(1f)
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(Spacing.small))
                 Button(onClick = { onSearchNotes(query) }, enabled = !state.studyNotesLoading) {
                     Text("Find")
                 }
@@ -116,9 +117,9 @@ internal fun StudyAndPyqTab(
                     onExpandedChange = { subjectMenuOpen = it },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = Spacing.screen)
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(Spacing.small))
             }
             if (state.isOffline) {
                 StatusBanner(
@@ -130,7 +131,7 @@ internal fun StudyAndPyqTab(
 
             LazyColumn(
                 contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(Spacing.insideCard),
                 modifier = Modifier.fillMaxSize()
             ) {
                 if (state.pyqPapers.isNotEmpty()) {
@@ -196,7 +197,7 @@ internal fun StudyAndPyqTab(
                 }
 
                 item(key = "qbank_search_row") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.insideCard)) {
                         OutlinedButton(onClick = {
                             onOpenWebPortal("DU Official Question Bank", CollegeWebsiteClient.DU_QBANK_URL, false)
                         }) {
@@ -245,7 +246,7 @@ internal fun StudyAndPyqTab(
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(Spacing.hairline))
                             Text(
                                 text = listOf(note.source, note.year).filter { it.isNotBlank() }.joinToString(" · ") + " · opens as a PDF here",
                                 style = MaterialTheme.typography.bodySmall,

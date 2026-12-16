@@ -100,6 +100,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.arsdportal.ui.theme.Spacing
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -269,7 +270,7 @@ fun SectionHeader(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp)
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(Spacing.insideCard))
             Text(
                 text = title,
                 style = style,
@@ -302,7 +303,7 @@ fun SectionHeader(
 fun LoadingLine(message: String, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {
         LinearProgressIndicator(Modifier.fillMaxWidth())
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(Spacing.small))
         Text(
             text = message,
             style = MaterialTheme.typography.bodySmall,
@@ -331,7 +332,7 @@ fun CleanSurfaceCard(
             color = containerColor,
             border = BorderStroke(1.5.dp, borderColor)
         ) {
-            Column(modifier = Modifier.padding(16.dp), content = content)
+            Column(modifier = Modifier.padding(Spacing.screen), content = content)
         }
     } else {
         Surface(
@@ -340,7 +341,7 @@ fun CleanSurfaceCard(
             color = containerColor,
             border = BorderStroke(1.5.dp, borderColor)
         ) {
-            Column(modifier = Modifier.padding(16.dp), content = content)
+            Column(modifier = Modifier.padding(Spacing.screen), content = content)
         }
     }
 }
@@ -373,7 +374,7 @@ fun CompactActionRow(
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(20.dp)
             )
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(Spacing.betweenCards))
         } else if (painter != null) {
             Icon(
                 painter = painter,
@@ -381,7 +382,7 @@ fun CompactActionRow(
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(20.dp)
             )
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(Spacing.betweenCards))
         }
         Column(Modifier.weight(1f)) {
             Text(
@@ -407,7 +408,7 @@ fun CompactActionRow(
                 text = trailingText,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(end = 4.dp)
+                modifier = Modifier.padding(end = Spacing.tight)
             )
         }
         // A row that only runs an action does not lead anywhere, so it carries no chevron: a
@@ -448,7 +449,7 @@ fun AccessibleSwitchRow(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+        Column(Modifier.weight(1f).padding(end = Spacing.betweenCards)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
@@ -506,7 +507,7 @@ fun StatusBanner(
                 imageVector = if (isError) Icons.Filled.Warning else Icons.Filled.Info,
                 contentDescription = null,
                 tint = border,
-                modifier = Modifier.padding(end = 10.dp).size(18.dp)
+                modifier = Modifier.padding(end = Spacing.medium).size(18.dp)
             )
             Text(
                 text = message,
@@ -541,7 +542,7 @@ fun EmptyOrErrorState(
             .fillMaxWidth()
             .padding(24.dp),
         horizontalAlignment = Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(Spacing.insideCard)
     ) {
         Text(
             text = title,
@@ -555,7 +556,7 @@ fun EmptyOrErrorState(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (actionLabel != null && onAction != null) {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(Spacing.tight))
             TextButton(onClick = onAction) {
                 Text(actionLabel)
             }
@@ -647,7 +648,7 @@ fun QrCodeImage(content: String, sizeDp: Int = 200) {
                 .size(sizeDp.dp)
                 .clip(MaterialTheme.shapes.small)
                 .background(Color.White)
-                .padding(8.dp),
+                .padding(Spacing.insideCard),
             contentAlignment = Alignment.Center
         ) {
             Image(
@@ -884,8 +885,8 @@ fun SavedListNotice(notice: PublicLoadNotice, onRetry: () -> Unit) {
             .semantics { liveRegion = LiveRegionMode.Polite }
     ) {
         Column(
-            modifier = Modifier.padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = Modifier.padding(Spacing.medium),
+            verticalArrangement = Arrangement.spacedBy(Spacing.tight)
         ) {
             Text(
                 text = notice.message,
