@@ -125,9 +125,19 @@ object ExamsRepository {
             )
         }
 
-        val scanList = if (candidates.isNotEmpty()) candidates else {
+        val ranked = if (candidates.isNotEmpty()) candidates else {
             browsableSheets.take(4).map { SheetCandidate(it.label, it.url, 10) }
         }
+        // The course sheet cannot hold an elective paper. AEC, SEC, VAC, GE and DSE papers are
+        // published as their own sheets under the same folder, and a student holding one of them
+        // was told nothing because that sheet was never fetched. They are appended after the
+        // ranked course sheets, from the page's own link list rather than a list of categories
+        // baked in here.
+        val electiveSheets = browsableSheets
+            .filter { isElectiveSheetLabel(it.label) }
+            .filterNot { link -> ranked.any { it.url == link.url } }
+            .map { SheetCandidate(it.label, it.url, 0) }
+        val scanList = ranked + electiveSheets
 
         val found = LinkedHashMap<String, ExamEntry>()
         val catalog = LinkedHashMap<String, ExamEntry>()
@@ -487,6 +497,18 @@ object ExamsRepository {
      * improvement candidates. His sitting is the regular one, and a code printed in one of these
      * can fall on a different day, so they are never read at all.
      */
+    /**
+     * Whether a sheet's label names an elective category rather than a course.
+     *
+     * Read from the label the university prints, not from a fixed list of URLs: the folder name
+     * changes every season, the words on the link do not.
+     */
+    internal fun isElectiveSheetLabel(label: String): Boolean {
+        val u = label.uppercase()
+        return Regex("\\b(AEC|SEC|VAC|GE|DSE|GENERIC ELECTIVE|SKILL ENHANCEMENT|VALUE ADDITION|" +
+            "ABILITY ENHANCEMENT|DISCIPLINE SPECIFIC ELECTIVE)\\b").containsMatchIn(u)
+    }
+
     internal fun isSheetForAnotherSitting(label: String, path: String, course: String): Boolean {
         val l = norm(label)
         val p = path.lowercase(Locale.US)
