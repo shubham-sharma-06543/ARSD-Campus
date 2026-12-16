@@ -658,9 +658,11 @@ fun HomeScreen(
             }
         }
 
-        // Block 4b: College events. One stop per event, soonest first, and only what has not
-        // happened yet. The section is not on the screen at all when there is nothing to say.
-        val upcomingEvents = upcomingCampusEvents(state.events)
+        // Block 4b: College events. One stop per event, soonest first while anything is still to
+        // come, and the most recent ones with their own dates once nothing is. The college's page
+        // has sat on three July 2026 events for months, so upcoming-only would mean no section at
+        // all. A past row prints its date, so it cannot pass for something still to come.
+        val upcomingEvents = homeCampusEvents(state.events)
         val eventsNotice = state.publicNotices[PublicSource.Events]
         if (upcomingEvents.isNotEmpty() || eventsNotice != null) {
             item {
@@ -1097,12 +1099,19 @@ private fun campusEventDay(dateText: String): Long {
     return 0L
 }
 
+/** How many events Home shows at most: a section, not a listing. */
+private const val HOME_EVENT_LIMIT = 5
+
 /**
- * The events still to come, soonest first. An event dated today still counts, because a student can
- * still walk into it. An entry whose date cannot be read is left out rather than put at the top or
- * given a date it does not have; the college's own page is where that entry is read.
+ * The events Home shows: the ones still to come, soonest first, because those are what a student
+ * can act on. When nothing is still to come, the most recent ones, newest first, each still
+ * carrying the date the college printed, so a past event cannot be mistaken for a coming one.
+ *
+ * An event dated today counts as still to come. An entry whose date cannot be read is left out of
+ * both lists rather than sorted to the top or given a date it does not have; the college's own page
+ * is where that entry is read.
  */
-private fun upcomingCampusEvents(
+private fun homeCampusEvents(
     events: List<CampusEventItem>,
     nowMillis: Long = System.currentTimeMillis()
 ): List<CampusEventItem> {
@@ -1114,13 +1123,22 @@ private fun upcomingCampusEvents(
         set(Calendar.MILLISECOND, 0)
     }.timeInMillis
     val seen = HashSet<String>()
-    return events
+    val dated = events
         .asSequence()
         .filter { it.title.isNotBlank() }
         .map { it to campusEventDay(it.dateText) }
+        .filter { (_, day) -> day > 0L }
+        .filter { (event, _) -> seen.add(event.id) }
+        .toList()
+    val upcoming = dated
         .filter { (_, day) -> day >= startOfToday }
         .sortedBy { (_, day) -> day }
-        .filter { (event, _) -> seen.add(event.id) }
+        .take(HOME_EVENT_LIMIT)
         .map { (event, _) -> event }
-        .toList()
+    if (upcoming.isNotEmpty()) return upcoming
+    return dated
+        .filter { (_, day) -> day < startOfToday }
+        .sortedByDescending { (_, day) -> day }
+        .take(HOME_EVENT_LIMIT)
+        .map { (event, _) -> event }
 }
