@@ -1,7 +1,6 @@
 package com.arsdportal
 
 import com.arsdportal.core.DocumentTooLargeException
-import com.arsdportal.data.ClassSlot
 import com.arsdportal.data.CollegeWebsiteClient
 import com.arsdportal.data.CourseTimetableEngine
 import com.arsdportal.data.PaperAttendance
@@ -20,8 +19,6 @@ import com.arsdportal.notifications.ArsdSyncWorker
 import com.arsdportal.ui.attendance.visiblePartialWarnings
 import com.arsdportal.ui.profile.libraryAndStudyLinks
 import com.arsdportal.ui.viewer.DocumentViewerLogic
-import com.arsdportal.widget.AttendanceWidget
-import com.arsdportal.widget.NextClassWidget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -29,21 +26,17 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.Calendar
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
 /**
- * Unit tests for the logic behind the release fixes. These are JVM tests: they prove the helpers
- * and the pure decisions, and they cannot prove that a screen calls a helper or that work happens
- * off the main thread. Both of those need an instrumented test on a device, which cannot run here.
+ * Unit tests for the logic behind the release fixes. These are plain JVM tests: they prove the
+ * helpers and the pure decisions, and they cannot prove that a screen calls a helper or that work
+ * happens off the main thread. Both of those need an instrumented test on a device, which cannot
+ * run here.
  *
- * Robolectric is here for the widget's count line, which reads its word from the app's plural
- * resources and so needs a real Resources. The rest of the class is pure and runs unchanged under
- * it.
+ * Nothing here touches an Android API, a clock or a thread, so none of it runs under Robolectric.
+ * The widget models do need a real Resources for their plural count, and they live in
+ * WidgetUiModelTest for exactly that reason.
  */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
 class ReleaseFixesVerificationTest {
 
     @Test
@@ -70,54 +63,6 @@ class ReleaseFixesVerificationTest {
         assertFalse(ArsdSyncWorker.shouldRefreshInBackground(alertsOn = false, widgetPlaced = false))
         assertTrue(ArsdSyncWorker.shouldRefreshInBackground(alertsOn = true, widgetPlaced = false))
         assertTrue(ArsdSyncWorker.shouldRefreshInBackground(alertsOn = false, widgetPlaced = true))
-    }
-
-    @Test
-    fun widgetPlaceholdersAndStateModelsAreBuiltWithoutAndroidUi() {
-        val attPlaceholder = AttendanceWidget.loadingPlaceholder()
-        assertEquals("...", attPlaceholder.percent)
-        val nextPlaceholder = NextClassWidget.loadingPlaceholder()
-        assertTrue(nextPlaceholder.subject.contains("Loading", ignoreCase = true))
-
-        val resources = org.robolectric.RuntimeEnvironment.getApplication().resources
-        val attLocked = AttendanceWidget.buildUiModel(
-            signedIn = true,
-            locked = true,
-            snapshot = null,
-            targetPercent = 67,
-            resources = resources
-        )
-        assertEquals("Locked", attLocked.percent)
-
-        val snap = Snapshot(
-            attendance = listOf(
-                PaperAttendance("2322101101", "Political Theory", "TE", 20, 12, 20, 12, "Dr. Rao", emptyList())
-            ),
-            fetchedAt = 1_700_000_000_000L
-        )
-        val attReady = AttendanceWidget.buildUiModel(
-            signedIn = true,
-            locked = false,
-            snapshot = snap,
-            targetPercent = 67,
-            resources = resources
-        )
-        assertEquals("60.0%", attReady.percent)
-        assertTrue(attReady.detailIsWarning)
-
-        val cal = Calendar.getInstance().apply {
-            set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
-            set(Calendar.HOUR_OF_DAY, 10)
-            set(Calendar.MINUTE, 15)
-        }
-        val nextActive = NextClassWidget.buildUiModel(
-            signedIn = true,
-            locked = false,
-            slots = listOf(ClassSlot("1", 1, "10:00", "11:00", "Economics", "Dr. Sen", "12", "Theory")),
-            now = cal
-        )
-        assertEquals("NOW IN CLASS", nextActive.tag)
-        assertEquals("Economics", nextActive.subject)
     }
 
     @Test
