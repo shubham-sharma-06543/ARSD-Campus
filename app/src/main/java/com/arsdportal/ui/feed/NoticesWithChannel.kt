@@ -18,7 +18,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -62,7 +61,11 @@ fun NoticesWithChannel(
     onMarkAllRead: () -> Unit,
     onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)? = null,
     startSection: UpdatesSection? = null,
-    onSectionConsumed: () -> Unit = {}
+    onSectionConsumed: () -> Unit = {},
+    // The section lives above this screen now: opening a notice disposes it, and a
+    // rememberSaveable here came back on the wrong section. Same hoist as the Study and Papers halves.
+    sectionIndex: Int = 0,
+    onSelectSection: (Int) -> Unit = {}
 ) {
     val feed = state.feed
     // One channel, the app's own, for every student. The college's restricted channel is not read
@@ -70,12 +73,18 @@ fun NoticesWithChannel(
     val own = feed?.own ?: feed
     val sections = remember { updatesSections() }
     val initial = sections.indexOf(startSection ?: UpdatesSection.OWN).let { if (it >= 0) it else 0 }
+    // A request from a "View all" moves the same state the tab uses, once.
     // The section is plain state, not a pager's page: a swipe moves it by exactly one and it stays
     // there, and nothing can move it on its own.
-    var current by rememberSaveable { mutableIntStateOf(initial) }
+    val current = sectionIndex
     val safeCurrent = current.coerceIn(0, sections.lastIndex)
     // The request is honoured once, then cleared, so the next visit opens on the default section.
-    LaunchedEffect(startSection) { if (startSection != null) onSectionConsumed() }
+    LaunchedEffect(startSection) {
+        if (startSection != null) {
+            onSelectSection(initial)
+            onSectionConsumed()
+        }
+    }
     val swipeThreshold = with(LocalDensity.current) { 72.dp.toPx() }
     // An open post is kept by id, so a rotation does not close what the student was reading.
     var openPostId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -101,7 +110,7 @@ fun NoticesWithChannel(
         SectionSwitchRow(
             labels = sections.map { labelOf(it) },
             selectedIndex = safeCurrent,
-            onSelect = { current = it }
+            onSelect = { onSelectSection(it) }
         )
         // One swipe, one section. The drag is measured to its end and applied once, so there is no
         // settling animation to carry it further and no pager state to fight over.
@@ -114,9 +123,9 @@ fun NoticesWithChannel(
                         onDragStart = { dragTotal = 0f },
                         onDragEnd = {
                             if (dragTotal <= -swipeThreshold && safeCurrent < sections.lastIndex) {
-                                current = safeCurrent + 1
+                                onSelectSection(safeCurrent + 1)
                             } else if (dragTotal >= swipeThreshold && safeCurrent > 0) {
-                                current = safeCurrent - 1
+                                onSelectSection(safeCurrent - 1)
                             }
                             dragTotal = 0f
                         },

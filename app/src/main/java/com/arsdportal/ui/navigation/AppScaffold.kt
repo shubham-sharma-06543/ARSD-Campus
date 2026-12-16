@@ -179,6 +179,7 @@ fun MainAppScaffold(
     // the other half. They live here now, the way Attendance's scroll and sort do.
     var studySection by rememberSaveable { mutableStateOf("notes") }
     var papersByFaculty by rememberSaveable { mutableStateOf(false) }
+    var noticesSection by rememberSaveable { mutableStateOf(0) }
     // The web portal owns the back step while it has history; the shell owns everything else.
     val webBackStep = remember { mutableStateOf<(() -> Boolean)?>(null) }
     var youReturnTab by rememberSaveable { mutableStateOf(PrimaryTab.HOME) }
@@ -494,7 +495,9 @@ fun MainAppScaffold(
                                 com.arsdportal.ui.feed.UpdatesSection.valueOf(name)
                             }.getOrNull()
                         },
-                        onSectionConsumed = { requestedUpdatesSection = null }
+                        onSectionConsumed = { requestedUpdatesSection = null },
+                        sectionIndex = noticesSection,
+                        onSelectSection = { noticesSection = it }
                     )
                     AppRoute.Profile -> ProfileScreen(
                         state = state,
