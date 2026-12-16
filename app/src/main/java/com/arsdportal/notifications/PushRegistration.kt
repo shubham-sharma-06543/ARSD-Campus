@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
@@ -19,6 +20,9 @@ import java.net.URL
  */
 object PushRegistration {
     const val ENDPOINT = "https://divyaability.org/arsd/push/register.php"
+
+    /** Where a token is taken back off the list, so a notification cannot arrive after a sign-out. */
+    const val UNREGISTER_ENDPOINT = "https://divyaability.org/arsd/push/unregister.php"
 
     /** How long a registration is trusted before it is repeated. A token can go stale silently. */
     private const val FRESH_MILLIS = 24 * 60 * 60 * 1000L
@@ -177,15 +181,53 @@ object PushRegistration {
      * Drops the registration on a sign-out: the token is deleted from this phone and Firebase is
      * told to forget it, so a notification for this student cannot arrive after they left.
      */
-    fun forget(context: Context, store: SecureStore) {
-        store.pushToken = ""
-        store.pushRegisteredToken = ""
-        store.pushRegisteredAt = 0L
-        store.pushAttemptedAt = 0L
-        store.pushFailures = 0
-        store.pushLastError = ""
-        runCatching {
-            com.google.firebase.messaging.FirebaseMessaging.getInstance().deleteToken()
+    suspend fun forget(context: Context, store: SecureStore) {
+        // The token is read before anything is cleared, and the server is told before the local
+        // copy goes. Deleting it from Firebase alone is not enough: Firebase would forget it while
+        // this phone kept the string, and the server would keep sending until a push bounced.
+        val token = store.pushToken
+        PushUnregister.run(
+            token = token,
+            send = { t -> withContext(Dispatchers.IO) { sendUnregister(t) } },
+            clearLocal = {
+                store.pushToken = ""
+                store.pushRegisteredToken = ""
+                store.pushRegisteredAt = 0L
+                store.pushAttemptedAt = 0L
+                store.pushFailures = 0
+                store.pushLastError = ""
+            },
+            deleteFirebaseToken = {
+                runCatching {
+                    com.google.firebase.messaging.FirebaseMessaging.getInstance().deleteToken()
+                }
+                Unit
+            }
+        )
+    }
+
+    /**
+     * Takes the token off the server's list. The endpoint answers 204 whether or not it knew the
+     * token, so the body is never read and only the status decides. A failure here is not allowed
+     * to hold up a sign-out: the local copy goes either way, and the server's own expiry catches
+     * what this call did not.
+     */
+    private fun sendUnregister(token: String): Boolean {
+        val connection = (URL(UNREGISTER_ENDPOINT).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15_000
+            readTimeout = 15_000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("X-Arsd-App", "com.arsdportal")
+        }
+        return try {
+            OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { writer ->
+                writer.write("{\"token\":\"" + token.replace("\"", "") + "\"}")
+            }
+            connection.responseCode in 200..299
+        } finally {
+            connection.disconnect()
         }
     }
 
