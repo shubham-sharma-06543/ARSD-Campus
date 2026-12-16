@@ -1763,7 +1763,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 )
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
+                // Throwable, not Exception: running out of memory on a malformed sheet is an Error,
+                // and it used to escape this boundary and take the app with it - then again on the
+                // next refresh, because the bytes were cached. One bad sheet now means one problem
+                // message, not a crash loop.
                 ExamResult(problem = "Could not load date sheets from exam.du.ac.in right now.")
             }
             val hasUsefulData = result.entries.isNotEmpty() || result.catalog.isNotEmpty() || result.allSheets.isNotEmpty()

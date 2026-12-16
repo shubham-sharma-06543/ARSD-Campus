@@ -175,10 +175,17 @@ object ExamsRepository {
             }
             read.add(sheet.label)
 
+            // Both parse calls sit inside the same guard as the read. A file that gets this far can
+            // still be shaped so the parser throws, and an unguarded throw here ended the whole
+            // refresh - with the bytes cached, so the next refresh ended the same way. A sheet that
+            // fails to parse is a skipped sheet, named on the screen, not a dead app.
+            var parsedCleanly = true
             if (targets.isNotEmpty()) {
-                for (e in parsePdfText(
-                    text, sheet.label, sheet.url, targets, hisSemester, normalizedPapers
-                )) {
+                val rows = runCatching {
+                    parsePdfText(text, sheet.label, sheet.url, targets, hisSemester, normalizedPapers)
+                }
+                if (rows.isFailure) parsedCleanly = false
+                for (e in rows.getOrElse { emptyList() }) {
                     // Keyed by paper and date: the same paper really does sit on more than one
                     // date in these sheets, and keeping only the first hid the right one.
                     val key = "${e.code}|${e.dateText}"
@@ -186,10 +193,18 @@ object ExamsRepository {
                 }
             }
             if (catalog.size < 450) {
-                for (row in extractCatalogEntries(text, sheet.label, sheet.url, maxRows = 450 - catalog.size)) {
+                val rows = runCatching {
+                    extractCatalogEntries(text, sheet.label, sheet.url, maxRows = 450 - catalog.size)
+                }
+                if (rows.isFailure) parsedCleanly = false
+                for (row in rows.getOrElse { emptyList() }) {
                     val key = "${row.code}|${row.dateText}"
                     if (!catalog.containsKey(key)) catalog[key] = row
                 }
+            }
+            if (!parsedCleanly) {
+                read.remove(sheet.label)
+                if (sheet.label !in skipped) skipped.add(sheet.label)
             }
         }
 
@@ -666,12 +681,45 @@ object ExamsRepository {
         return prefix + encodedRel + query
     }
 
-    private fun textOf(bytes: ByteArray): String {
+    // A date sheet is a handful of pages. These caps are not about real sheets: they bound what a
+    // malformed or hostile file can make the reader hold. A PDF well under the size limit can
+    // expand to hundreds of megabytes of text, and running out of memory is an Error rather than an
+    // Exception - it killed the app, and because the bytes were cached it killed it again on the
+    // next refresh.
+    internal const val MAX_SHEET_PAGES = 60
+    internal const val MAX_SHEET_TEXT_CHARS = 4_000_000
+    internal const val MAX_SHEET_TEXT_LINES = 60_000
+
+    /**
+     * The sheet's text, cut to what a date sheet could possibly need. Pages are capped before they
+     * are read, and the text and its line count after, so neither the read nor the parse can be
+     * grown without limit by the file itself.
+     */
+    internal fun textOf(bytes: ByteArray): String {
         PDDocument.load(ByteArrayInputStream(bytes), MemoryUsageSetting.setupTempFileOnly()).use { doc ->
             val stripper = PDFTextStripper()
             stripper.sortByPosition = true
-            return stripper.getText(doc)
+            if (doc.numberOfPages > MAX_SHEET_PAGES) {
+                stripper.startPage = 1
+                stripper.endPage = MAX_SHEET_PAGES
+            }
+            return capSheetText(stripper.getText(doc))
         }
+    }
+
+    /** The caps themselves, separated from the reader so they can be measured. */
+    internal fun capSheetText(text: String): String {
+        var out = if (text.length > MAX_SHEET_TEXT_CHARS) text.substring(0, MAX_SHEET_TEXT_CHARS) else text
+        var lines = 0
+        var cut = -1
+        for (i in out.indices) {
+            if (out[i] == '\n') {
+                lines++
+                if (lines > MAX_SHEET_TEXT_LINES) { cut = i; break }
+            }
+        }
+        if (cut >= 0) out = out.substring(0, cut)
+        return out
     }
 
     // The sheet side has to accept the same shapes as the portal side, or a shorter code is
