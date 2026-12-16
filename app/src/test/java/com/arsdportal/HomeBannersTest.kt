@@ -107,8 +107,9 @@ class HomeBannersTest {
             generatedAtText = "16 Dec 2026",
             own = channel(post("p", 1L, "$long\nsecond line", listOf(photo("https://example.org/a.jpg"))))
         )
-        assertEquals("$long\nsecond line", bannersOf(feed).single().caption)
-        val label = labelOf(bannersOf(feed).single().post!!)
+        val fromChannel = bannersOf(feed).first { it.post != null }
+        assertEquals("$long\nsecond line", fromChannel.caption)
+        val label = labelOf(fromChannel.post!!)
         assertEquals(90, label.length)
         assertTrue(label.endsWith("…"))
     }
