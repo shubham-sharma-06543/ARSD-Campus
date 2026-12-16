@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -389,7 +390,14 @@ internal fun ExamsTab(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            SectionHeader("Official DU date sheets (${allSheetsList.size})")
+                            // The header shares this row with a selector that had a fixed
+                            // 156dp width, so at 320dp and at a large text size the heading was
+                            // clipped. The heading takes what is left, and the selector keeps a
+                            // floor instead of a fixed width.
+                            SectionHeader(
+                                "Official DU date sheets (${allSheetsList.size})",
+                                modifier = Modifier.weight(1f)
+                            )
                             CompactDropdownSelector(
                                 activeLabel = activeSheetTypeLabel,
                                 options = sheetTypeOptions,
@@ -398,7 +406,7 @@ internal fun ExamsTab(
                                 accessibilityLabel = "Filter date sheet category",
                                 expanded = sheetTypeMenuOpen,
                                 onExpandedChange = { sheetTypeMenuOpen = it },
-                                modifier = Modifier.width(156.dp)
+                                modifier = Modifier.widthIn(min = 140.dp)
                             )
                         }
                     }

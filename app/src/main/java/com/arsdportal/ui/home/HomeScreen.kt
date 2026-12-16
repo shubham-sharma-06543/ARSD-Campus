@@ -375,7 +375,10 @@ fun HomeScreen(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
-                            softWrap = false
+                            softWrap = false,
+                            // One line that is not allowed to wrap has to say where it was cut,
+                            // or a long value just stops mid-string with nothing to show it.
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     Spacer(Modifier.height(Spacing.tight))
@@ -897,7 +900,8 @@ private fun NextUpCard(
                     // "In 45 min" and "10:20 AM" are one fact each; at a large text size they
                     // were breaking in two beside the label.
                     maxLines = 1,
-                    softWrap = false
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
