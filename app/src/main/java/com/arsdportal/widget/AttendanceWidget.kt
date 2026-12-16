@@ -116,7 +116,7 @@ class AttendanceWidget : AppWidgetProvider() {
                 val countText = if (snapshot.overallHeld > 0) {
                     "${snapshot.overallAttended} of ${counted(snapshot.overallHeld, "class", "classes")}"
                 } else {
-                    "No lectures recorded yet"
+                    "No classes recorded yet"
                 }
                 val short = AttendancePlanner.shortPapers(snapshot, target).firstOrNull()
                 val detailPair = if (short != null) {
@@ -126,7 +126,7 @@ class AttendanceWidget : AppWidgetProvider() {
                     val txt = if (lowest != null) {
                         String.format(Locale.US, "Lowest: %s (%.1f%%)", lowest.paperName, lowest.percentExact)
                     } else {
-                        "No lectures recorded yet"
+                        "No classes recorded yet"
                     }
                     txt to false
                 }

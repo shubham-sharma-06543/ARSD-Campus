@@ -354,7 +354,7 @@ internal fun AutoTimetableBetaTab(
                 if (visibleClasses.isEmpty()) {
                     item(key = "beta_empty_day") {
                         EmptyOrErrorState(
-                            title = "No lectures listed for ${TimetableCodec.dayNames[selectedDay - 1]}",
+                            title = "No classes listed for ${TimetableCodec.dayNames[selectedDay - 1]}",
                             body = "Switch days or toggle Week to inspect other scheduled days or GE/SEC/VAC electives below."
                         )
                     }

@@ -321,9 +321,7 @@ fun InAppWebScreen(
                             error: android.webkit.WebResourceError?
                         ) {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && request?.isForMainFrame == true) {
-                                loadError = error?.description?.toString()
-                                    ?.takeIf { it.isNotBlank() }
-                                    ?: "Portal page could not be reached."
+                                loadError = plainPageError(error?.description?.toString())
                             }
                         }
 
@@ -336,8 +334,7 @@ fun InAppWebScreen(
                             failingUrl: String?
                         ) {
                             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-                                loadError = description?.takeIf { it.isNotBlank() }
-                                    ?: "Portal page could not be reached."
+                                loadError = plainPageError(description)
                             }
                         }
                     }
@@ -357,4 +354,23 @@ private fun seedPortalCookies(cm: CookieManager, serialized: String) {
         }
     }
     cm.flush()
+}
+
+/**
+ * What a student is told when a page does not load. The WebView's own text names a network error
+ * code, which is for a log, not for a person.
+ */
+private fun plainPageError(raw: String?): String {
+    if (raw.isNullOrBlank()) return "The page could not be reached. Check your connection and try again."
+    android.util.Log.w("InAppWeb", "page load failed: $raw")
+    val code = raw.uppercase()
+    return when {
+        code.contains("ERR_INTERNET_DISCONNECTED") || code.contains("ERR_NETWORK_CHANGED") ->
+            "You are offline. Connect to the internet and try again."
+        code.contains("ERR_NAME_NOT_RESOLVED") || code.contains("ERR_NAME_RESOLUTION") ->
+            "That address could not be found. Check your connection and try again."
+        code.contains("ERR_TIMED_OUT") || code.contains("ERR_CONNECTION") ->
+            "The page took too long to answer. Try again."
+        else -> "The page could not be reached. Check your connection and try again."
+    }
 }

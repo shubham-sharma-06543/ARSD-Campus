@@ -247,7 +247,7 @@ object ArsdAlerts {
             } else {
                 String.format(
                     Locale.US,
-                    "Overall %.1f%% · Can miss up to %d lectures overall.",
+                    "Overall %.1f%% · Can miss up to %d classes overall.",
                     snapshot.overallPercentExact,
                     overallPlan.canMiss
                 )

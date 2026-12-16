@@ -51,6 +51,7 @@ import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.SearchBarField
 import com.arsdportal.ui.components.StatusBanner
+import com.arsdportal.ui.components.formatRelativeAge
 import com.arsdportal.ui.components.formatRelativeSyncTime
 import com.arsdportal.ui.components.TappableIconButton
 
@@ -257,7 +258,7 @@ fun NoticesScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             val syncText = if (state.noticesFetchedAt > 0L) {
-                                "${counted(filtered.size, "notice")} · ${formatRelativeSyncTime(state.noticesFetchedAt)}"
+                                "${counted(filtered.size, "notice")} · checked ${formatRelativeAge(state.noticesFetchedAt)}"
                             } else "From the college website and Delhi University notices"
                             Text(
                                 text = syncText,

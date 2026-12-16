@@ -170,7 +170,7 @@ object CourseTimetableEngine {
             if (altSem != targetSem) {
                 val altSheet = pickBestSheet(coreWorkbook.sheets, altSem, detectedSection)
                 if (altSheet != null) {
-                    warnings.add("Portal listed Sem $targetSem, but website holds ${session.termLabel} sheets — auto-matched Sem $altSem.")
+                    warnings.add("The portal says semester $targetSem, but the college's sheet is for ${session.termLabel}. The app used the sheet for semester $altSem.")
                     targetSem = altSem
                     targetSheet = altSheet
                 }

@@ -1,5 +1,28 @@
 # Changelog
 
+## [2.6.0] - 2026-12-16 (The Big One)
+
+### Changed
+- **The college's restricted first-year channel is gone.** It is no longer read and no screen offers it.
+- **The Updates tab's sections are called App and College.** Inside a tab called Updates, one section was also called Updates.
+- **The in-app browser stays on the college's own sites** and hands anything else to your browser.
+- **Deleting a class asks first**, and the timetable keeps an Undo for it.
+- **Every notification keeps its text off the lock screen.** The app name shows; the paper, subject or post does not until you unlock.
+- **The PDF export now also saves a copy** to Downloads/ARSD Campus, where you can find it.
+
+### Fixed
+- **Counts read properly**: one notice, one class, one paper.
+- **One word for one thing**: classes everywhere, not lectures on one screen and classes on the next.
+- **The status lines say what they mean**: "Date sheet checked 5 min ago", "Last checked 16 Dec, 4:30 PM", "Mark all 3 as read".
+- **The login screen says it is unofficial** and not affiliated with the college or the university, before it asks for a password.
+- **A failed study-notes search says it failed** instead of showing "no notes loaded".
+- **The exam screens tell you to confirm dates on the DU website**, and the attendance plan says the college does not publish its numbers.
+- **Screens with your own record refuse screenshots** and stay out of the recent-apps picture.
+- **A zoomed PDF page is sharp**, and a large one cannot exhaust the phone's memory.
+- **The app opens with two reads at a time** instead of seven, and stops retrying a portal that is down.
+- **Update checks ask GitHub far less often**, so the college's shared network does not run out of its hourly allowance.
+- **The sign-in screen's sentences are in the translation file**, ready for Hindi.
+
 ## [2.5.36] - 2026-12-16 (One Channel)
 
 ### Changed

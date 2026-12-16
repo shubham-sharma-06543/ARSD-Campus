@@ -989,7 +989,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         studyJob?.cancel()
         studyJob = viewModelScope.launch {
-            _state.update { it.copy(studyQuery = q, studyNotesLoading = true, studyNotesError = null) }
+            // The list is cleared as the search starts. Leaving the last query's notes on
+            // screen meant a failed search showed them under the new query's name.
+            _state.update {
+                it.copy(studyQuery = q, studyNotesLoading = true, studyNotesError = null, studyNotes = emptyList())
+            }
             try {
                 // A search that fails and a search that finds nothing are different news. The
                 // failure is kept so the screen can say so instead of drawing "no notes loaded",
@@ -1961,7 +1965,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         refreshWidgetsAsync()
         showTransient(
-            if (addedCount > 0) "Added $addedCount classes to your Timetable."
+            if (addedCount > 0) "Added ${counted(addedCount, "class", "classes")} to your Timetable."
             else "All ${counted(candidateSlots.size, "class", "classes")} are already in your Timetable."
         )
     }

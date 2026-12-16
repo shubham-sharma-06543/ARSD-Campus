@@ -245,13 +245,16 @@ internal fun TimetableTab(
             }
 
             item {
-                Row(
+                // Three actions, two of them as wide as their words. In a Row the weighted
+                // "Add class" measured to nothing at 2x text on a 320dp screen, so the only way
+                // to add a class disappeared; a FlowRow lets the buttons drop to their own lines.
+                androidx.compose.foundation.layout.FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Button(
-                        onClick = { editingSlotId = null; showEditDialog = true },
-                        modifier = Modifier.weight(1f)
+                        onClick = { editingSlotId = null; showEditDialog = true }
                     ) {
                         Icon(Icons.Filled.Add, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
@@ -382,7 +385,14 @@ internal fun TimetableTab(
                             // Two actions a student has to be able to find without guessing at a
                             // symbol, and one of them deletes. They say what they do.
                             Column(horizontalAlignment = Alignment.End) {
-                                TextButton(onClick = { editingSlotId = slot.id; showEditDialog = true }) {
+                                TextButton(
+                                    onClick = { editingSlotId = slot.id; showEditDialog = true },
+                                    // The mark is decoration; the words carry the action, and the
+                                    // spoken label names the class so a screen reader says which.
+                                    modifier = Modifier.semantics {
+                                        contentDescription = "Edit ${slot.subject}"
+                                    }
+                                ) {
                                     Icon(
                                         Icons.Filled.Edit,
                                         contentDescription = null,
@@ -391,7 +401,12 @@ internal fun TimetableTab(
                                     Spacer(Modifier.width(6.dp))
                                     Text("Edit")
                                 }
-                                TextButton(onClick = { pendingDelete = slot }) {
+                                TextButton(
+                                    onClick = { pendingDelete = slot },
+                                    modifier = Modifier.semantics {
+                                        contentDescription = "Delete ${slot.subject}"
+                                    }
+                                ) {
                                     Icon(
                                         Icons.Filled.Delete,
                                         contentDescription = null,

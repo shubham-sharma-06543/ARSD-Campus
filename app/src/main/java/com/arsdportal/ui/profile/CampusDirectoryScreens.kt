@@ -54,6 +54,7 @@ import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.SearchBarField
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.TappableIconButton
+import com.arsdportal.ui.components.safeOpenExternalUri
 
 @Composable
 fun SocietiesScreen(
@@ -482,24 +483,28 @@ fun ScholarshipsScreen(
                     }
                 }
                 item {
+                    // Not the college's site, so the in-app view is not where it belongs: it
+                    // opens in the phone's browser, and the card says so.
+                    val nspContext = LocalContext.current
                     CleanSurfaceCard(onClick = {
-                        onOpenWebPortal("National Scholarship Portal", "https://scholarships.gov.in/", false)
+                        safeOpenExternalUri(nspContext, "https://scholarships.gov.in/")
                     }) {
                         Text("National Scholarship Portal (NSP)", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Apply or track central/state scholarships inside the app",
+                            "Apply or track central/state scholarships in your browser",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
                 item {
+                    val edistrictContext = LocalContext.current
                     CleanSurfaceCard(onClick = {
-                        onOpenWebPortal("E-District Delhi Portal", "https://edistrict.delhigovt.nic.in/", false)
+                        safeOpenExternalUri(edistrictContext, "https://edistrict.delhigovt.nic.in/")
                     }) {
                         Text("E-District Delhi Scholarship Portal", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Track Delhi SC/ST/OBC/Minority fee reimbursement in app",
+                            "Track Delhi SC/ST/OBC/Minority fee reimbursement in your browser",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary
                         )

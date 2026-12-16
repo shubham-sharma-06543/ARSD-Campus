@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.arsdportal.AcademicsTab
 import com.arsdportal.AppRoute
 import com.arsdportal.AppUiState
+import com.arsdportal.core.counted
 import com.arsdportal.PrimaryTab
 import com.arsdportal.R
 import com.arsdportal.data.ActivationGuard
@@ -616,7 +617,7 @@ internal fun BottomTabBar(
                         if (count > 0) {
                             Badge(
                                 modifier = Modifier.semantics {
-                                    contentDescription = "$count unread notices"
+                                    contentDescription = "${counted(count, "unread notice")}"
                                 }
                             ) {
                                 Text(if (count > 9) "9+" else count.toString())
@@ -626,10 +627,11 @@ internal fun BottomTabBar(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = label,
-                        // Ten sp with no letter spacing is the size the shipped bar already used,
-                        // and the size five words fit at on the narrowest phone. It scales with the
-                        // text setting like every other size in the app, so a student at 1.5x reads
-                        // it at 15 sp.
+                        // Ten sp with no letter spacing, down from the 11 sp the shipped bar
+                        // drew: five names do not fit on the narrowest phone at 11 sp. It scales
+                        // with the text setting like every other size in the app, so a student at
+                        // 1.5x reads it at 15 sp. The render test that would prove the fit has not
+                        // run yet, because GitHub Actions are off.
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontSize = 10.sp,
                             letterSpacing = 0.sp,

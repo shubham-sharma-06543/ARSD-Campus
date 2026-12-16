@@ -320,7 +320,6 @@ class AccessibilityAndNavigationUiTest {
             ArsdCampusTheme {
                 FirstLaunchOnboardingScreen(
                     onAgreeAndContinue = { agreed = true },
-                    onExitApp = {}
                 )
             }
         }

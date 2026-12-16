@@ -114,4 +114,25 @@
     <string name="login_help_body">1. Enter your roll number (e.g. 24/12345) and full name exactly as recorded by the college.\n2. First-time students should tap 'Generate / reset password' to set up a portal password.\n3. If login still fails, contact the college student help desk or admin office.</string>
     <string name="login_subtitle">Sign in with your college roll number</string>
 
+
+    <!-- Home -->
+    <string name="home_next_class">Next class</string>
+    <string name="home_happening_now">Happening now</string>
+    <string name="home_today">Today</string>
+    <string name="home_no_timetable">No timetable yet</string>
+    <string name="home_nothing_left">Nothing left today</string>
+    <string name="home_add_classes_hint">Add your classes once and Home shows what is next.</string>
+    <string name="home_no_classes_today">No classes scheduled for today.</string>
+    <string name="home_set_up_timetable">Set up timetable</string>
+    <string name="home_view_week">View week</string>
+    <string name="home_open_timetable">Open timetable</string>
+    <string name="home_overall_attendance">Overall attendance</string>
+    <string name="home_no_classes_yet">No classes yet</string>
+    <string name="home_attendance_empty">Attendance will appear once classes are recorded</string>
+    <string name="home_shortage">Shortage</string>
+    <string name="home_on_track">On track</string>
+    <string name="home_exam_section">Exam</string>
+    <string name="home_upcoming_exam">Upcoming exam</string>
+    <string name="home_upcoming_exams">Upcoming exams</string>
+
 </resources>

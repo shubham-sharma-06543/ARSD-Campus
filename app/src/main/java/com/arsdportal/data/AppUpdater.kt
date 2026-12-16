@@ -555,7 +555,7 @@ object AppUpdater {
             val archiveCerts = extractSignerDigests(archiveInfo)
             if (installedCerts.isNotEmpty() && archiveCerts.isNotEmpty() && installedCerts != archiveCerts) {
                 throw SecurityException(
-                    "Update signing certificate does not match the installed app. Install via GitHub Releases if switching build types."
+                    "This update was signed with a different key from the app on your phone, so it was not installed. Install the new version from the app's releases page."
                 )
             }
         }

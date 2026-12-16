@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -60,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.arsdportal.AcademicsTab
 import com.arsdportal.AppUiState
+import com.arsdportal.R
 import com.arsdportal.PrimaryTab
 import com.arsdportal.core.counted
 import com.arsdportal.data.AttendancePlanner
@@ -356,7 +358,7 @@ fun HomeScreen(
                 val running = nowMinutes in sMin until eMin
                 val moreToday = todayClasses.count { TimetableCodec.minutes(it.start) > sMin }
                 NextUpCard(
-                    label = if (running) "Happening now" else "Next class",
+                    label = if (running) stringResource(R.string.home_happening_now) else stringResource(R.string.home_next_class),
                     title = focus.subject,
                     detail = listOfNotNull(
                         TimetableCodec.formatRange(focus, is24Hour),
@@ -369,21 +371,21 @@ fun HomeScreen(
                         else -> TimetableCodec.formatDisplay(focus.start, is24Hour)
                     },
                     running = running,
-                    actionLabel = "Open timetable",
+                    actionLabel = stringResource(R.string.home_open_timetable),
                     onClick = { onOpenAcademicsTab(AcademicsTab.TIMETABLE) }
                 )
             } else {
                 NextUpCard(
-                    label = "Today",
-                    title = if (state.classes.isEmpty()) "No timetable yet" else "Nothing left today",
+                    label = stringResource(R.string.home_today),
+                    title = if (state.classes.isEmpty()) stringResource(R.string.home_no_timetable) else stringResource(R.string.home_nothing_left),
                     detail = if (state.classes.isEmpty()) {
-                        "Add your classes once and Home shows what is next."
+                        stringResource(R.string.home_add_classes_hint)
                     } else {
-                        nextDayPreview ?: "No classes scheduled for today."
+                        nextDayPreview ?: stringResource(R.string.home_no_classes_today)
                     },
                     trailing = null,
                     running = false,
-                    actionLabel = if (state.classes.isEmpty()) "Set up timetable" else "View week",
+                    actionLabel = if (state.classes.isEmpty()) stringResource(R.string.home_set_up_timetable) else stringResource(R.string.home_view_week),
                     onClick = { onOpenAcademicsTab(AcademicsTab.TIMETABLE) }
                 )
             }
@@ -433,7 +435,7 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Overall attendance",
+                                text = stringResource(R.string.home_overall_attendance),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 2,
@@ -451,7 +453,7 @@ fun HomeScreen(
                                     color = if (short) sem.warningContainer else sem.successContainer
                                 ) {
                                     Text(
-                                        text = if (short) "Shortage" else "On track",
+                                        text = if (short) stringResource(R.string.home_shortage) else stringResource(R.string.home_on_track),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = if (short) sem.warning else sem.success,
                                         maxLines = 1,
@@ -463,7 +465,7 @@ fun HomeScreen(
                         }
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = if (hasClasses) formatPercent(snap.overallPercentExact) else "No classes yet",
+                            text = if (hasClasses) formatPercent(snap.overallPercentExact) else stringResource(R.string.home_no_classes_yet),
                             style = MaterialTheme.typography.titleLarge,
                             color = if (isShortOverall) sem.warning else MaterialTheme.colorScheme.onSurface
                         )
@@ -471,7 +473,7 @@ fun HomeScreen(
                             text = if (hasClasses) {
                                 "${snap.overallAttended} of ${counted(snap.overallHeld, "class", "classes")} · Target ${state.targetAttendancePercent}%"
                             } else {
-                                "Attendance will appear once classes are recorded"
+                                stringResource(R.string.home_attendance_empty)
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -483,7 +485,9 @@ fun HomeScreen(
                     SubtleDivider()
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "${shortPapers.size} paper${if (shortPapers.size == 1) "" else "s"} below ${state.targetAttendancePercent}%: ${shortPapers.first().paperName} (${formatPercent(shortPapers.first().percent)})",
+                        text = "${counted(shortPapers.size, "paper")} below ${state.targetAttendancePercent}%: " +
+                            "${shortPapers.first().paperName} (${formatPercent(shortPapers.first().percent)})" +
+                            if (shortPapers.size > 1) " and ${shortPapers.size - 1} more" else "",
                         style = MaterialTheme.typography.bodySmall,
                         color = sem.warning
                     )
@@ -513,7 +517,7 @@ fun HomeScreen(
         // today, so the exam dates live here and are not stated twice.
         if (nextExams.isNotEmpty()) {
             item {
-                SectionHeader("Exam")
+                SectionHeader(stringResource(R.string.home_exam_section))
                 // The date sheet is read every few days, not on every refresh, so the card says
                 // when it was last checked: an old sheet is never mistaken for a fresh one.
                 val sheetCheckedAt = state.exams?.fetchedAt ?: 0L
@@ -527,7 +531,7 @@ fun HomeScreen(
                 CleanSurfaceCard(onClick = { onOpenAcademicsTab(AcademicsTab.EXAMS) }) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = if (nextExams.size == 1) "Upcoming exam" else "Upcoming exams",
+                            text = if (nextExams.size == 1) stringResource(R.string.home_upcoming_exam) else stringResource(R.string.home_upcoming_exams),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -617,7 +621,7 @@ fun HomeScreen(
                     }
                     QuickTile(
                         title = "Notes & PYQs",
-                        subtitle = if (myPyqCount > 0) "$myPyqCount papers from past exams" else "Notes and past papers",
+                        subtitle = if (myPyqCount > 0) "${counted(myPyqCount, "paper")} from past exams" else "Notes and past papers",
                         icon = Icons.AutoMirrored.Filled.MenuBook,
                         modifier = Modifier
                             .weight(1f)

@@ -254,7 +254,7 @@ fun AttendanceListScreen(
                         )
                         Text(
                             text = if (hasClasses) {
-                                "${snap.overallAttended} of ${snap.overallHeld} classes · Target ${state.targetAttendancePercent}%"
+                                "${snap.overallAttended} of ${counted(snap.overallHeld, "class", "classes")} · Target ${state.targetAttendancePercent}%"
                             } else {
                                 formatRelativeSyncTime(snap.fetchedAt)
                             },
@@ -393,7 +393,7 @@ fun AttendanceListScreen(
                             if (paper.hasClasses) {
                                 append(" · ${paper.effectiveAttended}/${paper.effectiveHeld}")
                             } else {
-                                append(" · No lectures yet")
+                                append(" · No classes yet")
                             }
                             if (paper.totalBenefit > 0) {
                                 append(" · +${paper.totalBenefit} credit")
@@ -402,9 +402,9 @@ fun AttendanceListScreen(
                         val metaSpoken = buildString {
                             append(paper.category.label)
                             if (paper.hasClasses) {
-                                append(", ${paper.effectiveAttended} of ${paper.effectiveHeld} lectures")
+                                append(", ${paper.effectiveAttended} of ${counted(paper.effectiveHeld, "class", "classes")}")
                             } else {
-                                append(", no lectures yet")
+                                append(", no classes yet")
                             }
                             if (paper.totalBenefit > 0) {
                                 append(", plus ${paper.totalBenefit} credit")
@@ -715,7 +715,7 @@ fun SubjectDetailScreen(
                             if (benefits.isNotEmpty()) {
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = "Lectures attended ${m.attended} of ${m.held} · benefit lectures: ${benefits.joinToString(", ")}" +
+                                    text = "Classes attended ${m.attended} of ${m.held} · counted from other papers: ${benefits.joinToString(", ")}" +
                                         if (m.totalAttendedWithBenefit > 0) " · total attended with benefit ${m.totalAttendedWithBenefit}" else "",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
