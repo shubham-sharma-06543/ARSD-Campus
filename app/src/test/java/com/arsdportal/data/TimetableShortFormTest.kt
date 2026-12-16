@@ -77,4 +77,12 @@ class TimetableShortFormTest {
         val papers = listOf(RegisteredPaper("8", "Modern Indian Political Thought"))
         assertEquals("Modern Indian Political Thought", name("MIPT V-A R-T-3 Tutorial Dr. Bhawna", papers))
     }
+
+    @Test
+    fun aPeriodNumeralIsNotAShortForm() {
+        val papers = listOf(RegisteredPaper("9", "Ideas and Institutions in Indian Political Thought"))
+        // "III" is the third period of the day, not the paper whose form starts with those letters.
+        assertNull(name("III", papers))
+        assertNull(name("VII", papers))
+    }
 }

@@ -181,6 +181,9 @@ object TimetableMatcher {
         val head = assignmentKey(cellText).uppercase(Locale.US).replace(" ", "")
         if (head.length < 2) return null
         if (CATEGORY_CODE.matches(head)) return null
+        // A period numeral is not a paper's short form. "III" was matching a paper whose derived
+        // form begins with those letters, which put one department's paper into every workbook.
+        if (ROMAN_NUMERAL.matches(head)) return null
         val hits = registered.filter { paper ->
             shortForms(paper.name).any { form -> form == head || formMatches(head, form) }
         }
@@ -205,6 +208,9 @@ object TimetableMatcher {
     private val STOP_WORDS = setOf(
         "and", "in", "of", "the", "a", "an", "to", "for", "on", "with", "at", "by", "from"
     )
+
+    /** A period numeral, "I" through "VIII", and nothing else. */
+    private val ROMAN_NUMERAL = Regex("[IVXLC]+")
 
     /** GE, SEC, VAC, AEC, DSC and their numbered forms: categories, not paper names. */
     private val CATEGORY_CODE = Regex("(?:GE|SEC|VAC|AEC|DSC|DSE)\\d*")
