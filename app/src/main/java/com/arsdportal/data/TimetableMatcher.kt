@@ -180,10 +180,9 @@ object TimetableMatcher {
     fun resolveByShortForm(cellText: String, registered: List<RegisteredPaper>): RegisteredPaper? {
         val head = assignmentKey(cellText).uppercase(Locale.US).replace(" ", "")
         if (head.length < 2) return null
-        if (CATEGORY_CODE.matches(head)) return null
-        // A period numeral is not a paper's short form. "III" was matching a paper whose derived
-        // form begins with those letters, which put one department's paper into every workbook.
-        if (ROMAN_NUMERAL.matches(head)) return null
+        // A head that names a course, a category or a period can never name a paper, however well
+        // its letters fit a derived form. One rule for all three, in one place.
+        if (NOT_A_PAPER_HEAD.matches(head)) return null
         val hits = registered.filter { paper ->
             shortForms(paper.name).any { form -> form == head || formMatches(head, form) }
         }
@@ -209,11 +208,20 @@ object TimetableMatcher {
         "and", "in", "of", "the", "a", "an", "to", "for", "on", "with", "at", "by", "from"
     )
 
-    /** A period numeral, "I" through "VIII", and nothing else. */
-    private val ROMAN_NUMERAL = Regex("[IVXLC]+")
-
-    /** GE, SEC, VAC, AEC, DSC and their numbered forms: categories, not paper names. */
-    private val CATEGORY_CODE = Regex("(?:GE|SEC|VAC|AEC|DSC|DSE)\\d*")
+    /**
+     * Heads that can never name a paper.
+     *
+     * Three kinds, and one rule: a category code (GE, SEC, VAC, AEC, DSC, DSE and their numbered
+     * forms), a course word (COM, BSC, BCOM, BA, PROG, ECO, HONS and the like), and a period
+     * numeral (I through VIII, which is printed in every workbook). Each of them fits some derived
+     * form by its letters and none of them is a paper: "III" claimed a paper whose form begins III,
+     * and "COM" claimed Communication in Everyday Life in every B.Com cell.
+     */
+    private val NOT_A_PAPER_HEAD = Regex(
+        "(?:GE|SEC|VAC|AEC|DSC|DSE)\\d*" +
+            "|(?:COM|BSC|BSCP|BSCH|BCOM|BA|BAPROG|PROG|PROGRAMME|ECO|ECON|HONS|DC)" +
+            "|[IVXLC]+"
+    )
 
     /** The pieces of a cell that could name one thing: split on the separators the sheets use. */
     private fun chunksOf(raw: String): List<String> =

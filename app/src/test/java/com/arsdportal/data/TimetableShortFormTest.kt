@@ -85,4 +85,18 @@ class TimetableShortFormTest {
         assertNull(name("III", papers))
         assertNull(name("VII", papers))
     }
+
+    @Test
+    fun aCourseWordOrCategoryCodeNeverNamesAPaper() {
+        val papers = listOf(
+            RegisteredPaper("10", "Communication in Everyday Life"),
+            RegisteredPaper("11", "Generic Elective Studies"),
+            RegisteredPaper("12", "Economics of Everything")
+        )
+        // COM, GE and ECO all fit a derived form by their letters, and none of them is a paper.
+        assertNull(name("COM", papers))
+        assertNull(name("GE", papers))
+        assertNull(name("ECO", papers))
+        assertNull(name("BCOM I-A", papers))
+    }
 }
