@@ -855,7 +855,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             }
-            when (val read = runCatching { CollegeFeedRepository.refresh(getApplication()) }.getOrNull()) {
+            // The channel read goes through the same gate as the other pages.
+            val read = runCatching {
+                ReadGate.turn { CollegeFeedRepository.refresh(getApplication()) }
+            }.getOrNull()
+            when (read) {
                 is FeedRead.Read -> _state.update {
                     it.copy(feed = read.feed, feedProblem = null, feedFetchedAt = System.currentTimeMillis())
                 }
@@ -1446,6 +1450,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val now = System.currentTimeMillis()
         if (!OpenRefresh.due(lastPublicReadAt, now)) return
         lastPublicReadAt = now
+        // The student's own record first. The gate lets two reads through at a time, so starting
+        // the pages first put attendance and marks behind four page reads on a slow link.
+        if (_state.value.signedIn && store.hasLogin() && syncJob?.isActive != true) {
+            refresh(force = true, userInitiated = false)
+        }
         loadNotices(force = true)
         loadEvents(force = true)
         loadCalendar(force = true)
@@ -1455,9 +1464,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.snapshot != null) loadFeed(force = true)
         // His own record too. The sign-in itself is what the student asked for; a saved record with
         // no credentials still opens the app, and the pages above are already being read.
-        if (_state.value.signedIn && store.hasLogin() && syncJob?.isActive != true) {
-            refresh(force = true, userInitiated = false)
-        }
+        // His own record was started above, before the pages.
     }
 
     /**

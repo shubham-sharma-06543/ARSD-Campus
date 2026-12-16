@@ -560,6 +560,13 @@ fun SubjectDetailScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (isShort) sem.warning else sem.success
                         )
+                        // The same label as the overall plan: the college publishes the marks,
+                        // not the advice.
+                        Text(
+                            text = "Worked out by the app from your own attendance record. The college does not publish this.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -770,7 +777,7 @@ private fun StepperColumn(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.semantics {
-                        contentDescription = "$label: $value classes"
+                        contentDescription = "$label: ${counted(value, "class", "classes")}"
                     }
                 )
                 OutlinedButton(

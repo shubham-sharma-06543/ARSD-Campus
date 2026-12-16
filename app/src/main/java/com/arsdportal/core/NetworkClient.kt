@@ -143,14 +143,17 @@ class NetworkClient(
         requireHttps(url)
         // While the portal is down the app stops asking for a couple of minutes rather than
         // adding its retries to everyone else's.
-        if (!PortalBreaker.mayTry()) {
+        // Only the college's own hosts are counted: this client also reads GitHub, and three
+        // failed GitHub reads must not tell a student the college portal is unavailable.
+        val countsForBreaker = isCollegeHost(RequestPolicy.hostOf(url).orEmpty())
+        if (countsForBreaker && !PortalBreaker.mayTry()) {
             throw PortalUnavailableException(PlainLanguage.portalUnavailable(503), 503, url)
         }
         var lastErr: IOException? = null
         for (attempt in 0..retries) {
             try {
                 val response = executeRequest("GET", url, null, referer, forceClose = attempt > 0)
-                PortalBreaker.recordSuccess()
+                if (countsForBreaker) PortalBreaker.recordSuccess()
                 return response
             } catch (e: javax.net.ssl.SSLException) {
                 throw CertificateProblemException("The college site's certificate has a problem.", e)
@@ -164,7 +167,7 @@ class NetworkClient(
             }
         }
         // One logical request that ran out of retries is one failure, not one per attempt.
-        PortalBreaker.recordFailure()
+        if (countsForBreaker) PortalBreaker.recordFailure()
         if (lastErr is TransientGatewayException) {
             throw PortalUnavailableException(PlainLanguage.portalUnavailable(lastErr.code), lastErr.code, lastErr.url)
         }
@@ -227,13 +230,14 @@ class NetworkClient(
         retries: Int = 2
     ): ByteArray? {
         requireHttps(url)
-        if (!PortalBreaker.mayTry()) return null
+        val countsForBreaker = isCollegeHost(RequestPolicy.hostOf(url).orEmpty())
+        if (countsForBreaker && !PortalBreaker.mayTry()) return null
         for (attempt in 0..retries) {
             ensureNotCancelled()
             val result = runCatching { downloadBytesAttempt(url, maxBytes, readTimeoutMs, forceClose = attempt > 0) }
             val bytes = result.getOrNull()
             if (bytes != null) {
-                PortalBreaker.recordSuccess()
+                if (countsForBreaker) PortalBreaker.recordSuccess()
                 return bytes
             }
             val err = result.exceptionOrNull()
@@ -246,7 +250,7 @@ class NetworkClient(
                 sleepCancellable(450L * (attempt + 1))
             }
         }
-        PortalBreaker.recordFailure()
+        if (countsForBreaker) PortalBreaker.recordFailure()
         return null
     }
 

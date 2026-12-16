@@ -165,11 +165,12 @@ internal fun ExamsTab(
                 val allSheets = exams?.allSheets.orEmpty()
                 if (catalog.isNotEmpty() || allSheets.isNotEmpty()) {
                     item(key = "du_date_sheet_note") {
+                    // A sentence that is always there, so it is not a live region: it is read
+                    // when the student reaches it, not announced over the screen.
                     Text(
                         text = "These dates are read from the official DU date sheet. Confirm them on the DU website before you rely on them.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 

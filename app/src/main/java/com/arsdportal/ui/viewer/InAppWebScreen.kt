@@ -369,7 +369,10 @@ private fun plainPageError(raw: String?): String {
             "You are offline. Connect to the internet and try again."
         code.contains("ERR_NAME_NOT_RESOLVED") || code.contains("ERR_NAME_RESOLUTION") ->
             "That address could not be found. Check your connection and try again."
-        code.contains("ERR_TIMED_OUT") || code.contains("ERR_CONNECTION") ->
+        code.contains("ERR_CONNECTION_REFUSED") || code.contains("ERR_CONNECTION_RESET") ||
+            code.contains("ERR_CONNECTION_CLOSED") ->
+            "The college site refused the connection. Try again in a moment."
+        code.contains("ERR_TIMED_OUT") ->
             "The page took too long to answer. Try again."
         else -> "The page could not be reached. Check your connection and try again."
     }

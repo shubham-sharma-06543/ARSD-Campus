@@ -111,7 +111,7 @@
     <string name="login_unofficial">Unofficial app. Not affiliated with, or endorsed by, ARSD College or Delhi University.</string>
     <string name="login_password_promise">An independent student project by Shubham Sharma. Your password goes only to the college sign-in page, never to the developer.</string>
     <string name="login_help_title">How portal sign-in works</string>
-    <string name="login_help_body">1. Enter your roll number (e.g. 24/12345) and full name exactly as recorded by the college.\n2. First-time students should tap 'Generate / reset password' to set up a portal password.\n3. If login still fails, contact the college student help desk or admin office.</string>
+    <string name="login_help_body">1. Enter your roll number (e.g. 24/12345) and full name exactly as recorded by the college.\n2. First-time students should tap \'Generate / reset password\' to set up a portal password.\n3. If login still fails, contact the college student help desk or admin office.</string>
     <string name="login_subtitle">Sign in with your college roll number</string>
 
 

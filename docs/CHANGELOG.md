@@ -7,6 +7,7 @@
 - **The Updates tab's sections are called App and College.** Inside a tab called Updates, one section was also called Updates.
 - **The in-app browser stays on the college's own sites** and hands anything else to your browser.
 - **Deleting a class asks first**, and the timetable keeps an Undo for it.
+- **The timetable's three buttons wrap to two lines on a narrow phone** at the normal text size, so none of them is ever squeezed to nothing.
 - **Every notification keeps its text off the lock screen.** The app name shows; the paper, subject or post does not until you unlock.
 - **The PDF export now also saves a copy** to Downloads/ARSD Campus, where you can find it.
 

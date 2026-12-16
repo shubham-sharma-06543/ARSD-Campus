@@ -543,7 +543,7 @@ private fun PdfContentView(
 
             if (state.pageCount > 80) {
                 StatusBanner(
-                    message = "Large document (${state.pageCount} pages). The text view extracts the first 80 pages; every page is visible in the Pages view.",
+                    message = "Large document (${counted(state.pageCount, "page")}). The text view extracts the first 80 pages; every page is visible in the Pages view.",
                     isError = false,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
@@ -675,8 +675,11 @@ private fun PdfContentView(
     }
 }
 
+/** The most pixels one rendered page may take, about 8 MB. */
+private const val MAX_PAGE_PIXELS = 2_000_000L
+
 /** One rendered page, identified by the width it was drawn at. */
-data class PdfPageKey(val index: Int, val widthPx: Int)
+private data class PdfPageKey(val index: Int, val widthPx: Int)
 
 @Composable
 private fun PdfPageCard(
@@ -692,6 +695,9 @@ private fun PdfPageCard(
     val widthPx = ((baseWidthPx.coerceIn(720, 1240)) * zoom.coerceAtLeast(1f))
         .toInt()
         .coerceIn(720, 2480)
+    // The cap is on a page's area, not on each side: 2480 by 4200 would be about 41 MB, more
+    // than the whole cache, and LruCache does not refuse an entry that is too big. Two million
+    // pixels is about 8 MB, the most one page may take.
     val key = PdfPageKey(pageIndex, widthPx)
     val bmp by produceState<Bitmap?>(initialValue = cache.get(key), key, handle) {
         cache.get(key)?.let {
@@ -705,8 +711,15 @@ private fun PdfPageCard(
                 try {
                     handle.renderer.openPage(pageIndex).use { page ->
                         val ratio = page.height.toFloat() / page.width.coerceAtLeast(1).toFloat()
-                        val targetHeight = (widthPx * ratio).toInt().coerceIn(400, 4200)
-                        val bitmap = Bitmap.createBitmap(widthPx, targetHeight, Bitmap.Config.ARGB_8888)
+                        val wantedHeight = (widthPx * ratio).toInt().coerceIn(400, 4200)
+                        val scale = if (widthPx.toLong() * wantedHeight > MAX_PAGE_PIXELS) {
+                            kotlin.math.sqrt(
+                                MAX_PAGE_PIXELS.toDouble() / (widthPx.toDouble() * wantedHeight.toDouble())
+                            ).toFloat()
+                        } else 1f
+                        val targetWidth = (widthPx * scale).toInt().coerceAtLeast(360)
+                        val targetHeight = (wantedHeight * scale).toInt().coerceAtLeast(200)
+                        val bitmap = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
                         Canvas(bitmap).drawColor(AndroidColor.WHITE)
                         page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                         cache.put(key, bitmap)
