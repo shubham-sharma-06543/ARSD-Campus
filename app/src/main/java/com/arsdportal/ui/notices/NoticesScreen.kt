@@ -36,6 +36,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -54,6 +56,7 @@ import com.arsdportal.ui.components.SearchBarField
 import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.TappableIconButton
 import com.arsdportal.ui.components.formatRelativeAge
+import com.arsdportal.ui.theme.Spacing
 
 @Composable
 fun NoticesScreen(
@@ -172,31 +175,61 @@ fun NoticesScreen(
                     }
                 }
                 val activeCatLabel = "${state.noticeCategory.label} (${categoryCounts[state.noticeCategory] ?: 0})"
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CompactDropdownSelector(
-                        activeLabel = activeCatLabel,
-                        options = categoryOptions,
-                        selectedKey = state.noticeCategory,
-                        onSelect = onCategoryChange,
-                        accessibilityLabel = "Filter notices by category",
-                        expanded = categoryMenuOpen,
-                        onExpandedChange = { categoryMenuOpen = it },
-                        modifier = Modifier.weight(1f)
-                    )
-                    CompactDropdownSelector(
-                        activeLabel = activeSourceLabel,
-                        options = sourceOptions,
-                        selectedKey = sourceFilter,
-                        onSelect = { sourceFilter = it },
-                        accessibilityLabel = "Filter notices by source",
-                        expanded = sourceMenuOpen,
-                        onExpandedChange = { sourceMenuOpen = it },
-                        modifier = Modifier.weight(1f)
-                    )
+                // Two dropdowns side by side each get half the width, and the shared selector cuts
+                // its value to one line with an ellipsis - so at a large text size "Skill Enhancement
+                // (SEC) (12)" became "Skill Enhan...". They stack when the text is large, which is
+                // what the Attendance filters already do.
+                val largeText = LocalDensity.current.fontScale >= 1.3f
+                if (largeText) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.insideCard)) {
+                        CompactDropdownSelector(
+                            activeLabel = activeCatLabel,
+                            options = categoryOptions,
+                            selectedKey = state.noticeCategory,
+                            onSelect = onCategoryChange,
+                            accessibilityLabel = "Filter notices by category",
+                            expanded = categoryMenuOpen,
+                            onExpandedChange = { categoryMenuOpen = it },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        CompactDropdownSelector(
+                            activeLabel = activeSourceLabel,
+                            options = sourceOptions,
+                            selectedKey = sourceFilter,
+                            onSelect = { sourceFilter = it },
+                            accessibilityLabel = "Filter notices by source",
+                            expanded = sourceMenuOpen,
+                            onExpandedChange = { sourceMenuOpen = it },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.insideCard),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CompactDropdownSelector(
+                            activeLabel = activeCatLabel,
+                            options = categoryOptions,
+                            selectedKey = state.noticeCategory,
+                            onSelect = onCategoryChange,
+                            accessibilityLabel = "Filter notices by category",
+                            expanded = categoryMenuOpen,
+                            onExpandedChange = { categoryMenuOpen = it },
+                            modifier = Modifier.weight(1f)
+                        )
+                        CompactDropdownSelector(
+                            activeLabel = activeSourceLabel,
+                            options = sourceOptions,
+                            selectedKey = sourceFilter,
+                            onSelect = { sourceFilter = it },
+                            accessibilityLabel = "Filter notices by source",
+                            expanded = sourceMenuOpen,
+                            onExpandedChange = { sourceMenuOpen = it },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
 
@@ -290,7 +323,11 @@ fun NoticesScreen(
                         CleanSurfaceCard(
                             onClick = { onOpenNotice(notice) },
                             borderColor = if (isForCourse) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                            modifier = Modifier.animateContentSize()
+                            // One stop per notice: without this the title, the date and the badges
+                            // were three fragments a reader had to walk through for one notice.
+                            modifier = Modifier
+                                .animateContentSize()
+                                .semantics(mergeDescendants = true) {}
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
