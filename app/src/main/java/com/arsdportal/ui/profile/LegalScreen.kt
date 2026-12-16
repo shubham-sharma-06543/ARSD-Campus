@@ -45,7 +45,10 @@ fun LegalScreen(title: String, body: String) {
             modifier = Modifier.semantics { heading() }
         )
         Spacer(Modifier.height(2.dp))
-        blocks.forEach { line ->
+        // Real, selectable text: a student can copy a sentence out of these pages.
+        androidx.compose.foundation.text.selection.SelectionContainer {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                blocks.forEach { line ->
             if (line.startsWith("## ")) {
                 Text(
                     text = line.removePrefix("## ").trim(),
@@ -56,11 +59,12 @@ fun LegalScreen(title: String, body: String) {
                         .semantics { heading() }
                 )
             } else {
-                Text(
-                    text = line,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                    Text(
+                        text = line,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
             }
         }
     }

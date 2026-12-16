@@ -32,27 +32,107 @@ object LegalContent {
             "If the college administration has any concerns, objections, or suggestions regarding this project, the developer welcomes direct discussion and is willing to cooperate, modify features, or discontinue components where requested."
 
     val privacyPolicy: String =
-        "## What stays on your phone\n" +
-            "Your attendance, marks, timetable, notices, syllabus and saved papers. They open without a connection, and they are yours to keep or clear.\n" +
-            "## What the app sends\n" +
-            "Requests to the college's own website and portal, and to GitHub when it looks for a new version. Your password goes to the college, never to the developer.\n" +
-            "## Nothing is sold or shared\n" +
-            "No analytics, no advertising, no trackers, no account with the developer. Nothing about you is shared with anyone.\n" +
-            "## You can delete it\n" +
-            "Log out and everything the app stored on the phone goes with it. Clearing saved pages from Settings removes the downloaded pages and keeps your sign-in."
+        "## What is stored on your phone
+" +
+            "Your roll number, your name, your portal password and your portal session cookies. Your attendance, marks, timetable, exam dates, teacher list and saved question papers. Your photograph, if the portal has one. The portal documents you open, so they work offline. A local note of the last crash, so a failure can be read back on the Diagnostics row.
+" +
+            "## How it is protected
+" +
+            "The roll number, name, password, cookies and your academic record are encrypted with a key that is generated inside the phone's keystore and cannot be read out of it. Your photograph is encrypted with a second key of the same kind, and the saved portal documents with a third. The local crash note and ordinary display preferences are plain files inside the app's own storage, which another app cannot read.
+" +
+            "Your signature is not downloaded by this version. Anything left by an earlier version is deleted from the phone.
+" +
+            "## What leaves your phone
+" +
+            "Requests to the college's own sites (arsdcollege.in, arsdcollege.ac.in) and to the University of Delhi (du.ac.in), made as your own signed-in session. Requests to GitHub for the app's update check and for the college's public feed file. The notification token is sent to divyaability.org only when the phone's notification permission is granted, and it carries no name, no roll number and no record.
+" +
+            "Nothing else leaves the phone. There is no analytics, no advertising, no crash reporting service and no account with the developer.
+" +
+            "## What is never collected
+" +
+            "Contacts, location, messages, call logs, the other apps on your phone, your files outside the app, and anything from the microphone or camera. The app asks for none of them.
+" +
+            "## How long it is kept, and how to delete it
+" +
+            "Everything stays on your phone until you sign out or clear it. Signing out deletes your record, your photograph, your saved documents, the local crash note and the notification token, and asks Firebase to forget the token. Clearing the app's storage in the phone's Settings deletes the rest. There is no copy anywhere else to delete.
+"
 
     val termsOfUse: String =
-        "## What you can do here\n" +
-            "Read your attendance, marks, timetable, date sheets, notices, syllabus and past papers. For anything that changes your record, the app opens the college's own page with you already signed in.\n" +
-            "## Your account\n" +
-            "Use your own college account. Your password is kept encrypted on your phone and removed when you log out.\n" +
-            "## When a page changes\n" +
-            "The college can change a page at any time. The app reads the portal each time it syncs, and every screen shows when its information was last fetched. If a page fails to load, that screen says so instead of showing an old value as if it were new."
+        "## What this app is for
+" +
+            "Personal, non-commercial use by students of Atma Ram Sanatan Dharma College. It is not for resale, not for a business, and not for presenting college data as your own service.
+" +
+            "## Your account, your credentials
+" +
+            "You sign in with your own roll number, name and portal password. Use your own account only. Never use another student's credentials, and do not share yours.
+" +
+            "## No promise of availability or accuracy
+" +
+            "The app is offered as it is. It may be unavailable, it may show a figure that the college's own page would show differently, and it may stop working if the college changes its website, its portal or its session handling. For anything that changes your record, the college's own page is the authority, and the app opens it for you signed in.
+" +
+            "## Changes to the app
+" +
+            "Features may change, and a feature may be withdrawn. The app is not affiliated with the college, and the college may ask for a change or for the app to stop; where that happens, the app follows.
+" +
+            "## Misuse
+" +
+            "Do not use the app to attack, overload or probe the college's systems, to reach another student's record, to copy the college's material for commercial use, or to break any law. Such use is not permitted and is not what this app is for.
+"
 
     val disclaimerAndPurpose: String =
-        "## Where this information comes from\n" +
-            "Everything here comes from the college portal, so it is the same information the portal shows, in a form that is easier to read. If something looks wrong, check the portal and tell us.\n" +
-            "## Who runs this app\n" +
-            "ARSD Campus is built by a student at ARSD. The college does not run it."
+        "## Not an official app
+" +
+            "ARSD Campus is not affiliated with, endorsed by, or an official application of Atma Ram Sanatan Dharma College or the University of Delhi. The college's name, marks and crest belong to the college. The crest is shown on this app's About screen only to say which college the app is for.
+" +
+            "## Where the data comes from
+" +
+            "Every figure the app shows is read from the college's own pages through your own signed-in session, at the moment the app asks for it. The app does not invent, estimate or fill in a value the college has not published, and when it cannot read something it says so instead of showing a guess.
+" +
+            "## Built by a student
+" +
+            "This is a personal student project, made because parts of the portal are slow and awkward on a phone. It is offered to other students free of charge.
+"
+
+    /** Who made the app, why, and how to reach him. Version and build are added where it is shown. */
+    val aboutUs: String =
+        "## Who made it
+" +
+            "Built by Shubham Sharma, a student of Atma Ram Sanatan Dharma College, University of Delhi. A friend helped with the artwork.
+" +
+            "## Why
+" +
+            "Because the portal is slow and awkward to work through on a phone, and the things a student needs every day are scattered across it. The aim is one clear place for attendance, marks, timetable, papers and notices, for every student of the college, at no cost.
+" +
+            "## Contact
+" +
+            "Write to shubham.ss06543@gmail.com for a bug, a question, or anything the college would like changed.
+" +
+            "## This copy
+" +
+            "Version and build number are shown at the top of this screen.
+"
+
+    /** Every permission the app asks for, why, and what a refusal costs. */
+    val permissionsAndDeletion: String =
+        "## Permissions this app asks for
+" +
+            "**Internet.** To reach the college's sites, the update check and the notification service. Refusing it leaves the app with nothing to show.
+" +
+            "**Network state.** To tell you when you are offline instead of blaming the college. Refusing it only makes that message less precise.
+" +
+            "**Notifications (Android 13 and newer).** To tell you about a change in your record, an exam reminder, a finished download or a new version. This is also the permission that lets the app register this phone for notifications. Refusing it means no notifications; the app keeps working, and it does not ask again until you turn it on in the phone's Settings.
+" +
+            "**Battery optimisation exemption (asked only if you use reminders).** So a reminder is not held back by the phone's power saving. Refusing it means a reminder can arrive late.
+" +
+            "**Biometric unlock (asked only if you turn the app lock on).** To open the app with your fingerprint or face. Refusing it leaves the app lock off.
+" +
+            "**Install unknown apps (asked only when you update).** So an update you downloaded can be installed. Refusing it means you install the update yourself from your Downloads folder.
+" +
+            "**Storage, Android 9 and older only.** To save a document you exported into your Downloads folder. Refusing it means the export cannot be written.
+" +
+            "## Deleting your data
+" +
+            "Signing out deletes your record, your photograph, your saved documents, the local crash note and the notification token. To delete everything at once, clear the app's storage in the phone's Settings, or uninstall the app. There is no copy on any server run by the developer.
+"
 
 }

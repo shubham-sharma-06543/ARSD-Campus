@@ -8,6 +8,7 @@
 - **Background sync is off until you turn it on.** The app no longer refreshes your record in the background by default; the Settings switch turns it on and sets how often.
 - **Notifications follow the phone's own permission.** If you have already allowed notifications, this phone registers quietly; if you have not, the app asks once, and a refusal is the end of it until you turn it on in the phone's Settings. Signing out deletes the token from the phone and from Firebase.
 - **The signature is no longer fetched.** The photograph still appears; a signature left from an older version is removed from the phone.
+- **Five legal pages in plain text, reachable from About:** Privacy Policy, Terms and Conditions, Disclaimer, About Us, and Data and permissions. They say what this build actually does, what is stored and how it is encrypted, what leaves the phone, every permission and what a refusal costs, and how to delete everything. The text is selectable.
 
 ## [2.5.25] - 2026-12-16 (Said In Words)
 

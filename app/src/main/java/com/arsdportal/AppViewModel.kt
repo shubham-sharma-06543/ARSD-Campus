@@ -172,6 +172,14 @@ sealed interface AppRoute {
         override val parentTab = PrimaryTab.PROFILE
         override val title = "Disclaimer"
     }
+    data object AboutUs : AppRoute {
+        override val parentTab = PrimaryTab.PROFILE
+        override val title = "About Us"
+    }
+    data object Permissions : AppRoute {
+        override val parentTab = PrimaryTab.PROFILE
+        override val title = "Data and permissions"
+    }
     data object About : AppRoute {
         override val parentTab = PrimaryTab.PROFILE
         override val title = "About ARSD Campus"
