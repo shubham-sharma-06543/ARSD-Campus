@@ -21,6 +21,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.PrivacyTip
+import androidx.compose.material.icons.filled.Rule
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
@@ -79,7 +82,10 @@ fun ProfileScreen(
     onOpenRecordSection: () -> Unit = {},
     onOpenConnect: () -> Unit = {},
     onOpenActions: () -> Unit = {},
-    onOpenAboutAndLegal: () -> Unit = {},
+    onOpenAbout: () -> Unit = {},
+    onOpenPrivacy: () -> Unit = {},
+    onOpenTerms: () -> Unit = {},
+    onOpenDisclaimer: () -> Unit = {},
     onOpenCalendar: () -> Unit,
     onExportPdf: suspend () -> PdfExportOutcome,
     onSignOut: () -> Unit,
@@ -295,12 +301,35 @@ fun ProfileScreen(
                             if (availableUpdate != null) onOpenUpdateDialog() else onCheckForUpdates()
                         }
                     )
+                    // Four legal pages as four rows, not four pages behind one row. His words:
+                    // they are separate items, and they sit under Check for updates.
                     SubtleDivider()
                     CompactActionRow(
-                        title = stringResource(R.string.you_about_legal_title),
-                        subtitle = stringResource(R.string.you_about_legal_subtitle),
+                        title = stringResource(R.string.you_about_title),
+                        subtitle = stringResource(R.string.you_about_subtitle),
+                        icon = Icons.Filled.Info,
+                        onClick = onOpenAbout
+                    )
+                    SubtleDivider()
+                    CompactActionRow(
+                        title = stringResource(R.string.you_privacy_title),
+                        subtitle = stringResource(R.string.you_privacy_subtitle),
+                        icon = Icons.Filled.PrivacyTip,
+                        onClick = onOpenPrivacy
+                    )
+                    SubtleDivider()
+                    CompactActionRow(
+                        title = stringResource(R.string.you_terms_title),
+                        subtitle = stringResource(R.string.you_terms_subtitle),
+                        icon = Icons.Filled.Rule,
+                        onClick = onOpenTerms
+                    )
+                    SubtleDivider()
+                    CompactActionRow(
+                        title = stringResource(R.string.you_disclaimer_title),
+                        subtitle = stringResource(R.string.you_disclaimer_subtitle),
                         icon = Icons.Filled.Description,
-                        onClick = onOpenAboutAndLegal
+                        onClick = onOpenDisclaimer
                     )
                     SubtleDivider()
                     CompactActionRow(

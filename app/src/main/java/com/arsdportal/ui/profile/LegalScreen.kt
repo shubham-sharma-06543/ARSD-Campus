@@ -22,7 +22,8 @@ import androidx.compose.ui.unit.dp
  * One legal page, on its own screen, read top to bottom.
  *
  * The text is written to be read: a heading per section, short paragraphs, no numbered clauses.
- * Lines starting with "## " are headings, blank lines separate paragraphs.
+ * Lines starting with "## " are headings, "### " a sub-heading under one, and blank lines
+ * separate paragraphs.
  */
 @Composable
 fun LegalScreen(title: String, body: String) {
@@ -49,7 +50,18 @@ fun LegalScreen(title: String, body: String) {
         androidx.compose.foundation.text.selection.SelectionContainer {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 blocks.forEach { line ->
-                    if (line.startsWith("## ")) {
+                    if (line.startsWith("### ")) {
+                        // A sub-heading: the source list under "Where does this come from".
+                        Text(
+                            text = line.removePrefix("### ").trim(),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier
+                                .padding(top = 4.dp)
+                                .semantics { heading() }
+                        )
+                    } else if (line.startsWith("## ")) {
                         Text(
                             text = line.removePrefix("## ").trim(),
                             style = MaterialTheme.typography.titleSmall,

@@ -514,7 +514,10 @@ fun MainAppScaffold(
                         onOpenStudyForPaper = { paper ->
                             openStudyForPaper(paper.paperName.ifBlank { paper.paperCode })
                         },
-                        onOpenAboutAndLegal = { navigateOnce(AppRoute.AboutAndLegal) },
+                        onOpenAbout = { navigateOnce(AppRoute.About) },
+                        onOpenPrivacy = { navigateOnce(AppRoute.Privacy) },
+                        onOpenTerms = { navigateOnce(AppRoute.Terms) },
+                        onOpenDisclaimer = { navigateOnce(AppRoute.Disclaimer) },
                         onOpenCalendar = { navigateOnce(AppRoute.AcademicCalendar) },
                         onExportPdf = onExportPdf,
                         onSignOut = onSignOut,
@@ -523,13 +526,6 @@ fun MainAppScaffold(
                         onCheckForUpdates = onCheckForUpdates,
                         onOpenUpdateDialog = onOpenUpdateDialog,
                         half = youHalf
-                    )
-                    AppRoute.AboutAndLegal -> com.arsdportal.ui.profile.AboutAndLegalScreen(
-                        onOpenAbout = { navigateOnce(AppRoute.About) },
-                        onOpenCredits = { navigateOnce(AppRoute.Credits) },
-                        onOpenPrivacy = { navigateOnce(AppRoute.Privacy) },
-                        onOpenTerms = { navigateOnce(AppRoute.Terms) },
-                        onOpenDisclaimer = { navigateOnce(AppRoute.Disclaimer) }
                     )
                     AppRoute.CampusHub -> com.arsdportal.ui.profile.CampusHubScreen(
                         onOpenCampusLinks = { navigateOnce(AppRoute.CampusLinks) },
@@ -613,6 +609,7 @@ fun MainAppScaffold(
                         onOpenPrivacy = { navigateOnce(AppRoute.Privacy) },
                         onOpenDisclaimer = { navigateOnce(AppRoute.Disclaimer) },
                         onOpenAboutUs = { navigateOnce(AppRoute.AboutUs) },
+                        onOpenCredits = { navigateOnce(AppRoute.Credits) },
                         onOpenPermissions = { navigateOnce(AppRoute.Permissions) }
                     )
                     AppRoute.Credits -> LegalScreen(

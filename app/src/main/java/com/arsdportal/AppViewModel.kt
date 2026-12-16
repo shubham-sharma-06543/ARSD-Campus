@@ -149,11 +149,6 @@ sealed interface AppRoute {
         override val parentTab = PrimaryTab.PROFILE
         override val title = "Settings"
     }
-    /** About and the four legal pages, one row into one screen. */
-    data object AboutAndLegal : AppRoute {
-        override val parentTab = PrimaryTab.PROFILE
-        override val title = "About & legal"
-    }
     /** His whole record, full screen: the four groups of fields and the facts about his papers. */
     data object RecordDetails : AppRoute {
         override val parentTab = PrimaryTab.PROFILE

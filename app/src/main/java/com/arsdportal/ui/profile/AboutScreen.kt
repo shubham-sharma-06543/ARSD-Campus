@@ -105,6 +105,7 @@ fun AboutScreen(
     onOpenPrivacy: () -> Unit = {},
     onOpenDisclaimer: () -> Unit = {},
     onOpenAboutUs: () -> Unit = {},
+    onOpenCredits: () -> Unit = {},
     onOpenPermissions: () -> Unit = {}
 ) {
     val uriHandler = LocalUriHandler.current
@@ -249,6 +250,12 @@ fun AboutScreen(
                 title = "About Us",
                 subtitle = "Who made it, why, and how to reach him",
                 onClick = onOpenAboutUs
+            )
+            SubtleDivider()
+            CompactActionRow(
+                title = "Credits and testers",
+                subtitle = "Who helped, and what each of them did",
+                onClick = onOpenCredits
             )
             SubtleDivider()
             CompactActionRow(
