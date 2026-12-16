@@ -237,3 +237,50 @@ fun UpdateAchievementsStrip(
         )
     }
 }
+
+/**
+ * One small picture at the end of Home. Three of these are the whole of what Home shows, and the
+ * same rules hold: a caption is always there, and the picture is fitted rather than cropped.
+ */
+@Composable
+fun HomePhotoThumb(
+    banner: HomeBanner,
+    channelTitle: String,
+    onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)?,
+    modifier: Modifier = Modifier
+) {
+    var open by remember { mutableStateOf(false) }
+    CleanSurfaceCard(modifier = modifier.fillMaxWidth(), onClick = { open = true }) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .clip(MaterialTheme.shapes.small)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            RemoteThumbnailImage(
+                url = banner.photoUrl,
+                contentDescription = null,
+                onDownloadBytes = onDownloadBytes,
+                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                contentScale = ContentScale.Fit
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = banner.caption,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+    if (open) {
+        FeedPostDialog(
+            post = banner.post,
+            channelTitle = channelTitle,
+            onClose = { open = false },
+            onDownloadBytes = onDownloadBytes
+        )
+    }
+}

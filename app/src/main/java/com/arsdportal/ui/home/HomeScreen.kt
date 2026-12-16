@@ -887,6 +887,25 @@ fun HomeScreen(
                 )
             }
         }
+
+        // Three pictures from his own channel, at the very end and nowhere else on Home. The full
+        // set lives on Updates, where the whole strip is.
+        if (banners.isNotEmpty()) {
+            item {
+                SectionHeader("Campus in pictures")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    banners.take(3).forEach { banner ->
+                        Box(Modifier.weight(1f)) {
+                            HomePhotoThumb(
+                                banner = banner,
+                                channelTitle = ownChannelTitle,
+                                onDownloadBytes = onDownloadBytes
+                            )
+                        }
+                    }
+                }
+            }
+        }
         }
     }
 }
