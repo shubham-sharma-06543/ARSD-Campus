@@ -69,7 +69,7 @@ fun SocietiesScreen(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var categoryFilter by rememberSaveable { mutableStateOf("ALL") }
-    var categoryMenuOpen by remember { mutableStateOf(false) }
+    var categoryMenuOpen by rememberSaveable { mutableStateOf(false) }
 
     val categories = remember(items) {
         listOf("ALL") + items.map { it.category }.filter { it.isNotBlank() }.distinct().sorted()

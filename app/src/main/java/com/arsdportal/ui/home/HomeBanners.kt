@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -119,7 +120,8 @@ fun HomePhotoStrip(
     modifier: Modifier = Modifier
 ) {
     if (banners.isEmpty()) return
-    var showAll by remember { mutableStateOf(false) }
+    // Kept across a rotation: the list stays open instead of closing itself.
+    var showAll by rememberSaveable { mutableStateOf(false) }
 
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -128,10 +130,17 @@ fun HomePhotoStrip(
                 Text("See all")
             }
         }
+        // A caption has to fit the card it sits in. At the largest text size a narrow card broke
+        // its words in the middle, so the cards are wider there and the strip scrolls further.
+        val wide = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(banners.take(3), key = { it.asset ?: it.photoUrl ?: it.caption }) { banner ->
-                Box(Modifier.width(150.dp)) {
-                    PhotoCard(banner, big = false, onDownloadBytes = onDownloadBytes) { }
+                Box(Modifier.width(if (wide) 240.dp else 150.dp)) {
+                    // Tapping a picture opens the list it belongs to. It used to be a card that
+                    // answered a tap with nothing at all.
+                    PhotoCard(banner, big = false, onDownloadBytes = onDownloadBytes) {
+                        showAll = true
+                    }
                 }
             }
         }
@@ -317,7 +326,11 @@ fun UpdateAchievementsStrip(
     modifier: Modifier = Modifier
 ) {
     if (posts.isEmpty()) return
-    var openPost by remember { mutableStateOf<FeedPost?>(null) }
+    // Kept by id, so an open post survives a rotation like the list it came from.
+    var openPostId by rememberSaveable { mutableStateOf<String?>(null) }
+    val openPost = remember(openPostId, posts) {
+        openPostId?.let { id -> posts.firstOrNull { it.id == id } }
+    }
 
     Column(modifier.fillMaxWidth()) {
         SectionHeader("Achievements")
@@ -330,7 +343,7 @@ fun UpdateAchievementsStrip(
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 96.dp),
-                    onClick = { openPost = post }
+                    onClick = { openPostId = post.id }
                 ) {
                     Text(
                         text = post.text.trim(),
@@ -355,7 +368,7 @@ fun UpdateAchievementsStrip(
         FeedPostDialog(
             post = post,
             channelTitle = channelTitle,
-            onClose = { openPost = null }
+            onClose = { openPostId = null }
         )
     }
 }

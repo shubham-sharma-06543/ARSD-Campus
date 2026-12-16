@@ -96,11 +96,16 @@ internal fun TimetableTab(
     var weekView by rememberSaveable { mutableStateOf(false) }
     var deptQuery by rememberSaveable { mutableStateOf("") }
     var showOfficialSheets by rememberSaveable { mutableStateOf(false) }
-    var editingSlot by remember { mutableStateOf<ClassSlot?>(null) }
-    var showEditDialog by remember { mutableStateOf(false) }
-    var showShareDialog by remember { mutableStateOf(false) }
-    var showImportDialog by remember { mutableStateOf(false) }
-    var exportingIcs by remember { mutableStateOf(false) }
+    // The slot being edited is remembered by its id, so a rotation keeps editing that slot
+    // rather than quietly turning the open form into a new one.
+    var editingSlotId by rememberSaveable { mutableStateOf<String?>(null) }
+    val editingSlot = remember(editingSlotId, state.classes) {
+        editingSlotId?.let { id -> state.classes.firstOrNull { it.id == id } }
+    }
+    var showEditDialog by rememberSaveable { mutableStateOf(false) }
+    var showShareDialog by rememberSaveable { mutableStateOf(false) }
+    var showImportDialog by rememberSaveable { mutableStateOf(false) }
+    var exportingIcs by rememberSaveable { mutableStateOf(false) }
 
     val daySlots = remember(state.classes, selectedDay) {
         TimetableCodec.forDay(state.classes, selectedDay)
@@ -168,7 +173,7 @@ internal fun TimetableTab(
                 }
             }
             item {
-                var dayMenuOpen by remember { mutableStateOf(false) }
+                var dayMenuOpen by rememberSaveable { mutableStateOf(false) }
                 val dayLabel = if (weekView) {
                     "Week overview (${state.classes.size} classes)"
                 } else {
@@ -222,7 +227,7 @@ internal fun TimetableTab(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Button(
-                        onClick = { editingSlot = null; showEditDialog = true },
+                        onClick = { editingSlotId = null; showEditDialog = true },
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(Icons.Filled.Add, contentDescription = null)
@@ -341,7 +346,7 @@ internal fun TimetableTab(
                                 )
                             }
                             Row {
-                                TappableIconButton(onClick = { editingSlot = slot; showEditDialog = true }) {
+                                TappableIconButton(onClick = { editingSlotId = slot.id; showEditDialog = true }) {
                                     Icon(Icons.Filled.Edit, contentDescription = "Edit ${slot.subject}")
                                 }
                                 TappableIconButton(onClick = { onDeleteSlot(slot.id) }) {
@@ -537,7 +542,7 @@ internal fun TimetableTab(
     }
 
     if (showImportDialog) {
-        var importText by remember { mutableStateOf("") }
+        var importText by rememberSaveable { mutableStateOf("") }
         var importError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { showImportDialog = false },

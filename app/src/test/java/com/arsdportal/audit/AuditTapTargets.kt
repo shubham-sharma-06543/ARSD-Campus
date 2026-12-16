@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -183,6 +184,13 @@ open class AuditTapTargets {
     private fun densityOf(host: android.view.View): Float =
         host.resources.displayMetrics.density
 
+    /** The words a node says, taken out of its semantics config, for the reading order. */
+    private fun spokenOf(label: String): String {
+        val text = Regex("Text : \\[([^\\]]*)\\]").find(label)?.groupValues?.get(1)
+        val desc = Regex("ContentDescription : \\[([^\\]]*)\\]").find(label)?.groupValues?.get(1)
+        return listOfNotNull(text, desc).joinToString(" ").replace(", ", " ").trim()
+    }
+
     private fun label(config: Any): String =
         config.toString()
             .replace('|', '/')
@@ -207,6 +215,9 @@ open class AuditTapTargets {
         val keyClass = Class.forName("androidx.compose.ui.semantics.SemanticsPropertyKey")
         var total = 0
         var undersized = 0
+        var unnamed = 0
+        val dump = ArrayList<String>()
+        val order = ArrayList<Triple<Int, Int, String>>()
         var viewport = "?"
         for (cv in composeViews(view)) {
             val density = densityOf(cv)
@@ -226,6 +237,16 @@ open class AuditTapTargets {
                     ?.forEach { child -> if (child != null) stack.add(child) }
                 val config = runCatching { node.javaClass.getMethod("getConfig").invoke(node) }
                     .getOrNull() ?: continue
+                // Where it sits and what it says, for the order a screen reader walks the screen.
+                runCatching {
+                    val rect = node.javaClass.getMethod("getBoundsInRoot").invoke(node)
+                    val top = rect.javaClass.getMethod("getTop").invoke(rect) as Float
+                    val left = rect.javaClass.getMethod("getLeft").invoke(rect) as Float
+                    val text = spokenOf(label(config))
+                    if (text.isNotEmpty()) {
+                        order.add(Triple(Math.round(top / density), Math.round(left / density), text))
+                    }
+                }
                 val answers = runCatching {
                     config.javaClass.getMethod("contains", keyClass).invoke(config, onClick) as Boolean
                 }.getOrDefault(false)
@@ -244,10 +265,29 @@ open class AuditTapTargets {
                 total++
                 val ok = wDp >= 48 && hDp >= 48
                 if (!ok) undersized++
-                println("TAP|$screen|${wDp}x${hDp}dp|${if (ok) "ok" else "SMALL"}|${label(config)}")
+                val spoken = label(config)
+                // A control with nothing written on it is a stop in the reading order that says
+                // only "button", which is what a screen reader has to work with.
+                val named = spoken.contains("Text : [") || spoken.contains("ContentDescription : [") ||
+                    spoken.contains("EditableText : [")
+                if (!named) unnamed++
+                val line = "TAP|$screen|${wDp}x${hDp}dp|${if (ok) "ok" else "SMALL"}|" +
+                    "${if (named) "named" else "UNNAMED"}|$spoken"
+                dump.add(line)
+                println(line)
             }
         }
-        println("TAPSUM|$screen|viewport=$viewport|targets=$total|undersized=$undersized")
+        println("TAPSUM|$screen|viewport=$viewport|targets=$total|undersized=$undersized|unnamed=$unnamed")
+        val readingOrder = order.sortedWith(compareBy({ it.first }, { it.second }))
+            .map { "ORDER|$screen|${it.first},${it.second}dp|${it.third}" }
+        runCatching {
+            File(outDir(), "semantics-$screen.txt").writeText(
+                dump.joinToString("\n") + "\n" +
+                    readingOrder.joinToString("\n") +
+                    "\nTAPSUM|$screen|viewport=$viewport|targets=$total|" +
+                    "undersized=$undersized|unnamed=$unnamed\n"
+            )
+        }
     }
 
     // ---------------------------------------------------------------- sample data
@@ -413,11 +453,22 @@ open class AuditTapTargets {
                                 )
                             },
                             label = {
+                                // The bar the app really draws: ten sp, no letter spacing, which
+                                // is what fits five labels on the narrowest phone.
                                 Text(
                                     text = tab.label,
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = androidx.compose.ui.unit.TextUnit(
+                                            10f, androidx.compose.ui.unit.TextUnitType.Sp
+                                        ),
+                                        letterSpacing = androidx.compose.ui.unit.TextUnit(
+                                            0f, androidx.compose.ui.unit.TextUnitType.Sp
+                                        )
+                                    ),
                                     maxLines = 1,
-                                    softWrap = false
+                                    softWrap = false,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
                                 )
                             }
                         )
@@ -596,6 +647,325 @@ open class AuditTapTargets {
                 onSelectTab = {},
                 onOpenAcademicsTab = {},
                 onOpenDocument = {},
+                onDownloadBytes = null
+            )
+        }
+    }
+
+    /** Home at the largest text size, where every row has to fold into more lines. */
+    @Test
+    fun homeLarge() = render("home-large", fontScale = 2f) {
+        AppFrame("Home", PrimaryTab.HOME) {
+            HomeScreen(
+                state = demoState.copy(feed = demoFeed().copy(own = ownFeed())),
+                onRefresh = {},
+                onSelectTab = {},
+                onOpenAcademicsTab = {},
+                onOpenDocument = {},
+                onDownloadBytes = null
+            )
+        }
+    }
+
+    /**
+     * A phone signed in for the first time, with nothing saved yet: no record, no feed, no
+     * notices, nothing fetched. This is the screen the very first minute of the app shows, and it
+     * is the one place where every section has to explain itself instead of drawing data.
+     */
+    @Test
+    fun homeNothingStored() = render("home-nothing-stored") {
+        AppFrame("Home", PrimaryTab.HOME) {
+            HomeScreen(
+                state = AppUiState(onboardingComplete = true, signedIn = true),
+                onRefresh = {},
+                onSelectTab = {},
+                onOpenAcademicsTab = {},
+                onOpenDocument = {},
+                onDownloadBytes = null
+            )
+        }
+    }
+
+    /** The same first minute at the largest text size. */
+    @Test
+    fun homeNothingStoredLarge() = render("home-nothing-stored-large", fontScale = 2f) {
+        AppFrame("Home", PrimaryTab.HOME) {
+            HomeScreen(
+                state = AppUiState(onboardingComplete = true, signedIn = true),
+                onRefresh = {},
+                onSelectTab = {},
+                onOpenAcademicsTab = {},
+                onOpenDocument = {},
+                onDownloadBytes = null
+            )
+        }
+    }
+
+    /** The picture strip at the largest text size: the caption under each picture has to fit. */
+    @Test
+    fun homePhotoStripLarge() = render("home-photo-strip-large", fontScale = 2f) {
+        primeBundledPictures()
+        AppFrame("Home", PrimaryTab.HOME) {
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(16.dp)) {
+                com.arsdportal.ui.home.HomePhotoStrip(
+                    banners = com.arsdportal.ui.home.bannersOf(null),
+                    channelTitle = "ARSD Campus Updates",
+                    onDownloadBytes = null
+                )
+            }
+        }
+    }
+
+    /** See all at the largest text size. */
+    @Test
+    fun photoListLarge() = render("photo-list-large", fontScale = 2f) {
+        primeBundledPictures()
+        AppFrame("Home", PrimaryTab.HOME) {
+            com.arsdportal.ui.home.PhotoListContent(
+                banners = com.arsdportal.ui.home.bannersOf(null),
+                onDownloadBytes = null,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+
+    @Test
+    fun noticesLarge() = render("notices-large", fontScale = 2f) {
+        AppFrame("Notices", PrimaryTab.NOTICES) {
+            NoticesWithChannel(
+                state = demoState,
+                onRefresh = {},
+                onQueryChange = {},
+                onCategoryChange = {},
+                onOpenNotice = {},
+                onMarkAllRead = {},
+                onDownloadBytes = null
+            )
+        }
+    }
+
+    /** The notices screen with the fetch failed and nothing saved: the message and its retry. */
+    @Test
+    fun noticesError() = render("notices-error", fontScale = 2f) {
+        AppFrame("Notices", PrimaryTab.NOTICES) {
+            NoticesWithChannel(
+                state = demoState.copy(
+                    notices = emptyList(),
+                    noticesError = "Could not reach the college site. Check your connection and try again.",
+                    isOffline = true
+                ),
+                onRefresh = {},
+                onQueryChange = {},
+                onCategoryChange = {},
+                onOpenNotice = {},
+                onMarkAllRead = {},
+                onDownloadBytes = null
+            )
+        }
+    }
+
+    @Test
+    fun attendanceLarge() = render("attendance-large", fontScale = 2f) {
+        AppFrame("Attendance", PrimaryTab.ATTENDANCE) {
+            AttendanceListScreen(state = demoState, onRefresh = {}, onSelectPaper = {})
+        }
+    }
+
+    @Test
+    fun timetableLarge() = render("timetable-large", fontScale = 2f) {
+        AppFrame("Academics", PrimaryTab.ACADEMICS) {
+            TimetableTab(
+                state = demoState,
+                onUpsertSlot = { _, _, _, _, _, _, _, _ -> },
+                onDeleteSlot = {},
+                onImportTimetable = { false },
+                onRefreshDeptTimetables = {},
+                onOpenDocument = {},
+                onMessage = {}
+            )
+        }
+    }
+
+    @Test
+    fun examsLarge() = render("exams-large", fontScale = 2f) {
+        AppFrame("Academics", PrimaryTab.ACADEMICS) {
+            ExamsTab(
+                state = demoState,
+                onRefreshExams = {},
+                onOpenDocument = {},
+                onOpenWebPortal = { _, _, _ -> }
+            )
+        }
+    }
+
+    /** The timetable slot form at the largest text size, empty, as it opens. */
+    @Test
+    fun slotEditorLarge() = renderDialog("slot-editor-large", fontScale = 2f) {
+        com.arsdportal.ui.academics.SlotEditorDialog(
+            initialDay = 1,
+            existing = null,
+            allSlots = classSlots(),
+            knownSubjects = listOf("Political Theory", "Hindi"),
+            teacherLookup = mapOf("Political Theory" to "Dr. Meera Nair"),
+            onDismiss = {},
+            onSave = { _, _, _, _, _, _, _ -> }
+        )
+    }
+
+    /** A dialog lives in its own window, so the window is what gets drawn. */
+    private fun renderDialog(name: String, fontScale: Float = 1f, content: @Composable () -> Unit) {
+        try {
+            val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+            activity.setContent {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+                        androidx.compose.ui.platform.LocalDensity.current.density,
+                        fontScale
+                    )
+                ) {
+                    ArsdCampusTheme(themeMode = ThemeMode.LIGHT) { content() }
+                }
+            }
+            pump(400)
+            val view = ShadowDialog.getLatestDialog()?.window?.decorView
+            if (view == null) {
+                println("RENDER-FAIL|$name|no dialog window")
+                return
+            }
+            val width = if (view.width > 0) view.width else 1179
+            val height = if (view.height > 0) view.height else 2619
+            view.measure(
+                android.view.View.MeasureSpec.makeMeasureSpec(width, android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(height, android.view.View.MeasureSpec.EXACTLY)
+            )
+            view.layout(0, 0, width, height)
+            pump(200)
+            auditTapTargets(name, view)
+            drawView(name, width, height) { canvas -> view.draw(canvas) }
+            println("RENDER-SETUP|$name|text=${fontScale}x")
+        } catch (t: Throwable) {
+            println("RENDER-FAIL|$name|${t.javaClass.simpleName}: ${t.message}")
+        }
+    }
+
+    /** Home on its side: a short, wide window, which is what a rotated phone gives. */
+    @Test
+    fun homeLandscape() = render("home-landscape", widthDp = 640, heightDp = 360) {
+        AppFrame("Home", PrimaryTab.HOME) {
+            HomeScreen(
+                state = demoState.copy(feed = demoFeed().copy(own = ownFeed())),
+                onRefresh = {},
+                onSelectTab = {},
+                onOpenAcademicsTab = {},
+                onOpenDocument = {},
+                onDownloadBytes = null
+            )
+        }
+    }
+
+    /** The sign-in screen at the largest text size, with the line a wrong password shows. */
+    @Test
+    fun loginLarge() = render("login-large", fontScale = 2f) {
+        com.arsdportal.ui.login.LoginScreen(
+            busy = false,
+            stage = null,
+            error = "The college did not accept that roll number and password.",
+            savedRoll = "26/60001",
+            savedName = "AARAV SHARMA",
+            onSignIn = { _, _, _ -> },
+            onCancel = {}
+        )
+    }
+
+    // ---- nothing stored yet, on every tab: the first minute after signing in ----
+
+    private val nothingStored = AppUiState(onboardingComplete = true, signedIn = true)
+
+    @Test
+    fun attendanceNothingStored() = render("attendance-nothing-stored") {
+        AppFrame("Attendance", PrimaryTab.ATTENDANCE) {
+            AttendanceListScreen(state = nothingStored, onRefresh = {}, onSelectPaper = {})
+        }
+    }
+
+    @Test
+    fun noticesNothingStored() = render("notices-nothing-stored") {
+        AppFrame("Notices", PrimaryTab.NOTICES) {
+            NoticesWithChannel(
+                state = nothingStored,
+                onRefresh = {},
+                onQueryChange = {},
+                onCategoryChange = {},
+                onOpenNotice = {},
+                onMarkAllRead = {},
+                onDownloadBytes = null
+            )
+        }
+    }
+
+    @Test
+    fun timetableNothingStored() = render("timetable-nothing-stored") {
+        AppFrame("Academics", PrimaryTab.ACADEMICS) {
+            TimetableTab(
+                state = nothingStored,
+                onUpsertSlot = { _, _, _, _, _, _, _, _ -> },
+                onDeleteSlot = {},
+                onImportTimetable = { false },
+                onRefreshDeptTimetables = {},
+                onOpenDocument = {},
+                onMessage = {}
+            )
+        }
+    }
+
+    @Test
+    fun examsNothingStored() = render("exams-nothing-stored") {
+        AppFrame("Academics", PrimaryTab.ACADEMICS) {
+            ExamsTab(
+                state = nothingStored,
+                onRefreshExams = {},
+                onOpenDocument = {},
+                onOpenWebPortal = { _, _, _ -> }
+            )
+        }
+    }
+
+    @Test
+    fun youNothingStored() = render("you-nothing-stored") {
+        AppFrame("You", PrimaryTab.PROFILE) {
+            ProfileScreen(
+                state = nothingStored,
+                onOpenSettings = {},
+                onOpenCampusLinks = {},
+                onOpenCalendar = {},
+                onOpenHelpDesk = {},
+                onOpenScholarships = {},
+                onOpenAbout = {},
+                onExportPdf = { PdfExportOutcome.NoRecord },
+                onSignOut = {},
+                onMessage = {}
+            )
+        }
+    }
+
+    /** The same five screens at the largest text size, with nothing stored. */
+    @Test
+    fun attendanceNothingStoredLarge() = render("attendance-nothing-stored-large", fontScale = 2f) {
+        AppFrame("Attendance", PrimaryTab.ATTENDANCE) {
+            AttendanceListScreen(state = nothingStored, onRefresh = {}, onSelectPaper = {})
+        }
+    }
+
+    @Test
+    fun noticesNothingStoredLarge() = render("notices-nothing-stored-large", fontScale = 2f) {
+        AppFrame("Notices", PrimaryTab.NOTICES) {
+            NoticesWithChannel(
+                state = nothingStored,
+                onRefresh = {},
+                onQueryChange = {},
+                onCategoryChange = {},
+                onOpenNotice = {},
+                onMarkAllRead = {},
                 onDownloadBytes = null
             )
         }

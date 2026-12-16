@@ -53,7 +53,7 @@ internal fun SyllabusTab(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var levelFilter by rememberSaveable { mutableStateOf("ALL") }
-    var levelMenuOpen by remember { mutableStateOf(false) }
+    var levelMenuOpen by rememberSaveable { mutableStateOf(false) }
     val snap = state.snapshot
     val studentCourse = snap?.profile?.let {
         it.courseName.ifBlank { it.courseCode }

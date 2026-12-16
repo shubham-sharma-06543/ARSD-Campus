@@ -21,8 +21,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -46,17 +48,19 @@ internal fun SlotEditorDialog(
 ) {
     val context = LocalContext.current
     val is24Hour = android.text.format.DateFormat.is24HourFormat(context)
-    var day by remember(existing?.id, initialDay) { mutableIntStateOf(initialDay) }
-    var subject by remember(existing?.id) { mutableStateOf(existing?.subject ?: "") }
-    var start by remember(existing?.id) { mutableStateOf(existing?.start ?: "09:30") }
-    var end by remember(existing?.id) { mutableStateOf(existing?.end ?: "10:30") }
-    var room by remember(existing?.id) { mutableStateOf(existing?.room ?: "") }
-    var teacher by remember(existing?.id) { mutableStateOf(existing?.teacher ?: "") }
-    var classType by remember(existing?.id) { mutableStateOf(existing?.type ?: "Theory") }
+    // What the student typed is kept across a rotation: a half-filled slot is work in progress,
+    // and turning the phone should not empty it.
+    var day by rememberSaveable(existing?.id, initialDay) { mutableIntStateOf(initialDay) }
+    var subject by rememberSaveable(existing?.id) { mutableStateOf(existing?.subject ?: "") }
+    var start by rememberSaveable(existing?.id) { mutableStateOf(existing?.start ?: "09:30") }
+    var end by rememberSaveable(existing?.id) { mutableStateOf(existing?.end ?: "10:30") }
+    var room by rememberSaveable(existing?.id) { mutableStateOf(existing?.room ?: "") }
+    var teacher by rememberSaveable(existing?.id) { mutableStateOf(existing?.teacher ?: "") }
+    var classType by rememberSaveable(existing?.id) { mutableStateOf(existing?.type ?: "Theory") }
     var error by remember(existing?.id) { mutableStateOf<String?>(null) }
-    var subjectMenuOpen by remember { mutableStateOf(false) }
-    var periodMenuOpen by remember { mutableStateOf(false) }
-    var editorDayMenuOpen by remember { mutableStateOf(false) }
+    var subjectMenuOpen by rememberSaveable { mutableStateOf(false) }
+    var periodMenuOpen by rememberSaveable { mutableStateOf(false) }
+    var editorDayMenuOpen by rememberSaveable { mutableStateOf(false) }
 
     val duStandardSlots = remember {
         listOf(
@@ -85,12 +89,20 @@ internal fun SlotEditorDialog(
         }
     }
 
+    // The message about what is wrong sits at the end of a form that scrolls, so at a large text
+    // size it can land below the fold: Save would look like it did nothing. The form scrolls to
+    // the message as soon as there is one.
+    val formScroll = rememberScrollState()
+    LaunchedEffect(error) {
+        if (error != null) formScroll.animateScrollTo(formScroll.maxValue)
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (existing == null) "Add class" else "Edit class") },
         text = {
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
+                modifier = Modifier.verticalScroll(formScroll),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (knownSubjects.isNotEmpty()) {
@@ -285,10 +297,12 @@ internal fun SlotEditorDialog(
                     return@TextButton
                 }
                 onSave(day, start, end, subject, teacher, room, classType)
-            }) { Text("Save") }
+            }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Save") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Cancel")
+            }
         }
     )
 }

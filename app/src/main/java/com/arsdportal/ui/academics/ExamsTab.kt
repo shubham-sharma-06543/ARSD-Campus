@@ -77,7 +77,7 @@ internal fun ExamsTab(
     val studentCourse = state.snapshot?.profile?.let { it.courseName.ifBlank { it.courseCode } }.orEmpty()
     var sheetFilter by rememberSaveable { mutableStateOf("") }
     var sheetType by rememberSaveable { mutableStateOf("ALL") }
-    var sheetTypeMenuOpen by remember { mutableStateOf(false) }
+    var sheetTypeMenuOpen by rememberSaveable { mutableStateOf(false) }
 
     val examDateFormatter = remember {
         SimpleDateFormat("EEEE, d MMM yyyy", Locale.US).apply {

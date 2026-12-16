@@ -95,7 +95,7 @@ internal fun StudyAndPyqTab(
             }
 
             if (paperNames.isNotEmpty()) {
-                var subjectMenuOpen by remember { mutableStateOf(false) }
+                var subjectMenuOpen by rememberSaveable { mutableStateOf(false) }
                 val activeSub = paperNames.firstOrNull { it.equals(query, ignoreCase = true) }
                 val subjectOptions = remember(paperNames) {
                     paperNames.map { subject ->
