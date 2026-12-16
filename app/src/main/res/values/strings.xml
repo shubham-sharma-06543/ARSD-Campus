@@ -158,4 +158,7 @@
     <string name="settings_clear">Clear</string>
     <string name="settings_cancel">Cancel</string>
 
+
+    <string name="home_no_exams">No exams scheduled right now</string>
+    <string name="home_all_exams">All exams</string>
 </resources>

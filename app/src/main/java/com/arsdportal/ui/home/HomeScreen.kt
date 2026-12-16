@@ -569,46 +569,41 @@ fun HomeScreen(
             }
         }
 
-        // His next two exams, in one row that reads as a sentence. The Today card is about
-        // today, so the exam dates live here and are not stated twice.
-        if (nextExams.isNotEmpty()) {
-            item {
-                SectionHeader(stringResource(R.string.home_exam_section))
-                // The date sheet is read every few days, not on every refresh, so the card says
-                // when it was last checked: an old sheet is never mistaken for a fresh one.
-                val sheetCheckedAt = state.exams?.fetchedAt ?: 0L
-                if (sheetCheckedAt > 0L) {
-                    Text(
-                        text = "Date sheet checked ${formatRelativeAge(sheetCheckedAt)}. Confirm the dates on the DU website before you rely on them.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+        // Block 4: the next exam, in one row that never disappears and is never merged, because
+        // a merged row swallows the button inside it.
+        item {
+            val exam = upcomingExam
+            val line = if (exam == null) {
+                stringResource(R.string.home_no_exams)
+            } else {
+                val date = if (exam.whenMillis > 0L) examDateFormatter.format(Date(exam.whenMillis)) else exam.dateText
+                val days = if (exam.whenMillis > 0L) ExamsRepository.istDaysUntil(exam.whenMillis) else null
+                val countdown = when {
+                    days == null -> ""
+                    days <= 0 -> "Today"
+                    days == 1 -> "Tomorrow"
+                    else -> "In $days days"
                 }
-                CleanSurfaceCard(onClick = { onOpenAcademicsTab(AcademicsTab.EXAMS) }) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = if (nextExams.size == 1) stringResource(R.string.home_upcoming_exam) else stringResource(R.string.home_upcoming_exams),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        nextExams.forEach { exam ->
-                            val days = if (exam.whenMillis > 0L) ExamsRepository.istDaysUntil(exam.whenMillis) else null
-                            val date = if (exam.whenMillis > 0L) examDateFormatter.format(Date(exam.whenMillis)) else exam.dateText
-                            val countdown = when {
-                                days == null -> ""
-                                days <= 0 -> "Today"
-                                days == 1 -> "Tomorrow"
-                                else -> "In $days days"
-                            }
-                            Text(
-                                text = listOf(
-                                    exam.paperName.ifBlank { "Paper ${exam.code}" },
-                                    listOfNotNull(date, exam.timeText.takeIf { it.isNotBlank() }, countdown.ifBlank { null }).joinToString(", ")
-                                ).joinToString(" · "),
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
-                    }
+                listOf(
+                    exam.paperName.ifBlank { "Paper ${exam.code}" },
+                    date,
+                    countdown
+                ).filter { it.isNotBlank() }.joinToString(" · ")
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = line,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { onOpenAcademicsTab(AcademicsTab.EXAMS) }) {
+                    Text(stringResource(R.string.home_all_exams))
                 }
             }
         }
@@ -684,49 +679,6 @@ fun HomeScreen(
                             .fillMaxHeight()
                     ) {
                         onOpenAcademicsTab(AcademicsTab.STUDY)
-                    }
-                }
-            }
-        }
-
-        // The exam countdown keeps its own card only when the next-up card is already answering
-        // with a class, so one date is never stated twice on the same screen.
-        if (upcomingExam != null && focusClass != null) {
-            item {
-                val dateStr = if (upcomingExam.whenMillis > 0L) examDateFormatter.format(Date(upcomingExam.whenMillis)) else upcomingExam.dateText
-                val days = if (upcomingExam.whenMillis > 0L) ExamsRepository.istDaysUntil(upcomingExam.whenMillis) else null
-                val countdown = when {
-                    days == null -> ""
-                    days <= 0 -> "Today"
-                    days == 1 -> "Tomorrow"
-                    else -> "In $days days"
-                }
-                CleanSurfaceCard(onClick = { onOpenAcademicsTab(AcademicsTab.EXAMS) }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Filled.DateRange,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = "Next exam",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(Modifier.height(Spacing.tight))
-                            Text(
-                                text = upcomingExam.paperName.ifBlank { "Paper ${upcomingExam.code}" },
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = listOf(dateStr, upcomingExam.timeText, countdown).filter { it.isNotBlank() }.joinToString(" · "),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                     }
                 }
             }
