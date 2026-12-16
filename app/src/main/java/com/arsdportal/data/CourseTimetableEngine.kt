@@ -573,6 +573,26 @@ object CourseTimetableEngine {
         RegexOption.IGNORE_CASE
     )
 
+    /**
+     * The period a cell's label names, I to X, as a number; null when the label is not a period.
+     *
+     * The sheets print roman numerals, and one workbook prints digits. Anything else - "Slot 3", a
+     * blank - is not a period, and the caller falls back to the cell's index.
+     */
+    internal fun periodNumberFrom(label: String): Int? {
+        val t = label.trim().uppercase(Locale.US)
+        if (t.isEmpty()) return null
+        t.toIntOrNull()?.let { n -> return n.takeIf { it in 1..10 } }
+        if (!t.matches(Regex("[IVX]{1,5}"))) return null
+        var total = 0
+        var previous = 0
+        for (c in t.reversed()) {
+            val value = when (c) { 'I' -> 1; 'V' -> 5; 'X' -> 10; else -> return null }
+            if (value < previous) total -= value else { total += value; previous = value }
+        }
+        return total.takeIf { it in 1..10 }
+    }
+
     internal data class SemesterEvidence(
         val semester: Int?,
         val count: Int,
@@ -860,7 +880,10 @@ object CourseTimetableEngine {
                         start = start,
                         end = end,
                         periodLabel = cell.periodLabel,
-                        periodNumber = idx + 1,
+                        // The printed period, not the index among cells that produced a class: a
+                        // free period makes no cell, so an index would number every later class one
+                        // too low and place an untimed class a slot early.
+                        periodNumber = periodNumberFrom(cell.periodLabel) ?: (idx + 1),
                         subject = parsed.subject,
                         rawDetails = part,
                         teacher = parsed.teacher,
