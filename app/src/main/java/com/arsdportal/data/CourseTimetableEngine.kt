@@ -564,8 +564,6 @@ object CourseTimetableEngine {
             val u = s.name.uppercase(Locale.US)
             Regex("\\b(?:V|VI|VII|VIII|5TH|6TH|7TH|8TH|5|6|7|8)\\b").containsMatchIn(u)
         }
-        val yearNum = ((targetSem - 1) / 2 + 1).coerceIn(1, 4)
-        val romanYear = arrayOf("", "I", "II", "III", "IV")[yearNum]
         val secUpper = section.trim().uppercase(Locale.US)
 
         return valid.map { sheet ->
@@ -581,7 +579,6 @@ object CourseTimetableEngine {
                     it == "${targetSem}ST" || it == "${targetSem}ND" || it == "${targetSem}RD" || it == "${targetSem}TH" ||
                     it == "${targetSem}SEM"
             }
-            val yearToken = toks.any { it == romanYear || it == yearNum.toString() }
 
             val subtitleNorm = sheet.subtitle.uppercase(Locale.US)
             val subtitleSemHit = Regex("\\b(?:$targetSem(?:ST|ND|RD|TH)?|$romanSem)\\s*SEM").containsMatchIn(subtitleNorm)
@@ -591,16 +588,13 @@ object CourseTimetableEngine {
             val stated = bodySemester(sheet)
             if (stated != null) {
                 score += if (stated == targetSem) 140 else -60
-            } else if (yearBasedWorkbook) {
-                // This workbook names its tabs by year, as I-A, III-B or II(H)A, so a bare "III"
-                // is the third year and not the third semester. Reading it as a semester is how a
-                // second year student was handed the third year tab.
-                // A bare token here is a year, not a semester, so it cannot be used. The semester
-                // printed in the sheet's own header can be, and that is all a workbook whose tabs
-                // are called "Sheet1" and "Sheet2" has to go on.
-                if (yearToken) score += 100
-                else if (semesterWord || subtitleSemHit) score += 85
             } else {
+                // The tab numeral does not mean one thing across the college: in Mathematics the
+                // tabs are years (II(H)A holds semester III), in Political Science they are
+                // semesters, and in B.Com they are written "1st Sem". So the fallback matches by
+                // value only - the numeral written in the tab name has to equal the semester the
+                // app needs - and it never converts a year to a semester. No match means no sheet,
+                // which becomes the unreadable state, not the nearest sheet.
                 if (bareSemesterToken || semesterWord) score += 100
                 else if (subtitleSemHit) score += 85
             }
@@ -703,25 +697,18 @@ object CourseTimetableEngine {
     internal fun extractAvailableSections(sheets: List<XlsxSheetContent>, targetSem: Int): List<String> {
         val valid = sheets.filter { it.daySchedules.isNotEmpty() }.ifEmpty { sheets }
         val romanSem = arrayOf("", "I", "II", "III", "IV", "V", "VI", "VII", "VIII")[targetSem.coerceIn(1, 8)]
-        val yearBased = valid.none { s ->
-            Regex("\\b(?:V|VI|VII|VIII|5TH|6TH|7TH|8TH|5|6|7|8)\\b").containsMatchIn(s.name.uppercase(Locale.US))
-        }
-        val romanYear = arrayOf("", "I", "II", "III", "IV")[((targetSem - 1) / 2 + 1).coerceIn(1, 4)]
+        // No year-to-semester arithmetic here either: the tab numeral means different things in
+        // different workbooks, so a sheet counts only when the numeral it writes equals the
+        // semester itself.
 
         val sections = LinkedHashSet<String>()
         valid.forEach { sheet ->
             val u = sheet.name.uppercase(Locale.US).replace(Regex("[^A-Z0-9]+"), " ").trim()
             val toks = u.split(' ').filter { it.isNotBlank() }
-            val yearNum = ((targetSem - 1) / 2 + 1).coerceIn(1, 4)
-            val semOk = if (yearBased) {
-                // Same rule as the sheet picker: a bare roman token is a year in these workbooks.
-                toks.any { it == romanYear || it == yearNum.toString() }
-            } else {
-                toks.any {
-                    it == targetSem.toString() || it == romanSem ||
-                        it == "${targetSem}ST" || it == "${targetSem}ND" ||
-                        it == "${targetSem}RD" || it == "${targetSem}TH"
-                }
+            val semOk = toks.any {
+                it == targetSem.toString() || it == romanSem ||
+                    it == "${targetSem}ST" || it == "${targetSem}ND" ||
+                    it == "${targetSem}RD" || it == "${targetSem}TH"
             }
             if (semOk) {
                 val sec = SectionMarker.fromNameTokens(toks)
