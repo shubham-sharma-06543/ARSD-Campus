@@ -77,7 +77,9 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -410,9 +412,16 @@ private fun PdfContentView(
     var handle by remember(state.file) { mutableStateOf<SafePdfHandle?>(null) }
     var opening by remember(state.file) { mutableStateOf(true) }
 
+    // A page is cached at the width it was drawn at. Zooming in draws it again, wider and sharp,
+    // instead of stretching the small one; zooming back out finds the small one still there. The
+    // cache is counted in bytes, so a handful of big pages cannot grow without limit.
+    val density = LocalDensity.current
+    val screenWidthPx = with(density) {
+        LocalConfiguration.current.screenWidthDp.dp.roundToPx()
+    }
     val pageCache = remember(state.file) {
-        object : LruCache<Int, Bitmap>(18 * 1024 * 1024) {
-            override fun sizeOf(key: Int, value: Bitmap): Int = value.byteCount
+        object : LruCache<PdfPageKey, Bitmap>(24 * 1024 * 1024) {
+            override fun sizeOf(key: PdfPageKey, value: Bitmap): Int = value.byteCount
         }
     }
 
@@ -657,6 +666,7 @@ private fun PdfContentView(
                         handle = openHandle,
                         pageIndex = pageIndex,
                         zoom = zoom,
+                        baseWidthPx = screenWidthPx,
                         cache = pageCache
                     )
                 }
@@ -665,31 +675,41 @@ private fun PdfContentView(
     }
 }
 
+/** One rendered page, identified by the width it was drawn at. */
+data class PdfPageKey(val index: Int, val widthPx: Int)
+
 @Composable
 private fun PdfPageCard(
     handle: SafePdfHandle,
     pageIndex: Int,
     zoom: Float,
-    cache: LruCache<Int, Bitmap>
+    baseWidthPx: Int,
+    cache: LruCache<PdfPageKey, Bitmap>
 ) {
-    val bmp by produceState<Bitmap?>(initialValue = cache.get(pageIndex), pageIndex, handle) {
-        cache.get(pageIndex)?.let {
+    // Sharp at the size it is shown: the width follows the zoom, so a page at 1.9x is drawn at
+    // 1.9x instead of being stretched from the 1x picture, and it is capped so one page can never
+    // be enormous.
+    val widthPx = ((baseWidthPx.coerceIn(720, 1240)) * zoom.coerceAtLeast(1f))
+        .toInt()
+        .coerceIn(720, 2480)
+    val key = PdfPageKey(pageIndex, widthPx)
+    val bmp by produceState<Bitmap?>(initialValue = cache.get(key), key, handle) {
+        cache.get(key)?.let {
             value = it
             return@produceState
         }
         value = withContext(Dispatchers.IO) {
             handle.mutex.withLock {
                 if (handle.closed) return@withLock null
-                cache.get(pageIndex)?.let { return@withLock it }
+                cache.get(key)?.let { return@withLock it }
                 try {
                     handle.renderer.openPage(pageIndex).use { page ->
-                        val targetWidth = 1240
                         val ratio = page.height.toFloat() / page.width.coerceAtLeast(1).toFloat()
-                        val targetHeight = (targetWidth * ratio).toInt().coerceIn(400, 2100)
-                        val bitmap = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
+                        val targetHeight = (widthPx * ratio).toInt().coerceIn(400, 4200)
+                        val bitmap = Bitmap.createBitmap(widthPx, targetHeight, Bitmap.Config.ARGB_8888)
                         Canvas(bitmap).drawColor(AndroidColor.WHITE)
                         page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                        cache.put(pageIndex, bitmap)
+                        cache.put(key, bitmap)
                         bitmap
                     }
                 } catch (_: Throwable) {
