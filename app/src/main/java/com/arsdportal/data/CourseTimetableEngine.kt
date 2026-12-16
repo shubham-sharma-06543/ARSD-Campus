@@ -533,7 +533,12 @@ object CourseTimetableEngine {
      * semester" and must stay different.
      */
     internal fun bodySemester(sheet: XlsxSheetContent): Int? {
-        val body = sheet.subtitle.uppercase(Locale.US)
+        // The header rows, then every row that did not become a class: the semester statement can
+        // sit in a merged title cell above the period row, or in a "Class / Semester" line inside
+        // the first few rows of the block.
+        val body = (listOf(sheet.subtitle) + sheet.fallbackRows.map { row -> row.joinToString(" ") })
+            .joinToString(" ")
+            .uppercase(Locale.US)
         if (body.isBlank()) return null
         // "SEMESTER I", "I SEMESTER", "SEM-3", "3RD SEM", "III SEM".
         Regex("\\bSEM(?:ESTER)?\\.?\\s*[- ]?\\s*([IVX]{1,4}|\\d{1,2})\\b").find(body)?.let { m ->
