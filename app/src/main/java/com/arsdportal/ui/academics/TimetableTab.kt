@@ -33,6 +33,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +45,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
@@ -56,6 +60,7 @@ import com.arsdportal.data.ExportCache
 import com.arsdportal.data.InAppDocument
 import com.arsdportal.data.TimetableCodec
 import com.arsdportal.ui.components.CleanSurfaceCard
+import com.arsdportal.ui.components.CompactDropdownSelector
 import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.QrCodeImage
@@ -100,6 +105,34 @@ internal fun TimetableTab(
     // Two classes at the same time on the same day. Both are shown and the pair is marked, rather
     // than one quietly winning.
     val clashes = remember(state.classes) { ClashDetector.clashingSlots(state.classes) }
+    // Which view of the week is shown. "today" follows the date rather than a day number, so a
+    // remembered selection means "today" and not the day it happened to be when it was chosen.
+    var viewKey by rememberSaveable { mutableStateOf(VIEW_TODAY) }
+    var todayDow by remember { mutableStateOf(TimetableCodec.todayIndex()) }
+    // Today rolls over by itself: re-read the date when the screen resumes and just after midnight,
+    // so a backgrounded phone or a timezone change cannot leave yesterday's classes under a label
+    // that says Today.
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                todayDow = TimetableCodec.todayIndex()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) {
+            val now = java.util.Calendar.getInstance()
+            val nextMidnight = (now.clone() as java.util.Calendar).apply {
+                add(java.util.Calendar.DAY_OF_MONTH, 1)
+                set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 1)
+            }
+            kotlinx.coroutines.delay((nextMidnight.timeInMillis - now.timeInMillis).coerceAtLeast(1000L))
+            todayDow = TimetableCodec.todayIndex()
+        }
+    }
     var showImportDialog by rememberSaveable { mutableStateOf(false) }
     var exportingIcs by rememberSaveable { mutableStateOf(false) }
 
@@ -262,6 +295,59 @@ internal fun TimetableTab(
                 (1..7).map { day -> day to TimetableCodec.forDay(state.classes, day) }
                     .filter { it.second.isNotEmpty() }
             }
+            // One selector for the whole screen. Today first and following the date, then only the
+            // days that have classes, then the whole week.
+            val todayName = TimetableCodec.dayNames.getOrElse(todayDow - 1) { "Today" }
+            val todayCount = weekDays.firstOrNull { it.first == todayDow }?.second?.size ?: 0
+            val viewOptions = buildList {
+                add(VIEW_TODAY to "Today · $todayName ($todayCount)")
+                weekDays.filter { it.first != todayDow }.forEach { (day, slots) ->
+                    val name = TimetableCodec.dayNames.getOrElse(day - 1) { "Day $day" }
+                    add("d$day" to "$name (${slots.size})")
+                }
+                add(VIEW_WEEK to "Week")
+            }
+            var viewExpanded by remember { mutableStateOf(false) }
+            val selectedView = if (viewOptions.any { it.first == viewKey }) viewKey else VIEW_WEEK
+            val shownDays = when (selectedView) {
+                VIEW_WEEK -> weekDays
+                VIEW_TODAY -> weekDays.filter { it.first == todayDow }
+                else -> weekDays.filter { it.first == selectedView.removePrefix("d").toIntOrNull() }
+            }
+            val shownCount = shownDays.sumOf { it.second.size }
+            val statusText = when (selectedView) {
+                VIEW_WEEK -> "Week of $todayName. $shownCount classes."
+                VIEW_TODAY -> "Today, $todayName. $shownCount classes."
+                else -> {
+                    val day = selectedView.removePrefix("d").toIntOrNull() ?: 0
+                    val name = TimetableCodec.dayNames.getOrElse(day - 1) { "Day $day" }
+                    "$name. $shownCount classes."
+                }
+            }
+            item(key = "view_selector") {
+                Column {
+                    CompactDropdownSelector(
+                        activeLabel = viewOptions.first { it.first == selectedView }.second,
+                        options = viewOptions,
+                        selectedKey = selectedView,
+                        onSelect = { viewKey = it },
+                        accessibilityLabel = "Which part of the timetable to show",
+                        expanded = viewExpanded,
+                        onExpandedChange = { viewExpanded = it }
+                    )
+                    Text(
+                        text = statusText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp)
+                            .semantics {
+                                liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite
+                            }
+                    )
+                }
+            }
             if (weekDays.isEmpty()) {
                 item {
                     CleanSurfaceCard {
@@ -277,14 +363,14 @@ internal fun TimetableTab(
                 // The whole week in one scroll, Monday first, with today's heading saying Today.
                 // No day picker and no week switch: a week that needs a control to be a week is a
                 // list of days.
-                val today = TimetableCodec.todayIndex()
-                weekDays.forEach { (dayNum, slots) ->
+                shownDays.forEach { (dayNum, slots) ->
                     val dayName = TimetableCodec.dayNames.getOrElse(dayNum - 1) { "Day $dayNum" }
                     item(key = "week_head_$dayNum") {
                         SectionHeader(
-                            title = if (dayNum == today) "Today" else dayName,
+                            title = if (dayNum == todayDow) "Today" else dayName,
                             style = MaterialTheme.typography.titleMedium,
-                            spaceAbove = 20.dp
+                            spaceAbove = 20.dp,
+                            modifier = Modifier.semantics { heading() }
                         )
                     }
                     item(key = "week_rows_$dayNum") {
@@ -783,3 +869,9 @@ private fun TimetableSourceCard(sheet: AutoTimetableResult?, loading: Boolean) {
         )
     }
 }
+
+/** The view that follows the date rather than a day number. */
+private const val VIEW_TODAY = "today"
+
+/** The whole week, Monday first. */
+private const val VIEW_WEEK = "week"
