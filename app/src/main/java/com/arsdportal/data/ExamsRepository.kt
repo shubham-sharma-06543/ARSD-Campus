@@ -701,10 +701,19 @@ object ExamsRepository {
         return s.coerceAtLeast(0)
     }
 
-    private fun encodePath(path: String): String {
-        val qIdx = path.indexOf('?')
-        val pathOnly = if (qIdx >= 0) path.substring(0, qIdx) else path
-        val query = if (qIdx >= 0) path.substring(qIdx) else ""
+    /**
+     * A link from the university's page, ready to resolve.
+     *
+     * The December 2026 page writes its hrefs with backslashes - "assets\NEP\B.A. (Hons) · December
+     * 2026.pdf" - and resolved literally the server answers 404 for all 41 of them. Backslashes
+     * become forward slashes here, once, so every caller resolves the same address; the spaces,
+     * middle dots, commas and parentheses are then percent-encoded segment by segment.
+     */
+    internal fun encodePath(path: String): String {
+        val normalized = path.replace('\\', '/')
+        val qIdx = normalized.indexOf('?')
+        val pathOnly = if (qIdx >= 0) normalized.substring(0, qIdx) else normalized
+        val query = if (qIdx >= 0) normalized.substring(qIdx) else ""
         val schemeIdx = pathOnly.indexOf("://")
         val prefix = if (schemeIdx > 0) {
             val hostEnd = pathOnly.indexOf('/', schemeIdx + 3)
@@ -790,6 +799,13 @@ object ExamsRepository {
     private val bareTimeRe = Regex("\\b(\\d{1,2}:\\d{2})\\b")
     private val meridiemRe = Regex("^(AM|PM)$", RegexOption.IGNORE_CASE)
     private val headerRe = Regex("DATE\\s*OF\\s*EXAM\\s*:?\\s*(.+)", RegexOption.IGNORE_CASE)
+    /**
+     * The December 2026 CBCS sheets state the time once, in the page header - "TIME OF COMMENCEMENT
+     * : 9:30 AM TO 12:30 PM" - and every row under it carries none. That header is the sitting for
+     * the rows below it, so it is read as the header time; without it fourteen pages of rows had no
+     * time and were dropped.
+     */
+    private val commencementRe = Regex("TIME\\s+OF\\s+COMMENCEMENT\\s*:?\\s*(.+)", RegexOption.IGNORE_CASE)
     private val headerDateRe = Regex("(\\d{1,2})(?:ST|ND|RD|TH)?\\s+([A-Za-z]+),?\\s*(\\d{4})", RegexOption.IGNORE_CASE)
     private val yearRe = Regex("^\\d{4}$")
     private val months = listOf(
@@ -886,6 +902,12 @@ object ExamsRepository {
                 carryTime = null
                 announcedDate = null
             }
+            commencementRe.find(line)?.let { m ->
+                statedTime(m.groupValues[1])?.let { t ->
+                    headerTime = t.value.uppercase(Locale.US)
+                    sectionMeridiem = headerTime?.takeLast(2)
+                }
+            }
             // A line that states the commencement of the examinations as a whole is not any one
             // paper's time, so it neither sets nor carries a time for the rows below it.
             val documentWide = line.contains("COMMENCEMENT", true)
@@ -931,7 +953,13 @@ object ExamsRepository {
                 // number printed just before the code on the row decides whether it is his
                 // sitting at all.
                 val beforeCode = line.substring(0, line.indexOf(rawCode).coerceAtLeast(0))
-                val rowSemester = Regex("(?:^|\\s)(\\d{1,2})\\s*$").find(beforeCode)?.groupValues?.get(1).orEmpty()
+                // The CBCS sheets print the semester as a roman numeral ("III") where the NEP sheets
+                // print a number, so both are read and turned into the same digit. Without this,
+                // every row of the December 2026 CBCS sheet was dropped: 0 of its 539 code rows
+                // print a digit semester and 464 print a roman one.
+                val semPrinted = Regex("(?:^|\\s)(\\d{1,2})\\s*$").find(beforeCode)?.groupValues?.get(1)
+                    ?: Regex("(?:^|\\s)(I{1,3}|IV|V|VI{0,3})\\s*$").find(beforeCode)?.groupValues?.get(1)
+                val rowSemester = semPrinted?.let { SemesterText.arabic(it) }.orEmpty()
                 // Fail closed: a row is shown only when every check passes. A row with no
                 // semester printed, or with a semester that is not his, is dropped rather than
                 // shown with a caveat, because a wrong exam date costs him an exam.
