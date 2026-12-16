@@ -703,9 +703,12 @@ fun SubjectDetailScreen(
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Medium
                                 )
-                                val monthPct = if (m.effectiveHeld > 0) formatPercent(m.effectiveAttended * 100.0 / m.effectiveHeld) else "--"
+                                // The month's own numbers, not the paper's Final columns: the
+                                // portal repeats the paper total on every month row, so
+                                // effectiveHeld here printed 25 next to a line that said 8 of 10.
+                                val monthPct = if (m.held > 0) formatPercent(m.attended * 100.0 / m.held) else "--"
                                 Text(
-                                    text = "${m.effectiveAttended}/${m.effectiveHeld} ($monthPct)",
+                                    text = "${m.attended}/${m.held} ($monthPct)",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
