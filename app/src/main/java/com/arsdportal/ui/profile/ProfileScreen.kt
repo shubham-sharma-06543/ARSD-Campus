@@ -224,7 +224,7 @@ fun ProfileScreen(
             // The mentor the portal names, when it names one. The same pattern as the teacher under
             // each paper on Marks: shown when the record carries it, absent when it does not, and
             // never a placeholder row for a fact the college has not published.
-            val mentor = state.snapshot?.profile?.mentor
+            val mentor = state.snapshot?.mentor
             if (mentor != null && mentor.name.isNotBlank()) {
                 item {
                     CleanSurfaceCard(modifier = Modifier.semantics(mergeDescendants = true) {}) {
