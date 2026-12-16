@@ -16,7 +16,11 @@ class TimetableShortFormTest {
     @Test
     fun aThreeWordNameGivesThreeLetters() {
         val papers = listOf(RegisteredPaper("1", "Understanding Political Theory"))
-        assertEquals(setOf("UPT", "UPT", "UNPOTH", "UND").contains("UPT"), true)
+        // The three letters the sheet prints are one of the derived forms, not a coincidence.
+        assertEquals(
+            listOf("UPT", "UPT", "UNPOTH", "UND").toSet(),
+            TimetableMatcher.shortForms("Understanding Political Theory")
+        )
         assertEquals("Understanding Political Theory", name("UPT I-A R-T-10 DR. SUMIT PRASAR", papers))
     }
 
