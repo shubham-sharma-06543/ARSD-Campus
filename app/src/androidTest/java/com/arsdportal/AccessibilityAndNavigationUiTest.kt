@@ -465,7 +465,7 @@ class AccessibilityAndNavigationUiTest {
         }
         rule.waitForIdle()
 
-        listOf("Home", "Attendance", "Academics", "Notices", "Profile").forEach { name ->
+        listOf("Home", "Attendance", "Academics", "Updates", "You").forEach { name ->
             val tab = rule.onNodeWithContentDescription(name)
             tab.assertExists()
             // Every tab keeps a full touch target even with no visible label.

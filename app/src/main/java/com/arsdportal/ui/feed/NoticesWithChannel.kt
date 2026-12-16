@@ -386,11 +386,6 @@ fun ChannelTab(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Text(
-                text = "Every post keeps its own date and time.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
         items(shown.posts, key = { it.id }) { post ->
             FeedPostRow(post = post, onClick = { onOpenPost(post) })

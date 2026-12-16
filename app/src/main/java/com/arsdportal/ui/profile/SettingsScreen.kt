@@ -284,7 +284,7 @@ fun SettingsScreen(
                 }
             }
             Text(
-                text = "With both off, the background check below off and no widget on your home screen, the app does not sign in to the portal in the background.",
+                text = "With every alert switch off, the background check set to Off, and no widget on your home screen, the app never signs in to the portal in the background. | "both" names two switches; there are four now",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
@@ -354,7 +354,7 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Used for shortage warnings and the what-if sums",
+                        text = "Used for shortage warnings and the what-if planner",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

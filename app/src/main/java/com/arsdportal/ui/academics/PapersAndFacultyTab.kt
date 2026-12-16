@@ -66,7 +66,7 @@ internal fun PapersAndFacultyTab(
                 item {
                     EmptyOrErrorState(
                         title = "No paper details loaded",
-                        body = "Refresh from Home to load your registered papers and faculty.",
+                        body = "Tap Refresh to load your registered papers and faculty. button that is not on this screen",
                         actionLabel = "Refresh",
                         onAction = onRefresh
                     )

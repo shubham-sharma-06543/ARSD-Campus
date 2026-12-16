@@ -271,7 +271,7 @@ internal fun TimetableTab(
                             contentDescription = null
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text(if (state.classes.isEmpty()) "Import" else "Share / QR")
+                        Text(if (state.classes.isEmpty()) "Import" else "Share timetable")
                     }
                     if (state.classes.isNotEmpty()) {
                         TextButton(onClick = { showImportDialog = true }) {
@@ -609,7 +609,7 @@ internal fun TimetableTab(
                                         putExtra(Intent.EXTRA_STREAM, uri)
                                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     }
-                                    runCatching { context.startActivity(Intent.createChooser(send, "Export .ics calendar")) }
+                                    runCatching { context.startActivity(Intent.createChooser(send, "Export Save as a calendar file (.ics) calendar")) }
                                     showShareDialog = false
                                 } else {
                                     onMessage("Could not export .ics file.")

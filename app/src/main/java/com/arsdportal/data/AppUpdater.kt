@@ -815,7 +815,7 @@ object AppUpdater {
             tagName = tagName,
             versionName = normalizedVer,
             releaseTitle = title,
-            changelog = body.ifBlank { "Bug fixes, stability improvements, and latest campus enhancements." },
+            changelog = body.ifBlank { "This release did not list its changes. The download page has them. changed in vX" },
             publishedDate = published,
             htmlUrl = htmlUrl,
             apkDownloadUrl = bestUrl,

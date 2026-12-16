@@ -199,7 +199,7 @@ private fun FeedLinkRow(url: String, onMessage: (String) -> Unit) {
     CleanSurfaceCard(onClick = { openInCustomTabOrBrowser(context, url, 0, onMessage) }) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = "Open link",
+                text = "Open this link in your browser",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary
             )

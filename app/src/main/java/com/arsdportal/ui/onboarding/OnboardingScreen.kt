@@ -75,7 +75,7 @@ fun FirstLaunchOnboardingScreen(
             // A way out from the first page, so nobody is walked through anything.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onAgreeAndContinue, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Skip")
+                    Text("Skip the tour")
                 }
             }
 

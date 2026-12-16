@@ -129,7 +129,7 @@ fun CampusLinksScreen(
             add("LIBRARY" to "Library & handbooks")
             add("SUPPORT" to "Support, FAQs & grievances")
             add("DEPTS" to "Academic departments")
-            if (nonNativePortalLinks.isNotEmpty()) add("PORTAL" to "Additional portal pages")
+            if (nonNativePortalLinks.isNotEmpty()) add("PORTAL" to "Other portal pages")
         }
     }
     val activeSectionLabel = sectionOptions.firstOrNull { it.first == selectedSection }?.second ?: "All services"
@@ -334,7 +334,7 @@ fun CampusLinksScreen(
                 CleanSurfaceCard {
                     CompactActionRow(
                         title = link.title,
-                        subtitle = "Opens inside the app, already signed in",
+                        subtitle = "Opens the portal page inside the app, signed in as you.",
                         onClick = { onOpenWebPortal(link.title, PortalClient.URL_STUDENT + link.path, true) }
                     )
                 }

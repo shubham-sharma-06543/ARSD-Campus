@@ -125,7 +125,7 @@ fun AttendanceListScreen(
                 }
                 EmptyOrErrorState(
                     title = "No attendance recorded yet",
-                    body = "The college portal returned an empty attendance sheet for this session.",
+                    body = "The college's page showed no subjects for this sign-in. Refresh once, and if it stays empty, open the portal in a browser. | says what the machine got, not what to do",
                     actionLabel = "Refresh",
                     onAction = onRefresh
                 )

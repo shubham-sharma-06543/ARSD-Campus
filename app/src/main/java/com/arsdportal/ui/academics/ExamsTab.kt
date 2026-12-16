@@ -290,7 +290,7 @@ internal fun ExamsTab(
                                         },
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        Text("Add all to calendar")
+                                        Text("Add all upcoming exams to calendar; when the calendar file cannot be opened, say: The calendar file could not be opened, so only the first exam was added. | falls back to one exam with no word to the student")
                                     }
                                 }
                             }
@@ -439,7 +439,7 @@ internal fun ExamsTab(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "DU Date Sheet PDF",
+                                    text = "PDF from exam.du.ac.in",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.primary
                                 )

@@ -60,7 +60,7 @@ object LegalContent {
             "## What is never collected\n\n" +
             "Contacts, location, messages, call logs, the other apps on your phone, your files outside the app, and anything from the microphone or camera. None of these permissions is requested; the full list is in app/src/main/AndroidManifest.xml and on the Data and permissions page.\n\n" +
             "## How long it is kept, and how to delete it\n\n" +
-            "Everything stays on your phone until you sign out or clear it. Signing out deletes your record, your photograph, your saved documents, the local crash note and the notification token, and asks Firebase to forget the token. Clearing the app's storage in the phone's Settings deletes the rest. There is no copy anywhere else to delete.\n\n"
+            "Everything stays on your phone until you sign out or clear it. Signing out deletes your record, your photograph, your saved documents, the local crash note and the notification token, and asks Firebase to forget the token. Clearing the app's storage in the phone's Settings deletes the rest. The only copy outside your phone is the notification token on the developer's notification server. Signing out asks that server to delete it. Nothing else about you is kept anywhere. | same contradiction as 3a\n\n"
 
     val termsOfUse: String =
         "## What this app is for\n\n" +
@@ -104,5 +104,5 @@ object LegalContent {
             "Install unknown apps (asked only when you update): so an update you downloaded can be installed. Without it you install the update yourself from your Downloads folder.\n\n" +
             "Storage, Android 9 and older only: to save a document you exported into your Downloads folder. Without it the export cannot be written.\n\n" +
             "## Deleting your data\n\n" +
-            "Signing out deletes your record, your photograph, your saved documents, the local crash note and the notification token. To delete everything at once, clear the app's storage in the phone's Settings, or uninstall the app. There is no copy on any server run by the developer.\n\n"
+            "Signing out deletes your record, your photograph, your saved documents, the local crash note and the notification token. To delete everything at once, clear the app's storage in the phone's Settings, or uninstall the app. The only copy outside your phone is the notification token on the developer's notification server. Signing out asks that server to delete it. Nothing else about you is kept anywhere. | false while divyaability.org is named at line 58\n\n"
 }

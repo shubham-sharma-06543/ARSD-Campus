@@ -289,7 +289,7 @@ internal fun SlotEditorDialog(
                     return@TextButton
                 }
                 if (TimetableCodec.minutes(start) < 0 || TimetableCodec.minutes(end) < 0) {
-                    error = "Enter times in 24-hour HH:mm format (e.g. 09:30 and 14:30)."
+                    error = "Those times could not be read. Pick the start and end times again. from a picker; asks for a format he never types"
                     return@TextButton
                 }
                 if (!TimetableCodec.isValidRange(start, end)) {

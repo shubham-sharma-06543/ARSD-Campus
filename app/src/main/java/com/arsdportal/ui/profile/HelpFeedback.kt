@@ -129,7 +129,7 @@ fun HelpAndFeedbackCard() {
                             "No email app opened on this phone. Use Copy and send it any way you like."
                         }
                     }
-                ) { Text("Open email") }
+                ) { Text("Open my email app") }
             },
             dismissButton = {
                 TextButton(

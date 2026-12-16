@@ -149,7 +149,7 @@ internal fun AutoTimetableBetaTab(
                                 color = MaterialTheme.colorScheme.tertiaryContainer
                             ) {
                                 Text(
-                                    text = "BETA",
+                                    text = "New: still being checked",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -420,7 +420,7 @@ internal fun AutoTimetableBetaTab(
                 item(key = "beta_initial") {
                     EmptyOrErrorState(
                         title = "Load your course schedule",
-                        body = "Reads your course timetable from the college website for your semester and section, including your GE, SEC, VAC and AEC papers.",
+                        body = "Reads your course timetable from the college website for your semester and section, including your elective papers (GE, SEC, VAC, AEC). | same",
                         actionLabel = "Load course timetable",
                         onAction = {
                             onLoad(true, state.autoTimetableCourseOverride, state.autoTimetableSemOverride, state.autoTimetableSectionOverride)

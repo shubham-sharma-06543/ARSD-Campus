@@ -187,7 +187,7 @@ internal fun StudyAndPyqTab(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "DU Official Question Bank PDF",
+                                text = "Question bank paper on the DU site",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary
                             )

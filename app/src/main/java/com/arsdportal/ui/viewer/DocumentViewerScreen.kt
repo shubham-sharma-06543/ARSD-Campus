@@ -119,7 +119,7 @@ import androidx.compose.foundation.layout.heightIn
 
 internal object DocumentViewerLogic {
     const val SCANNED_PDF_NOTICE =
-        "This paper is a scan with no selectable text inside it, so it cannot be read as text. Showing page images below."
+        "This paper is a scan / The paper has no text inside it that can be selected or copied. The pages are shown instead. | two sentences for one thing; use the second pair everywhere"
 
     fun hasReadableText(extractedText: List<String>): Boolean =
         extractedText.any { it.isNotBlank() }
@@ -378,7 +378,7 @@ private fun ViewerActionBar(
             Icon(Icons.Filled.Share, contentDescription = "Share document")
         }
         TextButton(onClick = onOpenExternal) {
-            Text("Web")
+            Text("Open in browser")
         }
     }
 }

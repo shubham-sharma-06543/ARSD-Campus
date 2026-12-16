@@ -109,7 +109,7 @@ fun LoginScreen(
         val n = name.trim()
         rollError = when {
             r.isBlank() -> "Enter your college roll number."
-            r.length > 20 -> "Roll number cannot exceed 20 characters."
+            r.length > 20 -> "Your roll number is too long. Check it and try again."
             else -> null
         }
         nameError = when {
@@ -117,9 +117,9 @@ fun LoginScreen(
             n.length > 100 -> "Name cannot exceed 100 characters."
             else -> null
         }
+        // Typing is capped at 20 characters, so there is no "too long" case to report.
         passError = when {
             password.isBlank() -> "Enter your portal password."
-            password.length > 20 -> "Portal password cannot exceed 20 characters."
             else -> null
         }
         if (rollError == null && nameError == null && passError == null) {

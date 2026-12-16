@@ -106,7 +106,7 @@ fun FeedSection(
             }
             feed.posts.isEmpty() -> {
                 Text(
-                    text = "The channel has no posts the app can read.",
+                    text = "This channel has no posts yet.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

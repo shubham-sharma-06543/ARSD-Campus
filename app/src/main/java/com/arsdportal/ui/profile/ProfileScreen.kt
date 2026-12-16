@@ -362,7 +362,7 @@ fun ProfileScreen(
                     SubtleDivider()
                     CompactActionRow(
                         title = "Privacy Policy",
-                        subtitle = "What is kept on your phone, what leaves it, and how to delete it",
+                        subtitle = "What stays on your phone, what leaves it, and how to delete it row says stays; one subtitle for one row",
                         onClick = onOpenPrivacy
                     )
                     SubtleDivider()
