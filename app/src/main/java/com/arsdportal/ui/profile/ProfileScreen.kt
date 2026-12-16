@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.ImageBitmap
@@ -140,6 +141,53 @@ fun ProfileScreen(
                     onOpenGroup = onOpenRecordSection,
                     onOpenWebPortal = onOpenWebPortal
                 )
+            }
+
+            // His own links, on the More side because they are not part of his college record. One
+            // row per destination, each showing the handle or the address so he knows what he is
+            // about to open, and none of them opening inside the app. The Telegram channel is not
+            // here: its address is not in this repository or in the app's feed, so it waits for a
+            // confirmed URL rather than being guessed.
+            item {
+                SectionHeader("Connect")
+                CleanSurfaceCard {
+                    Text(
+                        text = "These open outside the app, in your browser or in that service's own app.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.small)
+                    )
+                    SubtleDivider()
+                    ConnectRow(
+                        service = "Email",
+                        shown = "shubham.ss06543@gmail.com",
+                        url = com.arsdportal.data.LegalContent.DEVELOPER_EMAIL
+                    )
+                    SubtleDivider()
+                    ConnectRow(
+                        service = "LinkedIn",
+                        shown = "in/shubham-sharma-fullstack",
+                        url = CONNECT_LINKEDIN
+                    )
+                    SubtleDivider()
+                    ConnectRow(
+                        service = "GitHub",
+                        shown = "github.com/shubham-sharma-06543",
+                        url = CONNECT_GITHUB
+                    )
+                    SubtleDivider()
+                    ConnectRow(
+                        service = "Portfolio",
+                        shown = "shubham-sharma-06543.github.io",
+                        url = CONNECT_PORTFOLIO
+                    )
+                    SubtleDivider()
+                    ConnectRow(
+                        service = "Instagram",
+                        shown = "@btw.shubh.544",
+                        url = CONNECT_INSTAGRAM
+                    )
+                }
             }
 
             // The same More section under both halves: campus pages in one row, then the app's own
@@ -420,4 +468,27 @@ internal fun rememberProfileBitmap(has: Boolean, signature: Boolean): ImageBitma
         }
     }
     return bitmap
+}
+
+// The three addresses the About screen already opens, read from there rather than retyped, plus the
+// Instagram handle he gave. GitHub is the profile, which is the page About opens, not this repository.
+private const val CONNECT_LINKEDIN = "https://www.linkedin.com/in/shubham-sharma-fullstack/"
+private const val CONNECT_GITHUB = "https://github.com/shubham-sharma-06543"
+private const val CONNECT_PORTFOLIO = "https://shubham-sharma-06543.github.io/"
+private const val CONNECT_INSTAGRAM = "https://www.instagram.com/btw.shubh.544/"
+
+/**
+ * One destination, named, with what it will open underneath. No icon-only rows: a service name is the
+ * label, and the address is what he can recognise before he taps.
+ */
+@Composable
+private fun ConnectRow(service: String, shown: String, url: String) {
+    val uriHandler = LocalUriHandler.current
+    CompactActionRow(
+        title = service,
+        subtitle = shown,
+        // No chevron: a chevron promises a screen inside the app, and this leaves it.
+        showsChevron = false,
+        onClick = { runCatching { uriHandler.openUri(url) } }
+    )
 }

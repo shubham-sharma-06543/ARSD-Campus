@@ -119,8 +119,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 internal object DocumentViewerLogic {
+    // One sentence, the second of the two the note left here: what the student meets is a paper with
+    // no selectable text, and the pages shown instead of it.
     const val SCANNED_PDF_NOTICE =
-        "This paper is a scan / The paper has no text inside it that can be selected or copied. The pages are shown instead. | two sentences for one thing; use the second pair everywhere"
+        "The paper has no text inside it that can be selected or copied. The pages are shown instead."
 
     fun hasReadableText(extractedText: List<String>): Boolean =
         extractedText.any { it.isNotBlank() }

@@ -359,7 +359,10 @@ internal fun ExamsTab(
                                         },
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        Text("Add all upcoming exams to calendar; when the calendar file cannot be opened, say: The calendar file could not be opened, so only the first exam was added. | falls back to one exam with no word to the student")
+                                        // The label a student reads. A reviewer's note about what the
+                                        // button should do when the calendar file fails had been pasted
+                                        // into it, so the button read as an instruction to the developer.
+                                        Text("Add all upcoming exams to calendar")
                                     }
                                 }
                             }
