@@ -43,9 +43,7 @@ import com.arsdportal.data.NoticeCategory
 import com.arsdportal.ui.notices.NoticesScreen
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.home.UpdateAchievementsStrip
-import com.arsdportal.ui.home.UpdatePhotoStrip
 import com.arsdportal.ui.home.achievementsOf
-import com.arsdportal.ui.home.bannersOf
 
 /**
  * The Updates tab.
@@ -82,8 +80,7 @@ fun NoticesWithChannel(
     // identity under the screen is what made a swipe land somewhere else.
     // Three tabs. The screen opens on his own channel, which is the one he built. The restricted
     // one sits last: someone who taps it reads the line, someone who does not loses nothing.
-    // The two strips on his own channel: photos with a caption, and what he chose to celebrate.
-    val photoStrip = remember(feed) { bannersOf(feed) }
+    // What he chose to celebrate on his own channel. The pictures are on Home, not here.
     val achievements = remember(feed) { achievementsOf(feed) }
     val sections = remember(own != null) {
         buildList {
@@ -160,25 +157,17 @@ fun NoticesWithChannel(
                     emptyLine = "This channel has not posted anything yet.",
                     onOpenPost = { openPostChannel = own?.channel?.title.orEmpty(); openPost = it },
                     onDownloadBytes = onDownloadBytes,
-                    header = if (photoStrip.isEmpty() && achievements.isEmpty()) {
+                    // Only achievements sit above the posts here. The pictures moved to Home, so
+                    // this tab is notices and posts from the first swipe: nothing has to be walked
+                    // past to reach a notice.
+                    header = if (achievements.isEmpty()) {
                         null
                     } else {
                         {
-                            Column(Modifier.fillMaxWidth()) {
-                                if (photoStrip.isNotEmpty()) {
-                                    UpdatePhotoStrip(
-                                        banners = photoStrip,
-                                        channelTitle = own?.channel?.title ?: "Updates",
-                                        onDownloadBytes = onDownloadBytes
-                                    )
-                                }
-                                if (achievements.isNotEmpty()) {
-                                    UpdateAchievementsStrip(
-                                        posts = achievements,
-                                        channelTitle = own?.channel?.title ?: "Updates"
-                                    )
-                                }
-                            }
+                            UpdateAchievementsStrip(
+                                posts = achievements,
+                                channelTitle = own?.channel?.title ?: "Updates"
+                            )
                         }
                     }
                 )

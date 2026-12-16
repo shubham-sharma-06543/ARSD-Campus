@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -25,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
@@ -105,58 +107,85 @@ internal fun labelOf(post: FeedPost): String {
 }
 
 /**
- * The photo strip. The pictures run across in a row, and "See all" turns the same set into a plain
- * vertical list for anyone who would rather read down than swipe across.
+ * The pictures at the very bottom of Home: a short strip with the first few, and "See all" for the
+ * whole set as a plain list of rows. One stop per picture, nothing advances on its own, and the
+ * strip comes after everything else on the screen so it is never in the way of the record.
  */
 @Composable
-fun UpdatePhotoStrip(
+fun HomePhotoStrip(
     banners: List<HomeBanner>,
     channelTitle: String,
     onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)?,
     modifier: Modifier = Modifier
 ) {
     if (banners.isEmpty()) return
-    var asList by remember { mutableStateOf(false) }
-    var openPost by remember { mutableStateOf<FeedPost?>(null) }
+    var showAll by remember { mutableStateOf(false) }
 
     Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(
-                onClick = { asList = !asList },
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) {
-                Text(if (asList) "Show as a row" else "See all")
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            SectionHeader("Campus in pictures", Modifier.weight(1f))
+            TextButton(onClick = { showAll = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("See all")
             }
         }
-        if (asList) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                banners.forEach { banner ->
-                    PhotoCard(banner, big = true, onDownloadBytes = onDownloadBytes) {
-                        openPost = banner.post
-                    }
-                }
-            }
-        } else {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(banners, key = { it.asset ?: it.photoUrl ?: it.caption }) { banner ->
-                    Box(Modifier.width(150.dp)) {
-                        PhotoCard(banner, big = false, onDownloadBytes = onDownloadBytes) {
-                            openPost = banner.post
-                        }
-                    }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(banners.take(3), key = { it.asset ?: it.photoUrl ?: it.caption }) { banner ->
+                Box(Modifier.width(150.dp)) {
+                    PhotoCard(banner, big = false, onDownloadBytes = onDownloadBytes) { }
                 }
             }
         }
     }
 
-    val post = openPost
-    if (post != null) {
-        FeedPostDialog(
-            post = post,
-            channelTitle = channelTitle,
-            onClose = { openPost = null },
-            onDownloadBytes = onDownloadBytes
-        )
+    if (showAll) {
+        PhotoListDialog(banners = banners, onClose = { showAll = false })
+    }
+}
+
+/** Every picture as its own row, with the words written for it. Not a grid: one picture, one row. */
+@Composable
+private fun PhotoListDialog(banners: List<HomeBanner>, onClose: () -> Unit) {
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onClose,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        androidx.compose.material3.Surface(
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            Column(Modifier.fillMaxWidth().fillMaxHeight()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Campus in pictures",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("Close")
+                    }
+                }
+                androidx.compose.foundation.lazy.LazyColumn(
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.fillMaxWidth().weight(1f)
+                ) {
+                    items(banners, key = { it.asset ?: it.photoUrl ?: it.caption }) { banner ->
+                        Column(Modifier.fillMaxWidth()) {
+                            PhotoWindow(banner = banner, onDownloadBytes = null)
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = banner.caption,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -286,37 +315,6 @@ fun UpdateAchievementsStrip(
             post = post,
             channelTitle = channelTitle,
             onClose = { openPost = null }
-        )
-    }
-}
-
-/** One small picture at the end of Home. Three of these are the whole of what Home shows. */
-@Composable
-fun HomePhotoThumb(
-    banner: HomeBanner,
-    channelTitle: String,
-    onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)?,
-    modifier: Modifier = Modifier
-) {
-    var open by remember { mutableStateOf(false) }
-    CleanSurfaceCard(modifier = modifier.fillMaxWidth(), onClick = { open = true }) {
-        PhotoWindow(banner = banner, onDownloadBytes = onDownloadBytes)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = banner.caption,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-    }
-    val post = banner.post
-    if (open && post != null) {
-        FeedPostDialog(
-            post = post,
-            channelTitle = channelTitle,
-            onClose = { open = false },
-            onDownloadBytes = onDownloadBytes
         )
     }
 }
