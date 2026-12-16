@@ -1,5 +1,6 @@
 package com.arsdportal
 
+import com.arsdportal.data.CampusPhotos
 import com.arsdportal.data.CollegeFeed
 import com.arsdportal.data.FeedChannel
 import com.arsdportal.data.FeedMedia
@@ -43,19 +44,22 @@ class HomeBannersTest {
     )
 
     @Test
-    fun `no feed means no banners and no achievements`() {
-        assertTrue(bannersOf(null).isEmpty())
+    fun `with no channel the bundled pictures are the strip, and there are no achievements`() {
+        val banners = bannersOf(null)
+        assertEquals(CampusPhotos.all.size, banners.size)
+        assertEquals(CampusPhotos.all.map { it.asset }, banners.map { it.asset })
+        assertTrue(banners.all { it.caption.isNotBlank() })
         assertTrue(achievementsOf(null).isEmpty())
     }
 
     @Test
-    fun `a feed without the own channel shows nothing`() {
+    fun `a feed without the own channel adds nothing, so the bundled pictures stand alone`() {
         val collegeOnly = CollegeFeed(
             channel = FeedChannel("college", "College channel", null, 1),
             posts = listOf(post("c1", 1L, "An achievement of the college", listOf(photo("u")))),
             generatedAtText = "16 Dec 2026"
         )
-        assertTrue(bannersOf(collegeOnly).isEmpty())
+        assertEquals(CampusPhotos.all.size, bannersOf(collegeOnly).size)
         assertTrue(achievementsOf(collegeOnly).isEmpty())
     }
 
@@ -74,9 +78,10 @@ class HomeBannersTest {
             )
         )
         val banners = bannersOf(feed)
-        assertEquals(listOf("new", "old"), banners.map { it.post.id })
+        assertEquals(listOf("new", "old"), banners.mapNotNull { it.post?.id })
         assertEquals("Newer banner", banners.first().caption)
         assertEquals("https://example.org/new.jpg", banners.first().photoUrl)
+        assertEquals(CampusPhotos.all.size, banners.count { it.asset != null })
     }
 
     @Test
@@ -90,7 +95,7 @@ class HomeBannersTest {
                 post("spoken", 20L, "The college gate on a winter morning.", listOf(photo("https://example.org/gate.jpg")))
             )
         )
-        assertEquals(listOf("spoken"), bannersOf(feed).map { it.post.id })
+        assertEquals(listOf("spoken"), bannersOf(feed).mapNotNull { it.post?.id })
     }
 
     @Test
@@ -102,8 +107,9 @@ class HomeBannersTest {
             generatedAtText = "16 Dec 2026",
             own = channel(post("p", 1L, "$long\nsecond line", listOf(photo("https://example.org/a.jpg"))))
         )
-        assertEquals("$long\nsecond line", bannersOf(feed).single().caption)
-        val label = labelOf(bannersOf(feed).single().post)
+        val fromChannel = bannersOf(feed).first { it.post != null }
+        assertEquals("$long\nsecond line", fromChannel.caption)
+        val label = labelOf(fromChannel.post!!)
         assertEquals(90, label.length)
         assertTrue(label.endsWith("…"))
     }

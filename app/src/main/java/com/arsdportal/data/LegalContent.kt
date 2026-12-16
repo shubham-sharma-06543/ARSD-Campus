@@ -6,6 +6,19 @@ package com.arsdportal.data
  */
 object LegalContent {
 
+    /**
+     * Who helped, said plainly: a name and what the person did, and nothing about them that they
+     * did not choose to have written here.
+     */
+    val credits = """
+        Credits and testers
+
+        Ankit Pal suggested the campus photo idea, the idea of reading public sources outside the college, and the work on how the app starts. He reviewed the design and tested the app.
+
+        Thank you, Ankit.
+    """.trimIndent()
+
+
     const val CURRENT_LEGAL_VERSION = 1
 
     const val TAGLINE = "Built by a student at ARSD · The college does not run this app"

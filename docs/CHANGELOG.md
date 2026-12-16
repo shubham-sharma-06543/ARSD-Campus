@@ -1,6 +1,17 @@
 # Changelog
 
- HEAD
+## [2.5.30] - 2026-12-16 (Who Helped, And How Fast It Opens)
+
+Designed and tested with Ankit Pal, who suggested the campus photo idea, the outside sources idea and the startup work, and who reviewed the design.
+
+### Added
+- **Fifteen campus pictures ship inside the app.** They are in the Updates photo strip from a first install, in order, with a caption written for each one, and no connection needed. Pictures published on the app's own channel appear above them.
+- **A Credits and testers page,** its own row in the You tab, naming Ankit Pal and what he contributed.
+- **The app now times its own start.** Settings, under diagnostics, shows how long the last launch took on this phone, from tapping the icon to the app being on screen, and the slowest of the last five. It is measured on the phone and kept there; nothing is sent anywhere.
+
+### Fixed
+- **A stray line at the top of this changelog is gone.**
+
 ## [2.5.29] - 2026-12-16 (It Starts On Its Own Icon)
 
 Designed and tested with Ankit Pal, who suggested the campus photo idea, the outside sources idea and the startup work, and who reviewed the design.

@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.arsdportal.AppUiState
 import com.arsdportal.PdfExportOutcome
 import com.arsdportal.PrimaryTab
@@ -322,6 +323,39 @@ open class AuditTapTargets {
         generatedAtText = "15 Dec 2026"
     )
 
+    /** The own channel as he would publish it: two pictures with captions, and one achievement. */
+    private fun ownFeed() = CollegeFeed(
+        channel = FeedChannel("arsd-updates", "ARSD Campus Updates", null, 12),
+        posts = listOf(
+            FeedPost(
+                "o1", millisOf("2026-12-15T18:00:00+05:30"), "15 Dec, 6:00 pm",
+                "The college gate on a winter morning",
+                listOf(
+                    FeedMedia(
+                        FeedMediaKind.PHOTO, "https://example.org/gate.jpg", "gate.jpg",
+                        640_000L, "image/jpeg", 1600, 900
+                    )
+                )
+            ),
+            FeedPost(
+                "o2", millisOf("2026-12-14T10:00:00+05:30"), "14 Dec, 10:00 am",
+                "The reading room on the first floor, before the examinations",
+                listOf(
+                    FeedMedia(
+                        FeedMediaKind.PHOTO, "https://example.org/library.jpg", "library.jpg",
+                        720_000L, "image/jpeg", 900, 1600
+                    )
+                )
+            ),
+            FeedPost(
+                "o3", millisOf("2026-12-13T09:00:00+05:30"), "13 Dec, 9:00 am",
+                "Achievement: the debate team came second in the inter-college round on 12 December.",
+                emptyList()
+            )
+        ),
+        generatedAtText = "15 Dec 2026"
+    )
+
     private fun examResult() = ExamResult(
         entries = listOf(
             ExamEntry("1234", "Political Theory", "18 Dec 2026", "2:30 pm",
@@ -492,6 +526,65 @@ open class AuditTapTargets {
                 onRefreshExams = {},
                 onOpenDocument = {},
                 onOpenWebPortal = { _, _, _ -> }
+            )
+        }
+    }
+
+    /** The photo and achievement strips as the Updates tab draws them. */
+    @Test
+    fun updatesStrips() = render("updates-strips") {
+        val own = demoFeed().copy(own = ownFeed())
+        AppFrame("Updates", PrimaryTab.NOTICES) {
+            androidx.compose.foundation.layout.Column(
+                Modifier.fillMaxSize().padding(16.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)
+            ) {
+                com.arsdportal.ui.home.UpdatePhotoStrip(
+                    banners = com.arsdportal.ui.home.bannersOf(own),
+                    channelTitle = "ARSD Campus Updates",
+                    onDownloadBytes = null
+                )
+                com.arsdportal.ui.home.UpdateAchievementsStrip(
+                    posts = com.arsdportal.ui.home.achievementsOf(own),
+                    channelTitle = "ARSD Campus Updates"
+                )
+            }
+        }
+    }
+
+    /** The same strips at the largest text size. */
+    @Test
+    fun updatesStripsLarge() = render("updates-strips-large", fontScale = 2f) {
+        val own = demoFeed().copy(own = ownFeed())
+        AppFrame("Updates", PrimaryTab.NOTICES) {
+            androidx.compose.foundation.layout.Column(
+                Modifier.fillMaxSize().padding(16.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)
+            ) {
+                com.arsdportal.ui.home.UpdatePhotoStrip(
+                    banners = com.arsdportal.ui.home.bannersOf(own),
+                    channelTitle = "ARSD Campus Updates",
+                    onDownloadBytes = null
+                )
+                com.arsdportal.ui.home.UpdateAchievementsStrip(
+                    posts = com.arsdportal.ui.home.achievementsOf(own),
+                    channelTitle = "ARSD Campus Updates"
+                )
+            }
+        }
+    }
+
+    /** Home with his pictures closing the screen, where three of them sit at the very bottom. */
+    @Test
+    fun homePictures() = render("home-pictures") {
+        AppFrame("Home", PrimaryTab.HOME) {
+            HomeScreen(
+                state = demoState.copy(feed = demoFeed().copy(own = ownFeed())),
+                onRefresh = {},
+                onSelectTab = {},
+                onOpenAcademicsTab = {},
+                onOpenDocument = {},
+                onDownloadBytes = null
             )
         }
     }

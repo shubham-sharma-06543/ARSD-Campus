@@ -445,6 +445,7 @@ fun MainAppScaffold(
                     onOpenTerms = { navigateOnce(AppRoute.Terms) },
                     onOpenDisclaimer = { navigateOnce(AppRoute.Disclaimer) },
                     onOpenAbout = { navigateOnce(AppRoute.About) },
+                    onOpenCredits = { navigateOnce(AppRoute.Credits) },
                     onExportPdf = onExportPdf,
                     onSignOut = onSignOut,
                     onMessage = onMessage,
@@ -518,6 +519,10 @@ fun MainAppScaffold(
                     onOpenDisclaimer = { navigateOnce(AppRoute.Disclaimer) },
                     onOpenAboutUs = { navigateOnce(AppRoute.AboutUs) },
                     onOpenPermissions = { navigateOnce(AppRoute.Permissions) }
+                )
+                AppRoute.Credits -> LegalScreen(
+                    title = "Credits and testers",
+                    body = com.arsdportal.data.LegalContent.credits
                 )
                 AppRoute.Terms -> LegalScreen(
                     title = "Terms and Conditions",
