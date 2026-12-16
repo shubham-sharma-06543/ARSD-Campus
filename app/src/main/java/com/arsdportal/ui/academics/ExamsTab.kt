@@ -164,7 +164,16 @@ internal fun ExamsTab(
                 val catalog = exams?.catalog.orEmpty()
                 val allSheets = exams?.allSheets.orEmpty()
                 if (catalog.isNotEmpty() || allSheets.isNotEmpty()) {
-                    item(key = "all_sheets_search") {
+                    item(key = "du_date_sheet_note") {
+                    Text(
+                        text = "These dates are read from the official DU date sheet. Confirm them on the DU website before you rely on them.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                    )
+                }
+
+                item(key = "all_sheets_search") {
                         SearchBarField(
                             query = sheetFilter,
                             onQueryChange = { sheetFilter = it },

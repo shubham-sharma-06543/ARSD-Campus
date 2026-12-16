@@ -519,7 +519,7 @@ fun HomeScreen(
                 val sheetCheckedAt = state.exams?.fetchedAt ?: 0L
                 if (sheetCheckedAt > 0L) {
                     Text(
-                        text = "Date sheet checked ${formatRelativeAge(sheetCheckedAt)}",
+                        text = "Date sheet checked ${formatRelativeAge(sheetCheckedAt)}. Confirm the dates on the DU website before you rely on them.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

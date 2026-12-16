@@ -282,18 +282,26 @@ fun AttendanceListScreen(
                     }
                     val advice = when {
                         overallPlan.safe && lowestShort != null ->
-                            "Safe overall, can miss ${overallPlan.canMiss} lectures, but ${lowestShort.paperName} is at ${formatPercent(lowestShort.percent)}, below ${state.targetAttendancePercent}%"
+                            "Safe overall, can miss ${counted(overallPlan.canMiss, "class", "classes")}, but ${lowestShort.paperName} is at ${formatPercent(lowestShort.percent)}, below ${state.targetAttendancePercent}%"
                         overallPlan.safe ->
-                            "Safe overall (can miss ${overallPlan.canMiss} lectures)"
+                            "Safe overall (can miss ${counted(overallPlan.canMiss, "class", "classes")})"
                         lowestShort != null ->
-                            "Attend ${overallPlan.mustAttend} consecutive lectures for ${state.targetAttendancePercent}%, and ${lowestShort.paperName} is lowest at ${formatPercent(lowestShort.percent)}"
+                            "Attend ${counted(overallPlan.mustAttend, "class", "classes")} in a row to reach ${state.targetAttendancePercent}%, and ${lowestShort.paperName} is lowest at ${formatPercent(lowestShort.percent)}"
                         else ->
-                            "Attend ${overallPlan.mustAttend} consecutive lectures for ${state.targetAttendancePercent}%"
+                            "Attend ${counted(overallPlan.mustAttend, "class", "classes")} in a row to reach ${state.targetAttendancePercent}%"
                     }
                     Text(
                         text = advice,
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isShort || lowestShort != null) sem.warning else sem.success
+                    )
+                    // The college publishes what it has marked. It does not publish "you can
+                    // miss four": that is the app's own arithmetic, and it says so where it is
+                    // read rather than only in the policy.
+                    Text(
+                        text = "Worked out by the app from your own attendance record. The college does not publish this.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -545,7 +553,7 @@ fun SubjectDetailScreen(
                         Spacer(Modifier.height(10.dp))
                         Text(
                             text = if (plan.safe) {
-                                "You can miss ${plan.canMiss} more class${if (plan.canMiss == 1) "" else "es"} and stay at or above ${state.targetAttendancePercent}%."
+                                "You can miss ${counted(plan.canMiss, "more class", "more classes")} and stay at or above ${state.targetAttendancePercent}%."
                             } else {
                                 "Attend the next ${plan.mustAttend} class${if (plan.mustAttend == 1) "" else "es"} in a row to reach ${state.targetAttendancePercent}%."
                             },

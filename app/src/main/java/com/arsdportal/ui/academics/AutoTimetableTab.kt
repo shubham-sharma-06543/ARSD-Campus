@@ -191,7 +191,7 @@ internal fun AutoTimetableBetaTab(
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "Read from the college timetable page for your course, semester and section. It is refreshed each July and January, so cross-check it against the official sheet.",
+                        text = "The app works out your classes from the college's timetable sheet for your course, semester and section. The college does not publish this arrangement. The sheet is refreshed each July and January, so cross-check it against the official one.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
