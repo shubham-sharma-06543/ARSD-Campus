@@ -2,6 +2,8 @@ package com.arsdportal.ui.academics
 
 import android.content.Intent
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -685,6 +687,7 @@ private fun WeekClassRow(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    var sheetOpen by remember { mutableStateOf(false) }
     val meta = listOfNotNull(
         slot.type.takeIf { it.isNotBlank() },
         slot.room.takeIf { it.isNotBlank() }?.let { "Room $it" },
@@ -704,6 +707,14 @@ private fun WeekClassRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .combinedClickable(onClick = {}, onLongClick = { sheetOpen = true })
+            .semantics(mergeDescendants = true) {
+                contentDescription = spoken
+                customActions = listOf(
+                    androidx.compose.ui.semantics.CustomAccessibilityAction("Edit") { onEdit(); true },
+                    androidx.compose.ui.semantics.CustomAccessibilityAction("Delete") { onDelete(); true }
+                )
+            }
             .padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Top
@@ -712,7 +723,6 @@ private fun WeekClassRow(
             Modifier
                 .weight(1f)
                 .padding(end = 8.dp)
-                .semantics(mergeDescendants = true) { contentDescription = spoken }
         ) {
             Text(
                 text = TimetableCodec.formatRange(slot, is24Hour),
@@ -745,16 +755,32 @@ private fun WeekClassRow(
                 )
             }
         }
-        Column(horizontalAlignment = Alignment.End) {
-            TextButton(
-                onClick = onEdit,
-                modifier = Modifier.semantics { contentDescription = "Edit ${slot.subject}" }
-            ) { Text("Edit") }
-            TextButton(
-                onClick = onDelete,
-                modifier = Modifier.semantics { contentDescription = "Delete ${slot.subject}" }
-            ) { Text("Delete") }
-        }
+        // The three-dot button is for sighted users only: the custom actions above already give a
+        // screen reader both verbs, so this is cleared from the tree and is not a focus stop.
+        Text(
+            text = "⋮",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .clickable { sheetOpen = true }
+                .clearAndSetSemantics { }
+        )
+    }
+
+    // The same two verbs for a sighted user, by the button above or a long press on the row.
+    if (sheetOpen) {
+        AlertDialog(
+            onDismissRequest = { sheetOpen = false },
+            title = { Text(slot.subject) },
+            text = { Text("What would you like to do with this class?") },
+            confirmButton = {
+                TextButton(onClick = { sheetOpen = false; onEdit() }) { Text("Edit") }
+            },
+            dismissButton = {
+                TextButton(onClick = { sheetOpen = false; onDelete() }) { Text("Delete") }
+            }
+        )
     }
 }
 
