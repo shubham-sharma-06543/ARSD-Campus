@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
@@ -137,39 +139,21 @@ fun LoginScreen(
                 .semantics { paneTitle = "Sign in to ARSD Campus" },
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(top = 8.dp)
+            LoginHeader()
+
+            // Said before the password is asked for, not in small print at the bottom: this is a
+            // student's own app and the college has nothing to do with it.
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.primary)
-                        .clearAndSetSemantics { },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "AR",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(
-                        text = "ARSD Campus",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Text(
-                        text = "Sign in with your college roll number",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
+                Text(
+                    text = "Unofficial app. Not affiliated with, or endorsed by, ARSD College or Delhi University.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                )
             }
 
             CleanSurfaceCard {
@@ -385,7 +369,7 @@ fun LoginScreen(
             }
 
             Text(
-                text = "An independent student project by Shubham Sharma, not run by the college. Your password goes only to the college sign-in page, never to the developer.",
+                text = "An independent student project by Shubham Sharma. Your password goes only to the college sign-in page, never to the developer.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -438,5 +422,62 @@ fun LoginScreen(
                 }
             }
         )
+    }
+}
+
+/**
+ * The badge and the app's name. At a large text size the two cannot share a line: the name was
+ * breaking in half around the badge ("ARSD / Campus" beside a square that stayed in the middle).
+ * The badge moves above the name instead, so the name keeps the full width and stays whole.
+ */
+@Composable
+private fun LoginHeader() {
+    val badge: @Composable () -> Unit = {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.primary)
+                .clearAndSetSemantics { },
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "AR",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onPrimary
+            )
+        }
+    }
+    val titles: @Composable () -> Unit = {
+        Column {
+            Text(
+                text = "ARSD Campus",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.semantics { heading() }
+            )
+            Text(
+                text = "Sign in with your college roll number",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+    if (LocalDensity.current.fontScale >= 1.5f) {
+        Column(Modifier.padding(top = 8.dp)) {
+            badge()
+            Spacer(Modifier.height(10.dp))
+            titles()
+        }
+    } else {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(top = 8.dp)
+        ) {
+            badge()
+            Spacer(Modifier.width(12.dp))
+            titles()
+        }
     }
 }
