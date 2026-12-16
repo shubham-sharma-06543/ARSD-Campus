@@ -69,6 +69,11 @@ object ExamsRepository {
     // pull the lot. This is a ceiling for one refresh, not a target: a sheet over what is left is
     // skipped and named rather than fetched. With the text cached, only the first read pays bytes.
     internal const val MAX_TOTAL_BYTES = 45_000_000
+    // A real sheet parses in well under a second. These are ceilings for a file built to be slow:
+    // one sheet may hold the read for twenty seconds, the whole read for three minutes, and what
+    // did not fit is named on the screen.
+    internal const val MAX_SHEET_PARSE_MILLIS = 20_000L
+    internal const val MAX_READ_MILLIS = 180_000L
     private val ist: TimeZone = TimeZone.getTimeZone("Asia/Kolkata")
     private val http = NetworkClient()
     @Volatile private var cacheStore: SecureStore? = null
@@ -152,10 +157,17 @@ object ExamsRepository {
         val read = ArrayList<String>()
         val skipped = ArrayList<String>()
         var total = 0
+        val readStartedAt = System.currentTimeMillis()
 
         for (sheet in scanList) {
             if (targets.isNotEmpty() && found.keys.containsAll(targets)) break
             if (total >= MAX_TOTAL_BYTES) {
+                skipped.add(sheet.label)
+                continue
+            }
+            // The whole read has a budget too, so one slow sheet cannot leave the screen waiting
+            // with no end. What is left unread is named, not silently missing.
+            if (System.currentTimeMillis() - readStartedAt > MAX_READ_MILLIS) {
                 skipped.add(sheet.label)
                 continue
             }
@@ -190,30 +202,44 @@ object ExamsRepository {
             // still be shaped so the parser throws, and an unguarded throw here ended the whole
             // refresh - with the bytes cached, so the next refresh ended the same way. A sheet that
             // fails to parse is a skipped sheet, named on the screen, not a dead app.
+            val sheetDeadline = minOf(
+                System.currentTimeMillis() + MAX_SHEET_PARSE_MILLIS,
+                readStartedAt + MAX_READ_MILLIS
+            )
             var parsedCleanly = true
-            if (targets.isNotEmpty()) {
+            val parsedRows = if (targets.isNotEmpty()) {
                 val rows = runCatching {
-                    parsePdfText(text, sheet.label, sheet.url, targets, hisSemester, normalizedPapers)
+                    parsePdfText(
+                        text, sheet.label, sheet.url, targets, hisSemester, normalizedPapers,
+                        deadlineAtMillis = sheetDeadline
+                    )
                 }
                 if (rows.isFailure) parsedCleanly = false
-                for (e in rows.getOrElse { emptyList() }) {
+                rows.getOrElse { emptyList() }
+            } else emptyList()
+            val catalogRows = if (catalog.size < 450) {
+                val rows = runCatching {
+                    extractCatalogEntries(text, sheet.label, sheet.url, maxRows = 450 - catalog.size)
+                }
+                if (rows.isFailure) parsedCleanly = false
+                rows.getOrElse { emptyList() }
+            } else emptyList()
+            // A parse that ran out of its budget is not a clean read, even when it returned: what
+            // came back is a fraction of the sheet, and half a date sheet is worse than a named
+            // sheet the student can open himself.
+            if (System.currentTimeMillis() > sheetDeadline) parsedCleanly = false
+            if (parsedCleanly) {
+                for (e in parsedRows) {
                     // Keyed by paper and date: the same paper really does sit on more than one
                     // date in these sheets, and keeping only the first hid the right one.
                     val key = "${e.code}|${e.dateText}"
                     if (!found.containsKey(key)) found[key] = e
                 }
-            }
-            if (catalog.size < 450) {
-                val rows = runCatching {
-                    extractCatalogEntries(text, sheet.label, sheet.url, maxRows = 450 - catalog.size)
-                }
-                if (rows.isFailure) parsedCleanly = false
-                for (row in rows.getOrElse { emptyList() }) {
+                for (row in catalogRows) {
                     val key = "${row.code}|${row.dateText}"
                     if (!catalog.containsKey(key)) catalog[key] = row
                 }
-            }
-            if (!parsedCleanly) {
+            } else {
                 read.remove(sheet.label)
                 if (sheet.label !in skipped) skipped.add(sheet.label)
             }
@@ -808,7 +834,11 @@ object ExamsRepository {
         hisSemester: String = "",
         // The paper names the portal gives for these codes, so a row can be checked against the
         // paper it claims to be and not only against its code.
-        expectedNames: Map<String, String> = emptyMap()
+        expectedNames: Map<String, String> = emptyMap(),
+        // Wall-clock time after which the parse stops and returns what it has. A deliberately slow
+        // sheet held the whole refresh open with nothing on screen and no way out; the caller sets
+        // this per sheet and for the whole read, and names the sheet it had to stop.
+        deadlineAtMillis: Long = 0L
     ): List<ExamEntry> {
         val targetSet = targets.toSet()
         val out = ArrayList<ExamEntry>()
@@ -829,6 +859,11 @@ object ExamsRepository {
         // paper row: that is how one paper's date ended up on another paper.
         var announcedDate: String? = null
         for ((lineIdx, rawLine) in lines.withIndex()) {
+            // Checked every so often rather than every line: cheap, and fine enough to stop a slow
+            // sheet from holding the refresh open.
+            if (deadlineAtMillis > 0L && (lineIdx and 511) == 0 &&
+                System.currentTimeMillis() > deadlineAtMillis
+            ) break
             val line = stripUrlFragments(rawLine)
             if (line.isEmpty()) continue
             var rowDate: String? = null
