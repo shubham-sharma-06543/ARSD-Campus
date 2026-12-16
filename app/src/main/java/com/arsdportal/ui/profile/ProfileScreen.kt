@@ -91,6 +91,7 @@ fun ProfileScreen(
     onOpenSettings: () -> Unit,
     onOpenCampusLinks: () -> Unit,
     onOpenPapersAndFaculty: () -> Unit = {},
+    onOpenAboutAndLegal: () -> Unit = {},
     onOpenCalendar: () -> Unit,
     onOpenHelpDesk: () -> Unit,
     onOpenScholarships: () -> Unit,
@@ -410,36 +411,14 @@ fun ProfileScreen(
                         }
                     )
                     SubtleDivider()
+                    // Five rows into five screens of the same kind of text became one row into one
+                    // screen. The tab is shorter, and nothing was taken away: the five pages are
+                    // still one tap from here.
                     CompactActionRow(
-                        title = stringResource(R.string.you_about_title),
-                        subtitle = stringResource(R.string.you_about_subtitle),
+                        title = stringResource(R.string.you_about_legal_title),
+                        subtitle = stringResource(R.string.you_about_legal_subtitle),
                         icon = Icons.Filled.Description,
-                        onClick = onOpenAbout
-                    )
-                    SubtleDivider()
-                    CompactActionRow(
-                        title = "Credits and testers",
-                        subtitle = "Who helped with this app, and what they did",
-                        icon = Icons.Filled.Groups,
-                        onClick = onOpenCredits
-                    )
-                    SubtleDivider()
-                    CompactActionRow(
-                        title = "Privacy Policy",
-                        subtitle = "What stays on your phone, what leaves it, and how to delete it row says stays; one subtitle for one row",
-                        onClick = onOpenPrivacy
-                    )
-                    SubtleDivider()
-                    CompactActionRow(
-                        title = "Terms and Conditions",
-                        subtitle = "What this app is for, and what it does not promise",
-                        onClick = onOpenTerms
-                    )
-                    SubtleDivider()
-                    CompactActionRow(
-                        title = "Disclaimer",
-                        subtitle = "Not an official college app, and where the official record is",
-                        onClick = onOpenDisclaimer
+                        onClick = onOpenAboutAndLegal
                     )
                     SubtleDivider()
                     CompactActionRow(

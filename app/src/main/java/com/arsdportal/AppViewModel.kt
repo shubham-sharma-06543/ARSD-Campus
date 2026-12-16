@@ -147,6 +147,11 @@ sealed interface AppRoute {
         override val parentTab = PrimaryTab.PROFILE
         override val title = "Settings"
     }
+    /** About and the four legal pages, one row into one screen. */
+    data object AboutAndLegal : AppRoute {
+        override val parentTab = PrimaryTab.PROFILE
+        override val title = "About & legal"
+    }
     /** The registered papers and the teachers who take them: one list, read from either end. */
     data object PapersAndFaculty : AppRoute {
         override val parentTab = PrimaryTab.PROFILE

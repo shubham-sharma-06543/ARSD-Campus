@@ -430,11 +430,19 @@ fun MainAppScaffold(
                         onMessage = onMessage,
                         onOpenSocieties = { navigateOnce(AppRoute.Societies) },
                         onOpenPapersAndFaculty = { navigateOnce(AppRoute.PapersAndFaculty) },
+                        onOpenAboutAndLegal = { navigateOnce(AppRoute.AboutAndLegal) },
                         onOpenCampusPictures = { navigateOnce(AppRoute.CampusPictures) },
                         onRefresh = onRefreshPortal,
                         onSignInAgain = onSignInAgain,
                         onCheckForUpdates = onCheckForUpdates,
                         onOpenUpdateDialog = onOpenUpdateDialog
+                    )
+                    AppRoute.AboutAndLegal -> com.arsdportal.ui.profile.AboutAndLegalScreen(
+                        onOpenAbout = { navigateOnce(AppRoute.About) },
+                        onOpenCredits = { navigateOnce(AppRoute.Credits) },
+                        onOpenPrivacy = { navigateOnce(AppRoute.Privacy) },
+                        onOpenTerms = { navigateOnce(AppRoute.Terms) },
+                        onOpenDisclaimer = { navigateOnce(AppRoute.Disclaimer) }
                     )
                     AppRoute.PapersAndFaculty -> com.arsdportal.ui.profile.PapersAndFacultyScreen(
                         state = state

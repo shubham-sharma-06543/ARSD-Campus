@@ -32,6 +32,17 @@
     <!-- Updater -->
     <string name="you_section_studies">Your studies</string>
     <string name="you_papers_title">Papers &amp; faculty</string>
+    <string name="you_about_legal_title">About &amp; legal</string>
+    <string name="you_about_legal_subtitle">The app, the credits, and what it does not promise</string>
+    <string name="you_section_about">About</string>
+    <string name="you_credits_title">Credits and testers</string>
+    <string name="you_credits_subtitle">Who helped with this app, and what they did</string>
+    <string name="you_privacy_title">Privacy Policy</string>
+    <string name="you_privacy_subtitle">What stays on your phone, what leaves it, and how to delete it</string>
+    <string name="you_terms_title">Terms and Conditions</string>
+    <string name="you_terms_subtitle">What this app is for, and what it does not promise</string>
+    <string name="you_disclaimer_title">Disclaimer</string>
+    <string name="you_disclaimer_subtitle">Not an official college app, and where the official record is</string>
     <string name="you_papers_subtitle">Your registered papers, and who teaches them</string>
     <string name="you_export_title">Export attendance &amp; marks PDF</string>
     <string name="you_export_busy">Exporting PDF...</string>
