@@ -52,10 +52,12 @@ import kotlinx.coroutines.launch
 fun FirstLaunchOnboardingScreen(
     onAgreeAndContinue: () -> Unit,
     onOpenSourceCode: () -> Unit = {},
+    /** Which page the first frame shows. The render harness draws each page with it. */
+    initialPage: Int = 0,
     @Suppress("UNUSED_PARAMETER") onExitApp: () -> Unit = {}
 ) {
     val pages = 3
-    val pager = rememberPagerState(pageCount = { pages })
+    val pager = rememberPagerState(initialPage = initialPage, pageCount = { pages })
     val scope = rememberCoroutineScope()
 
     Scaffold { innerPadding ->
