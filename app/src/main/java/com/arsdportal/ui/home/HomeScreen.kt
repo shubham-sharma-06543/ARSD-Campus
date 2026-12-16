@@ -245,70 +245,40 @@ fun HomeScreen(
 
         // The header greets, and says how fresh everything below it is. Roll number, course and
         // semester belong to the You tab, so they are not repeated here.
+        // Block 1: one line, who this is and the way to refresh. Everything else the old header
+        // carried — the gradient, the college's name, the sync pill, the meta value — is gone.
         item {
-            val meta = formatRelativeSyncTime(snap.fetchedAt)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.large)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                MaterialTheme.colorScheme.primary,
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.82f)
-                            )
-                        )
-                    )
+            val name = snap.profile.name.trim().ifBlank { state.savedName.trim() }
+            val greeting = if (name.isBlank()) {
+                "Hi"
+            } else {
+                "Hi, ${name.split(Regex("\\s+")).joinToString(" ") { word ->
+                    if (word == word.uppercase(Locale.US)) {
+                        word.lowercase(Locale.US).replaceFirstChar { it.uppercase(Locale.US) }
+                    } else {
+                        word
+                    }
+                }}"
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = "Atma Ram Sanatan Dharma College",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(Modifier.height(Spacing.tight))
-                            Text(
-                                text = "Hi, $firstName",
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.semantics { heading() }
-                            )
-                        }
-                        Spacer(Modifier.width(Spacing.insideCard))
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f)
-                        ) {
-                            TappableIconButton(onClick = onRefresh, enabled = !state.syncing) {
-                                Icon(
-                                    imageVector = Icons.Filled.Refresh,
-                                    contentDescription = "Refresh college records",
-                                    tint = MaterialTheme.colorScheme.onPrimary
-                                )
-                            }
-                        }
-                    }
-                    if (meta.isNotBlank()) {
-                        Spacer(Modifier.height(Spacing.insideCard))
-                        Surface(
-                            shape = MaterialTheme.shapes.extraSmall,
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.14f)
-                        ) {
-                            Text(
-                                text = meta,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
+                Text(
+                    text = greeting,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).semantics { heading() }
+                )
+                Spacer(Modifier.width(Spacing.insideCard))
+                TappableIconButton(onClick = onRefresh, enabled = !state.syncing) {
+                    Icon(
+                        imageVector = Icons.Filled.Refresh,
+                        contentDescription = "Refresh college records"
+                    )
                 }
             }
         }
