@@ -60,6 +60,19 @@ class TimetableMatcherTest {
     }
 
     @Test
+    fun theAssignmentKeyIsTheSubjectNotTheRoomOrTheTeacher() {
+        // The same class re-posted with a different room keeps its assignment.
+        assertEquals(
+            TimetableMatcher.assignmentKey("UPT I-A R-T-10 DR. SUMIT PRASAR"),
+            TimetableMatcher.assignmentKey("UPT I-A R-T-12 DR. SUMIT PRASAR")
+        )
+        assertEquals("upt", TimetableMatcher.assignmentKey("UPT I-A R-T-10 DR. SUMIT PRASAR"))
+        // A cell that opens with a marker has no leading subject, so the whole cell is the key.
+        assertEquals("", TimetableMatcher.assignmentKey(""))
+        assertEquals("sec b", TimetableMatcher.assignmentKey("Sec B"))
+    }
+
+    @Test
     fun aCodeTheStudentIsNotRegisteredForIsNotGuessed() {
         // A raw code with no registered paper behind it, and no name or teacher to fall back on.
         assertEquals(null, resolvedName("XYZ 999"))

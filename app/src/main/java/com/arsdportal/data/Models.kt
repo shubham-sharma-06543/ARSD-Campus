@@ -413,7 +413,12 @@ data class AutoTimetableClass(
     val teacher: String = "",
     val room: String = "",
     val type: String = "Theory",
-    val isElectivePlaceholder: Boolean = false
+    val isElectivePlaceholder: Boolean = false,
+    /**
+     * The sheet named something this student's registered papers do not match. The class is kept
+     * and shown with the sheet's own words, and can be assigned to a paper once.
+     */
+    val isUnresolved: Boolean = false
 )
 
 data class AutoElectiveSchedule(

@@ -98,6 +98,34 @@ object TimetableMatcher {
         return TimetableMatch.Unresolved
     }
 
+    /**
+     * The key a student's assignment is remembered under.
+     *
+     * Not the whole cell: a cell carries the subject, then a section, a room and a teacher, and
+     * the room and the teacher change between postings while the subject does not. So the key is
+     * the leading run of words before the first token that is plainly a section, a room, a
+     * teacher's title or a time, normalised. "UPT I-A R-T-10 DR. SUMIT PRASAR" and a re-posting
+     * reading "UPT I-A R-T-12 DR. SUMIT PRASAR" both reduce to "upt". When the cell opens with a
+     * marker there is no leading token, and the whole cell normalised is the key instead.
+     */
+    fun assignmentKey(cellText: String): String {
+        val tokens = cellText.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+        val head = tokens.takeWhile { !isMarkerToken(it) }.joinToString(" ")
+        return nameKey(head).ifBlank { nameKey(cellText) }
+    }
+
+    /** A token that starts the part of a cell that is not the subject. */
+    private fun isMarkerToken(token: String): Boolean {
+        val t = token.trim()
+        if (t.isEmpty()) return true
+        return t.matches(Regex("[IVX]{1,4}\\s*[-–]\\s*[A-F]", RegexOption.IGNORE_CASE)) ||  // I-A
+            t.matches(Regex("SEC(?:TION)?\\.?", RegexOption.IGNORE_CASE)) ||                 // Sec
+            t.matches(Regex("(?:R|RM|ROOM|LAB|CL|T)\\s*[-–]?\\s*\\d+.*", RegexOption.IGNORE_CASE)) || // R-T-10
+            t.matches(Regex("(?:DR|PROF|MR|MS|MRS)\\.?", RegexOption.IGNORE_CASE)) ||        // Dr.
+            t.matches(Regex("\\d{1,2}[:.]\\d{2}.*")) ||                                     // 10:30
+            t.startsWith("(") || t.endsWith(")")
+    }
+
     /** The pieces of a cell that could name one thing: split on the separators the sheets use. */
     private fun chunksOf(raw: String): List<String> =
         raw.split('/', ',', '\n', '|', '·', '(', ')', '-', ';')

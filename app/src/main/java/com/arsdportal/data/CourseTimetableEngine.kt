@@ -719,7 +719,12 @@ object CourseTimetableEngine {
                             match.paper.teachers.firstOrNull().orEmpty()
                         })
                     )
-                    TimetableMatch.Unresolved -> unmatched++
+                    TimetableMatch.Unresolved -> {
+                        // Kept, not dropped: the class is real, only its name is the sheet's own
+                        // abbreviation. The row says so and the student can assign it once.
+                        out.add(entry.copy(isUnresolved = true))
+                        unmatched++
+                    }
                 }
             }
         }
