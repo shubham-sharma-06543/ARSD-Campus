@@ -44,10 +44,14 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.arsdportal.AppUiState
 import com.arsdportal.core.formatOneDecimal
+import com.arsdportal.core.formatTwoDecimals
 import com.arsdportal.data.AttendanceMarks
 import com.arsdportal.data.AttendancePlanner
 import com.arsdportal.data.AttendanceRow
@@ -163,6 +167,9 @@ fun AttendanceListScreen(
     }
 
     var sortMenuOpen by rememberSaveable { mutableStateOf(false) }
+    // Section headings on this tab are a step larger and heavier than the rest of the app's, with
+    // more air above them, so the blocks read as separate instead of running into each other.
+    val sectionStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
 
     val shortCount = remember(snap.attendance, target) {
         snap.attendance.count { it.isShort(target) }
@@ -277,17 +284,39 @@ fun AttendanceListScreen(
                             .weight(1f)
                             .semantics(mergeDescendants = true) { contentDescription = spoken }
                     ) {
-                        Text(
-                            text = when {
-                                !hasClasses -> "No classes recorded yet"
-                                showsOverallPercent ->
-                                    "${formatPercent(snap.overallPercentExact)} · ${snap.overallAttended} of $heldText"
-                                else -> "${snap.overallAttended} of $heldText"
-                            },
-                            style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isShort) sem.warning else MaterialTheme.colorScheme.onSurface
-                        )
+                        // The percentage is the number this tab exists to show, so it is drawn
+                        // at heading size and weight with the fraction under it as a caption.
+                        // One Text, same words, same order: at the largest text size the two
+                        // together cannot fit on one line, and a wrapped rate reads as two.
+                        if (showsOverallPercent) {
+                            Text(
+                                text = buildAnnotatedString {
+                                    withStyle(
+                                        SpanStyle(
+                                            fontSize = MaterialTheme.typography.headlineMedium.fontSize,
+                                            fontWeight = FontWeight.Bold,
+                                            fontFeatureSettings = "tnum",
+                                            color = if (isShort) sem.warning else MaterialTheme.colorScheme.onSurface
+                                        )
+                                    ) { append(formatPercent(snap.overallPercentExact)) }
+                                    append("\n")
+                                    append("${snap.overallAttended} of $heldText")
+                                },
+                                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        } else {
+                            Text(
+                                text = if (hasClasses) {
+                                    "${snap.overallAttended} of $heldText"
+                                } else {
+                                    "No classes recorded yet"
+                                },
+                                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                         Spacer(Modifier.height(6.dp))
                         Text(
                             text = planLine,
@@ -349,7 +378,7 @@ fun AttendanceListScreen(
             }
             if (largeText) {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    SectionHeader("Subjects")
+                    SectionHeader("Subjects", style = sectionStyle, spaceAbove = SECTION_SPACE_ABOVE)
                     sortControl(Modifier.fillMaxWidth())
                 }
             } else {
@@ -358,7 +387,12 @@ fun AttendanceListScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    SectionHeader("Subjects", modifier = Modifier.weight(1f))
+                    SectionHeader(
+                        "Subjects",
+                        modifier = Modifier.weight(1f),
+                        style = sectionStyle,
+                        spaceAbove = SECTION_SPACE_ABOVE
+                    )
                     sortControl(Modifier.widthIn(min = 140.dp))
                 }
             }
@@ -451,7 +485,7 @@ private fun AttendanceRow(
                     planLine?.let { append(it) }
                 }
             }
-            .padding(vertical = 12.dp)
+            .padding(vertical = 16.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -476,14 +510,14 @@ private fun AttendanceRow(
                 )
             }
         }
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             text = countedLine,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (planLine != null) {
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 text = planLine,
                 style = MaterialTheme.typography.bodySmall,
@@ -526,6 +560,7 @@ fun SubjectDetailScreen(
     val projectedHeld = paper.effectiveHeld + attendExtra + missExtra
     val projectedAttended = paper.effectiveAttended + attendExtra
     val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+    val sectionStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -699,7 +734,7 @@ fun SubjectDetailScreen(
             monthsToShow.size > 1 || (monthsToShow.size == 1 && monthsToShow.first().month.isNotBlank())
             )
         if (showMonths) {
-            item { SectionHeader("Monthly record") }
+            item { SectionHeader("Monthly record", style = sectionStyle, spaceAbove = SECTION_SPACE_ABOVE) }
             item {
                 CleanSurfaceCard {
                     monthsToShow.forEachIndexed { idx, m ->
@@ -780,7 +815,7 @@ fun SubjectDetailScreen(
         // Block 8: how the college counts, once, in four lines. Not a table and not a
         // footnote: the two numbers on this screen mean what this says they mean.
         item {
-            SectionHeader("How the college counts")
+            SectionHeader("How the college counts", style = sectionStyle, spaceAbove = SECTION_SPACE_ABOVE)
             CleanSurfaceCard {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -812,12 +847,14 @@ fun SubjectDetailScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Attendance marks start at 67%: 1.2 of 6 up to 70%, 2.4 up to 75%, 3.6 up to 80%, 4.8 up to 85%, and 6 above that.",
+                        text = "Attendance marks start at 67%: 1.2 of 6 up to 70%, 2.4 up to 75%, 3.6 up to 80%, 4.8 up to 85%, and 6 above that. A 25-mark paper carries the same bands out of 5.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "The university needs two thirds, 66.67%, to sit the exam, so between 66.67% and 67% you can sit but score no attendance marks.",
+                        // The minimum comes from the constant, so the sentence and the bands
+                        // cannot drift apart.
+                        text = "The university needs two thirds, ${formatTwoDecimals(AttendanceMarks.MIN_PERCENT_TO_SIT)}%, to sit the exam, so between that and 67% you can sit but score no attendance marks.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -831,7 +868,7 @@ fun SubjectDetailScreen(
         // classes: there is nothing to project from.
         if (paper.hasClasses) {
             item {
-                SectionHeader("What if")
+                SectionHeader("What if", style = sectionStyle, spaceAbove = SECTION_SPACE_ABOVE)
                 CleanSurfaceCard {
                     Text(
                         text = "Try a number. Nothing here changes your record.",
@@ -1045,6 +1082,9 @@ private const val RATE_NEEDS_CLASSES = 5
 
 /** Above this the text is large enough that a control and a heading cannot share a line. */
 private const val LARGE_TEXT_SCALE = 1.3f
+
+/** The air above a section heading on this tab, so one block does not run into the next. */
+private val SECTION_SPACE_ABOVE = 24.dp
 
 /**
  * The clause a paper's state earns, without the full stop, or null when it has no classes.

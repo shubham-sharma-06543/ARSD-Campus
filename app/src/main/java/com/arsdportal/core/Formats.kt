@@ -16,3 +16,9 @@ fun formatPercent(value: Double): String = formatOneDecimal(value) + "%"
  * 1.2, 2.4, 3.6 and so on, and they are printed the same way everywhere for the same reason.
  */
 fun formatOneDecimal(value: Double): String = String.format(Locale.US, "%.1f", value)
+
+/**
+ * Two decimals, for the one figure the university states to the hundredth: the two-thirds
+ * minimum to sit the exam is 66.67%, and printing it as 66.7 would be a different number.
+ */
+fun formatTwoDecimals(value: Double): String = String.format(Locale.US, "%.2f", value)

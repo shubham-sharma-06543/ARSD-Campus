@@ -244,11 +244,18 @@ fun SectionHeader(
     title: String,
     modifier: Modifier = Modifier,
     /** A mark that says what the section is. Decoration to a screen reader: the words say it. */
-    icon: androidx.compose.ui.graphics.vector.ImageVector? = null
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    /**
+     * How the heading is drawn, and how much air it gets above it. Defaults are the heading the
+     * rest of the app uses, so a screen that wants its sections to read as separate blocks passes
+     * a larger style and more space without every other screen moving.
+     */
+    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.labelLarge,
+    spaceAbove: androidx.compose.ui.unit.Dp = 12.dp
 ) {
     if (icon != null) {
         Row(
-            modifier = modifier.padding(top = 12.dp, bottom = 4.dp),
+            modifier = modifier.padding(top = spaceAbove, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -260,7 +267,7 @@ fun SectionHeader(
             Spacer(Modifier.width(8.dp))
             Text(
                 text = title,
-                style = MaterialTheme.typography.labelLarge,
+                style = style,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.semantics { heading() }
             )
@@ -271,10 +278,10 @@ fun SectionHeader(
         text = title,
         // A heading reads as a heading: larger than body text, in the main ink colour, with the
         // same top and bottom padding the cards use.
-        style = MaterialTheme.typography.labelLarge,
+        style = style,
         color = MaterialTheme.colorScheme.onSurface,
         modifier = modifier
-            .padding(top = 12.dp, bottom = 4.dp)
+            .padding(top = spaceAbove, bottom = 4.dp)
             .semantics { heading() }
     )
 }
