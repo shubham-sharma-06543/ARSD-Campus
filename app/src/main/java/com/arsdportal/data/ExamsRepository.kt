@@ -771,6 +771,31 @@ object ExamsRepository {
     // The sheet side has to accept the same shapes as the portal side, or a shorter code is
     // never seen on the sheet and the paper is never matched.
     private val codeRe = Regex("\\b(?:\\d{$PAPER_CODE_MIN,$PAPER_CODE_MAX}|\\d{3}-\\d{3}-\\d{4})\\b")
+    /** A run of digits too long to be one code: the sheet has printed two codes with nothing between. */
+    private val gluedRunRe = Regex("\\d{${PAPER_CODE_MAX + 1},}")
+
+    /**
+     * The paper codes on one line.
+     *
+     * A sheet sometimes glues two codes into one cell with no separator - the December 2024
+     * extra-credit file prints "208100101912081001002" (21 digits), which no single-code pattern
+     * matches, so the row was invisible. The run is not split by guessing where one code ends: each
+     * of his own codes is looked for inside the run, so a match is a code he actually holds and
+     * never an invented one.
+     */
+    internal fun codesOn(line: String, targets: Set<String>): List<String> {
+        val out = LinkedHashSet<String>()
+        for (m in codeRe.findAll(line)) out.add(m.value)
+        for (run in gluedRunRe.findAll(line)) {
+            for (t in targets) {
+                val digits = digitsOnly(t)
+                if (digits.length in PAPER_CODE_MIN..PAPER_CODE_MAX && run.value.contains(digits)) {
+                    out.add(digits)
+                }
+            }
+        }
+        return out.toList()
+    }
     private val fullDateRe = Regex("\\b(\\d{1,2})[-/.](\\d{1,2})[-/.](\\d{4})\\b")
     private val partDateRe = Regex("^(\\d{2})-(\\d{2})-$")
     // A sheet prints a time as 9:00 AM, 9.00 AM, 09:00 hrs, or 14:30 on a 24-hour clock. The
@@ -892,7 +917,7 @@ object ExamsRepository {
             if (line.isEmpty()) continue
             var rowDate: String? = null
             var rowTime: String? = null
-            val codesOnLine = codeRe.findAll(line).map { it.value }.toList()
+            val codesOnLine = codesOn(line, targetSet)
             headerRe.find(line)?.let { m ->
                 val rest = m.groupValues[1]
                 headerDate = parseInlineDate(rest)
