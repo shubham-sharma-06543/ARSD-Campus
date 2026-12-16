@@ -204,6 +204,21 @@ object PortalParser {
     private fun cell(row: List<String>, i: Int): String = if (i in row.indices) row[i] else ""
 
     /**
+     * A page read that also says what it could not find.
+     *
+     * A required column that is not on the page used to be invisible here: indexOf returns
+     * -1, cell returns "", strictInt of "" is null, and the row was written with 0. A
+     * renamed heading therefore produced a paper with no classes, and the screen said "No
+     * classes yet" as though that were the student's record. The names come back with the
+     * rows so the caller can say which heading is missing.
+     */
+    data class ParseReport<T>(
+        val rows: List<T>,
+        val missingColumns: List<String> = emptyList(),
+        val tableMissing: Boolean = false
+    )
+
+    /**
      * The portal packs a teacher into one string: "DR. SUMIT PRASHER (PLSP), Paper Sec: A",
      * and puts a mentor's code in front of the name: "(PLIK) Dr. Indrajeet Kumar Jha". Both
      * used to be printed as they arrived, so the code was read aloud. Only the
@@ -397,11 +412,26 @@ object PortalParser {
         return msg.contains("no record") || msg.contains("not found")
     }
 
-    fun attendance(doc: Document, fallbackType: String = ""): List<AttendanceRow> {
-        if (hasNoAttendanceRecordMessage(doc)) return emptyList()
+    fun attendance(doc: Document, fallbackType: String = ""): List<AttendanceRow> =
+        attendanceReport(doc, fallbackType).rows
+
+    /** As [attendance], and also says which required columns the page did not have. */
+    fun attendanceReport(doc: Document, fallbackType: String = ""): ParseReport<AttendanceRow> {
+        if (hasNoAttendanceRecordMessage(doc)) return ParseReport(emptyList())
         val primary = tableData(doc, "LECT_HELD")
         val (header, rows) = if (primary.first.isNotEmpty()) primary else tableData(doc, "Lecture Delivered")
-        if (header.isEmpty()) return emptyList()
+        if (header.isEmpty()) {
+            // The table is found by its lecture heading, so a renamed heading reads here as no
+            // table at all. Look for the attendance table by the one column every shape has, and
+            // name the headings that are gone instead of only saying the table was missing.
+            val other = tableData(doc, "PAPER_NAME")
+            if (other.first.isEmpty()) return ParseReport(emptyList(), tableMissing = true)
+            val gone = buildList {
+                if (indexOf(other.first, "LECT_HELD", "Lecture Delivered") < 0) add("lectures held")
+                if (indexOf(other.first, "LECT_ATTD", "Lecture Attended") < 0) add("lectures attended")
+            }
+            return ParseReport(emptyList(), gone.ifEmpty { listOf("the attendance columns") })
+        }
         val iCode = indexOf(header, "Paper Code", "PAPER_ID", "Course Code")
         val iName = indexOf(header, "PAPER_NAME", "Paper Name")
         val iType = indexOf(header, "PAPER_TYPE", "Paper Type")
@@ -418,7 +448,13 @@ object PortalParser {
         val iNss = indexOf(header, "Bft. NSS")
         val iTotalBft = indexOf(header, "Total Attd. Bft.", "Total Attd Bft", "Total Benefit")
 
-        return rows.mapNotNull { r ->
+        val missing = buildList {
+            if (iHeld < 0) add("lectures held")
+            if (iAttd < 0) add("lectures attended")
+            if (iName < 0 && iCode < 0) add("the paper name or code")
+        }
+
+        val parsed = rows.mapNotNull { r ->
             val code = cleanPaperCode(cell(r, iCode))
             val name = cell(r, iName)
             if ((code.isBlank() && name.isBlank()) || isSummaryRow(code, name)) return@mapNotNull null
@@ -447,6 +483,7 @@ object PortalParser {
                 totalAttendedWithBenefit = strictInt(cell(r, iTotalBft)) ?: 0
             )
         }
+        return ParseReport(parsed, missing)
     }
 
     fun groupAttendance(rows: List<AttendanceRow>): List<PaperAttendance> {
@@ -505,16 +542,29 @@ object PortalParser {
         }.sortedWith(compareBy({ it.paperName }, { it.category.ordinal }))
     }
 
-    fun marks(doc: Document): List<MarksRow> {
+    fun marks(doc: Document): List<MarksRow> = marksReport(doc).rows
+
+    /** As [marks], and also says which required columns the page did not have. */
+    fun marksReport(doc: Document): ParseReport<MarksRow> {
         val (header, rows) = tableData(doc, "PAPER_ID")
-        if (header.isEmpty()) return emptyList()
+        if (header.isEmpty()) {
+            // Same reasoning as the attendance page: the table is found by PAPER_ID, so a
+            // renamed code heading would otherwise read as no marks table at all.
+            val other = tableData(doc, "PAPER_NAME")
+            if (other.first.isEmpty()) return ParseReport(emptyList(), tableMissing = true)
+            return ParseReport(emptyList(), listOf("the paper code"))
+        }
         val iCode = indexOf(header, "PAPER_ID", "Paper Code")
         val iName = indexOf(header, "PAPER_NAME", "Paper Name")
         val iMaxIa = indexOf(header, "Max IA")
         val iIa = indexOf(header, "IA Marks")
         val iMaxTu = indexOf(header, "Max TU")
         val iTu = indexOf(header, "TU Marks")
-        return rows.mapNotNull { r ->
+        val missing = buildList {
+            if (iName < 0) add("the paper name")
+            if (iIa < 0 && iTu < 0) add("the IA or TU marks")
+        }
+        val parsed = rows.mapNotNull { r ->
             val name = cell(r, iName)
             val code = cleanPaperCode(cell(r, iCode))
             if (name.isBlank() || isSummaryRow(code, name)) return@mapNotNull null
@@ -527,6 +577,7 @@ object PortalParser {
                 tu = cell(r, iTu)
             )
         }
+        return ParseReport(parsed, missing)
     }
 
     /** Class test, assignment and continuous assessment parsed by column headers. */

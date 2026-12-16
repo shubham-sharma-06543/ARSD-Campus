@@ -109,6 +109,14 @@ class PortalRepository(
         else -> option.replace("'", "")
     }
 
+    /** "a" / "a and b" / "a, b and c", so a warning reads as a sentence. */
+    private fun joinNames(items: Collection<String>): String = when (items.size) {
+        0 -> ""
+        1 -> items[0]
+        2 -> "${items.first()} and ${items.last()}"
+        else -> items.dropLast(1).joinToString(", ") + " and " + items.last()
+    }
+
     private fun cachedTeachers(): List<FacultyDirectory.Teacher> =
         store.teacherDirectory.lineSequence().mapNotNull { line ->
             val parts = line.split('\t')
@@ -147,6 +155,10 @@ class PortalRepository(
         }
         var attSuccess = false
         val failedTypes = ArrayList<String>()
+        // Headings the attendance page did not have. Collected across the paper-type passes so
+        // the screen is told once, not once per type.
+        val missingAttendanceColumns = LinkedHashSet<String>()
+        var attendanceTableMissing = false
         for (opt in optionTypes) {
             val res = runCatching {
                 val doc = try {
@@ -172,15 +184,17 @@ class PortalRepository(
                         initialDoc = null
                     )
                 }
-                PortalParser.attendance(doc, fallbackType = opt.replace("'", ""))
+                PortalParser.attendanceReport(doc, fallbackType = opt.replace("'", ""))
             }
             val err = res.exceptionOrNull()
             if (err is SessionExpiredException) throw err
             if (err is RequestCancelledException) throw err
             if (err is CancellationException) throw err
-            res.onSuccess {
+            res.onSuccess { report ->
                 attSuccess = true
-                attendanceRows.addAll(it)
+                attendanceRows.addAll(report.rows)
+                if (report.tableMissing) attendanceTableMissing = true
+                missingAttendanceColumns.addAll(report.missingColumns)
             }
             if (res.isFailure) failedTypes.add(attendanceTypeLabel(opt))
         }
@@ -190,6 +204,18 @@ class PortalRepository(
             if (failedTypes.isNotEmpty()) {
                 warnings.add(
                     "Attendance for ${failedTypes.joinToString(", ")} could not be read, so the totals are incomplete."
+                )
+            }
+            // A heading the page no longer carries used to read as zero, which looks exactly
+            // like a student who has not attended anything. Say which heading is missing.
+            if (attendanceTableMissing) {
+                warnings.add(
+                    "The attendance page had no attendance table on it this time, so no attendance is shown."
+                )
+            }
+            if (missingAttendanceColumns.isNotEmpty()) {
+                warnings.add(
+                    "The attendance page has no column for ${joinNames(missingAttendanceColumns)}, so those numbers show as zero. A heading on the page may have been renamed."
                 )
             }
             PortalParser.groupAttendance(attendanceRows)
@@ -206,7 +232,16 @@ class PortalRepository(
             val confirmation = PortalParser.iaConfirmation(marksPage)
             iaConfirmStatus = confirmation.first
             iaConfirmDate = confirmation.second
-            PortalParser.marks(marksPage)
+            val report = PortalParser.marksReport(marksPage)
+            if (report.tableMissing) {
+                warnings.add("The marks page had no marks table on it this time, so no marks are shown.")
+            }
+            if (report.missingColumns.isNotEmpty()) {
+                warnings.add(
+                    "The marks page has no column for ${joinNames(report.missingColumns)}, so those marks are blank. A heading on the page may have been renamed."
+                )
+            }
+            report.rows
         }.getOrElse {
             if (it is SessionExpiredException) throw it
             warnings.add("Internal assessment marks could not be refreshed.")
