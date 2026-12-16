@@ -1,7 +1,9 @@
 package com.arsdportal.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -46,6 +48,16 @@ class AttendanceMarksTest {
         assertNull(AttendanceMarks.award(80.0, 20))
         assertNull(AttendanceMarks.award(80.0, 40))
         assertNull(AttendanceMarks.award(80.0, 0))
+    }
+
+    @Test
+    fun onlyTheTypesThatCarryAnAttendanceComponentGetMarks() {
+        assertTrue(AttendanceMarks.carriesAttendanceMarks(PaperCategory.THEORY))
+        assertTrue(AttendanceMarks.carriesAttendanceMarks(PaperCategory.TUTORIAL))
+        // Practical continuous assessment has no attendance component in the notification.
+        assertFalse(AttendanceMarks.carriesAttendanceMarks(PaperCategory.PRACTICAL))
+        // A type the app could not read is not a licence to guess.
+        assertFalse(AttendanceMarks.carriesAttendanceMarks(PaperCategory.OTHER))
     }
 
     @Test

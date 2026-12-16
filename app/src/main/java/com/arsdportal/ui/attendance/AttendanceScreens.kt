@@ -584,7 +584,12 @@ fun SubjectDetailScreen(
                     it.paperCode.isNotBlank() && it.paperCode.equals(paper.paperCode, ignoreCase = true)
                 }
                 ?.maxIa?.trim()?.toDoubleOrNull()?.toInt()
-            val markAward = if (paper.hasClasses) iaMax?.let { AttendanceMarks.award(paper.percentExact, it) } else null
+            // Practical papers carry no attendance component at all, so the line is only for a
+            // paper whose attendance is actually worth marks.
+            val marksEligible = paper.hasClasses && AttendanceMarks.carriesAttendanceMarks(paper.category)
+            val markAward = if (marksEligible) {
+                iaMax?.let { AttendanceMarks.award(paper.percentExact, it) }
+            } else null
             val marksLine = markAward?.let { award ->
                 val outOf = formatOneDecimal(award.outOf)
                 if (award.earned <= 0.0) {

@@ -14,6 +14,21 @@ data class AttendanceMarkAward(val earned: Double, val outOf: Double)
  */
 object AttendanceMarks {
 
+    /**
+     * Whether a paper's attendance is worth marks at all.
+     *
+     * The notification splits a 30-mark IA into 12 class test, 12 assignment and 6 attendance,
+     * and a 25-mark IA into 10, 10 and 5. It puts no attendance component in practical
+     * continuous assessment, so a practical paper earns none: the card would be describing marks
+     * that do not exist. Theory, tutorial and the combined Theory-and-Tutorial type all carry
+     * one. A paper whose type the app could not read earns no line either, because nothing is
+     * known about it.
+     */
+    fun carriesAttendanceMarks(category: PaperCategory): Boolean = when (category) {
+        PaperCategory.THEORY, PaperCategory.TUTORIAL -> true
+        PaperCategory.PRACTICAL, PaperCategory.OTHER -> false
+    }
+
     /** Two thirds, from Ordinance VII: the minimum attendance to sit the examination. */
     const val MIN_PERCENT_TO_SIT = 66.67
 
