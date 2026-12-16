@@ -66,7 +66,7 @@ internal fun PapersAndFacultyTab(
                 item {
                     EmptyOrErrorState(
                         title = "No paper details loaded",
-                        body = "Tap Refresh to load your registered papers and faculty. button that is not on this screen",
+                        body = "Tap Refresh to load your registered papers and faculty.",
                         actionLabel = "Refresh",
                         onAction = onRefresh
                     )
@@ -157,15 +157,24 @@ internal fun PapersAndFacultyTab(
             }
             if (snap.papers.isEmpty()) {
                 item {
-                    CleanSurfaceCard {
-                        Text(
-                            text = if (state.syncError != null || state.sessionExpired)
-                                "Your papers could not be read just now. The next read will try again."
-                            else "No papers or faculty records were returned by the portal.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    // Two different things used to be one card with one sentence swapped: the
+                    // read failing, and the portal answering with no papers. They need different
+                    // words, because one is worth retrying and the other may not be.
+                    val couldNotLoad = state.syncError != null ||
+                        state.sessionExpired ||
+                        state.isOffline ||
+                        state.freshness == DataFreshness.OFFLINE ||
+                        state.freshness == DataFreshness.FAILED
+                    EmptyOrErrorState(
+                        title = if (couldNotLoad) "Could not load" else "Nothing listed",
+                        body = if (couldNotLoad) {
+                            "Your papers and faculty could not be read just now. Tap Refresh to try again; what was saved before is still on the other screens."
+                        } else {
+                            "The portal answered, and it listed no papers for you. If you have registered this semester, tap Refresh; if it still shows nothing, the college may not have entered your papers yet."
+                        },
+                        actionLabel = "Refresh",
+                        onAction = onRefresh
+                    )
                 }
             } else {
                 items(keyedPapers, key = { it.first }) { (_, p) ->
