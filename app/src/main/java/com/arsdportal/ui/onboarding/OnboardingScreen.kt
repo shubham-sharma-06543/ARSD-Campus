@@ -47,6 +47,7 @@ import kotlinx.coroutines.launch
  * The first thing a student sees: three short pages, one idea each, and a way past them at any
  * point. No legal text lives here; the legal pages are under About, for whoever goes looking.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun FirstLaunchOnboardingScreen(
     onAgreeAndContinue: () -> Unit,
