@@ -1,32 +1,23 @@
 package com.arsdportal.ui.profile
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
-import com.arsdportal.AppUiState
 import com.arsdportal.data.PaperDetail
 import com.arsdportal.data.PaperTeacher
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.CompactActionRow
 import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.SectionHeader
-import com.arsdportal.ui.components.SectionSwitchRow
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.theme.Spacing
 
@@ -304,38 +295,3 @@ internal fun LazyListScope.facultyItems(papers: List<PaperDetail>) {
  * two different people.
  */
 private fun foldSpacing(raw: String): String = raw.trim().replace(Regex("\\s+"), " ")
-
-/**
- * The two views as a screen of their own, with their own switch.
- *
- * The You tab draws the same items under its own header; this wrapper keeps the screen reachable on
- * its own, so nothing that opens it has to know how the tab is laid out.
- */
-@Composable
-fun PapersAndFacultyScreen(
-    state: AppUiState,
-    modifier: Modifier = Modifier
-) {
-    val papers = state.snapshot?.papers.orEmpty().filter {
-        it.paperCode.isNotBlank() || it.paperName.isNotBlank()
-    }
-    var byFaculty by rememberSaveable { mutableStateOf(false) }
-    Column(modifier = modifier.fillMaxSize()) {
-        SectionSwitchRow(
-            labels = listOf("Papers", "Faculty"),
-            selectedIndex = if (byFaculty) 1 else 0,
-            onSelect = { byFaculty = it == 1 }
-        )
-        LazyColumn(
-            contentPadding = PaddingValues(Spacing.screen),
-            verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            papersAndFacultyItems(
-                papers = papers,
-                byFaculty = byFaculty,
-                failed = state.syncError != null || state.sessionExpired
-            )
-        }
-    }
-}

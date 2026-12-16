@@ -528,9 +528,6 @@ fun MainAppScaffold(
                         onOpenTerms = { navigateOnce(AppRoute.Terms) },
                         onOpenDisclaimer = { navigateOnce(AppRoute.Disclaimer) }
                     )
-                    AppRoute.PapersAndFaculty -> com.arsdportal.ui.profile.PapersAndFacultyScreen(
-                        state = state
-                    )
                     AppRoute.CampusHub -> com.arsdportal.ui.profile.CampusHubScreen(
                         onOpenCampusLinks = { navigateOnce(AppRoute.CampusLinks) },
                         onOpenHelpDesk = { navigateOnce(AppRoute.HelpDesk) },
