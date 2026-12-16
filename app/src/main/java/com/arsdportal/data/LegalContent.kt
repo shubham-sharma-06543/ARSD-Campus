@@ -42,7 +42,7 @@ object LegalContent {
             "## What leaves your phone\n\n" +
             "Requests to the college's own sites (arsdcollege.in, arsdcollege.ac.in) and to the University of Delhi (du.ac.in), made as your own signed-in session: app/src/main/java/com/arsdportal/core/NetworkClient.kt and data/PortalClient.kt.\n\n" +
             "Requests to GitHub for the update check and for the college's public feed file: app/src/main/java/com/arsdportal/data/AppUpdater.kt and data/CollegeFeedParser.kt.\n\n" +
-            "The notification token is sent to divyaability.org, and only when the phone's notification permission is granted: app/src/main/java/com/arsdportal/notifications/PushRegistration.kt. It carries no name, no roll number and no record.\n\n" +
+            "The notification token is sent to the app's own notification server, which the developer runs to deliver announcements, and only when the phone's notification permission is granted: app/src/main/java/com/arsdportal/notifications/PushRegistration.kt. What is sent is the token alone, a delivery address for this phone; it carries no name, no roll number and no record, and nothing is ever read back from it.\n\n" +
             "Nothing else leaves the phone. There is no analytics, no advertising, no crash reporting service and no account with the developer. The build carries no analytics library at all; the dependency list is in app/build.gradle.kts.\n\n" +
             "## What is never collected\n\n" +
             "Contacts, location, messages, call logs, the other apps on your phone, your files outside the app, and anything from the microphone or camera. None of these permissions is requested; the full list is in app/src/main/AndroidManifest.xml and on the Data and permissions page.\n\n" +
