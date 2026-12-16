@@ -105,7 +105,9 @@ fun AboutScreen(
     onOpenWebPortal: (String, String, Boolean) -> Unit = { _, _, _ -> },
     onOpenTerms: () -> Unit = {},
     onOpenPrivacy: () -> Unit = {},
-    onOpenDisclaimer: () -> Unit = {}
+    onOpenDisclaimer: () -> Unit = {},
+    onOpenAboutUs: () -> Unit = {},
+    onOpenPermissions: () -> Unit = {}
 ) {
     val uriHandler = LocalUriHandler.current
     var showWhatsNew by rememberSaveable { mutableStateOf(false) }
@@ -243,6 +245,18 @@ fun AboutScreen(
                 title = "Disclaimer",
                 subtitle = "Not an official college app, and where the official record is",
                 onClick = onOpenDisclaimer
+            )
+            SubtleDivider()
+            CompactActionRow(
+                title = "About Us",
+                subtitle = "Who made it, why, and how to reach him",
+                onClick = onOpenAboutUs
+            )
+            SubtleDivider()
+            CompactActionRow(
+                title = "Data and permissions",
+                subtitle = "Every permission this app asks for, why, and what a refusal costs",
+                onClick = onOpenPermissions
             )
             Spacer(Modifier.height(6.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

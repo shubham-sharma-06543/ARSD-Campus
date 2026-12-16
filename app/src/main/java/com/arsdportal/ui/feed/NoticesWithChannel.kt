@@ -41,6 +41,7 @@ import com.arsdportal.data.FeedGate
 import com.arsdportal.data.FeedPost
 import com.arsdportal.data.NoticeCategory
 import com.arsdportal.ui.notices.NoticesScreen
+import com.arsdportal.ui.components.CleanSurfaceCard
 
 /**
  * The Updates tab.
@@ -75,14 +76,16 @@ fun NoticesWithChannel(
     // batch does not have, and no "ARSD Campus Updates" tab before the feed carries it.
     // Built once per change in what exists, not on every recomposition: a list that changed
     // identity under the screen is what made a swipe land somewhere else.
-    val sections = remember(batchVisible, own != null, feed != null, state.feedProblem != null) {
+    // Three tabs. The screen opens on his own channel, which is the one he built. The restricted
+    // one sits last: someone who taps it reads the line, someone who does not loses nothing.
+    val sections = remember(own != null) {
         buildList {
-            if (batchVisible && (feed != null || state.feedProblem != null)) add(UpdatesSection.BATCH)
-            if (own != null) add(UpdatesSection.OWN)
+            add(UpdatesSection.OWN)
             add(UpdatesSection.WEBSITE)
+            add(UpdatesSection.BATCH)
         }
     }
-    val initial = sections.indexOf(startSection ?: UpdatesSection.BATCH).let { if (it >= 0) it else 0 }
+    val initial = sections.indexOf(startSection ?: UpdatesSection.OWN).let { if (it >= 0) it else 0 }
     // The section is plain state, not a pager's page: a swipe moves it by exactly one and it stays
     // there, and nothing can move it on its own.
     var current by rememberSaveable { mutableIntStateOf(initial) }
@@ -126,14 +129,23 @@ fun NoticesWithChannel(
                 }
         ) {
             when (sections[safeCurrent]) {
-                UpdatesSection.BATCH -> ChannelTab(
-                    feed = feed,
-                    problem = state.feedProblem,
-                    fetchedAt = state.feedFetchedAt,
-                    emptyLine = "This channel has not posted anything yet.",
-                    onOpenPost = { openPostChannel = feed?.channel?.title.orEmpty(); openPost = it },
-                    onDownloadBytes = onDownloadBytes
-                )
+                UpdatesSection.BATCH -> Column(
+                    Modifier.fillMaxSize().padding(16.dp)
+                ) {
+                    CleanSurfaceCard {
+                        Text(
+                            text = "Some features are currently restricted. They will come back once the college approves the app.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "It is a good feature, and it returns the moment the college approves it.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
                 UpdatesSection.OWN -> ChannelTab(
                     feed = own,
                     problem = if (own == null) "This channel has not posted anything yet." else null,
@@ -171,9 +183,9 @@ enum class UpdatesSection { BATCH, OWN, WEBSITE }
  * scale. The full channel name is the heading of the section itself, where there is room for it.
  */
 private fun labelOf(section: UpdatesSection, feed: CollegeFeed?): String = when (section) {
-    UpdatesSection.BATCH -> "College"
     UpdatesSection.OWN -> "Updates"
     UpdatesSection.WEBSITE -> "Notices"
+    UpdatesSection.BATCH -> "Coming Soon"
 }
 
 /**

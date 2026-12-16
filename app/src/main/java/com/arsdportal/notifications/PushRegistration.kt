@@ -58,7 +58,18 @@ object PushRegistration {
      * onNewToken, and nothing asked for the token, so nothing was stored and the endpoint was
      * never told. Asking here makes the first launch do the work.
      */
+    /** Whether the phone has already allowed this app to post notifications. */
+    fun notificationsGranted(context: Context): Boolean =
+        android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU ||
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.POST_NOTIFICATIONS
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
     fun start(context: Context, store: SecureStore) {
+        // The phone's own permission is the consent. Without it, nothing is asked of Firebase and
+        // nothing is sent anywhere.
+        if (!notificationsGranted(context)) return
         val app = context.applicationContext
         runCatching {
             com.google.firebase.messaging.FirebaseMessaging.getInstance().token
@@ -81,6 +92,7 @@ object PushRegistration {
     }
 
     fun maybeRegister(context: Context, store: SecureStore, force: Boolean = false) {
+        if (!notificationsGranted(context)) return
         val app = context.applicationContext
         val token = store.pushToken
         val now = System.currentTimeMillis()
@@ -106,6 +118,21 @@ object PushRegistration {
                 store.pushLastError = result.exceptionOrNull()?.javaClass?.simpleName
                     ?: "the endpoint did not accept the token"
             }
+        }
+    }
+
+    /**
+     * Drops the registration on a sign-out: the token is deleted from this phone and Firebase is
+     * told to forget it, so a notification for this student cannot arrive after they left.
+     */
+    fun forget(context: Context, store: SecureStore) {
+        store.pushToken = ""
+        store.pushRegisteredToken = ""
+        store.pushRegisteredAt = 0L
+        store.pushAttemptedAt = 0L
+        store.pushLastError = ""
+        runCatching {
+            com.google.firebase.messaging.FirebaseMessaging.getInstance().deleteToken()
         }
     }
 

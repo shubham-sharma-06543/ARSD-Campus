@@ -512,7 +512,9 @@ fun MainAppScaffold(
                     onOpenWebPortal = onOpenWebPortal,
                     onOpenTerms = { navigateOnce(AppRoute.Terms) },
                     onOpenPrivacy = { navigateOnce(AppRoute.Privacy) },
-                    onOpenDisclaimer = { navigateOnce(AppRoute.Disclaimer) }
+                    onOpenDisclaimer = { navigateOnce(AppRoute.Disclaimer) },
+                    onOpenAboutUs = { navigateOnce(AppRoute.AboutUs) },
+                    onOpenPermissions = { navigateOnce(AppRoute.Permissions) }
                 )
                 AppRoute.Terms -> LegalScreen(
                     title = "Terms and Conditions",
@@ -525,6 +527,16 @@ fun MainAppScaffold(
                 AppRoute.Disclaimer -> LegalScreen(
                     title = "Disclaimer",
                     body = com.arsdportal.data.LegalContent.disclaimerAndPurpose
+                )
+                AppRoute.AboutUs -> LegalScreen(
+                    title = "About Us",
+                    body = com.arsdportal.data.LegalContent.aboutUs +
+                        "\nVersion " + com.arsdportal.BuildConfig.VERSION_NAME +
+                        ", build " + com.arsdportal.BuildConfig.VERSION_CODE + ".\n"
+                )
+                AppRoute.Permissions -> LegalScreen(
+                    title = "Data and permissions",
+                    body = com.arsdportal.data.LegalContent.permissionsAndDeletion
                 )
                 is AppRoute.DocumentViewer -> DocumentViewerScreen(
                     document = route.document,

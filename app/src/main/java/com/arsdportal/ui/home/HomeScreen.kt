@@ -549,17 +549,14 @@ fun HomeScreen(
             }
         }
 
-        // The college's first-year channel, drawn only for the batch the enrollment names, because
-        // the app never asks for a feed it will hide.
-        if (state.feed != null || state.feedProblem != null || state.feedLoading) {
-            item {
-                FeedSection(
-                    feed = state.feed,
-                    problem = state.feedProblem,
-                    fetchedAt = state.feedFetchedAt,
-                    loading = state.feedLoading,
-                    onViewAll = { onOpenUpdates("BATCH") },
-                    onDownloadBytes = onDownloadBytes
+        // The college's channel is not shown for now. One line says so in its place, rather than
+        // the section quietly disappearing and leaving a student to wonder where it went.
+        item {
+            CleanSurfaceCard {
+                Text(
+                    text = "Some features are currently restricted. They will come back once the college approves the app.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
         }
