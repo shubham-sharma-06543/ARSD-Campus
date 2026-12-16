@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -47,6 +48,7 @@ import com.arsdportal.ui.components.PortalStatusBanners
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.formatRelativeSyncTime
+import com.arsdportal.ui.theme.Spacing
 
 /**
  * Settings, and the only way in: one row on the You tab.
@@ -128,17 +130,21 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(Spacing.screen),
+        verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards)
     ) {
         SectionHeader("Appearance")
         CleanSurfaceCard {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // One stop for one setting: the label, the hint and the value belong together,
+                    // and the control inside stays the action.
+                    .semantics(mergeDescendants = true) {},
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                Column(Modifier.weight(1f).padding(end = Spacing.medium)) {
                     Text(
                         text = "Theme",
                         style = MaterialTheme.typography.titleSmall,
@@ -161,7 +167,7 @@ fun SettingsScreen(
                     modifier = Modifier.width(136.dp)
                 )
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(Spacing.small))
             SubtleDivider()
             AccessibleSwitchRow(
                 title = stringResource(R.string.settings_high_contrast),
@@ -272,7 +278,7 @@ fun SettingsScreen(
             // otherwise three switches read on and nothing can ever arrive.
             val anyNotificationOn = state.alertsEnabled || state.examRemindersEnabled || state.updateAlertsEnabled
             if (!notificationsGranted && anyNotificationOn) {
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                Column(modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.small)) {
                     Text(
                         text = "Android did not allow notifications, so these switches cannot send anything. You can allow them in the phone's app settings.",
                         style = MaterialTheme.typography.bodySmall,
@@ -283,22 +289,27 @@ fun SettingsScreen(
                     }
                 }
             }
+            // The sentence a reviewer left in the middle of this one ("| "both" names two switches;
+            // there are four now") was shipping to students. It says the fact now, and only that.
             Text(
-                text = "With every alert switch off, the background check set to Off, and no widget on your home screen, the app never signs in to the portal in the background. | "both" names two switches; there are four now",
+                text = "With every alert off, the background check set to Off, and no widget on your " +
+                    "home screen, the app never signs in to the portal in the background.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.small)
             )
         }
 
         SectionHeader("Background check")
         CleanSurfaceCard {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics(mergeDescendants = true) {},
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                Column(Modifier.weight(1f).padding(end = Spacing.medium)) {
                     Text(
                         text = "Check my record",
                         style = MaterialTheme.typography.titleSmall,
@@ -321,33 +332,37 @@ fun SettingsScreen(
                     modifier = Modifier.width(112.dp)
                 )
             }
-            // Off here does not mean the phone never checks: a notification switch that is on
-            // still needs a check to fire, and it runs twice a day. Saying so here is what keeps
-            // "Off" from reading as a promise the app does not keep.
+            // Off here does not mean the phone never checks: a notification switch that is on still
+            // needs a check to fire, and it runs twice a day. Saying so here is what keeps "Off"
+            // from reading as a promise the app does not keep.
             if (state.recordSyncMinutes <= 0 && (state.alertsEnabled || state.examRemindersEnabled)) {
                 Text(
-                    text = "An alert switch above is on, so the phone still checks twice a day. This setting is about your own clock, not about turning the alerts off.",
+                    text = "An alert is on, so the phone still checks twice a day. This setting is " +
+                        "your own clock, not the alerts.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                    modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.small)
                 )
             }
             Text(
-                text = "Android decides when a background check actually runs. It can be late, and a phone that has been idle for a long time may skip one. Opening the app always checks, whatever this is set to.",
+                text = "Android decides when a check actually runs: it can be late, and an idle " +
+                    "phone may skip one. Opening the app always checks.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.small)
             )
         }
 
         SectionHeader("Attendance target")
         CleanSurfaceCard {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics(mergeDescendants = true) {},
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                Column(Modifier.weight(1f).padding(end = Spacing.medium)) {
                     Text(
                         text = "Minimum attendance target",
                         style = MaterialTheme.typography.titleSmall,
@@ -403,7 +418,7 @@ fun SettingsScreen(
                 text = formatRelativeSyncTime(syncTime),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.tight)
             )
             // The same decision Home makes, from the same function, so a fault reads identically
             // on both screens.
@@ -415,8 +430,8 @@ fun SettingsScreen(
                 partialWarnings = state.snapshot?.partialWarnings.orEmpty()
             )
             if (statusFacts != null) {
-                Spacer(Modifier.height(8.dp))
-                Column(Modifier.padding(horizontal = 16.dp)) {
+                Spacer(Modifier.height(Spacing.insideCard))
+                Column(Modifier.padding(horizontal = Spacing.screen)) {
                     // The banner states the fact. The one button below is the one action, so a
                     // failure does not put a second, identical tap inside its own message.
                     PortalStatusBanners(
@@ -429,11 +444,11 @@ fun SettingsScreen(
                     )
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(Spacing.insideCard))
             Button(
                 onClick = onRefreshNow,
                 enabled = !state.syncing && !state.sessionExpired,
-                modifier = Modifier.padding(horizontal = 16.dp)
+                modifier = Modifier.padding(horizontal = Spacing.screen)
             ) {
                 Text(
                     when {
@@ -443,7 +458,7 @@ fun SettingsScreen(
                     }
                 )
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(Spacing.medium))
             SubtleDivider()
             CompactActionRow(
                 title = stringResource(R.string.settings_clear_pages),
