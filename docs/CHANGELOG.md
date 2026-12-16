@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.5.33] - 2026-12-16 (Everything Stays Where You Left It)
+
+### Fixed
+- **Turning the phone no longer throws away what you were doing.** A dialog you had open, the tab you had chosen, a post you were reading, the picture list, and a timetable slot you were half way through typing all stay where they were. Before, a rotation closed the dialog, emptied the form, and a slot you were editing came back as a new one.
+- **Every picture on Home answers a tap.** The three pictures in the strip were cards that showed a ripple and did nothing at all. A tap opens the picture list.
+- **The class form says what is wrong where you can see it.** At the largest text size the message about a missing subject sat below the fold, so Save looked like it did nothing.
+- **A picture caption stops breaking its words in the middle.** At the largest text size the cards in the strip are wider, so the words fit.
+- **A closed page, and a widget that cannot draw, can no longer close the app.**
+
 ## [2.5.32] - 2026-12-16 (A New Face, And A Screen That Says It Is Working)
 
 ### Changed
