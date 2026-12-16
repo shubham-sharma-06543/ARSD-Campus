@@ -1848,7 +1848,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun importTimetable(rawCodeOrLink: String): Boolean {
+        // A link can arrive from any other app on the phone, so it is only taken while someone is
+        // signed in, and only when it looks like a timetable rather than something enormous.
+        if (!_state.value.signedIn) return false
         val decoded = TimetableCodec.decodeShareUri(rawCodeOrLink) ?: return false
+        if (decoded.size > MAX_IMPORTED_SLOTS) return false
         val normalized = TimetableCodec.sortSlots(decoded.map { it.copy(id = UUID.randomUUID().toString()) })
         store.timetableJson = TimetableCodec.encodeJson(normalized)
         _state.update { it.copy(classes = normalized) }
@@ -2533,6 +2537,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private companion object {
+        /** A week holds far fewer classes than this; anything larger is not a timetable. */
+        const val MAX_IMPORTED_SLOTS = 400
+
         /** How long a saved paper list is trusted before the library is read again. */
         const val PYQ_CACHE_TTL_MS = 6 * 60 * 60 * 1000L
     }
