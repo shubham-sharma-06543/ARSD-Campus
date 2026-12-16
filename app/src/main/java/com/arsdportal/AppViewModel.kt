@@ -256,6 +256,8 @@ data class AppUiState(
     val studyNotes: List<StudyNoteItem> = emptyList(),
     val studyQuery: String = "",
     val studyNotesLoading: Boolean = false,
+    /** Why a study-notes search came back with nothing, when it failed rather than found none. */
+    val studyNotesError: String? = null,
     val qbankItems: List<QuestionPaperItem> = emptyList(),
     /** Previous year papers that belong to this student's own papers. */
     val pyqPapers: List<PyqSource.Paper> = emptyList(),
@@ -1018,22 +1020,38 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // left empty and says so.
             studyJob?.cancel()
             _state.update {
-                it.copy(studyNotes = emptyList(), studyQuery = "", studyNotesLoading = false)
+                it.copy(
+                    studyNotes = emptyList(),
+                    studyQuery = "",
+                    studyNotesLoading = false,
+                    studyNotesError = null
+                )
             }
             return
         }
         studyJob?.cancel()
         studyJob = viewModelScope.launch {
-            _state.update { it.copy(studyQuery = q, studyNotesLoading = true) }
+            _state.update { it.copy(studyQuery = q, studyNotesLoading = true, studyNotesError = null) }
             try {
+                // A search that fails and a search that finds nothing are different news. The
+                // failure is kept so the screen can say so instead of drawing "no notes loaded",
+                // which would be a statement about the search that never ran.
                 val items = try {
                     repo.searchStudyNotes(q)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    emptyList()
+                    null
                 }
-                _state.update { it.copy(studyNotes = items) }
+                if (items == null) {
+                    _state.update {
+                        it.copy(
+                            studyNotesError = "Study notes could not be loaded. Check your connection and try again."
+                        )
+                    }
+                } else {
+                    _state.update { it.copy(studyNotes = items, studyNotesError = null) }
+                }
             } finally {
                 _state.update { it.copy(studyNotesLoading = false) }
             }

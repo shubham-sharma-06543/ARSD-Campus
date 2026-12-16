@@ -215,15 +215,27 @@ internal fun StudyAndPyqTab(
                 }
                 if (state.studyNotes.isEmpty() && !state.studyNotesLoading) {
                     item(key = "notes_empty") {
-                        EmptyOrErrorState(
-                            title = "No study notes loaded yet",
-                            body = "Tap one of your subjects above or search a topic to open free PDF study units inside the app.",
-                            // A Search button with an empty box would do nothing when tapped.
-                            actionLabel = if (query.isBlank()) null else "Search notes",
-                            onAction = if (query.isBlank()) null else {
-                                { onSearchNotes(query) }
-                            }
-                        )
+                        val failure = state.studyNotesError
+                        if (!failure.isNullOrBlank()) {
+                            // The search failed, so the screen says that and offers the retry. It
+                            // used to say "No study notes loaded yet", which blamed the notes.
+                            EmptyOrErrorState(
+                                title = "Study notes could not be loaded",
+                                body = failure,
+                                actionLabel = "Try again",
+                                onAction = { onSearchNotes(state.studyQuery) }
+                            )
+                        } else {
+                            EmptyOrErrorState(
+                                title = "No study notes loaded yet",
+                                body = "Tap one of your subjects above or search a topic to open free PDF study units inside the app.",
+                                // A Search button with an empty box would do nothing when tapped.
+                                actionLabel = if (query.isBlank()) null else "Search notes",
+                                onAction = if (query.isBlank()) null else {
+                                    { onSearchNotes(query) }
+                                }
+                            )
+                        }
                     }
                 } else {
                     items(state.studyNotes, key = { "note_${it.detailUrl}" }) { note ->
