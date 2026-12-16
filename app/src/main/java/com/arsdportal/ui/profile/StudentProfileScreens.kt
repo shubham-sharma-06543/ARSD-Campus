@@ -28,7 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
@@ -231,28 +230,17 @@ fun RecordDetailsScreen(state: AppUiState, onMessage: (String) -> Unit = {}) {
             item {
                 CleanSurfaceCard {
                     SectionHeader(title = "Mentor", spaceAbove = Spacing.insideCard)
+                    // Name and department, which is what the portal gives him: he says there is no
+                    // mentor email to show and does not want a row for one. No placeholder and no
+                    // disabled row - if the portal ever carries an address, the row comes back on
+                    // that condition and not before.
                     RecordRows(
                         rows = listOf(
                             "Mentor" to recordValue(mentor.name),
-                            "Department" to recordValue(mentor.department),
-                            "Email" to recordValue(mentor.email)
+                            "Department" to recordValue(mentor.department)
                         ),
                         onCopy = copyField
                     )
-                    // It opens a mail composer addressed to him and stops there. The row says so in
-                    // the words a reader hears, so nobody has to wonder whether tapping it sends.
-                    if (mentor.email.isNotBlank()) {
-                        SubtleDivider()
-                        val uriHandler = LocalUriHandler.current
-                        CompactActionRow(
-                            title = "Email ${mentor.name}",
-                            subtitle = "Opens a mail composer addressed to your mentor. Nothing is sent from this app.",
-                            showsChevron = false,
-                            onClick = {
-                                runCatching { uriHandler.openUri("mailto:${mentor.email.trim()}") }
-                            }
-                        )
-                    }
                 }
             }
         }
