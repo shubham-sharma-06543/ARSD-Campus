@@ -66,7 +66,6 @@ fun SettingsScreen(
     onSetUpdateAlerts: (Boolean) -> Unit = {},
     onSetRecordSyncMinutes: (Int) -> Unit = {},
     onSetRecordNotifications: (Boolean) -> Unit = {},
-    onSetPushConsent: (Boolean) -> Unit = {},
     onRefreshNow: () -> Unit,
     onClearPublicCache: () -> Unit,
     onSignInAgain: () -> Unit = {}
@@ -203,23 +202,6 @@ fun SettingsScreen(
                     } else {
                         permissionDenied = false
                         onSetExamReminders(true)
-                    }
-                }
-            )
-            SubtleDivider()
-            AccessibleSwitchRow(
-                title = "Notifications from the college",
-                subtitle = "Off until you turn it on. This is the only thing that lets the app register this phone for notifications; signing out removes it again.",
-                checked = state.pushConsent,
-                onCheckedChange = { enable ->
-                    if (!enable) {
-                        permissionDenied = false
-                        onSetPushConsent(false)
-                    } else if (!notificationsGranted) {
-                        recordNotificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    } else {
-                        permissionDenied = false
-                        onSetPushConsent(true)
                     }
                 }
             )

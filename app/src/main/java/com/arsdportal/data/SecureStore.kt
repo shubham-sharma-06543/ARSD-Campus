@@ -83,10 +83,10 @@ class SecureStore(context: Context) {
 
     /** The college's staff list, cached as name and code lines so it survives a failed fetch. */
     /** The push token this phone was given, kept in the same encrypted store as everything else. */
-    /** Whether this student has agreed to the app registering this phone for notifications. */
-    var pushConsent: Boolean
-        get() = prefs.getBoolean("pushConsent", false)
-        set(v) = prefs.edit().putBoolean("pushConsent", v).apply()
+    /** Whether the one notification permission request has already been made. */
+    var pushAskedOnce: Boolean
+        get() = prefs.getBoolean("pushAskedOnce", false)
+        set(v) = prefs.edit().putBoolean("pushAskedOnce", v).apply()
 
     var pushToken: String
         get() = prefs.getString("pushToken", "") ?: ""

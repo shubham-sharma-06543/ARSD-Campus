@@ -259,7 +259,6 @@ class MainActivity : FragmentActivity() {
                                 onSetUpdateAlerts = vm::setUpdateAlertsEnabled,
                                 onSetRecordSyncMinutes = vm::setRecordSyncMinutes,
                                 onSetRecordNotifications = vm::setRecordNotifications,
-                                onSetPushConsent = vm::setPushConsent,
                                 onSetRememberIdentity = vm::setRememberIdentity,
                                 onSetAlerts = vm::setAlertsEnabled,
                                 onSetExamReminders = vm::setExamRemindersEnabled,
@@ -338,6 +337,11 @@ class MainActivity : FragmentActivity() {
             Manifest.permission.POST_NOTIFICATIONS
         ) == android.content.pm.PackageManager.PERMISSION_GRANTED
         if (granted) return
+        // Asked once. A refusal is an answer, and the app does not ask again; turning it on in the
+        // phone's own Settings is what brings it back, and that needs no prompt from here.
+        val store = com.arsdportal.data.SecureStore(this)
+        if (store.pushAskedOnce) return
+        store.pushAskedOnce = true
         runCatching {
             ActivityCompat.requestPermissions(
                 this,
@@ -345,6 +349,26 @@ class MainActivity : FragmentActivity() {
                 NOTIFICATION_REQUEST_CODE
             )
         }.onFailure { CrashLog.recordStep(this, "permission-request", it.toString()) }
+    }
+
+    /**
+     * The phone's permission is the consent: the moment it is granted, this phone's notification
+     * token is registered, with nothing else asked.
+     */
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != NOTIFICATION_REQUEST_CODE) return
+        if (grantResults.firstOrNull() != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        runCatching {
+            com.arsdportal.notifications.PushRegistration.start(
+                this,
+                com.arsdportal.data.SecureStore(this)
+            )
+        }
     }
 
     private fun handleIncomingIntent(intent: Intent?) {

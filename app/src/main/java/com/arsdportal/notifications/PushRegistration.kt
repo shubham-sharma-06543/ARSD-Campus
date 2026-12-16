@@ -58,9 +58,18 @@ object PushRegistration {
      * onNewToken, and nothing asked for the token, so nothing was stored and the endpoint was
      * never told. Asking here makes the first launch do the work.
      */
+    /** Whether the phone has already allowed this app to post notifications. */
+    fun notificationsGranted(context: Context): Boolean =
+        android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU ||
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.POST_NOTIFICATIONS
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
     fun start(context: Context, store: SecureStore) {
-        // Nothing is asked of Firebase and nothing is sent anywhere until the student says yes.
-        if (!store.pushConsent) return
+        // The phone's own permission is the consent. Without it, nothing is asked of Firebase and
+        // nothing is sent anywhere.
+        if (!notificationsGranted(context)) return
         val app = context.applicationContext
         runCatching {
             com.google.firebase.messaging.FirebaseMessaging.getInstance().token
@@ -83,7 +92,7 @@ object PushRegistration {
     }
 
     fun maybeRegister(context: Context, store: SecureStore, force: Boolean = false) {
-        if (!store.pushConsent) return
+        if (!notificationsGranted(context)) return
         val app = context.applicationContext
         val token = store.pushToken
         val now = System.currentTimeMillis()
