@@ -21,6 +21,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -88,12 +89,20 @@ internal fun SlotEditorDialog(
         }
     }
 
+    // The message about what is wrong sits at the end of a form that scrolls, so at a large text
+    // size it can land below the fold: Save would look like it did nothing. The form scrolls to
+    // the message as soon as there is one.
+    val formScroll = rememberScrollState()
+    LaunchedEffect(error) {
+        if (error != null) formScroll.animateScrollTo(formScroll.maxValue)
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (existing == null) "Add class" else "Edit class") },
         text = {
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
+                modifier = Modifier.verticalScroll(formScroll),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (knownSubjects.isNotEmpty()) {
@@ -288,10 +297,12 @@ internal fun SlotEditorDialog(
                     return@TextButton
                 }
                 onSave(day, start, end, subject, teacher, room, classType)
-            }) { Text("Save") }
+            }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Save") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Cancel")
+            }
         }
     )
 }

@@ -130,9 +130,12 @@ fun HomePhotoStrip(
                 Text("See all")
             }
         }
+        // A caption has to fit the card it sits in. At the largest text size a narrow card broke
+        // its words in the middle, so the cards are wider there and the strip scrolls further.
+        val wide = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(banners.take(3), key = { it.asset ?: it.photoUrl ?: it.caption }) { banner ->
-                Box(Modifier.width(150.dp)) {
+                Box(Modifier.width(if (wide) 240.dp else 150.dp)) {
                     // Tapping a picture opens the list it belongs to. It used to be a card that
                     // answered a tap with nothing at all.
                     PhotoCard(banner, big = false, onDownloadBytes = onDownloadBytes) {
