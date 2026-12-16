@@ -46,7 +46,12 @@ object CourseTimetableEngine {
         val teacher: String,
         val room: String,
         val type: String,
-        val isElectivePlaceholder: Boolean
+        val isElectivePlaceholder: Boolean,
+        /**
+         * The paper named after its category in an elective slot - "HINDI" in "GE-HINDI" - so the
+         * slot can be lined up against the elective workbook instead of sitting there unnamed.
+         */
+        val electiveName: String = ""
     )
 
     fun currentAcademicSession(nowMillis: Long = System.currentTimeMillis()): AcademicSessionInfo {
@@ -553,6 +558,12 @@ object CourseTimetableEngine {
      * Riemann-RKB (R-36)" - and not in a header row: in the Mathematics workbook the title block is
      * only the college name and the department. So the evidence is counted, not read once.
      */
+    /** A cell that opens with a category and then names something: "GE-HINDI", "SEC: Accounting". */
+    private val CATEGORY_PREFIX = Regex(
+        "^(GE|SEC|VAC|AEC|DSE)\\b[\\s:/-]*(.+)$",
+        RegexOption.IGNORE_CASE
+    )
+
     /** A cell that names a category and not a paper. */
     private val PLACEHOLDER = Regex(
         "^(?:GE|SEC|VAC|AEC|DSE)(?:\\s*/\\s*(?:GE|SEC|VAC|AEC|DSE))?" +
@@ -996,7 +1007,16 @@ object CourseTimetableEngine {
         // A slot that says only which category it is, not which paper: "GE", "GE/DSE",
         // "SEC theory/ Lab", "VAC Theory/Lab". Measured shapes from the elective workbooks. Never a
         // paper, and never something to match a paper name against.
-        val isElectivePlaceholder = PLACEHOLDER.matches(upper.trim())
+        // Three shapes, kept apart on purpose:
+        // - the whole cell is a category ("GE", "SEC theory/ Lab"): a slot with no paper named;
+        // - the cell starts with a category and then names a paper ("GE-HINDI"): a slot carrying
+        //   that paper, which is what a future year's format may look like;
+        // - anything else: the class path.
+        val categoryOnly = PLACEHOLDER.matches(upper.trim())
+        val categoryThenName = if (categoryOnly) null else CATEGORY_PREFIX.matchEntire(upper.trim())
+            ?.groupValues?.get(2)?.trim()?.trim(':', '-', '/', ' ', '.')?.trim()
+            ?.takeIf { it.isNotBlank() && !PLACEHOLDER.matches(it) }
+        val isElectivePlaceholder = categoryOnly || categoryThenName != null
 
         val type = when {
             Regex("\\b(PRAC|PRACTICAL|LAB|L/P)\\b", RegexOption.IGNORE_CASE).containsMatchIn(flat) -> "Practical"
@@ -1143,7 +1163,8 @@ object CourseTimetableEngine {
             teacher = teacher.trim(),
             room = room.trim(),
             type = type,
-            isElectivePlaceholder = isElectivePlaceholder
+            isElectivePlaceholder = isElectivePlaceholder,
+            electiveName = categoryThenName.orEmpty()
         )
     }
 
