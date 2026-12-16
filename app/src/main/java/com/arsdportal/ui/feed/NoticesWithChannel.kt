@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.arsdportal.AppUiState
 import com.arsdportal.data.CollegeFeed
@@ -144,7 +145,11 @@ fun NoticesWithChannel(
                 ) {
                     Text(
                         text = labelOf(section),
-                        style = MaterialTheme.typography.labelLarge,
+                        // The selected section is bold as well as tinted and outlined, so the
+                        // choice does not rest on colour alone.
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                        ),
                         color = if (isSelected) {
                             MaterialTheme.colorScheme.onPrimaryContainer
                         } else {

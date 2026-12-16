@@ -71,7 +71,9 @@ private val LightScheme = lightColorScheme(
     onSurface = Color(0xFF0F172A),
     surfaceVariant = Color(0xFFEAEFF6),
     onSurfaceVariant = Color(0xFF475569),
-    outline = Color(0xFFCBD5E1),
+    // 1.48:1 against white was too faint to see a field edge or a control boundary.
+    // 3.50:1 against surface and 3.23:1 against the background meets the 3:1 non-text rule.
+    outline = Color(0xFF7C8AA0),
     outlineVariant = Color(0xFFD7E0EC),
     error = Color(0xFFB91C1C),
     onError = Color(0xFFFFFFFF),
@@ -98,7 +100,8 @@ private val DarkScheme = darkColorScheme(
     onSurface = Color(0xFFF1F5F9),
     surfaceVariant = Color(0xFF1A2536),
     onSurfaceVariant = Color(0xFFB2BFCE),
-    outline = Color(0xFF334155),
+    // 1.67:1 against the dark surface was the same problem. 3.18:1 now.
+    outline = Color(0xFF5A6B82),
     outlineVariant = Color(0xFF1E293B),
     error = Color(0xFFF87171),
     onError = Color(0xFF450A0A),

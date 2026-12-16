@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
@@ -631,7 +632,9 @@ internal fun BottomTabBar(
                         // it at 15 sp.
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontSize = 10.sp,
-                            letterSpacing = 0.sp
+                            letterSpacing = 0.sp,
+                            // Colour is not the only signal: the selected name is bold as well.
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
                         ),
                         color = if (selected) {
                             MaterialTheme.colorScheme.primary

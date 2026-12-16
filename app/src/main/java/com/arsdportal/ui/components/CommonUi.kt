@@ -26,6 +26,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -449,6 +451,15 @@ fun StatusBanner(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // A shape as well as a colour: an error and a warning are told apart by the mark, not
+            // only by the tint. The message itself says what happened, so the mark is decoration
+            // and carries no description of its own.
+            Icon(
+                imageVector = if (isError) Icons.Filled.Warning else Icons.Filled.Info,
+                contentDescription = null,
+                tint = border,
+                modifier = Modifier.padding(end = 10.dp).size(18.dp)
+            )
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodyMedium,
