@@ -714,25 +714,14 @@ fun SubjectDetailScreen(
             }
         }
 
-        // Interactive What-If Attendance Predictor with compact Target dropdown
+        // Block 9: the what-if. A plain line instead of the software disclaimer, no second
+        // target readout (the target is set in Settings and named in the card above), and one
+        // live region, so a tap says the new projection once.
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SectionHeader("What-if attendance planner")
-                // The target is set in Settings and nowhere else, so this is a readout, not a
-                // second control for the same setting.
-                Text(
-                    text = "Target ${state.targetAttendancePercent}%",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            SectionHeader("What if")
             CleanSurfaceCard {
                 Text(
-                    text = "Hypothetical projection only. Does not modify official portal data.",
+                    text = "Try a number. Nothing here changes your record.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -760,30 +749,39 @@ fun SubjectDetailScreen(
                 SubtleDivider()
                 Spacer(Modifier.height(12.dp))
                 val projLow = projectedHeld > 0 && projectedPercent < target
+                val projectedLine = if (projectedHeld > 0) {
+                    "${formatPercent(projectedPercent)} ($projectedAttended of $projectedHeld)" +
+                        if (projLow) " · below ${state.targetAttendancePercent}%" else " · on track"
+                } else {
+                    "No classes"
+                }
+                val projectedSpoken = if (projectedHeld > 0) {
+                    "Projected ${formatPercent(projectedPercent)}, $projectedAttended of $projectedHeld, " +
+                        if (projLow) "below ${state.targetAttendancePercent} percent." else "on track."
+                } else {
+                    "No classes."
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .semantics { liveRegion = LiveRegionMode.Polite }
-                    ) {
+                    Column(Modifier.weight(1f)) {
                         Text(
                             text = "Projected attendance",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            // The colour says which way it is going; this says it in words too, so
-                            // the number is not the only thing carrying the answer.
-                            text = if (projectedHeld > 0) {
-                                "${formatPercent(projectedPercent)} ($projectedAttended of $projectedHeld)" +
-                                    if (projLow) " · below ${state.targetAttendancePercent}%" else " · on track"
-                            } else "No classes",
+                            // The colour says which way it is going; this says it in words too,
+                            // and it is the only live region in the block.
+                            text = projectedLine,
                             style = MaterialTheme.typography.titleMedium,
-                            color = if (projLow) sem.warning else sem.success
+                            color = if (projLow) sem.warning else sem.success,
+                            modifier = Modifier.semantics {
+                                liveRegion = LiveRegionMode.Polite
+                                contentDescription = projectedSpoken
+                            }
                         )
                     }
                     if (attendExtra > 0 || missExtra > 0) {
@@ -794,7 +792,6 @@ fun SubjectDetailScreen(
                 }
             }
         }
-
     }
 }
 
