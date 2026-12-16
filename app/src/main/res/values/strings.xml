@@ -135,4 +135,27 @@
     <string name="home_upcoming_exam">Upcoming exam</string>
     <string name="home_upcoming_exams">Upcoming exams</string>
 
+
+    <!-- Settings -->
+    <string name="settings_high_contrast">High contrast</string>
+    <string name="settings_high_contrast_hint">Stronger text contrast and border outlines.</string>
+    <string name="settings_shortage_alerts">Attendance shortage &amp; summary alerts</string>
+    <string name="settings_shortage_alerts_hint">A warning when a subject drops below your target, and a weekly summary.</string>
+    <string name="settings_exam_reminders">Exam reminders</string>
+    <string name="settings_exam_reminders_hint">A reminder a day and a half before an exam the app found for your papers.</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_record_changes">Changes to my record</string>
+    <string name="settings_record_changes_hint">One quiet note when a check finds a change in your attendance, marks or exams. Never for a check that found nothing.</string>
+    <string name="settings_update_alerts">Update alerts</string>
+    <string name="settings_update_alerts_hint">A notification when a newer version of the app is ready. Nothing is asked of you until you turn this on.</string>
+    <string name="settings_open_app_settings">Open app settings</string>
+    <string name="settings_device_lock">Device lock</string>
+    <string name="settings_remember">Remember roll number &amp; name</string>
+    <string name="settings_remember_hint">Fills them in on the sign-in screen. Your password is never kept.</string>
+    <string name="settings_clear_pages">Clear saved college pages &amp; downloads</string>
+    <string name="settings_clear_pages_hint">Removes saved college pages and downloaded documents.</string>
+    <string name="settings_clear_pages_confirm">Clear saved college pages?</string>
+    <string name="settings_clear">Clear</string>
+    <string name="settings_cancel">Cancel</string>
+
 </resources>

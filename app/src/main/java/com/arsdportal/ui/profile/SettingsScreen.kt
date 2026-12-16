@@ -31,10 +31,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.arsdportal.AppUiState
+import com.arsdportal.R
 import com.arsdportal.data.ThemeMode
 import com.arsdportal.data.portalStatusFacts
 import com.arsdportal.ui.components.AccessibleSwitchRow
@@ -162,8 +164,8 @@ fun SettingsScreen(
             Spacer(Modifier.height(6.dp))
             SubtleDivider()
             AccessibleSwitchRow(
-                title = "High contrast",
-                subtitle = "Stronger text contrast and border outlines.",
+                title = stringResource(R.string.settings_high_contrast),
+                subtitle = stringResource(R.string.settings_high_contrast_hint),
                 checked = state.highContrast,
                 onCheckedChange = onSetHighContrast
             )
@@ -172,8 +174,8 @@ fun SettingsScreen(
         SectionHeader("Notifications")
         CleanSurfaceCard {
             AccessibleSwitchRow(
-                title = "Attendance shortage & summary alerts",
-                subtitle = "A warning when a subject drops below your target, and a weekly summary.",
+                title = stringResource(R.string.settings_shortage_alerts),
+                subtitle = stringResource(R.string.settings_shortage_alerts_hint),
                 checked = state.alertsEnabled,
                 onCheckedChange = { enable ->
                     if (!enable) {
@@ -189,8 +191,8 @@ fun SettingsScreen(
             )
             SubtleDivider()
             AccessibleSwitchRow(
-                title = "Exam reminders",
-                subtitle = "A reminder a day and a half before an exam the app found for your papers.",
+                title = stringResource(R.string.settings_exam_reminders),
+                subtitle = stringResource(R.string.settings_exam_reminders_hint),
                 checked = state.examRemindersEnabled,
                 onCheckedChange = { enable ->
                     if (!enable) {
@@ -211,7 +213,7 @@ fun SettingsScreen(
             val notificationsOn = com.arsdportal.notifications.PushRegistration.notificationsGranted(ctx) &&
                 androidx.core.app.NotificationManagerCompat.from(ctx).areNotificationsEnabled()
             CompactActionRow(
-                title = "Notifications",
+                title = stringResource(R.string.settings_notifications),
                 subtitle = if (notificationsOn) {
                     "On. Tap to change this in the phone's settings."
                 } else {
@@ -229,8 +231,8 @@ fun SettingsScreen(
             )
             SubtleDivider()
             AccessibleSwitchRow(
-                title = "Changes to my record",
-                subtitle = "One quiet note when a check finds a change in your attendance, marks or exams. Never for a check that found nothing.",
+                title = stringResource(R.string.settings_record_changes),
+                subtitle = stringResource(R.string.settings_record_changes_hint),
                 checked = state.recordNotifications,
                 onCheckedChange = { enable ->
                     if (!enable) {
@@ -249,8 +251,8 @@ fun SettingsScreen(
             if (state.snapshot != null) {
                 SubtleDivider()
                 AccessibleSwitchRow(
-                    title = "Update alerts",
-                    subtitle = "A notification when a newer version of the app is ready. Nothing is asked of you until you turn this on.",
+                    title = stringResource(R.string.settings_update_alerts),
+                    subtitle = stringResource(R.string.settings_update_alerts_hint),
                     checked = state.updateAlertsEnabled,
                     onCheckedChange = { enable ->
                         if (!enable) {
@@ -277,7 +279,7 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.error
                     )
                     TextButton(onClick = { openAppSettings() }) {
-                        Text("Open app settings")
+                        Text(stringResource(R.string.settings_open_app_settings))
                     }
                 }
             }
@@ -373,7 +375,7 @@ fun SettingsScreen(
         SectionHeader("Privacy & security")
         CleanSurfaceCard {
             AccessibleSwitchRow(
-                title = "Device lock",
+                title = stringResource(R.string.settings_device_lock),
                 subtitle = if (state.biometricAvailable) {
                     "Ask for your fingerprint or phone PIN before showing your record."
                 } else {
@@ -387,8 +389,8 @@ fun SettingsScreen(
             )
             SubtleDivider()
             AccessibleSwitchRow(
-                title = "Remember roll number & name",
-                subtitle = "Fills them in on the sign-in screen. Your password is never kept.",
+                title = stringResource(R.string.settings_remember),
+                subtitle = stringResource(R.string.settings_remember_hint),
                 checked = state.rememberIdentity,
                 onCheckedChange = onSetRememberIdentity
             )
@@ -444,11 +446,11 @@ fun SettingsScreen(
             Spacer(Modifier.height(10.dp))
             SubtleDivider()
             CompactActionRow(
-                title = "Clear saved college pages & downloads",
+                title = stringResource(R.string.settings_clear_pages),
                 // The long list was clipped at four lines on a 360 dp phone, and the part cut
                 // off is the part that reassures him: what stays. The row says the short truth
                 // and the confirm dialog, which has room, carries the whole list.
-                subtitle = "Removes saved college pages and downloaded documents.",
+                subtitle = stringResource(R.string.settings_clear_pages_hint),
                 onClick = { confirmClear = true }
             )
         }
@@ -457,7 +459,7 @@ fun SettingsScreen(
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            title = { Text("Clear saved college pages?") },
+            title = { Text(stringResource(R.string.settings_clear_pages_confirm)) },
             text = {
                 Text(
                     "This removes the saved notices, syllabi, societies, departments, academic " +
@@ -469,10 +471,10 @@ fun SettingsScreen(
                 TextButton(onClick = {
                     confirmClear = false
                     onClearPublicCache()
-                }) { Text("Clear") }
+                }) { Text(stringResource(R.string.settings_clear)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmClear = false }) { Text("Cancel") }
+                TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.settings_cancel)) }
             }
         )
     }
