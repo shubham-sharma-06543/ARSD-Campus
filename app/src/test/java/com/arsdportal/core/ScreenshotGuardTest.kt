@@ -18,7 +18,6 @@ class ScreenshotGuardTest {
         assertTrue(routeNeedsScreenshotProtection(AppRoute.Attendance, locked = false))
         assertTrue(routeNeedsScreenshotProtection(AppRoute.SubjectDetail("p1"), locked = false))
         assertTrue(routeNeedsScreenshotProtection(AppRoute.Academics(AcademicsTab.MARKS), locked = false))
-        assertTrue(routeNeedsScreenshotProtection(AppRoute.Academics(AcademicsTab.PAPERS), locked = false))
     }
 
     @Test

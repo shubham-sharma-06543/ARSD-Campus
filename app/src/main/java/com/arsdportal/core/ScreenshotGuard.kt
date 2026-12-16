@@ -19,7 +19,7 @@ fun routeNeedsScreenshotProtection(route: AppRoute, locked: Boolean): Boolean = 
     route is AppRoute.Profile -> true
     route is AppRoute.Attendance -> true
     route is AppRoute.SubjectDetail -> true
-    route is AppRoute.Academics -> route.tab == AcademicsTab.MARKS || route.tab == AcademicsTab.PAPERS
+    route is AppRoute.Academics -> route.tab == AcademicsTab.MARKS
     route is AppRoute.DocumentViewer -> true
     route is AppRoute.WebPortal -> route.authenticatedPortal
     else -> false

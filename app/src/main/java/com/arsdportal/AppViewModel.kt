@@ -101,14 +101,18 @@ enum class PrimaryTab(val label: String) {
     PROFILE("You")
 }
 
+/**
+ * The four destinations of the Academics tab, in the order they are shown.
+ *
+ * Auto and Papers & Faculty are gone as destinations: the timetable sheet now feeds Timetable
+ * directly, a paper's teacher sits under that paper on Marks, and the mentor is no longer in this
+ * tab. Syllabus, Notes and PYQs are one destination, Study.
+ */
 enum class AcademicsTab(val label: String) {
     TIMETABLE("Timetable"),
-    AUTO_TIMETABLE("Auto"),
     MARKS("Marks"),
-    PAPERS("Papers & Faculty"),
-    SYLLABI("Syllabus"),
-    STUDY("Notes & PYQs"),
-    EXAMS("Exams")
+    EXAMS("Exams"),
+    STUDY("Study")
 }
 
 sealed interface AppRoute {
@@ -675,22 +679,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         when (tab) {
             AcademicsTab.TIMETABLE -> {
                 if (_state.value.deptTimetables.isEmpty()) loadDepartmentTimetables(force = false)
-            }
-            AcademicsTab.AUTO_TIMETABLE -> {
-                if (_state.value.deptTimetables.isEmpty()) loadDepartmentTimetables(force = false)
+                // The college's own timetable sheet is what Timetable is built from, so entering
+                // the tab is what asks for it.
                 loadAutoTimetable(force = false)
             }
-            AcademicsTab.SYLLABI -> {
-                if (_state.value.syllabi.isEmpty()) loadSyllabi(force = false)
-            }
             AcademicsTab.STUDY -> {
+                if (_state.value.syllabi.isEmpty()) loadSyllabi(force = false)
                 if (_state.value.studyNotes.isEmpty() && !_state.value.studyNotesLoading) {
                     searchStudyNotes(defaultStudyQuery())
                 }
                 if (_state.value.pyqPapers.isEmpty()) loadPyq()
             }
             AcademicsTab.EXAMS -> loadExams(force = false)
-            else -> Unit
+            AcademicsTab.MARKS -> Unit
         }
     }
 
@@ -1427,7 +1428,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // between one tap and the next, and re-reading it on every refresh was pure waste.
         loadExams(force = false)
         loadSyllabi(force = true)
-        if (_state.value.academicsTab == AcademicsTab.AUTO_TIMETABLE) {
+        if (_state.value.academicsTab == AcademicsTab.TIMETABLE) {
             loadAutoTimetable(force = true)
         }
     }
@@ -1586,7 +1587,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     if (academicCycleChanged) {
                         loadPyq(force = true)
                         loadSyllabi(force = true)
-                        if (_state.value.academicsTab == AcademicsTab.AUTO_TIMETABLE) {
+                        if (_state.value.academicsTab == AcademicsTab.TIMETABLE) {
                             loadAutoTimetable(force = true)
                         }
                     } else if (_state.value.syllabi.isEmpty()) {

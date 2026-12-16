@@ -282,21 +282,12 @@ class MainActivity : FragmentActivity() {
                                         initialSearchQuery = doc.initialSearchQuery
                                     )
                                 },
-                                onOpenSubjectStudy = vm::openStudyForSubject,
-                                onLoadAutoTimetable = { force, course, sem, sec ->
-                                    vm.loadAutoTimetable(force, course, sem, sec)
-                                },
-                                onImportAutoTimetable = vm::importAutoTimetableToPersonal,
                                 onLoadArticle = vm::loadArticleDetail,
                                 onDownloadDocumentBytes = vm::downloadDocumentBytes,
                                 onOpenCampusLinks = { vm.navigateTo(AppRoute.CampusLinks) },
                                 onRefreshDepartments = vm::refreshEverything,
                                 onOpenWebPortal = { title, url, auth -> vm.openWebPortal(title, url, auth) },
                                 portalCookies = vm.activePortalCookies(),
-                                onSearchStudyNotes = vm::searchStudyNotes,
-                                onRefreshDuQBank = vm::refreshEverything,
-                                onOpenStudyNote = vm::openStudyNote,
-                                onOpenQBankPaper = vm::openQBankPaper,
                                 onUpsertSlot = vm::upsertClassSlot,
                                 onDeleteSlot = vm::deleteClassSlot,
                                 onUndoDeleteSlot = vm::undoDeleteClassSlot,

@@ -77,8 +77,6 @@ import com.arsdportal.data.AttendanceSortOption
 import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.DataFreshness
 import com.arsdportal.data.InAppDocument
-import com.arsdportal.data.QuestionPaperItem
-import com.arsdportal.data.StudyNoteItem
 import com.arsdportal.data.backgroundStatusText
 import com.arsdportal.data.certificateStatusText
 import com.arsdportal.data.syncStatusText
@@ -149,13 +147,6 @@ fun MainAppScaffold(
     onRefreshDepartments: () -> Unit = {},
     onOpenWebPortal: (String, String, Boolean) -> Unit = { _, _, _ -> },
     portalCookies: String = "",
-    onSearchStudyNotes: (String) -> Unit = {},
-    onRefreshDuQBank: () -> Unit = {},
-    onOpenStudyNote: (StudyNoteItem) -> Unit = {},
-    onOpenQBankPaper: (QuestionPaperItem) -> Unit = {},
-    onOpenSubjectStudy: (String) -> Unit = {},
-    onLoadAutoTimetable: (Boolean, String, Int?, String) -> Unit = { _, _, _, _ -> },
-    onImportAutoTimetable: () -> Unit = {},
     onCheckForUpdates: () -> Unit = {},
     onOpenUpdateDialog: () -> Unit = {},
     onDismissUpdateBanner: () -> Unit = {}
@@ -387,13 +378,6 @@ fun MainAppScaffold(
                         onMessage = onMessage,
                         onRefreshSyllabi = onRefreshSyllabi,
                         onOpenWebPortal = onOpenWebPortal,
-                        onSearchStudyNotes = onSearchStudyNotes,
-                        onRefreshDuQBank = onRefreshDuQBank,
-                        onOpenStudyNote = onOpenStudyNote,
-                        onOpenQBankPaper = onOpenQBankPaper,
-                        onOpenSubjectStudy = onOpenSubjectStudy,
-                        onLoadAutoTimetable = onLoadAutoTimetable,
-                        onImportAutoTimetable = onImportAutoTimetable,
                         onSignInAgain = onSignInAgain
                     )
                     AppRoute.Notices -> com.arsdportal.ui.feed.NoticesWithChannel(
