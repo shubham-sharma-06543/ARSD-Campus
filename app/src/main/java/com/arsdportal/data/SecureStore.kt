@@ -423,6 +423,46 @@ class SecureStore(context: Context) {
         }
     }
 
+    /**
+     * The exam sheets cache their extracted text rather than the PDF.
+     *
+     * The PDF is the expensive part and the part that does not fit: the discipline specific elective
+     * sheet alone is 17.3 MB, over the 10 MB per-document limit, so it was never cached and was
+     * downloaded again on every refresh - the one sheet most students need. Its text is a few
+     * hundred kilobytes. Caching the text also skips the parse, so a second refresh reads no bytes
+     * and does no PDF work at all.
+     */
+    fun loadCachedSheetText(key: String): String? = synchronized(docCacheLock) {
+        runCatching {
+            val f = File(docCacheDir, sheetTextCacheKey(key))
+            if (!f.exists() || f.length() < SealedBytes.MIN_SEALED_BYTES) return@synchronized null
+            val opened = SealedBytes.open(DOC_CACHE_KEY_ALIAS, f.readBytes())
+            if (opened == null) {
+                runCatching { f.delete() }
+                null
+            } else {
+                f.setLastModified(System.currentTimeMillis())
+                String(opened, Charsets.UTF_8)
+            }
+        }.getOrNull()
+    }
+
+    fun saveCachedSheetText(key: String, text: String) {
+        if (text.isBlank()) return
+        val raw = text.toByteArray(Charsets.UTF_8)
+        // A real sheet's text is a fraction of this; the cap only stops a hostile one filling the
+        // cache with the output of the reader's own limits.
+        if (raw.size > MAX_CACHED_SHEET_TEXT_BYTES) return
+        synchronized(docCacheLock) {
+            runCatching {
+                if (!docCacheDir.exists()) docCacheDir.mkdirs()
+                val sealed = SealedBytes.seal(DOC_CACHE_KEY_ALIAS, raw) ?: return@synchronized
+                File(docCacheDir, sheetTextCacheKey(key)).writeBytes(sealed)
+                pruneDocCache()
+            }
+        }
+    }
+
     fun clearDocCache() {
         synchronized(docCacheLock) {
             runCatching {
@@ -439,6 +479,12 @@ class SecureStore(context: Context) {
             total -= oldest.length()
             oldest.delete()
         }
+    }
+
+    private fun sheetTextCacheKey(key: String): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(key.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) } + ".txt.bin"
     }
 
     private fun docCacheKey(url: String): String {
@@ -773,6 +819,9 @@ class SecureStore(context: Context) {
         private const val MAX_CACHED_DOCS = 25
         private const val MAX_CACHED_DOC_BYTES = 10_000_000
         private const val MAX_DOC_CACHE_TOTAL_BYTES = 40_000_000L
+        // The reader's own text cap, in bytes, so a cached sheet can never be larger than what the
+        // reader was willing to produce.
+        private const val MAX_CACHED_SHEET_TEXT_BYTES = 8_000_000
     }
 
     /** Clears active credentials/cookies when a portal session expires while preserving cached academic snapshot & timetable. */

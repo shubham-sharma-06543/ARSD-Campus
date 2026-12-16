@@ -65,7 +65,10 @@ object ExamsRepository {
     // Every Regular date sheet the university publishes for the sitting is scanned, not only the
     // ones that name the student's programme: a paper code can sit in another programme's sheet.
     // The bytes are cached on the phone after the first pass, so the cost is paid once.
-    private const val MAX_TOTAL_BYTES = 200_000_000
+    // The university's live folder holds 41 sheets totalling about 70.5 MB, so a first read could
+    // pull the lot. This is a ceiling for one refresh, not a target: a sheet over what is left is
+    // skipped and named rather than fetched. With the text cached, only the first read pays bytes.
+    internal const val MAX_TOTAL_BYTES = 45_000_000
     private val ist: TimeZone = TimeZone.getTimeZone("Asia/Kolkata")
     private val http = NetworkClient()
     @Volatile private var cacheStore: SecureStore? = null
@@ -157,21 +160,29 @@ object ExamsRepository {
                 continue
             }
             val key = cacheKey(sheet.url)
-            val cachedBytes = if (!forceRefresh) cacheStore?.loadCachedDocBytes(key) else null
-            val bytes = cachedBytes ?: runCatching {
-                http.getBytes(sheet.url, MAX_SHEET_BYTES, retries = 2, hostGuard = ExamHosts::allows)
-            }.getOrNull()?.also { fresh ->
-                cacheStore?.saveCachedDocBytes(key, fresh)
-            }
-            if (bytes == null) {
-                skipped.add(sheet.label)
-                continue
-            }
-            total += bytes.size
-            val text = runCatching { textOf(bytes) }.getOrNull()
-            if (text.isNullOrBlank()) {
-                skipped.add(sheet.label)
-                continue
+            // The cache holds the sheet's text, not its PDF. The PDF is the part that did not fit -
+            // the 17.3 MB elective sheet was over the per-document cache limit, so it was downloaded
+            // and parsed again on every refresh - while its text is a fraction of that and skips the
+            // parse as well.
+            val cachedText = if (!forceRefresh) cacheStore?.loadCachedSheetText(key) else null
+            val text = if (!cachedText.isNullOrBlank()) {
+                cachedText
+            } else {
+                val bytes = runCatching {
+                    http.getBytes(sheet.url, MAX_SHEET_BYTES, retries = 2, hostGuard = ExamHosts::allows)
+                }.getOrNull()
+                if (bytes == null) {
+                    skipped.add(sheet.label)
+                    continue
+                }
+                total += bytes.size
+                val fresh = runCatching { textOf(bytes) }.getOrNull()
+                if (fresh.isNullOrBlank()) {
+                    skipped.add(sheet.label)
+                    continue
+                }
+                cacheStore?.saveCachedSheetText(key, fresh)
+                fresh
             }
             read.add(sheet.label)
 
@@ -574,7 +585,7 @@ object ExamsRepository {
      * changes what it can understand, so an old cache is simply not found and the sheet is read
      * again - a cache that heals itself instead of one that has to be cleared by hand.
      */
-    private fun cacheKey(url: String): String = "exam-sheet-v$SHEET_PARSER_VERSION|$url"
+    internal fun cacheKey(url: String): String = "exam-sheet-v$SHEET_PARSER_VERSION|$url"
 
     /** Bumped when the reader's understanding changes, never for an unrelated change. */
     private const val SHEET_PARSER_VERSION = 2
