@@ -259,6 +259,7 @@ class MainActivity : FragmentActivity() {
                                 onSetUpdateAlerts = vm::setUpdateAlertsEnabled,
                                 onSetRecordSyncMinutes = vm::setRecordSyncMinutes,
                                 onSetRecordNotifications = vm::setRecordNotifications,
+                                onSetPushConsent = vm::setPushConsent,
                                 onSetRememberIdentity = vm::setRememberIdentity,
                                 onSetAlerts = vm::setAlertsEnabled,
                                 onSetExamReminders = vm::setExamRemindersEnabled,

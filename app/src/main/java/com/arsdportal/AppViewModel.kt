@@ -285,6 +285,7 @@ data class AppUiState(
     val recordSyncMinutes: Int = 60,
     /** A quiet note when a sync finds a real change in his own record. */
     val recordNotifications: Boolean = true,
+    val pushConsent: Boolean = false,
     val transientMessage: String? = null,
     val updateState: AppUpdateUiState = AppUpdateUiState(),
     /** What the running version changed, and the few before it, from the app's own list. */
@@ -373,6 +374,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             targetAttendancePercent = store.targetAttendancePercent,
             recordSyncMinutes = store.recordSyncMinutes,
             recordNotifications = store.recordNotifications,
+            pushConsent = store.pushConsent,
             whatsNew = ChangelogNotes.installed(app, BuildConfig.VERSION_NAME),
             updateState = restoredPendingUpdate
         )
@@ -1363,6 +1365,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             repo.signOut()
             ArsdSyncWorker.cancel(getApplication())
+            // The notification token belongs to the student who just left, not to the phone.
+            runCatching { PushRegistration.forget(getApplication(), store) }
+            _state.update { it.copy(pushConsent = false) }
             // Signing out leaves nothing behind that describes this student, including the local
             // diagnostics: a crash trace can carry a page address with a roll number in it.
             com.arsdportal.data.CrashLog.clear(getApplication())
@@ -1392,6 +1397,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     targetAttendancePercent = store.targetAttendancePercent,
                     recordSyncMinutes = store.recordSyncMinutes,
                     recordNotifications = store.recordNotifications,
+                    pushConsent = store.pushConsent,
                     whatsNew = prev.whatsNew,
                     updateState = prev.updateState
                 )
@@ -1470,6 +1476,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setRecordNotifications(enabled: Boolean) {
         store.recordNotifications = enabled
         _state.update { it.copy(recordNotifications = enabled) }
+    }
+
+    /** The student's own yes or no to notifications. Off is the default and stays off until asked. */
+    fun setPushConsent(enabled: Boolean) {
+        store.pushConsent = enabled
+        _state.update { it.copy(pushConsent = enabled) }
+        if (enabled) {
+            runCatching { PushRegistration.start(getApplication(), store) }
+        } else {
+            runCatching { PushRegistration.forget(getApplication(), store) }
+        }
     }
 
     fun setRecordSyncMinutes(minutes: Int) {

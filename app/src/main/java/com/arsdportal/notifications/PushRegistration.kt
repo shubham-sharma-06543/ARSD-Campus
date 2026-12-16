@@ -59,6 +59,8 @@ object PushRegistration {
      * never told. Asking here makes the first launch do the work.
      */
     fun start(context: Context, store: SecureStore) {
+        // Nothing is asked of Firebase and nothing is sent anywhere until the student says yes.
+        if (!store.pushConsent) return
         val app = context.applicationContext
         runCatching {
             com.google.firebase.messaging.FirebaseMessaging.getInstance().token
@@ -81,6 +83,7 @@ object PushRegistration {
     }
 
     fun maybeRegister(context: Context, store: SecureStore, force: Boolean = false) {
+        if (!store.pushConsent) return
         val app = context.applicationContext
         val token = store.pushToken
         val now = System.currentTimeMillis()
@@ -106,6 +109,21 @@ object PushRegistration {
                 store.pushLastError = result.exceptionOrNull()?.javaClass?.simpleName
                     ?: "the endpoint did not accept the token"
             }
+        }
+    }
+
+    /**
+     * Drops the registration on a sign-out: the token is deleted from this phone and Firebase is
+     * told to forget it, so a notification for this student cannot arrive after they left.
+     */
+    fun forget(context: Context, store: SecureStore) {
+        store.pushToken = ""
+        store.pushRegisteredToken = ""
+        store.pushRegisteredAt = 0L
+        store.pushAttemptedAt = 0L
+        store.pushLastError = ""
+        runCatching {
+            com.google.firebase.messaging.FirebaseMessaging.getInstance().deleteToken()
         }
     }
 

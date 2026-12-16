@@ -83,6 +83,11 @@ class SecureStore(context: Context) {
 
     /** The college's staff list, cached as name and code lines so it survives a failed fetch. */
     /** The push token this phone was given, kept in the same encrypted store as everything else. */
+    /** Whether this student has agreed to the app registering this phone for notifications. */
+    var pushConsent: Boolean
+        get() = prefs.getBoolean("pushConsent", false)
+        set(v) = prefs.edit().putBoolean("pushConsent", v).apply()
+
     var pushToken: String
         get() = prefs.getString("pushToken", "") ?: ""
         set(v) = prefs.edit().putString("pushToken", v).apply()
@@ -227,8 +232,9 @@ class SecureStore(context: Context) {
         get() = prefs.getBoolean("recordNotifications", true)
         set(v) = prefs.edit().putBoolean("recordNotifications", v).apply()
 
+    /** Off by default: a background sync is something a student turns on, not something done to them. */
     var recordSyncMinutes: Int
-        get() = prefs.getInt("recordSyncMinutes", 60).coerceIn(0, 480)
+        get() = prefs.getInt("recordSyncMinutes", 0).coerceIn(0, 480)
         set(v) = prefs.edit().putInt("recordSyncMinutes", v.coerceIn(0, 480)).apply()
 
     var targetAttendancePercent: Int

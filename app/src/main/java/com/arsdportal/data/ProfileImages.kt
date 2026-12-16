@@ -69,7 +69,10 @@ object ProfileImages {
      */
     suspend fun refresh(ctx: Context, roll: String) = withContext(Dispatchers.IO) {
         if (roll.isBlank()) return@withContext
-        for (signature in listOf(false, true)) {
+        // The signature is not fetched any more: the photograph is all this screen needs. Anything
+        // left from an older version goes, so it does not sit on the phone unread.
+        runCatching { fileFor(ctx, true).delete() }
+        for (signature in listOf(false)) {
             val target = fileFor(ctx, signature)
             // TLS only: a picture is a student's face, and there is no plain-HTTP fallback left
             // anywhere in the app. A certificate the phone will not accept means no picture, said
