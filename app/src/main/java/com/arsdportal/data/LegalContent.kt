@@ -259,7 +259,7 @@ object LegalContent {
 
         • Your personal files outside the application's storage.
 
-        There is one exception, and it is on Android 9 and older only: to save an exported report into your phone's Downloads folder, the app asks for the storage permission. It asks for that permission only when you export a report, and uses it for nothing else.
+        There is one exception, and it is on Android 9 and older only: when you save a portal document or an exported report into your phone's Downloads folder, the app asks for the storage permission. It asks only at that moment and uses it for nothing else. If you do not grant it, the file is saved inside the app instead.
 
         We do not use advertising systems, activity tracking tools, analytics services or online crash reporting services.
 
@@ -787,7 +787,7 @@ object LegalContent {
 
         ### College Events
 
-        Events listed on the college's public website are shown on the Home screen, with the date, time, title and venue the college printed, soonest first. An event opens the college's own page for it when the college published one.
+        Events listed on the college's public website are shown on the Home screen, with the date, time, title and venue the college printed. They are listed soonest first while an event is still to come. When none is, the most recent past events are shown instead, newest first. An event opens the college's own page for it when the college published one.
 
         ## 4. Real Information, Not Made-Up Information
 
