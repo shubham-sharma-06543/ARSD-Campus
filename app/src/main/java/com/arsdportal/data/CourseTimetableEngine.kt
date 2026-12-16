@@ -229,13 +229,16 @@ object CourseTimetableEngine {
             warnings.add(
                 "The \"${targetSheet.name}\" sheet holds several timetables and none of them says which semester and section it is, so no periods are shown."
             )
-        } else if (chosenBlock !== targetSheet) {
+        } else if (chosenBlock.block !== targetSheet) {
+            // The section is named only when the block itself stated it, never because it is the
+            // section that was asked for.
+            val where = "semester $targetSem" +
+                (if (chosenBlock.matchedSection && chosenSection.isNotBlank()) " section $chosenSection" else "")
             warnings.add(
-                "The \"${targetSheet.name}\" sheet holds several timetables; the one shown is the block for semester $targetSem" +
-                    (if (chosenSection.isBlank()) "" else " section $chosenSection") + "."
+                "The \"${targetSheet.name}\" sheet holds several timetables; the one shown is the block for $where."
             )
         }
-        val extraction = chosenBlock?.let { extractClassesFromSheet(it, facultyPapers, snapshot) }
+        val extraction = chosenBlock?.let { extractClassesFromSheet(it.block, facultyPapers, snapshot) }
             ?: SheetExtraction(emptyList(), emptyList(), 0)
         val parsedClasses = extraction.classes
         if (parsedClasses.isEmpty()) {
@@ -495,7 +498,6 @@ object CourseTimetableEngine {
         section: String
     ): XlsxSheetContent? {
         val valid = sheets.filter { it.daySchedules.isNotEmpty() }.ifEmpty { sheets }
-            .ifEmpty { sheets }
         if (valid.isEmpty()) return null
 
         val romanSem = arrayOf("", "I", "II", "III", "IV", "V", "VI", "VII", "VIII")[targetSem.coerceIn(1, 8)]
@@ -579,15 +581,21 @@ object CourseTimetableEngine {
     }
 
     /**
+     * One block of a stacked sheet, and whether that block itself stated the section. The caller
+     * may only name the section when it did.
+     */
+    internal data class BlockPick(val block: XlsxSheetContent, val matchedSection: Boolean)
+
+    /**
      * The block of a stacked sheet that belongs to this student, or null when no block says which
      * semester and section it is.
      *
      * Null is a real answer: it means the sheet cannot be read for this student, and the caller
      * shows nothing rather than a week made of four semesters.
      */
-    internal fun pickBlock(sheet: XlsxSheetContent, targetSem: Int, section: String): XlsxSheetContent? {
+    internal fun pickBlock(sheet: XlsxSheetContent, targetSem: Int, section: String): BlockPick? {
         val blocks = splitBlocks(sheet)
-        if (blocks.size <= 1) return sheet
+        if (blocks.size <= 1) return BlockPick(sheet, matchedSection = false)
         val roman = arrayOf("", "I", "II", "III", "IV", "V", "VI", "VII", "VIII")[targetSem.coerceIn(1, 8)]
         val semPattern = Regex("\\b(?:SEM|SEMESTER)\\.?\\s*(?:$targetSem|$roman)\\b", RegexOption.IGNORE_CASE)
         val secPattern = if (section.isBlank()) {
@@ -595,17 +603,24 @@ object CourseTimetableEngine {
         } else {
             Regex("\\bSEC(?:TION)?\\.?\\s*[- ]?\\s*$section\\b", RegexOption.IGNORE_CASE)
         }
-        val best = blocks.map { block ->
-            val text = block.daySchedules.joinToString(" ") { day ->
-                day.entries.joinToString(" ") { it.details }
-            }
-            var score = 0
-            if (semPattern.containsMatchIn(text)) score += 2
-            if (secPattern != null && secPattern.containsMatchIn(text)) score += 1
-            score to block
-        }.maxByOrNull { it.first } ?: return null
-        return if (best.first >= 2) best.second else null
+        val forSemester = blocks.filter { block ->
+            semPattern.containsMatchIn(blockText(block))
+        }
+        if (forSemester.isEmpty()) return null
+        if (secPattern != null) {
+            val forSection = forSemester.filter { secPattern.containsMatchIn(blockText(it)) }
+            // One block naming both the semester and the section is the answer, and only then is
+            // the section a fact the caller may state.
+            if (forSection.size == 1) return BlockPick(forSection.single(), matchedSection = true)
+            if (forSection.size > 1) return null
+        }
+        // No block named the section. One block for this semester is still unambiguous, and it is
+        // reported as matching the semester only, so nothing claims a section it never read.
+        return if (forSemester.size == 1) BlockPick(forSemester.single(), matchedSection = false) else null
     }
+
+    private fun blockText(block: XlsxSheetContent): String =
+        block.daySchedules.joinToString(" ") { day -> day.entries.joinToString(" ") { it.details } }
 
     internal fun extractAvailableSections(sheets: List<XlsxSheetContent>, targetSem: Int): List<String> {
         val valid = sheets.filter { it.daySchedules.isNotEmpty() }.ifEmpty { sheets }

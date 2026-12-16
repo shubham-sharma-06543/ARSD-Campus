@@ -101,9 +101,11 @@ class TimetableSheetPickTest {
     fun theBlockForTheStudentIsTheOneWithTheirSemesterAndSection() {
         val first = CourseTimetableEngine.pickBlock(stacked, targetSem = 1, section = "A")
         assertNotNull(first)
-        assertTrue(first!!.daySchedules.first().entries.first().details.contains("Sem I Sec A"))
+        assertTrue(first!!.block.daySchedules.first().entries.first().details.contains("Sem I Sec A"))
+        assertTrue(first.matchedSection)
         val thirdB = CourseTimetableEngine.pickBlock(stacked, targetSem = 3, section = "B")
-        assertTrue(thirdB!!.daySchedules.first().entries.first().details.contains("Sem III Sec B"))
+        assertTrue(thirdB!!.block.daySchedules.first().entries.first().details.contains("Sem III Sec B"))
+        assertTrue(thirdB.matchedSection)
     }
 
     @Test
@@ -116,6 +118,51 @@ class TimetableSheetPickTest {
     @Test
     fun anOrdinarySheetIsItsOwnBlock() {
         val single = sheet("I SEM A", listOf("Monday" to "RS DSC-IMME", "Tuesday" to "SN DSC-ISE"))
-        assertSame(single, CourseTimetableEngine.pickBlock(single, 1, "A"))
+        val pick = CourseTimetableEngine.pickBlock(single, 1, "A")
+        assertSame(single, pick?.block)
+        // The sheet name says A, but the block itself said nothing about a section, so the caller
+        // must not claim one.
+        assertEquals(false, pick?.matchedSection)
+    }
+
+    /** Two blocks of the same semester, whose section is written in a header row, not in every cell. */
+    private val sameSemester = XlsxSheetContent(
+        name = "Sheet1",
+        subtitle = "",
+        daySchedules = listOf(
+            XlsxDaySchedule("Monday", listOf(cell("Section A"))),
+            XlsxDaySchedule("Tuesday", listOf(cell("BSc(H) Chem Sem I Physical Chemistry Theo"))),
+            XlsxDaySchedule("Wednesday", listOf(cell("BSc(H) Chem Sem I Physical Chemistry Lab"))),
+            XlsxDaySchedule("Monday", listOf(cell("Section B"))),
+            XlsxDaySchedule("Tuesday", listOf(cell("BSc(H) Chem Sem I Organic Chemistry Theo"))),
+            XlsxDaySchedule("Wednesday", listOf(cell("BSc(H) Chem Sem I Organic Chemistry Lab")))
+        ),
+        fallbackRows = emptyList()
+    )
+
+    @Test
+    fun twoBlocksOfTheSameSemesterAreToldApartByTheSectionEachOneStates() {
+        val forB = CourseTimetableEngine.pickBlock(sameSemester, targetSem = 1, section = "B")
+        assertNotNull(forB)
+        assertTrue(forB!!.matchedSection)
+        assertTrue(forB.block.daySchedules.first().entries.first().details.contains("Section B"))
+        val forA = CourseTimetableEngine.pickBlock(sameSemester, targetSem = 1, section = "A")
+        assertTrue(forA!!.block.daySchedules.first().entries.first().details.contains("Section A"))
+    }
+
+    @Test
+    fun aSectionNeitherBlockStatesIsNotGuessed() {
+        // Both blocks are semester I and neither says C, so there is no answer, and the first one
+        // is not quietly taken as if it were.
+        assertNull(CourseTimetableEngine.pickBlock(sameSemester, targetSem = 1, section = "C"))
+    }
+
+    @Test
+    fun oneBlockOfASemesterIsTakenAndOnlyTheSemesterIsClaimed() {
+        // Two blocks, one of semester I and one of semester III, asked for without a section: the
+        // single semester-I block is unambiguous, and no section is claimed for it.
+        val pick = CourseTimetableEngine.pickBlock(stacked, targetSem = 1, section = "")
+        assertNotNull(pick)
+        assertEquals(false, pick!!.matchedSection)
     }
 }
