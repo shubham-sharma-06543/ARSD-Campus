@@ -604,13 +604,8 @@ fun HomeScreen(
                 stringResource(R.string.home_no_exams)
             } else {
                 val date = if (exam.whenMillis > 0L) examDateFormatter.format(Date(exam.whenMillis)) else exam.dateText
-                val days = if (exam.whenMillis > 0L) ExamsRepository.istDaysUntil(exam.whenMillis) else null
-                val countdown = when {
-                    days == null -> ""
-                    days <= 0 -> "Today"
-                    days == 1 -> "Tomorrow"
-                    else -> "In $days days"
-                }
+                // The same function the exam row uses, so the two can never disagree.
+                val countdown = ExamsRepository.examCountdown(exam.whenMillis)
                 listOf(
                     exam.paperName.ifBlank { "Paper ${exam.code}" },
                     date,

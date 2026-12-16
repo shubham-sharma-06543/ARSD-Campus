@@ -1458,6 +1458,22 @@ object ExamsRepository {
             .sortedBy { it.whenMillis }
 
     /** Calendar-day difference in Asia/Kolkata so an exam tomorrow morning never shows "Today". */
+    /**
+     * How far away a sitting is, in the words a student uses: "Today", "Tomorrow", "In 8 days".
+     *
+     * One function, because the same sentence was written twice - on Home's exam card and on the exam
+     * row - and two copies of a countdown are two chances to disagree about what "today" means.
+     */
+    fun examCountdown(whenMillis: Long, nowMillis: Long = System.currentTimeMillis()): String {
+        if (whenMillis <= 0L) return ""
+        val days = istDaysUntil(whenMillis, nowMillis)
+        return when {
+            days <= 0 -> "Today"
+            days == 1 -> "Tomorrow"
+            else -> "In $days days"
+        }
+    }
+
     fun istDaysUntil(targetMillis: Long, nowMillis: Long = System.currentTimeMillis()): Int {
         if (targetMillis <= 0L) return -1
         val nowCal = java.util.Calendar.getInstance(ist).apply {

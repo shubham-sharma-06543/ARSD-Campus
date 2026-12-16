@@ -667,13 +667,8 @@ private fun ExamEntryCard(
     onAddToCalendar: (() -> Unit)?
 ) {
     val dateLabel = if (entry.whenMillis > 0L) dateFormatter.format(Date(entry.whenMillis)) else entry.dateText
-    val daysLeft = ExamsRepository.istDaysUntil(entry.whenMillis)
-    val countdown = when {
-        isPast || entry.whenMillis <= 0L -> ""
-        daysLeft <= 0 -> "Today"
-        daysLeft == 1 -> "Tomorrow"
-        else -> "In $daysLeft days"
-    }
+    // One countdown for the whole app: Home's exam card calls the same function.
+    val countdown = if (isPast) "" else ExamsRepository.examCountdown(entry.whenMillis)
     // The calendar action exists when the caller offers it. It used to be hidden for rows the sheet
     // "left unsettled", but nothing ever set that flag - it was hardcoded false - so the condition
     // claimed a check that never happened. A row whose semester was carried rather than printed says
