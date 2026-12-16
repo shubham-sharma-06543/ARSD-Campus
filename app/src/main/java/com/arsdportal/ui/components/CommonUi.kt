@@ -243,6 +243,27 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier) {
     )
 }
 
+/**
+ * A line that says work is happening, and says it out loud once.
+ *
+ * A spinner on its own is silent to a screen reader and reads as a frozen screen to everyone
+ * else, so the words are part of the component rather than the caller's problem. The line is a
+ * polite live region: it is announced when it appears, and it does not interrupt anything.
+ */
+@Composable
+fun LoadingLine(message: String, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth()) {
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+        )
+    }
+}
+
 @Composable
 fun CleanSurfaceCard(
     modifier: Modifier = Modifier,

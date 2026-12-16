@@ -51,6 +51,7 @@ import com.arsdportal.data.HelpDeskContact
 import com.arsdportal.data.InAppDocument
 import com.arsdportal.data.ScholarshipInfo
 import com.arsdportal.ui.components.CleanSurfaceCard
+import com.arsdportal.ui.components.LoadingLine
 import com.arsdportal.ui.components.CompactDropdownSelector
 import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.PullRefreshHost
@@ -293,7 +294,7 @@ fun HelpDeskScreen(
             modifier = Modifier.fillMaxSize()
         ) {
             if (loading) {
-                item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                item { LoadingLine("Reading the college directory.") }
             }
             if (liveContacts.isEmpty() && !loading) {
                 item {

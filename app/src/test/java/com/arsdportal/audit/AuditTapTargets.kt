@@ -542,9 +542,26 @@ open class AuditTapTargets {
         }
     }
 
+    /**
+     * Decodes the bundled pictures up front. The real screen decodes them off the main thread, so
+     * a screenshot taken straight after composition would show empty boxes; this puts the decoded
+     * pictures in the cache first, which is exactly what a phone has after the first frame.
+     */
+    private fun primeBundledPictures() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        com.arsdportal.data.CampusPhotos.all.forEach { photo ->
+            if (com.arsdportal.ui.home.BundledPictures.get(photo.asset) != null) return@forEach
+            val bitmap = context.assets.open(
+                com.arsdportal.data.CampusPhotos.ASSET_DIR + "/" + photo.asset
+            ).use { android.graphics.BitmapFactory.decodeStream(it) }
+            if (bitmap != null) com.arsdportal.ui.home.BundledPictures.put(photo.asset, bitmap)
+        }
+    }
+
     /** The picture strip on its own, with the fifteen pictures that ship in the app. */
     @Test
     fun homePhotoStrip() = render("home-photo-strip") {
+        primeBundledPictures()
         AppFrame("Home", PrimaryTab.HOME) {
             androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(16.dp)) {
                 com.arsdportal.ui.home.HomePhotoStrip(
@@ -553,6 +570,19 @@ open class AuditTapTargets {
                     onDownloadBytes = null
                 )
             }
+        }
+    }
+
+    /** The See all list: every picture as a row with its caption, drawn with the pictures painted. */
+    @Test
+    fun photoList() = render("photo-list") {
+        primeBundledPictures()
+        AppFrame("Home", PrimaryTab.HOME) {
+            com.arsdportal.ui.home.PhotoListContent(
+                banners = com.arsdportal.ui.home.bannersOf(null),
+                onDownloadBytes = null,
+                modifier = Modifier.fillMaxSize()
+            )
         }
     }
 

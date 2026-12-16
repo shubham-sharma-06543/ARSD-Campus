@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -23,6 +24,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -86,7 +91,7 @@ fun FirstLaunchOnboardingScreen(
             ) { page ->
                 when (page) {
                     0 -> OnboardingPage(
-                        icon = Icons.Filled.School,
+                        visual = { DayVisual() },
                         title = "Your college day, in one place",
                         lines = listOf(
                             "Attendance, marks, timetable, exam dates and papers, all in one app.",
@@ -95,7 +100,7 @@ fun FirstLaunchOnboardingScreen(
                         spokenPage = "Page 1 of 3. Your college day, in one place."
                     )
                     1 -> OnboardingPage(
-                        icon = Icons.Filled.AccountCircle,
+                        visual = { PermissionsVisual() },
                         title = "What it takes, and why",
                         lines = listOf(
                             "Your roll number and name: to sign you in as yourself.",
@@ -107,13 +112,13 @@ fun FirstLaunchOnboardingScreen(
                         spokenPage = "Page 2 of 3. What it takes, and why."
                     )
                     else -> OnboardingPage(
-                        icon = Icons.Filled.Code,
+                        visual = { OpenSourceVisual() },
                         title = "You do not have to take our word for it",
                         lines = listOf(
-                            "The whole app is open source at github.com/shubham-sharma-06543/ARSD-Campus.",
-                            "Anyone can read what it does with your data, and check it for themselves."
+                            "The whole app is open source at",
+                            "github.com/shubham-sharma-06543/ARSD-Campus"
                         ),
-                        spokenPage = "Page 3 of 3. The code is public.",
+                        spokenPage = "Page 3 of 3. The code is public, and one part is coming soon.",
                         action = {
                             TextButton(
                                 onClick = onOpenSourceCode,
@@ -121,7 +126,10 @@ fun FirstLaunchOnboardingScreen(
                             ) {
                                 Text("Open the source code")
                             }
-                        }
+                        },
+                        // The chip belongs to this sentence, not to the page: it labels the one
+                        // part that is waiting, so it sits beside it and nowhere else.
+                        footer = { ComingSoonNote() }
                     )
                 }
             }
@@ -151,11 +159,12 @@ fun FirstLaunchOnboardingScreen(
 
 @Composable
 private fun OnboardingPage(
-    icon: ImageVector,
+    visual: @Composable () -> Unit,
     title: String,
     lines: List<String>,
     spokenPage: String,
-    action: (@Composable () -> Unit)? = null
+    action: (@Composable () -> Unit)? = null,
+    footer: (@Composable () -> Unit)? = null
 ) {
     // The page fades in as it arrives, which says "this is the next thing" without moving long
     // enough to be a distraction.
@@ -180,12 +189,7 @@ private fun OnboardingPage(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(72.dp)
-            )
+            visual()
             Spacer(Modifier.height(20.dp))
             Text(
                 text = title,
@@ -206,6 +210,10 @@ private fun OnboardingPage(
             if (action != null) {
                 Spacer(Modifier.height(12.dp))
                 action()
+            }
+            if (footer != null) {
+                Spacer(Modifier.height(20.dp))
+                footer()
             }
         }
     }
@@ -234,5 +242,123 @@ private fun Dots(count: Int, current: Int) {
                     )
             )
         }
+    }
+}
+
+/** The first page's picture: what a day looks like once it is in one place. */
+@Composable
+private fun DayVisual() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "Today",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = "78%",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        listOf(
+            "9:30" to "Political Theory",
+            "11:30" to "Indian Government",
+            "2:30" to "Comparative Politics"
+        ).forEach { pair ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = pair.first,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.width(56.dp)
+                )
+                Text(
+                    text = pair.second,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+    }
+}
+
+/** The second page's picture: the five things the app is given, each with its own mark. */
+@Composable
+private fun PermissionsVisual() {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        listOf(
+            Icons.Filled.Person,
+            Icons.Filled.Lock,
+            Icons.Filled.DateRange,
+            Icons.Filled.AccountCircle,
+            Icons.Filled.Notifications
+        ).forEach { mark ->
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = mark,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        }
+    }
+}
+
+/** The third page's picture: the code, and the one part that waits on the college. */
+@Composable
+private fun OpenSourceVisual() {
+    Box(
+        modifier = Modifier
+            .size(72.dp)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Code,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(36.dp)
+        )
+    }
+}
+
+/** The chip and the sentence it belongs to: the one part that waits on the college. */
+@Composable
+private fun ComingSoonNote() {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = "Coming Soon",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(horizontal = 14.dp, vertical = 6.dp)
+        )
+        Text(
+            text = "One part of the app waits on the college's approval. It is marked Coming Soon in Updates, and it comes back the moment they approve it.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
 }

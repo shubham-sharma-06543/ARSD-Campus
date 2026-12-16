@@ -30,6 +30,7 @@ import com.arsdportal.data.ChannelPostParser
 import com.arsdportal.data.FeedMediaKind
 import com.arsdportal.data.FeedPost
 import com.arsdportal.ui.components.CleanSurfaceCard
+import com.arsdportal.ui.components.LoadingLine
 import com.arsdportal.ui.components.RemoteThumbnailImage
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -89,11 +90,9 @@ fun FeedSection(
                 )
             }
             feed == null -> {
-                Text(
-                    text = "Reading the channel.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                // A line that moves and says what it is doing, so the wait never looks like a
+                // frozen screen and is announced once.
+                LoadingLine("Reading the channel.")
             }
             feed.posts.isEmpty() -> {
                 Text(

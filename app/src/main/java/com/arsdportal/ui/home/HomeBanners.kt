@@ -167,23 +167,37 @@ private fun PhotoListDialog(banners: List<HomeBanner>, onClose: () -> Unit) {
                         Text("Close")
                     }
                 }
-                androidx.compose.foundation.lazy.LazyColumn(
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                PhotoListContent(
+                    banners = banners,
+                    onDownloadBytes = null,
                     modifier = Modifier.fillMaxWidth().weight(1f)
-                ) {
-                    items(banners, key = { it.asset ?: it.photoUrl ?: it.caption }) { banner ->
-                        Column(Modifier.fillMaxWidth()) {
-                            PhotoWindow(banner = banner, onDownloadBytes = null)
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = banner.caption,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-                }
+                )
+            }
+        }
+    }
+}
+
+/** Every picture as a row with its caption. Its own composable, so it can be drawn and looked at. */
+@Composable
+fun PhotoListContent(
+    banners: List<HomeBanner>,
+    onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)?,
+    modifier: Modifier = Modifier
+) {
+    androidx.compose.foundation.lazy.LazyColumn(
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = modifier
+    ) {
+        items(banners, key = { it.asset ?: it.photoUrl ?: it.caption }) { banner ->
+            Column(Modifier.fillMaxWidth()) {
+                PhotoWindow(banner = banner, onDownloadBytes = onDownloadBytes)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = banner.caption,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
             }
         }
     }
@@ -246,9 +260,35 @@ private fun PhotoWindow(
     }
 }
 
+/**
+ * The bundled pictures, decoded once and kept in memory. Scrolling the strip and opening See all
+ * would otherwise decode the same file over and over, and a test can put a picture here to prove
+ * that it paints.
+ */
+object BundledPictures {
+    private val decoded = java.util.concurrent.ConcurrentHashMap<String, android.graphics.Bitmap>()
+
+    fun get(asset: String): android.graphics.Bitmap? = decoded[asset]
+
+    fun put(asset: String, bitmap: android.graphics.Bitmap) {
+        decoded[asset] = bitmap
+    }
+}
+
 /** A picture that ships inside the app, read off the main thread once and kept for the frame. */
 @Composable
 private fun BundledPicture(asset: String) {
+    // A picture already decoded paints on the first frame, with no blank box in between.
+    val ready = BundledPictures.get(asset)
+    if (ready != null) {
+        Image(
+            bitmap = ready.asImageBitmap(),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+        )
+        return
+    }
     val context = LocalContext.current
     val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, asset) {
         value = withContext(Dispatchers.IO) {
@@ -260,6 +300,7 @@ private fun BundledPicture(asset: String) {
         }
     }
     val picture = bitmap ?: return
+    BundledPictures.put(asset, picture)
     Image(
         bitmap = picture.asImageBitmap(),
         contentDescription = null,
