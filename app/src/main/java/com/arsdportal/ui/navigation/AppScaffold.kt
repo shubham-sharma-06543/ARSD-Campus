@@ -442,7 +442,10 @@ fun MainAppScaffold(
                         onOpenNotice = openNoticeOnce,
                         onOpenUpdateDialog = onOpenUpdateDialog,
                         onDismissUpdateBanner = onDismissUpdateBanner,
-                        onRefreshEvents = onRefreshEvents
+                        onRefreshEvents = onRefreshEvents,
+                        // The college's own page for the event, in the app's viewer: the same
+                        // viewer every other college page opens in, and not a signed-in one.
+                        onOpenEvent = { title, url -> onOpenWebPortal(title, url, false) }
                     )
                     AppRoute.Attendance -> AttendanceListScreen(
                         state = state,

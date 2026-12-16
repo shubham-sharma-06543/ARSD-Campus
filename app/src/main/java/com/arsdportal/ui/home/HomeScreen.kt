@@ -61,10 +61,13 @@ import com.arsdportal.R
 import com.arsdportal.PrimaryTab
 import com.arsdportal.data.AttendancePlanner
 import com.arsdportal.data.portalStatusFacts
+import com.arsdportal.data.CampusEventItem
 import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.CollegeWebsiteClient
 import com.arsdportal.data.ExamsRepository
 import com.arsdportal.data.InAppDocument
+import com.arsdportal.data.PublicLoadState
+import com.arsdportal.data.PublicSource
 import com.arsdportal.data.TimetableCodec
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.EmptyOrErrorState
@@ -99,7 +102,9 @@ fun HomeScreen(
     onOpenNotice: ((CollegeNotice) -> Unit)? = null,
     onOpenUpdateDialog: () -> Unit = {},
     onDismissUpdateBanner: () -> Unit = {},
-    onRefreshEvents: () -> Unit = {}
+    onRefreshEvents: () -> Unit = {},
+    /** Opens one college event's own page, by its title and address. */
+    onOpenEvent: (String, String) -> Unit = { _, _ -> }
 ) {
     val snap = state.snapshot
     val sem = LocalSemanticColors.current
@@ -653,6 +658,46 @@ fun HomeScreen(
             }
         }
 
+        // Block 4b: College events. One stop per event, soonest first, and only what has not
+        // happened yet. The section is not on the screen at all when there is nothing to say.
+        val upcomingEvents = upcomingCampusEvents(state.events)
+        val eventsNotice = state.publicNotices[PublicSource.Events]
+        if (upcomingEvents.isNotEmpty() || eventsNotice != null) {
+            item {
+                SectionHeader(stringResource(R.string.home_events), icon = Icons.Filled.DateRange)
+                if (upcomingEvents.isEmpty()) {
+                    // Nothing upcoming, and the read did not simply succeed: say which of the three
+                    // facts is true instead of an empty section that reads like no events exist.
+                    Text(
+                        text = eventsNotice?.message.orEmpty(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    // A saved list is only worth a retry when the site could not be reached;
+                    // when the site answered with nothing, the notice says so and stops there.
+                    if (eventsNotice != null && eventsNotice.state == PublicLoadState.CouldNotLoad) {
+                        TextButton(onClick = onRefreshEvents) {
+                            Text(eventsNotice.actionLabel)
+                        }
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.tight)) {
+                        upcomingEvents.forEach { event ->
+                            CollegeEventRow(event = event, onOpen = onOpenEvent)
+                        }
+                    }
+                    if (eventsNotice != null) {
+                        Spacer(Modifier.height(Spacing.tight))
+                        Text(
+                            text = eventsNotice.message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = sem.warning
+                        )
+                    }
+                }
+            }
+        }
+
         // Block 5: Notifications. His own channel, the newest post, and the way into the rest.
         item {
             SectionHeader(stringResource(R.string.home_notifications), icon = Icons.Filled.Notifications)
@@ -971,4 +1016,111 @@ private fun QuickTile(
         }
         }
     }
+}
+
+/**
+ * One college event. The date, the title and the venue are drawn as three lines and said as one
+ * stop, so a screen reader hears one event rather than three unrelated facts. A row that has a
+ * notice behind it is a button and says so; a row with no notice is plain text, because a card
+ * that looks tappable and does nothing is worse than text.
+ */
+@Composable
+private fun CollegeEventRow(event: CampusEventItem, onOpen: (String, String) -> Unit) {
+    val whenText = listOf(event.dateText.trim(), event.timeText.trim())
+        .filter { it.isNotBlank() }
+        .joinToString(" · ")
+    val title = event.title.trim()
+    val venue = event.venue.trim()
+    val spoken = listOf(whenText, title, venue).filter { it.isNotBlank() }.joinToString(". ")
+    val openHint = stringResource(R.string.home_event_open_hint)
+    val label = if (event.url.isBlank()) spoken else spoken + ". " + openHint
+    CleanSurfaceCard(
+        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = label },
+        onClick = if (event.url.isBlank()) null else ({ onOpen(title, event.url) })
+    ) {
+        if (whenText.isNotBlank()) {
+            Text(
+                text = whenText,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (venue.isNotBlank()) {
+            Text(
+                text = venue,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+// The forms the college's own event cards print: "28 July 2026 (Tuesday)" and "16 July 2026".
+// The weekday in brackets is dropped before parsing, and nothing else is guessed.
+private val CAMPUS_EVENT_DATE_FORMATS = listOf(
+    "d MMMM yyyy",
+    "d MMM yyyy",
+    "d MMMM, yyyy",
+    "d MMM, yyyy",
+    "d/M/yyyy",
+    "d-M-yyyy",
+    "yyyy-MM-dd"
+)
+
+/** The day an event falls on, at midnight in the college's timezone, or 0 when its date cannot be read. */
+private fun campusEventDay(dateText: String): Long {
+    // "Sept" is the one abbreviation SimpleDateFormat will not take, and the college has printed
+    // it before. Only the date line is touched, never a title.
+    val cleaned = dateText.replace(Regex("\\([^)]*\\)"), " ")
+        .replace("Sept", "Sep")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+    if (cleaned.isBlank()) return 0L
+    for (pattern in CAMPUS_EVENT_DATE_FORMATS) {
+        val format = SimpleDateFormat(pattern, Locale.US).apply {
+            isLenient = false
+            timeZone = TimeZone.getTimeZone("Asia/Kolkata")
+        }
+        val day = runCatching { format.parse(cleaned)?.time ?: 0L }.getOrDefault(0L)
+        if (day > 0L) return day
+    }
+    return 0L
+}
+
+/**
+ * The events still to come, soonest first. An event dated today still counts, because a student can
+ * still walk into it. An entry whose date cannot be read is left out rather than put at the top or
+ * given a date it does not have; the college's own page is where that entry is read.
+ */
+private fun upcomingCampusEvents(
+    events: List<CampusEventItem>,
+    nowMillis: Long = System.currentTimeMillis()
+): List<CampusEventItem> {
+    val startOfToday = Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata")).apply {
+        timeInMillis = nowMillis
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+    val seen = HashSet<String>()
+    return events
+        .asSequence()
+        .filter { it.title.isNotBlank() }
+        .map { it to campusEventDay(it.dateText) }
+        .filter { (_, day) -> day >= startOfToday }
+        .sortedBy { (_, day) -> day }
+        .filter { (event, _) -> seen.add(event.id) }
+        .map { (event, _) -> event }
+        .toList()
 }

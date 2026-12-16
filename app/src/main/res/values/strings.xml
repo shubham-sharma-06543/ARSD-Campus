@@ -147,6 +147,8 @@
     <string name="home_open_timetable">Open timetable</string>
     <string name="home_no_classes_yet">No classes yet</string>
     <string name="home_exam_section">Exam</string>
+    <string name="home_events">College events</string>
+    <string name="home_event_open_hint">Opens the college\'s page for this event</string>
 
 
     <!-- Settings -->
