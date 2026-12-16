@@ -1,6 +1,5 @@
 package com.arsdportal.ui.attendance
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -11,8 +10,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -455,9 +452,7 @@ private fun AttendanceRow(
 @Composable
 fun SubjectDetailScreen(
     paperId: String,
-    state: AppUiState,
-    onOpenStudy: (String) -> Unit = {},
-    onOpenSyllabus: () -> Unit = {}
+    state: AppUiState
 ) {
     val sem = LocalSemanticColors.current
     val paper = state.snapshot?.attendance?.firstOrNull { it.id == paperId }
@@ -497,14 +492,73 @@ fun SubjectDetailScreen(
                 )
             }
         }
-        // Official summary card
+        // Block 6: the subject in one card. Everything the college gives for this paper that a
+        // student acts on, in sentences: the number, the fraction behind it, what to do about it,
+        // and where the numbers come from. The study links live in their own tab.
         item {
+            val status = AttendancePlanner.statusOf(plan)
             val isShort = paper.hasClasses && !plan.safe
-            CleanSurfaceCard(
-                borderColor = if (isShort) sem.warning else MaterialTheme.colorScheme.outlineVariant,
-                modifier = Modifier.animateContentSize()
-            ) {
-                Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+            val heldText = pluralStringResource(R.plurals.classes, paper.effectiveHeld, paper.effectiveHeld)
+            val benefitLine = benefitPhrase(paper)
+            val fractionLine = buildString {
+                append(paper.effectiveAttended)
+                append(" of ")
+                append(heldText)
+                benefitLine?.let { append(", "); append(it) }
+            }
+            val planLine = when (status) {
+                PaperStatus.SHORT ->
+                    "Short. Attend the next ${pluralStringResource(R.plurals.classes, plan.mustAttend, plan.mustAttend)} to reach ${state.targetAttendancePercent}%."
+                PaperStatus.CLOSE ->
+                    "Close. One more missed class puts you below ${state.targetAttendancePercent}%."
+                PaperStatus.SAFE ->
+                    "Safe. You can miss ${pluralStringResource(R.plurals.more_classes, plan.canMiss, plan.canMiss)}."
+                PaperStatus.NO_CLASSES ->
+                    "No classes recorded for this paper yet."
+            }
+            val paperLeft = remember(paper.paperName, state.classes) {
+                AttendancePlanner.remainingClassesFor(paper.paperName, state.classes)
+            }
+            val outOfReach = paper.hasClasses && !plan.safe && paperLeft != null &&
+                AttendancePlanner.project(
+                    attended = paper.effectiveAttended,
+                    held = paper.effectiveHeld,
+                    attendExtra = paperLeft,
+                    missExtra = 0
+                ) < target
+            val outOfReachLine = if (outOfReach) {
+                "Even attending every class left this semester will not reach ${state.targetAttendancePercent}%."
+            } else null
+            val sourceLine = "Attended and held come from the college page. " +
+                "${state.targetAttendancePercent}% is your target, set in Settings."
+            val statusColor = if (isShort) sem.warning else sem.success
+            CleanSurfaceCard {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics(mergeDescendants = true) {
+                            contentDescription = buildString {
+                                append(paper.paperName)
+                                append(". ")
+                                append(paper.category.label)
+                                if (paper.faculty.isNotBlank()) {
+                                    append(", ")
+                                    append(paper.faculty)
+                                }
+                                append(". ")
+                                if (paper.hasClasses) {
+                                    append(formatPercent(paper.percentExact))
+                                    append(". ")
+                                }
+                                append(fractionLine)
+                                append(". ")
+                                append(planLine)
+                                append(" ")
+                                outOfReachLine?.let { append(it); append(" ") }
+                                append(sourceLine)
+                            }
+                        }
+                ) {
                     Text(
                         text = paper.paperName,
                         style = MaterialTheme.typography.titleMedium,
@@ -520,88 +574,44 @@ fun SubjectDetailScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Bottom
-                    ) {
-                        Text(
-                            text = if (paper.hasClasses) formatPercent(paper.percentExact) else "No classes yet",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = when {
-                                !paper.hasClasses -> MaterialTheme.colorScheme.onSurfaceVariant
-                                isShort -> sem.warning
-                                else -> sem.success
-                            }
-                        )
-                        if (paper.hasClasses) {
-                            Text(
-                                text = if (paper.totalBenefit > 0) {
-                                    // The Bft. Med./ECA/Sports/NCC/NSS columns are classes the
-                                    // college credits to this paper for medical or activity
-                                    // reasons. They are not another paper's lectures, and the
-                                    // old wording said they were.
-                                    "${paper.effectiveAttended} of ${pluralStringResource(R.plurals.classes, paper.effectiveHeld, paper.effectiveHeld)} counted, plus ${pluralStringResource(R.plurals.classes, paper.totalBenefit, paper.totalBenefit)} for attendance benefits"
-                                } else {
-                                    "${paper.effectiveAttended} of ${pluralStringResource(R.plurals.classes, paper.effectiveHeld, paper.effectiveHeld)} counted"
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+                    Text(
+                        text = if (paper.hasClasses) {
+                            "${formatPercent(paper.percentExact)} · $fractionLine"
+                        } else {
+                            "No classes yet"
+                        },
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (paper.hasClasses) statusColor else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     if (paper.hasClasses) {
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(10.dp))
                         DecorativeProgressBar(
                             fraction = (paper.percentExact / 100.0).toFloat(),
-                            isWarning = isShort
+                            isWarning = isShort,
+                            targetFraction = (state.targetAttendancePercent / 100f)
                         )
-                        Spacer(Modifier.height(10.dp))
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = planLine,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (paper.hasClasses) statusColor else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (outOfReachLine != null) {
+                        Spacer(Modifier.height(4.dp))
                         Text(
-                            text = if (plan.safe) {
-                                "You can miss ${pluralStringResource(R.plurals.more_classes, plan.canMiss, plan.canMiss)} and stay at or above ${state.targetAttendancePercent}%."
-                            } else {
-                                "Attend the next ${pluralStringResource(R.plurals.classes, plan.mustAttend, plan.mustAttend)} in a row to reach ${state.targetAttendancePercent}%."
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (isShort) sem.warning else sem.success
-                        )
-                        // The same label as the overall plan: the college publishes the marks,
-                        // not the advice.
-                        Text(
-                            text = "Worked out by the app from your own attendance record. The college does not publish this.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = outOfReachLine,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = sem.warning
                         )
                     }
-                }
-                Spacer(Modifier.height(10.dp))
-                // The pair share one height, so a label that wraps does not leave the other button
-                // short and the two do not look like different kinds of control.
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = { onOpenStudy(paper.paperName) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Text("Notes & PYQs", maxLines = 2, softWrap = true)
-                    }
-                    OutlinedButton(
-                        onClick = onOpenSyllabus,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Text("Syllabus", maxLines = 2, softWrap = true)
-                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = sourceLine,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
@@ -852,6 +862,33 @@ private fun StepperColumn(
             }
         }
     }
+}
+
+/**
+ * "including 2 credited for medical reasons", or null when the college credited nothing.
+ *
+ * The words name the columns the college actually printed, so a sports credit never reads as a
+ * medical one. It is one clause after the fraction, and only when there is something to credit.
+ */
+private fun benefitPhrase(paper: PaperAttendance): String? {
+    val kinds = LinkedHashMap<String, Int>()
+    fun add(name: String, value: Int) {
+        if (value > 0) kinds[name] = (kinds[name] ?: 0) + value
+    }
+    paper.months.forEach { m ->
+        add("medical", m.medical)
+        add("extra-curricular", m.eca)
+        add("sports", m.sports)
+        add("National Cadet Corps", m.ncc)
+        add("National Service Scheme", m.nss)
+    }
+    val total = kinds.values.sum()
+    if (total <= 0) return null
+    val reasons = when (kinds.size) {
+        1 -> "${kinds.keys.first()} reasons"
+        else -> kinds.keys.dropLast(1).joinToString(", ") + " and " + kinds.keys.last() + " reasons"
+    }
+    return "including $total credited for $reasons"
 }
 
 internal fun visiblePartialWarnings(snapshot: Snapshot?): List<String> =

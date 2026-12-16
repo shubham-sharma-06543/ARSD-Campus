@@ -340,16 +340,11 @@ fun MainAppScaffold(
                         onSelectPaper = { paper -> navigateOnce(AppRoute.SubjectDetail(paper.id)) },
                         onSignInAgain = onSignInAgain
                     )
+                    // No study callbacks: the Attendance flow has no Notes, PYQs or Syllabus
+                    // links in it any more. They live in their own tab.
                     is AppRoute.SubjectDetail -> SubjectDetailScreen(
                         paperId = route.paperId,
-                        state = state,
-                        onOpenStudy = onOpenSubjectStudy,
-                        onOpenSyllabus = {
-                            if (activation.allow()) {
-                                onSelectPrimaryTab(PrimaryTab.ACADEMICS)
-                                onSelectAcademicsTab(AcademicsTab.SYLLABI)
-                            }
-                        }
+                        state = state
                     )
                     is AppRoute.Academics -> AcademicsScreen(
                         state = state,
