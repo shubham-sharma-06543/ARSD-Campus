@@ -261,7 +261,7 @@ fun DocumentViewerScreen(
                     ) {
                         CircularProgressIndicator(modifier = Modifier.size(32.dp))
                         Text(
-                            text = "Opening ${document.sourceLabel}...",
+                            text = "Opening the college page...",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

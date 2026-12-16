@@ -440,7 +440,7 @@ fun UpdateDialog(
                         val stepLabel = updateState.failedStep
                         if (!stepLabel.isNullOrBlank()) {
                             Text(
-                                text = "The update stopped while it was checking the file.",
+                                text = updateStepSentence(stepLabel),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -523,4 +523,19 @@ private fun copyToClipboard(context: android.content.Context, text: String): Boo
 /** Remembers, for this run of the app, that the notification question has been asked. */
 private object NotificationAsk {
     var settled = false
+}
+
+/**
+ * What a student is told when the update stopped, in the words of the step it stopped at. The
+ * step's own name is for the log, not for the screen.
+ */
+private fun updateStepSentence(step: String?): String {
+    android.util.Log.w("UpdateDialog", "update stopped at step: $step")
+    return when (step?.lowercase()?.trim()) {
+        "verify", "checksum", "sha", "sha256" -> "The update stopped while it was checking the file."
+        "download", "downloading" -> "The update stopped while it was downloading. Try again."
+        "install", "installing" -> "The update stopped while it was installing. Try again."
+        "permission", "unknown sources" -> "Android did not allow the install. Allow installs from this app and try again."
+        else -> "The update stopped. Try again."
+    }
 }

@@ -949,7 +949,11 @@ object AppUpdater {
     }
 
     /** What the prompt says it checks before installing, worded for what the release published. */
-    fun checksumSentence(published: Boolean): String =
-        "The app checks the download before installing it, so a file that arrived broken or " +
-            "was changed on the way will not install."
+    fun checksumSentence(published: Boolean): String = if (published) {
+        "This release published a SHA-256 for the file. The app checks the download against it " +
+            "before installing, so a file that arrived broken or was changed on the way will not install."
+    } else {
+        "This release did not publish a SHA-256, so the app can only check that the file is a " +
+            "valid ARSD Campus build signed with the same key. It cannot check it byte for byte."
+    }
 }

@@ -437,9 +437,9 @@ fun SettingsScreen(
             ) {
                 Text(
                     when {
-                        state.syncing -> "Syncing..."
+                        state.syncing -> "Refreshing..."
                         statusFacts != null -> "Try again"
-                        else -> "Sync now"
+                        else -> "Refresh"
                     }
                 )
             }

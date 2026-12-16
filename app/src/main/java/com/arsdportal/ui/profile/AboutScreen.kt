@@ -144,7 +144,7 @@ fun AboutScreen(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "Version ${BuildConfig.VERSION_NAME} · Independent Student Project",
+                text = "Version ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -176,7 +176,7 @@ fun AboutScreen(
         }
 
         CleanSurfaceCard {
-            Text("About the Developer", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+            Text("About the developer", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
             Spacer(Modifier.height(8.dp))
             Text(
                 text = "ARSD Campus was built by Shubham Sharma, a visually impaired student of Atma Ram Sanatan Dharma College.",

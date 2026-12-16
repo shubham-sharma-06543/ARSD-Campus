@@ -139,10 +139,10 @@
     <!-- Settings -->
     <string name="settings_high_contrast">High contrast</string>
     <string name="settings_high_contrast_hint">Stronger text contrast and border outlines.</string>
-    <string name="settings_shortage_alerts">Attendance shortage &amp; summary alerts</string>
+    <string name="settings_shortage_alerts">Attendance alerts and the weekly summary</string>
     <string name="settings_shortage_alerts_hint">A warning when a subject drops below your target, and a weekly summary.</string>
     <string name="settings_exam_reminders">Exam reminders</string>
-    <string name="settings_exam_reminders_hint">A reminder a day and a half before an exam the app found for your papers.</string>
+    <string name="settings_exam_reminders_hint">A reminder 36 hours before an exam the app matched to your papers.</string>
     <string name="settings_notifications">Notifications</string>
     <string name="settings_record_changes">Changes to my record</string>
     <string name="settings_record_changes_hint">One quiet note when a check finds a change in your attendance, marks or exams. Never for a check that found nothing.</string>

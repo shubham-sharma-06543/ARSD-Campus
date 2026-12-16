@@ -477,7 +477,7 @@ fun MainAppScaffold(
                     body = com.arsdportal.data.LegalContent.disclaimerAndPurpose
                 )
                 AppRoute.AboutUs -> LegalScreen(
-                    title = "About Us",
+                    title = "About the developer",
                     body = com.arsdportal.data.LegalContent.aboutUs +
                         "\nVersion " + com.arsdportal.BuildConfig.VERSION_NAME +
                         ", build " + com.arsdportal.BuildConfig.VERSION_CODE + ".\n"

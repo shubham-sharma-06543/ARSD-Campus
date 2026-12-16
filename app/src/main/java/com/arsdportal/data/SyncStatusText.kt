@@ -13,7 +13,7 @@ fun syncStatusText(
 ): String = when {
     fetchedAt <= 0L -> "Nothing fetched from the portal yet."
     freshness == DataFreshness.FRESH -> "Checked $liveClock."
-    else -> "Showing saved data from $savedClock. Not fetched since."
+    else -> "Saved copy from $savedClock."
 }
 
 /**
