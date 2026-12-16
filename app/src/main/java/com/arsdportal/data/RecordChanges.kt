@@ -81,7 +81,11 @@ object RecordDiff {
         return after.mapNotNull { now ->
             val key = now.paperCode.ifBlank { now.paperName }
             val was = old[key] ?: return@mapNotNull null
-            if (was.held == now.held && was.attended == now.attended) null else now.paperName
+            // Compare the figures the app shows, not the raw month sums: a revision the
+            // college makes to its own total is a change the student should hear about.
+            if (was.effectiveHeld == now.effectiveHeld &&
+                was.effectiveAttended == now.effectiveAttended
+            ) null else now.paperName
         }.distinct()
     }
 

@@ -75,9 +75,12 @@ class AttendanceTotalsTest {
     }
 
     @Test
-    fun aPaperTotalLowerThanTheMonthsIsIgnored() {
-        // If the column carries something that is not a running total (a month total, a
-        // stale figure), it must not shrink the paper below what the months add up to.
+    fun aPaperTotalBelowTheMonthSumIsStillThePaperTotal() {
+        // The reverse case, and the one the app got wrong: two month rows of 20 held each,
+        // and a "Final Lect. Held" of 20. The month sum (40) is higher than the paper total
+        // (20) because the same month arrived twice, and the app used to overrule the college
+        // and show 40 held. The college's own figure is the one it will act on, so 20/15 is
+        // what the paper reads, and the month rows stay as they came for the month screen.
         val html = page(
             """
             <tr><td>2322101103</td><td>Public Administration</td><td>TE</td><td>Aug</td><td>20</td><td>15</td><td>20</td><td>15</td><td>Dr. Iyer</td></tr>
@@ -85,7 +88,11 @@ class AttendanceTotalsTest {
             """
         )
         val paper = PortalParser.groupAttendance(PortalParser.attendance(Jsoup.parse(html))).first()
-        assertEquals(40, paper.effectiveHeld)
-        assertEquals(25, paper.effectiveAttended)
+        assertEquals(20, paper.effectiveHeld)
+        assertEquals(15, paper.effectiveAttended)
+        assertEquals(75.0, paper.percentExact, 0.001)
+        // The month rows are untouched: 20 + 20 held, 15 + 10 attended.
+        assertEquals(40, paper.held)
+        assertEquals(25, paper.attended)
     }
 }

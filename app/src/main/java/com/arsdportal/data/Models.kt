@@ -76,6 +76,14 @@ data class AttendanceRow(
     val totalBenefit: Int get() = medical + eca + sports + ncc + nss
 }
 
+/**
+ * One paper, grouped from its month rows.
+ *
+ * [held] and [attended] are what the month rows add up to, kept for the month screen and for
+ * comparison. [effectiveHeld] and [effectiveAttended] are the college's own totals when the
+ * page printed them, and they are the figures the app shows and plans with: the college's
+ * total wins even when it is lower than the month sum.
+ */
 data class PaperAttendance(
     val paperCode: String,
     val paperName: String,

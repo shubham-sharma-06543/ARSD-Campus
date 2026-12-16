@@ -517,7 +517,15 @@ object PortalParser {
             // page without that column falls back to adding the months up.
             val paperHeld = list.maxOfOrNull { it.finalHeld } ?: 0
             val paperAttended = list.maxOfOrNull { it.finalAttended } ?: 0
-            val hasPaperTotal = paperHeld > 0 && paperHeld >= monthHeld
+            // Whenever the page prints the column, the college's figure is the paper total,
+            // including when it is *below* the sum of the months. This used to require
+            // paperHeld >= monthHeld and quietly replaced the college's total with the sum
+            // otherwise, which showed a student more held lectures than the college counts.
+            // A month sum above the paper total happens when the same month arrives twice
+            // (a second faculty row, a revised month, a second paper type) or when the
+            // college revises a month down. The end-of-term figure is the one the college
+            // will act on, so it wins; the months stay in the group for the month screen.
+            val hasPaperTotal = paperHeld > 0
             PaperAttendance(
                 paperCode = first.paperCode,
                 // The portal shortens a paper name on some month rows: the same code prints
