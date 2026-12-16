@@ -388,7 +388,16 @@ internal fun ExamsTab(
 
                     if (missingPapers.isNotEmpty()) {
                         items(missingPapers, key = { "missing_${it.first}" }) { (code, name) ->
-                            ExamMissingRow(name = name, code = code)
+                            // A paper whose sheet prints no sitting time has a published date and no
+                            // time, so "no exam date has been published" would be false for it. It
+                            // gets its own sentence, and only ever one of the two.
+                            ExamMissingRow(
+                                name = name,
+                                code = code,
+                                noPrintedTime = exams.noTimePapers.any {
+                                    it.paperCode.trim() == code.trim()
+                                }
+                            )
                         }
                     }
 
@@ -639,7 +648,7 @@ internal fun provenanceLine(exams: com.arsdportal.data.ExamResult): String {
  * never left believing his paper is unsupported.
  */
 @Composable
-private fun ExamMissingRow(name: String, code: String) {
+private fun ExamMissingRow(name: String, code: String, noPrintedTime: Boolean = false) {
     val sem = MaterialTheme.colorScheme
     CleanSurfaceCard(
         modifier = Modifier.semantics(mergeDescendants = true) {},
@@ -651,8 +660,13 @@ private fun ExamMissingRow(name: String, code: String) {
             color = sem.onSurface
         )
         Spacer(Modifier.height(Spacing.hairline))
+        // One sentence or the other, never both: the date is missing, or the time is.
         Text(
-            text = "No exam date has been published for this paper yet.",
+            text = if (noPrintedTime) {
+                "The sheet does not print a sitting time for this paper, so no time is shown."
+            } else {
+                "No exam date has been published for this paper yet."
+            },
             style = MaterialTheme.typography.bodySmall,
             color = sem.onSurfaceVariant
         )

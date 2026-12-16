@@ -2,19 +2,7 @@ package com.arsdportal.ui.academics
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Text
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,7 +10,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.arsdportal.AcademicsTab
 import com.arsdportal.AppUiState
 import com.arsdportal.data.InAppDocument
@@ -63,10 +50,11 @@ fun AcademicsScreen(
         // the same as a missing one; here the fourth tab moves to a second line instead. Each tab
         // is one stop, carries the tab role and its own selected state, so the current section is
         // announced without the reader having to work it out from the colours.
-        SubTabRow(
-            tabs = allTabs,
-            selected = state.academicsTab,
-            onSelect = onSelectSubTab
+        SectionSwitchRow(
+            labels = allTabs.map { it.label },
+            selectedIndex = allTabs.indexOf(state.academicsTab).coerceAtLeast(0),
+            onSelect = { onSelectSubTab(allTabs[it]) },
+            testTag = "academics_sections"
         )
         SubtleDivider()
 
@@ -146,66 +134,6 @@ private fun StudyHome(
                 onOpenDocument = onOpenDocument,
                 onOpenWebPortal = onOpenWebPortal
             )
-        }
-    }
-}
-
-/**
- * The Academics sub-tabs: one row that wraps, never one that scrolls.
- *
- * Every tab is a single stop with the tab role and its own selected state. The row is a
- * selectable group, so a reader moving through it hears "tab, 2 of 4" rather than a list of
- * unrelated buttons.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SubTabRow(
-    tabs: List<AcademicsTab>,
-    selected: AcademicsTab,
-    onSelect: (AcademicsTab) -> Unit
-) {
-    FlowRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectableGroup()
-            .testTag("academics_sections")
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        tabs.forEach { tab ->
-            val isSelected = selected == tab
-            // One component for both states, so tapping a section does not replace the node under
-            // his finger with a different one.
-            Surface(
-                modifier = Modifier.selectable(
-                    selected = isSelected,
-                    role = Role.Tab,
-                    onClick = { onSelect(tab) }
-                ),
-                shape = MaterialTheme.shapes.small,
-                color = if (isSelected) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surface
-                },
-                border = BorderStroke(
-                    1.dp,
-                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                )
-            ) {
-                Text(
-                    text = tab.label,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (isSelected) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                    // No ellipsis at a large font setting: the label wraps inside its own tab.
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)
-                )
-            }
         }
     }
 }

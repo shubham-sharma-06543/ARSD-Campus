@@ -76,6 +76,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -976,11 +977,14 @@ fun SectionSwitchRow(
     labels: List<String>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // Kept so a UI test can still find the row it found before the two copies were merged.
+    testTag: String? = null
 ) {
     FlowRow(
         modifier = modifier
             .fillMaxWidth()
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
             .selectableGroup()
             .padding(horizontal = Spacing.betweenCards, vertical = Spacing.insideCard),
         horizontalArrangement = Arrangement.spacedBy(Spacing.insideCard),

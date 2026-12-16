@@ -1,12 +1,8 @@
 package com.arsdportal.ui.feed
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import com.arsdportal.ui.theme.Spacing
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -16,10 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,17 +27,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.arsdportal.AppUiState
 import com.arsdportal.data.CollegeFeed
 import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.FeedPost
 import com.arsdportal.data.NoticeCategory
+import com.arsdportal.ui.components.SectionSwitchRow
 import com.arsdportal.ui.components.LoadingLine
 import com.arsdportal.ui.notices.NoticesScreen
 
@@ -104,54 +96,13 @@ fun NoticesWithChannel(
         // selectable group, each tab carrying the tab role and its own selected state. It used to be
         // a scrolling row, which hid a section off the edge at a large text size - and a hidden
         // destination is the same as a missing one.
-        @OptIn(ExperimentalLayoutApi::class)
-        FlowRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .selectableGroup()
-                .padding(horizontal = Spacing.betweenCards, vertical = Spacing.insideCard),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.insideCard),
-            verticalArrangement = Arrangement.spacedBy(Spacing.insideCard)
-        ) {
-            sections.forEachIndexed { index, section ->
-                val isSelected = safeCurrent == index
-                Surface(
-                    modifier = Modifier.selectable(
-                        selected = isSelected,
-                        role = Role.Tab,
-                        onClick = { current = index }
-                    ),
-                    shape = MaterialTheme.shapes.small,
-                    color = if (isSelected) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surface
-                    },
-                    border = BorderStroke(
-                        1.dp,
-                        if (isSelected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant
-                        }
-                    )
-                ) {
-                    Text(
-                        text = labelOf(section),
-                        // Bold as well as tinted and outlined, so the choice does not rest on colour.
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                        ),
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                        modifier = Modifier.padding(horizontal = Spacing.betweenCards, vertical = Spacing.betweenCards)
-                    )
-                }
-            }
-        }
+        // The section switch is the app's sub-tab pattern: one row that wraps rather than scrolls,
+        // one selectable group, each tab carrying the tab role and its own selected state.
+        SectionSwitchRow(
+            labels = sections.map { labelOf(it) },
+            selectedIndex = safeCurrent,
+            onSelect = { current = it }
+        )
         // One swipe, one section. The drag is measured to its end and applied once, so there is no
         // settling animation to carry it further and no pager state to fight over.
         var dragTotal by remember { mutableStateOf(0f) }
