@@ -910,19 +910,37 @@ object ExamsRepository {
      * of his own codes is looked for inside the run, so a match is a code he actually holds and
      * never an invented one.
      */
-    internal fun codesOn(line: String, targets: Set<String>): List<String> {
-        val out = LinkedHashSet<String>()
-        for (m in codeRe.findAll(line)) out.add(m.value)
+    internal fun codesOn(line: String, targets: Set<String>): List<Pair<String, String>> {
+        val out = LinkedHashSet<Pair<String, String>>()
+        for (m in codeRe.findAll(line)) out.add(m.value to m.value.filter { it.isDigit() })
         for (run in gluedRunRe.findAll(line)) {
             for (t in targets) {
                 val digits = digitsOnly(t)
                 if (digits.length in PAPER_CODE_MIN..PAPER_CODE_MAX && run.value.contains(digits)) {
-                    out.add(digits)
+                    out.add(run.value to digits)
                 }
+            }
+        }
+        // A code the text layer printed with a letter inside it - the South Campus sheets give
+        // "6t013921" for 61013921 and "610r334s" for 61013345. The letter is only read as a digit
+        // when the result is one of his own codes, so the search space is his codes and nothing is
+        // invented: a run that does not spell one of them stays unreadable.
+        for (run in alnumRunRe.findAll(line)) {
+            val printed = run.value
+            if (printed.length !in PAPER_CODE_MIN..PAPER_CODE_MAX) continue
+            if (!printed.any { it.isLetter() } || !printed.any { it.isDigit() }) continue
+            for (t in targets) {
+                val digits = digitsOnly(t)
+                if (digits.length != printed.length) continue
+                val spells = digits.indices.all { i -> printed[i] == digits[i] || printed[i].isLetter() }
+                if (spells) out.add(printed to digits)
             }
         }
         return out.toList()
     }
+
+    /** A run of letters and digits that could be a paper code: six to twelve characters. */
+    private val alnumRunRe = Regex("\\b[A-Za-z0-9]{6,12}\\b")
     private val fullDateRe = Regex("\\b(\\d{1,2})[-/.](\\d{1,2})[-/.](\\d{4})\\b")
     private val partDateRe = Regex("^(\\d{2})-(\\d{2})-$")
     // A sheet prints a time as 9:00 AM, 9.00 AM, 09:00 hrs, or 14:30 on a 24-hour clock. The
@@ -1112,15 +1130,22 @@ object ExamsRepository {
                 pendingDate = null
                 if (codesOnLine.isEmpty()) {
                     announcedDate = ownDate
-                    // A date separator starts a new block, so nothing is carried across it.
+                    // A date separator starts a new block, so nothing is carried across it - except a
+                    // semester printed on the date line itself, which the South Campus sheets do
+                    // ("04th Dec.,2026      III"). That one is printed, not inferred, so it governs
+                    // the rows under it without a label.
                     blockSubject = ""
-                    blockSemester = ""
+                    blockSemester = Regex("(?:^|\\s)(\\d{1,2}|I{1,3}|IV|V|VI{0,3})\\s*$")
+                        .find(line)
+                        ?.groupValues
+                        ?.get(1)
+                        ?.let { SemesterText.arabic(it) }
+                        .orEmpty()
                 } else {
                     rowDate = ownDate
                 }
             }
-            for (rawCode in codesOnLine) {
-                val code = rawCode.filter { it.isDigit() }
+            for ((rawCode, code) in codesOnLine) {
                 if (code !in targetSet) continue
                 // The live sheets print one paper code several times, on different dates and in
                 // different sessions (the same Generic Elective paper sits on the 19th at 9:30

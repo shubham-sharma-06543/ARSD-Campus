@@ -17,7 +17,7 @@ class GluedCodeTest {
     @Test
     fun oneOfHisCodesIsFoundInsideAGluedRun() {
         val line = "               I 208100101912081001002   ABC      Basic Assamese"
-        val codes = ExamsRepository.codesOn(line, setOf("2081001019", "2322101101"))
+        val codes = ExamsRepository.codesOn(line, setOf("2081001019", "2322101101")).map { it.second }
         assertTrue(codes.contains("2081001019"))
         assertTrue(codes.none { it.length == 21 })
     }
@@ -31,7 +31,10 @@ class GluedCodeTest {
     @Test
     fun anOrdinaryLineIsUnchanged() {
         val line = "Applied Psychology      III    12113301     Stress Management"
-        assertEquals(listOf("12113301"), ExamsRepository.codesOn(line, setOf("12113301")))
+        assertEquals(
+            listOf("12113301"),
+            ExamsRepository.codesOn(line, setOf("12113301")).map { it.second }
+        )
     }
 
     @Test
