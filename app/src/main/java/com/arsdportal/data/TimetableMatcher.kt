@@ -68,7 +68,7 @@ object TimetableMatcher {
         // a subject token plus a place. A header, a department label or a teacher row has neither,
         // and those are exactly the cells that were being claimed. The teacher rule below is the
         // one exception, because a cell that names only a teacher is how some sheets write a class.
-        if (!CellSplitter.looksLikeClass(cellText)) {
+        if (!CellSplitter.looksLikeClass(cellText, teacherTokens(registered))) {
             val wanted = teacherKey(teacherText)
             if (wanted.length >= 3) {
                 registered.filter { paper -> paper.teachers.any { teacherKey(it) == wanted } }
@@ -230,6 +230,17 @@ object TimetableMatcher {
         }
         return hits.singleOrNull()
     }
+
+    /**
+     * The words a registered paper's teachers are known by, so a cell that names a subject and a
+     * person counts as a class even when it prints no room and no section.
+     */
+    private fun teacherTokens(registered: List<RegisteredPaper>): Set<String> =
+        registered.flatMap { it.teachers }
+            .flatMap { it.split(' ', ',', '.') }
+            .map { it.trim().lowercase(Locale.US) }
+            .filter { it.length >= 4 }
+            .toSet()
 
     /** Levenshtein distance, small enough here that the plain table is the cheapest way. */
     private fun editDistance(a: String, b: String): Int {

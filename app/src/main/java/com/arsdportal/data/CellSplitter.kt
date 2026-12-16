@@ -44,9 +44,24 @@ object CellSplitter {
         return out.filter { it.isNotBlank() }
     }
 
-    /** A part looks like a class when it names a subject and says where, or for which semester. */
-    fun looksLikeClass(part: String): Boolean =
-        subjectOf(part) != null && placeOf(part) != null
+    /**
+     * A part looks like a class when it names a subject and either says where it is or names a
+     * teacher. A subject and a person is a class - some sheets write the class that way - while a
+     * header, a department label or a bare teacher with no subject is not.
+     */
+    fun looksLikeClass(part: String, knownTeachers: Set<String> = emptySet()): Boolean {
+        if (subjectOf(part) == null) return false
+        if (placeOf(part) != null) return true
+        return namesATeacher(part, knownTeachers)
+    }
+
+    /** Whether the part carries a teacher: a title, or a name the sheet's legend or portal lists. */
+    fun namesATeacher(part: String, knownTeachers: Set<String> = emptySet()): Boolean {
+        val tokens = part.split(Regex("[\\s,;/()]+")).filter { it.isNotBlank() }
+        if (tokens.any { TITLE.matches(it.trim('.')) }) return true
+        if (knownTeachers.isEmpty()) return false
+        return tokens.any { it.lowercase(Locale.US) in knownTeachers }
+    }
 
     /**
      * What a part says its subject is, or null.
