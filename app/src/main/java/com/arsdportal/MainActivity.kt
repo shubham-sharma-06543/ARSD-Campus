@@ -152,6 +152,8 @@ class MainActivity : FragmentActivity() {
 
         setContent {
             val state by vm.state.collectAsState()
+            // Collected here so the dialog redraws on its own, without the app state changing.
+            val downloadProgress by vm.downloadProgress.collectAsState()
             val lifecycleOwner = LocalLifecycleOwner.current
 
             // The three things this app actually needs, asked where they belong: after signing
@@ -354,6 +356,7 @@ class MainActivity : FragmentActivity() {
                             if (state.updateState.showDialog && state.updateState.available != null) {
                                 UpdateDialog(
                                     updateState = state.updateState,
+                                    progress = downloadProgress,
                                     onStartDownload = vm::downloadAndInstallUpdate,
                                     onCancelDownload = vm::cancelUpdateDownload,
                                     onInstallReadyApk = vm::installReadyUpdateApk,

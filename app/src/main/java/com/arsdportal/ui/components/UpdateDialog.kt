@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.arsdportal.data.AppUpdateUiState
+import com.arsdportal.DownloadProgress
 import com.arsdportal.data.AppUpdater
 import com.arsdportal.data.ChangelogNotes
 import com.arsdportal.data.CrashLog
@@ -110,6 +111,7 @@ fun UpdateBannerCard(
 @Composable
 fun UpdateDialog(
     updateState: AppUpdateUiState,
+    progress: DownloadProgress,
     onStartDownload: () -> Unit,
     onCancelDownload: () -> Unit,
     onInstallReadyApk: () -> Unit,
@@ -320,9 +322,9 @@ fun UpdateDialog(
                     }
 
                     if (updateState.downloading) {
-                        val total = updateState.totalBytes.coerceAtLeast(info.apkSizeBytes)
+                        val total = progress.totalBytes.coerceAtLeast(info.apkSizeBytes)
                         val rawFraction = if (total > 0L) {
-                            (updateState.downloadedBytes.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                            (progress.downloadedBytes.toFloat() / total.toFloat()).coerceIn(0f, 1f)
                         } else 0f
                         val animatedFraction by animateFloatAsState(
                             targetValue = rawFraction,
@@ -341,18 +343,18 @@ fun UpdateDialog(
                                 Text(
                                     text = buildString {
                                         append("Downloading ")
-                                        append(AppUpdater.formatSize(updateState.downloadedBytes))
+                                        append(AppUpdater.formatSize(progress.downloadedBytes))
                                         append(" of ")
                                         append(AppUpdater.formatSize(total))
                                         append(", ")
                                         append((rawFraction * 100).toInt())
                                         append(" percent")
-                                        val speedLabel = AppUpdater.formatSpeed(updateState.speedBytesPerSecond)
+                                        val speedLabel = AppUpdater.formatSpeed(progress.speedBytesPerSecond)
                                         if (speedLabel.isNotBlank()) {
                                             append(", ")
                                             append(speedLabel)
                                         }
-                                        val etaLabel = AppUpdater.formatEta(updateState.etaSeconds)
+                                        val etaLabel = AppUpdater.formatEta(progress.etaSeconds)
                                         if (etaLabel.isNotBlank()) {
                                             append(", ")
                                             append(etaLabel)
@@ -364,7 +366,7 @@ fun UpdateDialog(
                             } else {
                                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                                 Text(
-                                    text = "Downloading ${AppUpdater.formatSize(updateState.downloadedBytes)}",
+                                    text = "Downloading ${AppUpdater.formatSize(progress.downloadedBytes)}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

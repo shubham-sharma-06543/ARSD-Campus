@@ -15,10 +15,13 @@ import com.arsdportal.core.LoginFailedException
 import com.arsdportal.core.NetworkClient
 import com.arsdportal.core.NetworkUnavailableException
 import com.arsdportal.core.PortalCertificate
+import com.arsdportal.core.PortalBreaker
 import com.arsdportal.core.PortalCertificateState
 import com.arsdportal.core.PortalUnavailableException
+import com.arsdportal.core.ReadGate
 import com.arsdportal.core.RequestCancelledException
 import com.arsdportal.core.SessionExpiredException
+import com.arsdportal.core.UpdateCheckPolicy
 import com.arsdportal.core.counted
 import com.arsdportal.data.AcademicCalendarItem
 import com.arsdportal.data.OpenRefresh
@@ -203,6 +206,21 @@ sealed interface AppRoute {
     ) : AppRoute
 }
 
+/**
+ * How far the update download has got.
+ *
+ * Kept out of AppUiState on purpose. A download reports its progress several times a second, and
+ * every report used to replace the whole app state, which redrew every screen that reads it —
+ * the worst of it during a download, which is exactly when the phone is already busy. Only the
+ * update dialog collects this, so only the update dialog redraws.
+ */
+data class DownloadProgress(
+    val downloadedBytes: Long = 0L,
+    val totalBytes: Long = 0L,
+    val speedBytesPerSecond: Long = 0L,
+    val etaSeconds: Long = -1L
+)
+
 data class AppUiState(
     val onboardingComplete: Boolean = false,
     val showFirstLoginWelcome: Boolean = false,
@@ -349,6 +367,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // good saved record behind the login screen.
     private val initialSignedIn = store.hasLogin() || initialSnap != null
     private val effectiveLock = store.biometricLock && biometricAvailable && initialSignedIn
+
+    private val _downloadProgress = MutableStateFlow(DownloadProgress())
+
+    /** Only the update dialog reads this, so a progress tick redraws one dialog, not the app. */
+    val downloadProgress: StateFlow<DownloadProgress> = _downloadProgress.asStateFlow()
 
     private val _state = MutableStateFlow(
         AppUiState(
@@ -742,7 +765,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _state.update { it.copy(scholarshipsLoading = true) }
             try {
-                val fetched = repo.fetchScholarships(force = force)
+                val fetched = ReadGate.turn { repo.fetchScholarships(force = force) }
                 _state.update {
                     it.copy(
                         scholarships = fetched.items,
@@ -774,7 +797,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _state.update { it.copy(calendarLoading = true) }
             try {
-                val fetched = repo.fetchCalendar(force = force)
+                val fetched = ReadGate.turn { repo.fetchCalendar(force = force) }
                 _state.update {
                     it.copy(
                         calendarItems = fetched.items,
@@ -840,7 +863,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _state.update { it.copy(eventsLoading = true) }
             try {
-                val fetched = repo.fetchEvents(force = force)
+                val fetched = ReadGate.turn { repo.fetchEvents(force = force) }
                 _state.update {
                     it.copy(
                         events = fetched.items,
@@ -872,7 +895,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _state.update { it.copy(helpDeskLoading = true) }
             try {
-                val fetched = repo.fetchHelpDesk(force = force)
+                val fetched = ReadGate.turn { repo.fetchHelpDesk(force = force) }
                 _state.update {
                     it.copy(
                         helpDeskContacts = fetched.items,
@@ -904,7 +927,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         syllabiJob = viewModelScope.launch {
             _state.update { it.copy(syllabiLoading = true) }
             try {
-                val fetched = repo.fetchSyllabi(force = force)
+                val fetched = ReadGate.turn { repo.fetchSyllabi(force = force) }
                 _state.update {
                     it.copy(
                         syllabi = fetched.items,
@@ -936,7 +959,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _state.update { it.copy(societiesLoading = true) }
             try {
-                val fetched = repo.fetchSocieties(force = force)
+                val fetched = ReadGate.turn { repo.fetchSocieties(force = force) }
                 _state.update {
                     it.copy(
                         societies = fetched.items,
@@ -969,7 +992,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(departmentsLoading = true) }
             try {
                 val online = NetworkClient.isOnline(getApplication())
-                val fetched = repo.fetchDepartments(force = force)
+                val fetched = ReadGate.turn { repo.fetchDepartments(force = force) }
                 _state.update {
                     it.copy(
                         departments = fetched.items,
@@ -1562,8 +1585,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             try {
-                val snap = repo.refresh(force = force) { stage ->
-                    _state.update { it.copy(syncStage = stage) }
+                val snap = ReadGate.turn {
+                    repo.refresh(force = force) { stage ->
+                        _state.update { it.copy(syncStage = stage) }
+                    }
                 }
                 if (snap != null) {
                     val semChanged = previousSnap != null &&
@@ -1690,7 +1715,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         noticeJob = viewModelScope.launch {
             _state.update { it.copy(noticesLoading = true, noticesError = null) }
             try {
-                val (items, fetchedAt) = repo.fetchNotices(force = force)
+                val (items, fetchedAt) = ReadGate.turn { repo.fetchNotices(force = force) }
                 val seen = store.loadSeenNoticeIds()
                 val newIds = if (seen.isEmpty() && items.isNotEmpty()) {
                     store.saveSeenNoticeIds(items.map { it.id }.toSet())
@@ -1808,7 +1833,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         deptTimetablesJob = viewModelScope.launch {
             _state.update { it.copy(deptTimetablesLoading = true, deptTimetablesError = null) }
             val result = try {
-                Result.success(repo.fetchDepartmentTimetables(force = force))
+                Result.success(ReadGate.turn { repo.fetchDepartmentTimetables(force = force) })
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
@@ -2183,9 +2208,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val now = System.currentTimeMillis()
-        val minGap = if (manual) 0L else 15 * 60_000L
-        val elapsed = now - store.lastUpdateCheckAt
-        if (!manual && elapsed in 0 until minGap) {
+        // GitHub answers 60 requests an hour to one address, and the college puts every student
+        // behind one. So the app asks rarely, and after GitHub says the limit is reached it stays
+        // quiet for an hour instead of trying again on the next tap.
+        if (UpdateCheckPolicy.inCooldown(store.updateCooldownUntil, now)) {
+            if (manual) {
+                val msg = "Could not check for updates right now. GitHub is limiting how often this phone can ask, so please try again later."
+                _state.update { it.copy(updateState = it.updateState.copy(checking = false, error = msg)) }
+                showTransient(msg)
+            }
+            return
+        }
+        val due = if (manual) {
+            UpdateCheckPolicy.manualDue(store.lastUpdateCheckAt, now)
+        } else {
+            UpdateCheckPolicy.automaticDue(store.lastUpdateCheckAt, now)
+        }
+        if (!due) {
+            if (manual) showTransient("Checked a few minutes ago. Try again shortly.")
             return
         }
         updateCheckJob = viewModelScope.launch {
@@ -2270,6 +2310,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     if (manual) showTransient("You are on the newest version.")
                 }
+                UpdateCheckResult.RateLimited -> {
+                    // An hour of quiet, remembered across restarts, so a reopen does not spend
+                    // the next student's share of the same address's budget.
+                    store.updateCooldownUntil = UpdateCheckPolicy.cooldownUntil(checkedAt)
+                    val msg = "Could not check for updates right now. GitHub is limiting how often this phone can ask, so please try again later."
+                    _state.update {
+                        it.copy(
+                            updateState = it.updateState.copy(
+                                checking = false,
+                                checkedAtMillis = checkedAt,
+                                error = msg
+                            )
+                        )
+                    }
+                    if (manual) showTransient(msg)
+                }
                 is UpdateCheckResult.Failed -> {
                     _state.update {
                         it.copy(
@@ -2325,6 +2381,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         UpdateInstallState.reset()
         CrashLog.recordStep(app, "download-start", "v${info.versionName} ${info.apkFileName}")
         updateDownloadJob = viewModelScope.launch {
+            _downloadProgress.value = DownloadProgress(totalBytes = info.apkSizeBytes)
             _state.update {
                 it.copy(
                     updateState = it.updateState.copy(
@@ -2369,17 +2426,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         val eta = if (speed > 0L && total > read) (total - read) / speed else -1L
                         if (now - lastUiEmit >= 120L || (total > 0L && read == total)) {
                             lastUiEmit = now
-                            _state.update { cur ->
-                                if (!cur.updateState.downloading) cur
-                                else cur.copy(
-                                    updateState = cur.updateState.copy(
-                                        downloadedBytes = read,
-                                        totalBytes = total,
-                                        speedBytesPerSecond = speed,
-                                        etaSeconds = eta
-                                    )
-                                )
-                            }
+                            _downloadProgress.value = DownloadProgress(
+                                downloadedBytes = read,
+                                totalBytes = total,
+                                speedBytesPerSecond = speed,
+                                etaSeconds = eta
+                            )
                         }
                     },
                     isCancelled = { updateDownloadCancelled.get() },

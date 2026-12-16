@@ -141,10 +141,17 @@ class NetworkClient(
 
     fun get(url: String, referer: String? = null, retries: Int = 2): HttpResponse {
         requireHttps(url)
+        // While the portal is down the app stops asking for a couple of minutes rather than
+        // adding its retries to everyone else's.
+        if (!PortalBreaker.mayTry()) {
+            throw PortalUnavailableException(PlainLanguage.portalUnavailable(503), 503, url)
+        }
         var lastErr: IOException? = null
         for (attempt in 0..retries) {
             try {
-                return executeRequest("GET", url, null, referer, forceClose = attempt > 0)
+                val response = executeRequest("GET", url, null, referer, forceClose = attempt > 0)
+                PortalBreaker.recordSuccess()
+                return response
             } catch (e: javax.net.ssl.SSLException) {
                 throw CertificateProblemException("The college site's certificate has a problem.", e)
             } catch (e: java.security.cert.CertificateException) {
@@ -156,6 +163,8 @@ class NetworkClient(
                 }
             }
         }
+        // One logical request that ran out of retries is one failure, not one per attempt.
+        PortalBreaker.recordFailure()
         if (lastErr is TransientGatewayException) {
             throw PortalUnavailableException(PlainLanguage.portalUnavailable(lastErr.code), lastErr.code, lastErr.url)
         }
@@ -174,6 +183,8 @@ class NetworkClient(
         if (!RequestPolicy.maySendCredentialsTo(url)) {
             throw PortalUnavailableException("Blocked: your details would have been sent to another site.")
         }
+        // A sign-in is the student asking again, so it is not held back by the pause; it only
+        // does not add to it either way.
         val encoded = params.joinToString("&") { enc(it.first) + "=" + enc(it.second) }
         var lastErr: IOException? = null
         for (attempt in 0..retries) {
@@ -216,11 +227,15 @@ class NetworkClient(
         retries: Int = 2
     ): ByteArray? {
         requireHttps(url)
+        if (!PortalBreaker.mayTry()) return null
         for (attempt in 0..retries) {
             ensureNotCancelled()
             val result = runCatching { downloadBytesAttempt(url, maxBytes, readTimeoutMs, forceClose = attempt > 0) }
             val bytes = result.getOrNull()
-            if (bytes != null) return bytes
+            if (bytes != null) {
+                PortalBreaker.recordSuccess()
+                return bytes
+            }
             val err = result.exceptionOrNull()
             if (err is RequestCancelledException || err is DocumentTooLargeException) throw err
             // Don't waste retries on permanent 404/403 HTTP client errors.
@@ -231,6 +246,7 @@ class NetworkClient(
                 sleepCancellable(450L * (attempt + 1))
             }
         }
+        PortalBreaker.recordFailure()
         return null
     }
 

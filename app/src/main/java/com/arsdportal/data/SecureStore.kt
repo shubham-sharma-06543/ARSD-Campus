@@ -235,6 +235,11 @@ class SecureStore(context: Context) {
         get() = prefs.getBoolean("updateAlerts", false)
         set(v) = prefs.edit().putBoolean("updateAlerts", v).apply()
 
+    /** Until when the app leaves GitHub's release API alone, after it said the limit was reached. */
+    var updateCooldownUntil: Long
+        get() = prefs.getLong("updateCooldownUntil", 0L)
+        set(v) = prefs.edit().putLong("updateCooldownUntil", v).apply()
+
     /**
      * How often the phone checks the portal for a change in his record while the app is closed,
      * in minutes. 0 means never. One setting, so it can be slowed down or stopped without losing

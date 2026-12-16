@@ -77,6 +77,9 @@ sealed interface UpdateCheckResult {
     data class UpToDate(val latestTag: String) : UpdateCheckResult
     data object NoReleaseYet : UpdateCheckResult
     data class Failed(val message: String) : UpdateCheckResult
+
+    /** GitHub refused because this address has asked too often. Not a fault of the phone. */
+    data object RateLimited : UpdateCheckResult
 }
 
 sealed interface InstallLaunchResult {
@@ -208,9 +211,7 @@ object AppUpdater {
                     val code = conn.responseCode
                     if (code == 404) return@withContext UpdateCheckResult.NoReleaseYet
                     if (code == 403 || code == 429) {
-                        return@withContext UpdateCheckResult.Failed(
-                            "Could not check for updates right now. Try again later."
-                        )
+                        return@withContext UpdateCheckResult.RateLimited
                     }
                     if (code in 502..504 && attempt == 0) {
                         delay(500L)

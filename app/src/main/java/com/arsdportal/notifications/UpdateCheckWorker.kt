@@ -31,6 +31,13 @@ class UpdateCheckWorker(
         if (!store.updateAlerts) return Result.success()
         // A refused notification permission is not a failure: there is simply nothing to say.
         if (!ArsdAlerts.canPostNotifications(applicationContext)) return Result.success()
+        val now = System.currentTimeMillis()
+        if (!com.arsdportal.core.UpdateCheckPolicy.automaticDue(store.lastUpdateCheckAt, now)) {
+            return Result.success()
+        }
+        if (com.arsdportal.core.UpdateCheckPolicy.inCooldown(store.updateCooldownUntil, now)) {
+            return Result.success()
+        }
         return when (val result = AppUpdater.checkForUpdate()) {
             is UpdateCheckResult.Available -> {
                 ArsdAlerts.notifyUpdateAvailable(
@@ -38,6 +45,11 @@ class UpdateCheckWorker(
                     versionName = result.info.versionName,
                     tagName = result.info.tagName
                 )
+                Result.success()
+            }
+            UpdateCheckResult.RateLimited -> {
+                // The same hour of quiet the app keeps, shared with it through the store.
+                store.updateCooldownUntil = com.arsdportal.core.UpdateCheckPolicy.cooldownUntil(now)
                 Result.success()
             }
             // Every other answer means there is nothing worth a notification. A failed check is
