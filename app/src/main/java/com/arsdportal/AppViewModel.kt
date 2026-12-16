@@ -288,7 +288,6 @@ data class AppUiState(
     val pyqPapers: List<PyqSource.Paper> = emptyList(),
     val pyqLoading: Boolean = false,
     val pyqMessage: String? = null,
-    val pyqCourseLabel: String = "",
     val qbankLoading: Boolean = false,
     val scholarships: List<ScholarshipInfo> = emptyList(),
     val scholarshipsLoading: Boolean = false,
@@ -1074,7 +1073,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         it.copy(
                             pyqLoading = false,
                             pyqPapers = result.papers,
-                            pyqCourseLabel = result.courseLabel,
                             pyqMessage = if (result.papers.isEmpty()) {
                                 "The library has nothing for your papers in this semester yet."
                             } else null

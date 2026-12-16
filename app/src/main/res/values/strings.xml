@@ -19,29 +19,17 @@
     <string name="app_locked_title">ARSD Campus locked</string>
     <string name="app_locked_subtitle">Your academic record is locked.</string>
     <string name="unlock_button">Unlock</string>
-    <string name="biometric_prompt_title">Unlock ARSD Campus</string>
-    <string name="biometric_prompt_subtitle">Verify your identity to view your student record</string>
 
     <!-- Navigation & actions -->
-    <string name="action_back">Back</string>
-    <string name="action_settings">Settings</string>
-    <string name="action_refresh">Refresh</string>
-    <string name="action_save">Save</string>
-    <string name="action_share">Share</string>
-    <string name="action_listen">Listen</string>
-    <string name="action_stop_listening">Stop</string>
 
     <!-- Alerts & notifications -->
     <string name="notif_channel_attendance">Attendance Alerts</string>
     <string name="notif_channel_exams">Exam Reminders</string>
     <string name="notif_channel_updates">App Updates</string>
-    <string name="notif_attendance_short_title">Attendance needs attention</string>
     <string name="notif_attendance_digest_title">Weekly attendance summary</string>
     <string name="notif_exam_upcoming_title">Upcoming DU exam reminder</string>
 
     <!-- Updater -->
-    <string name="check_for_updates">Check for updates</string>
-    <string name="github_releases">GitHub Releases</string>
     <string name="you_section_studies">Your studies</string>
     <string name="you_export_title">Export attendance &amp; marks PDF</string>
     <string name="you_export_busy">Exporting PDF...</string>
@@ -58,7 +46,6 @@
     <string name="you_scholarships_subtitle">ARSD prizes, NSP &amp; E-District portals</string>
     <string name="you_societies_title">Student societies &amp; clubs</string>
     <string name="you_societies_subtitle">Directory of official ARSD societies</string>
-    <string name="you_section_app">App</string>
     <string name="you_settings_title">Settings</string>
     <string name="you_settings_subtitle">Appearance, notifications, target, privacy &amp; sync</string>
     <string name="you_update_ready">Update ready (version %1$s)</string>
@@ -79,13 +66,9 @@
     <string name="you_close">Close</string>
     <string name="you_show_more">Show details that are not filled (%1$d)</string>
     <string name="you_hide_more">Hide details that are not filled</string>
-    <string name="you_signature">Signature</string>
     <string name="you_photo_description">Your photograph</string>
     <string name="you_signature_description">Your signature</string>
     <string name="you_open_record">Open your full record</string>
-    <string name="welcome_identity">Built by Shubham Sharma, a visually impaired student of Atma Ram Sanatan Dharma College.</string>
-    <string name="welcome_what_it_is">Your attendance, marks, timetable and papers, straight from the ARSD student portal.</string>
-    <string name="welcome_not_run_by_college">The college does not run this app.</string>
 
     <!-- Sign-in -->
     <string name="login_roll_label">College roll number</string>
@@ -126,14 +109,8 @@
     <string name="home_set_up_timetable">Set up timetable</string>
     <string name="home_view_week">View week</string>
     <string name="home_open_timetable">Open timetable</string>
-    <string name="home_overall_attendance">Overall attendance</string>
     <string name="home_no_classes_yet">No classes yet</string>
-    <string name="home_attendance_empty">Attendance will appear once classes are recorded</string>
-    <string name="home_shortage">Shortage</string>
-    <string name="home_on_track">On track</string>
     <string name="home_exam_section">Exam</string>
-    <string name="home_upcoming_exam">Upcoming exam</string>
-    <string name="home_upcoming_exams">Upcoming exams</string>
 
 
     <!-- Settings -->
