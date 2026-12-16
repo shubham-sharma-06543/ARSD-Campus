@@ -92,7 +92,8 @@ fun ProfileScreen(
     // Which of the two papers views is showing, held above this screen so it survives a document
     // opening over the tab.
     papersByFaculty: Boolean = false,
-    onSelectPapersView: (Boolean) -> Unit = {}
+    onSelectPapersView: (Boolean) -> Unit = {},
+    onOpenStudyForPaper: ((com.arsdportal.data.PaperDetail) -> Unit)? = null
 ) {
     val snap = state.snapshot
     val p = snap?.profile
@@ -160,7 +161,8 @@ fun ProfileScreen(
                 papersAndFacultyItems(
                     papers = papers,
                     byFaculty = byFaculty,
-                    failed = state.syncError != null || state.sessionExpired
+                    failed = state.syncError != null || state.sessionExpired,
+                    onOpenStudyForPaper = onOpenStudyForPaper
                 )
             } else {
                 studentProfileItems(

@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
@@ -238,6 +239,20 @@ fun RecordDetailsScreen(state: AppUiState, onMessage: (String) -> Unit = {}) {
                         ),
                         onCopy = copyField
                     )
+                    // It opens a mail composer addressed to him and stops there. The row says so in
+                    // the words a reader hears, so nobody has to wonder whether tapping it sends.
+                    if (mentor.email.isNotBlank()) {
+                        SubtleDivider()
+                        val uriHandler = LocalUriHandler.current
+                        CompactActionRow(
+                            title = "Email ${mentor.name}",
+                            subtitle = "Opens a mail composer addressed to your mentor. Nothing is sent from this app.",
+                            showsChevron = false,
+                            onClick = {
+                                runCatching { uriHandler.openUri("mailto:${mentor.email.trim()}") }
+                            }
+                        )
+                    }
                 }
             }
         }

@@ -207,6 +207,16 @@ fun MainAppScaffold(
     val selectAcademicsTabOnce: (AcademicsTab) -> Unit = { tab ->
         if (activation.allow(key = "academics:" + tab.name)) onSelectAcademicsTab(tab)
     }
+    // A paper's own action: Study, on the notes half, with the paper in the search field the tab
+    // already has. The search field takes a query, so this needs nothing new.
+    val openStudyForPaper: (String) -> Unit = { paperName ->
+        if (activation.allow(key = "study:" + paperName)) {
+            if (paperName.isNotBlank()) onSearchNotes(paperName)
+            studySection = "notes"
+            onSelectPrimaryTab(PrimaryTab.ACADEMICS)
+            onSelectAcademicsTab(AcademicsTab.STUDY)
+        }
+    }
     val navigateOnce: (AppRoute) -> Unit = { target ->
         if (activation.allow(key = "route:" + target.toString())) onNavigate(target)
     }
@@ -495,6 +505,9 @@ fun MainAppScaffold(
                         onOpenActions = { navigateOnce(AppRoute.YourActions) },
                         papersByFaculty = papersByFaculty,
                         onSelectPapersView = { papersByFaculty = it },
+                        onOpenStudyForPaper = { paper ->
+                            openStudyForPaper(paper.paperName.ifBlank { paper.paperCode })
+                        },
                         onOpenAboutAndLegal = { navigateOnce(AppRoute.AboutAndLegal) },
                         onOpenCalendar = { navigateOnce(AppRoute.AcademicCalendar) },
                         onExportPdf = onExportPdf,

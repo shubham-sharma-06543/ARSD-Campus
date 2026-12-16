@@ -23,9 +23,11 @@ import com.arsdportal.AppUiState
 import com.arsdportal.data.PaperDetail
 import com.arsdportal.data.PaperTeacher
 import com.arsdportal.ui.components.CleanSurfaceCard
+import com.arsdportal.ui.components.CompactActionRow
 import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.SectionSwitchRow
+import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.theme.Spacing
 
 /**
@@ -42,7 +44,8 @@ import com.arsdportal.ui.theme.Spacing
 internal fun papersAndFacultyItems(
     papers: List<PaperDetail>,
     byFaculty: Boolean,
-    failed: Boolean
+    failed: Boolean,
+    onOpenStudyForPaper: ((PaperDetail) -> Unit)? = null
 ) {
     if (papers.isEmpty()) {
         item {
@@ -62,7 +65,7 @@ internal fun papersAndFacultyItems(
     } else if (byFaculty) {
         facultyItems(papers)
     } else {
-        paperItems(papers)
+        paperItems(papers, onOpenStudyForPaper)
     }
 }
 
@@ -122,14 +125,18 @@ internal fun paperSpokenLine(paper: PaperDetail): String {
 }
 
 /** Every paper he is registered for: what it is, where he sits, what it is worth, who takes it. */
-internal fun LazyListScope.paperItems(papers: List<PaperDetail>) {
+internal fun LazyListScope.paperItems(
+    papers: List<PaperDetail>,
+    onOpenStudyForPaper: ((PaperDetail) -> Unit)? = null
+) {
     item { SectionHeader("Your papers (${papers.size})") }
     items(keyedPapers(papers), key = { it.first }) { (_, paper) ->
-        CleanSurfaceCard(
-            modifier = Modifier.clearAndSetSemantics {
-                contentDescription = paperSpokenLine(paper)
-            }
-        ) {
+        CleanSurfaceCard {
+            Column(
+                modifier = Modifier.clearAndSetSemantics {
+                    contentDescription = paperSpokenLine(paper)
+                }
+            ) {
             Text(
                 text = paper.paperName.ifBlank { "Paper ${paper.paperCode}" },
                 style = MaterialTheme.typography.titleSmall,
@@ -175,6 +182,18 @@ internal fun LazyListScope.paperItems(papers: List<PaperDetail>) {
                     MaterialTheme.colorScheme.primary
                 }
             )
+            }
+            if (onOpenStudyForPaper != null) {
+                // The one action a paper has: the material for it. Its own stop, because a card that
+                // holds an action cannot be a single stop without hiding the action inside it.
+                SubtleDivider()
+                CompactActionRow(
+                    title = "Notes & past papers",
+                    subtitle = "Opens Study with this paper's name in the search field",
+                    showsChevron = false,
+                    onClick = { onOpenStudyForPaper(paper) }
+                )
+            }
         }
     }
 }
