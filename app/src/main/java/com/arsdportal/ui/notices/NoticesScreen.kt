@@ -258,7 +258,7 @@ fun NoticesScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             val syncText = if (state.noticesFetchedAt > 0L) {
-                                "${counted(filtered.size, "notice")} · checked ${formatRelativeAge(state.noticesFetchedAt)}"
+                                "${counted(filtered.size, "notice")} · Checked ${formatRelativeAge(state.noticesFetchedAt)}"
                             } else "From the college website and Delhi University notices"
                             Text(
                                 text = syncText,
