@@ -247,45 +247,47 @@ internal fun ExamsTab(
                     val now = System.currentTimeMillis()
                     val upcoming = ExamsRepository.upcomingExams(exams.entries, now)
                     val past = exams.entries.filter { it.whenMillis in 1 until now }
+                    // A paper with no date is a row like any other, carrying its own name. Absence
+                    // from the list was what made a student believe his paper was unsupported, so
+                    // nothing about the list may be silently shorter than his paper list.
+                    val missingPapers = exams.missing.map { code ->
+                        val trimmed = code.trim()
+                        val name = state.snapshot?.papers
+                            ?.firstOrNull { it.paperCode.trim() == trimmed }
+                            ?.paperName
+                            ?.takeIf { it.isNotBlank() }
+                        trimmed to (name ?: trimmed)
+                    }
 
-                    if (exams.missing.isNotEmpty()) {
-                        item(key = "sec_missing") {
-                            CleanSurfaceCard(borderColor = sem.warning) {
-                                Text(
-                                    text = if (exams.skippedSheets.isNotEmpty()) "Some sheets could not be checked" else "Papers not matched",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = sem.warning
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                // Named papers, not raw codes: a student cannot check a code he has
-                                // never seen, and "not matched" without the names reads as nothing
-                                // being wrong.
-                                val missingNames = exams.missing.map { code ->
-                                    state.snapshot?.papers?.firstOrNull {
-                                        it.paperCode.trim() == code.trim()
-                                    }?.paperName?.takeIf { it.isNotBlank() } ?: code
-                                }
-                                Text(
-                                    text = if (missingNames.size == 1) {
-                                        "No date has been published yet for ${missingNames.single()}."
-                                    } else {
-                                        "No date has been published yet for ${missingNames.size} of your papers: " +
-                                            missingNames.joinToString(", ") + "."
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                if (exams.sheetsRead.isNotEmpty()) {
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        text = "Checked ${exams.sheetsRead.size} " +
-                                            (if (exams.sheetsRead.size == 1) "sheet" else "sheets") +
-                                            ": " + exams.sheetsRead.joinToString(", ") + ".",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
+                    // The sheets that were read are named once, at the top: a student can see what
+                    // the app actually looked at before he reads any date, and a sheet that was
+                    // dropped is named here rather than being invisible.
+                    if (exams.sheetsRead.isNotEmpty() || exams.skippedSheets.isNotEmpty()) {
+                        item(key = "sheets_read") {
+                            Text(
+                                text = buildString {
+                                    if (exams.sheetsRead.isNotEmpty()) {
+                                        append("Checked ")
+                                        append(exams.sheetsRead.size)
+                                        append(if (exams.sheetsRead.size == 1) " sheet: " else " sheets: ")
+                                        append(exams.sheetsRead.joinToString(", "))
+                                        append(".")
+                                    }
+                                    if (exams.skippedSheets.isNotEmpty()) {
+                                        if (isNotEmpty()) append(" ")
+                                        append(
+                                            if (exams.skippedSheets.size == 1) "One sheet"
+                                            else "${exams.skippedSheets.size} sheets"
+                                        )
+                                        append(" could not be read: ")
+                                        append(exams.skippedSheets.joinToString(", "))
+                                        append(".")
+                                    }
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
                         }
                     }
 
@@ -371,6 +373,12 @@ internal fun ExamsTab(
                                 },
                                 onAddToCalendar = { openExamCalendar(entry) }
                             )
+                        }
+                    }
+
+                    if (missingPapers.isNotEmpty()) {
+                        items(missingPapers, key = { "missing_${it.first}" }) { (code, name) ->
+                            ExamMissingRow(name = name, code = code)
                         }
                     }
 
@@ -552,6 +560,40 @@ internal fun ExamsTab(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * A paper the sheets did not carry a date for, shown where its date would have been. It says the one
+ * thing that is true - no date has been published yet - and it says which paper, so a student is
+ * never left believing his paper is unsupported.
+ */
+@Composable
+private fun ExamMissingRow(name: String, code: String) {
+    val sem = MaterialTheme.colorScheme
+    CleanSurfaceCard(
+        modifier = Modifier.semantics(mergeDescendants = true) {},
+        borderColor = sem.outline
+    ) {
+        Text(
+            text = name,
+            style = MaterialTheme.typography.bodyMedium,
+            color = sem.onSurface
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = "No exam date has been published for this paper yet.",
+            style = MaterialTheme.typography.bodySmall,
+            color = sem.onSurfaceVariant
+        )
+        if (code.isNotBlank() && code != name) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = code,
+                style = MaterialTheme.typography.bodySmall,
+                color = sem.onSurfaceVariant
+            )
         }
     }
 }
