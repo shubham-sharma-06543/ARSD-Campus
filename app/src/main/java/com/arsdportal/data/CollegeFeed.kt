@@ -71,8 +71,9 @@ data class CollegeFeed(
     val posts: List<FeedPost>,
     val generatedAtText: String,
     /**
-     * The app's own "ARSD Campus Updates" channel, when the feed carries it. It is a separate
-     * channel with its own name and its own posts, never mixed into the college's.
+     * Never filled any more: the app carries one channel, its own, and that is what [channel] and
+     * [posts] hold. The field stays so a caller that still asks for a second channel gets nothing
+     * instead of the college's restricted one. See the guard test in CorrectnessFixesTest.
      */
     val own: CollegeFeed? = null
 )
@@ -132,11 +133,17 @@ object CollegeFeedParser {
                 "The channel feed is a newer version than this app reads. Updating the app will show it."
             )
         }
-        val channelJson = root.optJSONObject("channel")
-            ?: return FeedRead.Unreadable("The channel feed has no channel details in it.")
+        // Only the app's own channel is read. The college's first-year channel used to travel in
+        // the same document under the root keys; it is a restricted channel, the app has no
+        // business carrying it, and nothing at the root is read any more: a document that carries
+        // it is read for the app's own channel alone.
+        val ownJson = root.optJSONObject("announcements")
+            ?: return FeedRead.Unreadable("The feed does not carry the app's own channel.")
+        val channelJson = ownJson.optJSONObject("channel")
+            ?: return FeedRead.Unreadable("The feed has no channel details in it.")
         val title = channelJson.optString("title").trim()
         if (title.isEmpty()) {
-            return FeedRead.Unreadable("The channel feed does not say which channel it is.")
+            return FeedRead.Unreadable("The feed does not say which channel it is.")
         }
         val channel = FeedChannel(
             id = channelJson.opt("id")?.toString().orEmpty(),
@@ -144,7 +151,7 @@ object CollegeFeedParser {
             photoUrl = channelJson.optString("photo_url").takeIf { it.isNotBlank() && it != "null" },
             postCount = channelJson.optInt("post_count", 0)
         )
-        val postsJson = root.optJSONArray("posts") ?: JSONArray()
+        val postsJson = ownJson.optJSONArray("posts") ?: JSONArray()
         val posts = ArrayList<FeedPost>(postsJson.length())
         for (i in 0 until postsJson.length()) {
             val post = postsJson.optJSONObject(i) ?: continue
@@ -153,9 +160,8 @@ object CollegeFeedParser {
         return FeedRead.Read(
             CollegeFeed(
                 channel = channel,
-                posts = posts,
-                generatedAtText = root.optString("generated_at"),
-                own = readOwnChannel(root.optJSONObject("announcements"))
+                posts = posts.sortedByDescending { it.postedAtMillis },
+                generatedAtText = ownJson.optString("generated_at")
             )
         )
     }
@@ -166,30 +172,6 @@ object CollegeFeedParser {
      * be shown as the other's. A document without it, or with one this build cannot read, simply
      * has no second channel: that is not an error in the college's feed.
      */
-    private fun readOwnChannel(json: JSONObject?): CollegeFeed? {
-        if (json == null) return null
-        val channelJson = json.optJSONObject("channel") ?: return null
-        val title = channelJson.optString("title").trim()
-        if (title.isEmpty()) return null
-        val channel = FeedChannel(
-            id = channelJson.opt("id")?.toString().orEmpty(),
-            title = title,
-            photoUrl = channelJson.optString("photo_url").takeIf { it.isNotBlank() && it != "null" },
-            postCount = channelJson.optInt("post_count", 0)
-        )
-        val postsJson = json.optJSONArray("posts") ?: JSONArray()
-        val posts = ArrayList<FeedPost>(postsJson.length())
-        for (i in 0 until postsJson.length()) {
-            val post = postsJson.optJSONObject(i) ?: continue
-            posts.add(readPost(post) ?: continue)
-        }
-        return CollegeFeed(
-            channel = channel,
-            posts = posts.sortedByDescending { it.postedAtMillis },
-            generatedAtText = json.optString("generated_at")
-        )
-    }
-
     private fun readPost(json: JSONObject): FeedPost? {
         val id = json.opt("id")?.toString()?.trim().orEmpty()
         val dateText = json.optString("date").trim()
@@ -269,27 +251,6 @@ object CollegeFeedParser {
     }
 }
 
-/**
- * Who sees the channel at all. It is the college's first-year batch channel, so the gate is the
- * student, not the post: an enrollment beginning 26 is the 2026 admission batch, and when the
- * portal has not given an enrollment yet the first semester stands in for it. Every other batch
- * sees no channel, and no per-post filtering happens anywhere.
- */
-object FeedGate {
-    fun visible(enrolment: String, semester: String): Boolean {
-        val e = enrolment.trim()
-        if (e.startsWith("26")) return true
-        if (e.isNotEmpty()) return false
-        val s = semester.trim().trimStart('0')
-        return s == "1" || s.equals("I", ignoreCase = true)
-    }
-}
-
-/**
- * Where the channel feed comes from and where its last good copy lives. A copy the host serves
- * from its own cache is still a real copy, so an unchanged feed is not treated as no answer: the
- * post list is the channel's, and the line under the section says when it was fetched.
- */
 object CollegeFeedRepository {
 
     const val FEED_URL =

@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.5.36] - 2026-12-16 (One Channel)
+
+### Changed
+- **The college's first-year channel is no longer part of the app.** It is a restricted channel, so the app does not read it and no screen offers it, not even an empty one. Updates is the app's own channel and the college website's notices, and nothing else.
+
+### Fixed
+- **The five tab names fit on one line again on a narrow phone at the normal text size.** The bar was drawing them one size larger than before, which broke "Attendance" into "Attendanc / e" on the smallest screens. They are back at the size that fits, and they still scale with the text setting.
+
 ## [2.5.35] - 2026-12-16 (Eight Things That Were Wrong)
 
 ### Fixed

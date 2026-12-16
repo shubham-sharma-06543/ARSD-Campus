@@ -14,6 +14,8 @@ class CollegeFeedParserTest {
     {
       "schema": 1,
       "generated_at": "2026-12-15T14:03:11+05:30",
+      "announcements": {
+      "generated_at": "2026-12-15T14:03:11+05:30",
       "channel": {"id": 123, "title": "ARSD 2026 Batch", "photo_url": "https://example.test/c.jpg",
                   "photo_updated_at": "2026-12-01T10:00:00+05:30", "post_count": 57},
       "posts": [
@@ -33,6 +35,7 @@ class CollegeFeedParserTest {
          "media": [{"kind": "video", "url": null, "file_name": "tour.mp4", "size_bytes": 41943040,
                     "mime_type": "video/mp4", "width": 0, "height": 0, "hosted": false}]}
       ]
+      }
     }
     """.trimIndent()
 
@@ -135,19 +138,11 @@ class CollegeFeedParserTest {
     }
 
     @Test
-    fun theGateIsTheStudentNotThePost() {
-        assertTrue(FeedGate.visible("26ARSDBHPS000901", "I"))
-        assertFalse(FeedGate.visible("25ARSDBHPS000104", "III"))
-        assertFalse(FeedGate.visible("24ARSDBHPS000104", "V"))
-        // No enrollment yet: the first semester stands in, and nothing else does.
-        assertTrue(FeedGate.visible("", "I"))
-        assertTrue(FeedGate.visible("", "1"))
-        assertFalse(FeedGate.visible("", "III"))
-    }
-
-    @Test
-    fun theAppOwnChannelIsReadBesideTheCollegesAndNeverMixedIn() {
-        val withOwn = """
+    fun theCollegesChannelInTheSameDocumentIsNotRead() {
+        // A document that still carries the college's restricted channel beside the app's own.
+        // Only the app's own channel may come out of it: no post of the college's, and no second
+        // channel for a screen to draw.
+        val withCollegeChannel = """
         {
           "schema": 1,
           "generated_at": "2026-12-15T14:03:11+05:30",
@@ -160,16 +155,22 @@ class CollegeFeedParserTest {
           }
         }
         """.trimIndent()
-        val read = CollegeFeedParser.parse(withOwn) as FeedRead.Read
-        assertEquals("ARSD College 1st Year (2026-2030 Batch)", read.feed.channel.title)
-        assertEquals(listOf("College post"), read.feed.posts.map { it.text })
-        val own = read.feed.own
-        assertNotNull(own)
-        assertEquals("ARSD Campus Updates", own!!.channel.title)
-        assertEquals(listOf("Our own post"), own.posts.map { it.text })
-        // The two channels are separate lists: a post from one is never in the other.
-        assertTrue(read.feed.posts.none { it.text == "Our own post" })
-        assertTrue(own.posts.none { it.text == "College post" })
+        val read = CollegeFeedParser.parse(withCollegeChannel) as FeedRead.Read
+        assertEquals("ARSD Campus Updates", read.feed.channel.title)
+        assertEquals(listOf("Our own post"), read.feed.posts.map { it.text })
+        assertNull(read.feed.own)
+        assertTrue(read.feed.posts.none { it.text == "College post" })
+    }
+
+    @Test
+    fun aDocumentWithoutTheAppsOwnChannelIsNotAFeed() {
+        // Nothing to read means nothing to show. It is not an empty channel and it is not the
+        // college's channel either.
+        assertTrue(
+            CollegeFeedParser.parse(
+                """{"schema":1,"channel":{"title":"College"},"posts":[]}"""
+            ) is FeedRead.Unreadable
+        )
     }
 
     @Test

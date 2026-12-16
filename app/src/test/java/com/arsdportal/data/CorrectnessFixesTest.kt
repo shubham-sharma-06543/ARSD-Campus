@@ -161,6 +161,43 @@ class CorrectnessFixesTest {
         assertTrue("the privacy policy names files that do not exist: $missing", missing.isEmpty())
     }
 
+    // ---------------------------------------------------------------- the removed channel
+
+    @Test
+    fun theCollegeRestrictedChannelCannotComeBackThroughTheParser() {
+        // The gate object that decided who saw the college's first-year channel is gone, and the
+        // parser reads one channel only. If either comes back, this fails before it ships.
+        val feedSource = mainSources().first { it.name == "CollegeFeed.kt" }.readText()
+        assertFalse(
+            "the parser reads the college's channel at the root again",
+            feedSource.contains("root.optJSONObject(\"channel\")") ||
+                feedSource.contains("root.optJSONArray(\"posts\")")
+        )
+        assertTrue(
+            "the parser no longer reads the app's own channel",
+            feedSource.contains("root.optJSONObject(\"announcements\")")
+        )
+        mainSources().forEach { file ->
+            assertFalse(
+                "${file.name} still carries the channel gate",
+                file.readText().contains("FeedGate")
+            )
+        }
+    }
+
+    @Test
+    fun noScreenOffersASectionForTheCollegeChannel() {
+        val findings = mutableListOf<String>()
+        mainSources().forEach { file ->
+            file.readLines().forEachIndexed { index, line ->
+                if (line.contains("UpdatesSection.COLLEGE") || line.contains("\"Coming Soon\"")) {
+                    findings += "${file.name}:${index + 1} offers a section for the removed channel"
+                }
+            }
+        }
+        assertTrue(findings.joinToString("\n"), findings.isEmpty())
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private fun mainSources(): List<File> {

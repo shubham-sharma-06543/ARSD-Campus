@@ -54,7 +54,7 @@ object LegalContent {
             "The local crash note and ordinary display preferences are plain files inside the app's own storage, which another app cannot read. The crash note lives in app/src/main/java/com/arsdportal/data/CrashLog.kt.\n\n" +
             "## What leaves your phone\n\n" +
             "Requests to the college's own sites (arsdcollege.in, arsdcollege.ac.in) and to the University of Delhi (du.ac.in), made as your own signed-in session: app/src/main/java/com/arsdportal/core/NetworkClient.kt and data/PortalClient.kt.\n\n" +
-            "Requests to GitHub for the update check and for the college's public feed file: app/src/main/java/com/arsdportal/data/AppUpdater.kt and data/CollegeFeed.kt.\n\n" +
+            "Requests to GitHub for the update check and for the app's own updates channel: app/src/main/java/com/arsdportal/data/AppUpdater.kt and data/CollegeFeed.kt.\n\n" +
             "The notification token is sent to the app's own notification server at divyaability.org, which the developer runs to deliver announcements, and only when the phone's notification permission is granted: app/src/main/java/com/arsdportal/notifications/PushRegistration.kt. What is sent is the token alone, a delivery address for this phone; it carries no name, no roll number and no record, and nothing is ever read back from it.\n\n" +
             "Nothing else leaves the phone. There is no analytics, no advertising, no crash reporting service and no account with the developer. The build carries no analytics library at all; the dependency list is in app/build.gradle.kts.\n\n" +
             "## What is never collected\n\n" +

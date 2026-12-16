@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import com.arsdportal.AppUiState
 import com.arsdportal.data.CollegeFeed
 import com.arsdportal.data.CollegeNotice
-import com.arsdportal.data.FeedGate
 import com.arsdportal.data.FeedPost
 import com.arsdportal.data.NoticeCategory
 import com.arsdportal.ui.components.LoadingLine
@@ -53,10 +52,8 @@ import com.arsdportal.ui.notices.NoticesScreen
 /**
  * The Updates tab.
  *
- * It carries two feeds that belong to everybody: the app's own channel, and the college website's
- * notices. A third, the college's own first-year channel, is offered only to the students it is
- * for, and only when it actually has posts in it, so no student is ever handed a tab with nothing
- * in it and no placeholder is ever shipped in its place.
+ * It carries two feeds: the app's own channel, and the college website's notices. The college's
+ * own first-year channel is not read by the app and has no section here.
  *
  * Every section says which feed it is: the section buttons carry the feed's own short name, and
  * the heading inside a channel section carries the channel's full title.
@@ -76,20 +73,11 @@ fun NoticesWithChannel(
     startSection: UpdatesSection? = null,
     onSectionConsumed: () -> Unit = {}
 ) {
-    val profile = state.snapshot?.profile
     val feed = state.feed
-    val own = feed?.own
-    // The college's channel is the college's own first-year batch channel, so it is shown to that
-    // batch and to nobody else. The app's own channel and the college's notices are not gated at
-    // all: every student sees those, which is why a second- or third-year student no longer opens
-    // Updates on an empty screen.
-    val collegeVisible = profile == null || FeedGate.visible(profile.enrolment, profile.semester)
-    val sections = remember(feed, collegeVisible) {
-        updatesSections(
-            collegeChannelVisible = collegeVisible,
-            collegeChannelHasPosts = feed?.posts?.isNotEmpty() == true
-        )
-    }
+    // One channel, the app's own, for every student. The college's restricted channel is not read
+    // and has no section here; the college's public website notices sit beside it.
+    val own = feed?.own ?: feed
+    val sections = remember { updatesSections() }
     val initial = sections.indexOf(startSection ?: UpdatesSection.OWN).let { if (it >= 0) it else 0 }
     // The section is plain state, not a pager's page: a swipe moves it by exactly one and it stays
     // there, and nothing can move it on its own.
@@ -213,20 +201,6 @@ fun NoticesWithChannel(
                         }
                     }
                 )
-                UpdatesSection.COLLEGE -> ChannelTab(
-                    feed = feed,
-                    problem = state.feedProblem,
-                    fetchedAt = state.feedFetchedAt,
-                    loading = state.feedLoading,
-                    onRetry = onRefresh,
-                    emptyLine = "The college's channel has not posted anything yet.",
-                    feedNote = "The college's own channel for your batch.",
-                    onOpenPost = {
-                        openPostChannel = feed?.channel?.title.orEmpty()
-                        openPostId = it.id
-                    },
-                    onDownloadBytes = onDownloadBytes
-                )
                 UpdatesSection.WEBSITE -> NoticesScreen(
                     state = state,
                     onRefresh = onRefresh,
@@ -249,7 +223,7 @@ fun NoticesWithChannel(
 }
 
 /** The sections of Updates, in the order they are offered. */
-enum class UpdatesSection { OWN, WEBSITE, COLLEGE }
+enum class UpdatesSection { OWN, WEBSITE }
 
 /**
  * Which sections Updates offers, and in which order. The app's own channel and the college's
@@ -259,14 +233,10 @@ enum class UpdatesSection { OWN, WEBSITE, COLLEGE }
  *
  * Read on its own so the rule can be tested without drawing the screen.
  */
-internal fun updatesSections(
-    collegeChannelVisible: Boolean,
-    collegeChannelHasPosts: Boolean
-): List<UpdatesSection> = buildList {
-    add(UpdatesSection.OWN)
-    add(UpdatesSection.WEBSITE)
-    if (collegeChannelVisible && collegeChannelHasPosts) add(UpdatesSection.COLLEGE)
-}
+internal fun updatesSections(): List<UpdatesSection> = listOf(
+    UpdatesSection.OWN,
+    UpdatesSection.WEBSITE
+)
 
 /**
  * What a channel section has to show. A failed read is its own state with its own sentence: an
@@ -306,7 +276,6 @@ internal fun channelTabState(
 private fun labelOf(section: UpdatesSection, feed: CollegeFeed?): String = when (section) {
     UpdatesSection.OWN -> "Updates"
     UpdatesSection.WEBSITE -> "Notices"
-    UpdatesSection.COLLEGE -> "College"
 }
 
 /**
