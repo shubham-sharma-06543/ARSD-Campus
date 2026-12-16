@@ -33,7 +33,6 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -52,7 +51,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -61,20 +59,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.arsdportal.AcademicsTab
-import com.arsdportal.BuildConfig
 import com.arsdportal.AppUiState
 import com.arsdportal.PrimaryTab
-import com.arsdportal.R
 import com.arsdportal.core.counted
 import com.arsdportal.data.AttendancePlanner
 import com.arsdportal.data.portalStatusFacts
 import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.CollegeWebsiteClient
-import com.arsdportal.data.DataFreshness
 import com.arsdportal.data.DocumentKind
 import com.arsdportal.data.ExamsRepository
 import com.arsdportal.data.InAppDocument
-import com.arsdportal.data.QBankMatcher
 import com.arsdportal.data.TimetableCodec
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.formatRelativeAge

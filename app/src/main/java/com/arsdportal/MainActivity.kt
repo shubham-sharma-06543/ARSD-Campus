@@ -44,7 +44,6 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.arsdportal.data.CrashLog
-import com.arsdportal.data.InAppDocument
 import com.arsdportal.notifications.ArsdAlerts
 import com.arsdportal.ui.components.PermissionAsks
 import com.arsdportal.ui.components.StatusBanner
@@ -214,8 +213,7 @@ class MainActivity : FragmentActivity() {
                                             )
                                         )
                                     }
-                                },
-                                onExitApp = { finish() }
+                                }
                             )
                         }
                         state.needsReauth || !state.signedIn -> {

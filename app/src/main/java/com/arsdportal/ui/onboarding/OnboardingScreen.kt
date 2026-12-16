@@ -28,7 +28,6 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -61,8 +59,7 @@ fun FirstLaunchOnboardingScreen(
     onAgreeAndContinue: () -> Unit,
     onOpenSourceCode: () -> Unit = {},
     /** Which page the first frame shows. The render harness draws each page with it. */
-    initialPage: Int = 0,
-    @Suppress("UNUSED_PARAMETER") onExitApp: () -> Unit = {}
+    initialPage: Int = 0
 ) {
     val pages = 3
     val pager = rememberPagerState(initialPage = initialPage, pageCount = { pages })
