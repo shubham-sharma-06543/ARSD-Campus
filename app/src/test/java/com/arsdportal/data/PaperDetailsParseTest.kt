@@ -129,9 +129,9 @@ class ProfileDateOfBirthTest {
             <html><body><table>
               <tr><td>Date of Birth</td><td>DD / MM / YYYY</td></tr>
             </table>
-            <select id="ddldd"><option>1</option><option selected="selected">20</option></select>
-            <select id="ddlmm"><option>7</option><option selected="selected">8</option></select>
-            <select id="ddlyy"><option>2005</option><option selected="selected">2006</option></select>
+            <select id="ddldd"><option>1</option><option selected="selected">14</option></select>
+            <select id="ddlmm"><option>7</option><option selected="selected">2</option></select>
+            <select id="ddlyy"><option>2000</option><option selected="selected">2001</option></select>
             </body></html>
             """.trimIndent()
         )

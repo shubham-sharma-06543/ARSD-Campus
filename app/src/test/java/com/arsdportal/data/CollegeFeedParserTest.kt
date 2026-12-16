@@ -136,7 +136,7 @@ class CollegeFeedParserTest {
 
     @Test
     fun theGateIsTheStudentNotThePost() {
-        assertTrue(FeedGate.visible("24ARSDBHPS000101", "I"))
+        assertTrue(FeedGate.visible("26ARSDBHPS000901", "I"))
         assertFalse(FeedGate.visible("25ARSDBHPS000104", "III"))
         assertFalse(FeedGate.visible("24ARSDBHPS000104", "V"))
         // No enrollment yet: the first semester stands in, and nothing else does.
