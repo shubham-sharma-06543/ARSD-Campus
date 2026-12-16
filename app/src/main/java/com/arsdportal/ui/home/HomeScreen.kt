@@ -496,15 +496,18 @@ fun HomeScreen(
         // What is new, in the order he asked for and each in its own block: his own channel first,
         // then his exams, then the college's first-year channel. A post from one channel is never
         // shown inside the other's block.
-        if (state.feed?.own != null) {
+        // The app's own channel, or the reason it could not be read. A failed read is never drawn
+        // as an empty channel: the recorded problem is what the student sees, with the way back.
+        if (state.feed?.own != null || state.feedProblem != null) {
             item {
                 FeedSection(
                     feed = state.feed?.own,
-                    problem = null,
+                    problem = state.feedProblem,
                     fetchedAt = state.feedFetchedAt,
-                    loading = false,
+                    loading = state.feedLoading,
                     onViewAll = { onOpenUpdates("OWN") },
-                    onDownloadBytes = onDownloadBytes
+                    onDownloadBytes = onDownloadBytes,
+                    onRetry = onRefresh
                 )
             }
         }

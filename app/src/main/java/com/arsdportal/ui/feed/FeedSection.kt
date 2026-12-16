@@ -51,6 +51,8 @@ fun FeedSection(
     onViewAll: () -> Unit,
     onOpenPost: (FeedPost) -> Unit = {},
     onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)? = null,
+    /** What a failed read offers: one tap that tries again. */
+    onRetry: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     if (feed == null && problem == null && !loading) return
@@ -94,6 +96,9 @@ fun FeedSection(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (onRetry != null) {
+                    TextButton(onClick = onRetry) { Text("Try again") }
+                }
             }
             feed == null -> {
                 // A line that moves and says what it is doing, so the wait never looks like a

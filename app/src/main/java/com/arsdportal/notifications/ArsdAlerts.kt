@@ -145,6 +145,20 @@ object ArsdAlerts {
         runCatching { manager.notify(1006, notification) }
     }
 
+    /**
+     * Takes this phone's notifications out of the tray.
+     *
+     * Signing out runs it. Without it the last student's lines stay on the lock screen after the
+     * phone is signed out: an attendance warning naming a paper, an exam reminder with a date, a
+     * change to a record that is no longer this phone's. Those are the same details the app is
+     * careful never to leave anywhere else, so the tray is cleared with the rest.
+     */
+    fun cancelAll(context: Context) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return
+        runCatching { manager.cancelAll() }
+    }
+
     fun notifyShortagesIfChanged(
         context: Context,
         store: SecureStore,

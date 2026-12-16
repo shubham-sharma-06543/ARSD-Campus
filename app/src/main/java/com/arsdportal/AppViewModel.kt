@@ -35,7 +35,6 @@ import com.arsdportal.data.LaunchTimes
 import com.arsdportal.data.ClassSlot
 import com.arsdportal.data.CollegeFeed
 import com.arsdportal.data.CollegeFeedRepository
-import com.arsdportal.data.FeedGate
 import com.arsdportal.data.FeedRead
 import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.CollegeSocietyItem
@@ -798,18 +797,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Reads the college channel. It is shown to the batch the enrollment names and to nobody else,
-     * and it is read from the saved copy first so a student with no network still sees the posts
-     * that were already read, with the line saying when they were fetched.
+     * Reads the channel feed. The file carries two channels: the app's own, which every student
+     * sees, and the college's first-year batch channel, which is gated by year where it is shown.
+     * So the file is read for every student and nothing here is hidden by the batch: gating the
+     * whole read is what left a second- or third-year student on an empty Updates tab while the
+     * app's own channel had posts for them.
+     *
+     * It is read from the saved copy first, so a student with no network still sees the posts that
+     * were already read, with the line saying when they were fetched.
      */
     fun loadFeed(force: Boolean = false) {
         if (_state.value.feedLoading) return
         if (!force && _state.value.feed != null) return
-        val profile = _state.value.snapshot?.profile
-        if (profile != null && !FeedGate.visible(profile.enrolment, profile.semester)) {
-            _state.update { it.copy(feed = null, feedProblem = null, feedFetchedAt = 0L) }
-            return
-        }
         viewModelScope.launch {
             _state.update { it.copy(feedLoading = true) }
             val cached = CollegeFeedRepository.readCached(getApplication())
@@ -1290,7 +1289,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 loadPyq(force = false)
                 searchStudyNotes(defaultStudyQuery())
             } catch (e: LoginFailedException) {
-                _state.update { it.copy(loginBusy = false, loginStage = null, loginError = e.message) }
+                _state.update { it.copy(loginBusy = false, loginStage = null, loginError = com.arsdportal.core.PlainLanguage.forFailure(e)) }
             } catch (_: CertificateProblemException) {
                 showTransient(
                     "The college site's security certificate has a problem, so nothing new could be fetched."
@@ -1322,7 +1321,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     it.copy(
                         loginBusy = false,
                         loginStage = null,
-                        loginError = e.message ?: "The college portal is temporarily unavailable."
+                        loginError = com.arsdportal.core.PlainLanguage.forFailure(e)
                     )
                 }
             } catch (_: RequestCancelledException) {
@@ -1376,6 +1375,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             repo.signOut()
             ArsdSyncWorker.cancel(getApplication())
+            // The notifications already in the tray are about the student who just left, so they
+            // go with the rest of the record instead of staying on the lock screen.
+            ArsdAlerts.cancelAll(getApplication())
             // The notification token belongs to the student who just left, not to the phone.
             runCatching { PushRegistration.forget(getApplication(), store) }
             // Signing out leaves nothing behind that describes this student, including the local
@@ -1491,11 +1493,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val clean = minutes.coerceIn(0, 480)
         store.recordSyncMinutes = clean
         _state.update { it.copy(recordSyncMinutes = clean) }
-        if (clean <= 0) {
-            ArsdSyncWorker.cancel(getApplication())
-        } else {
-            ArsdSyncWorker.schedule(getApplication())
-        }
+        // Off means "not on my clock". A notification switch that is still on keeps the check
+        // running on its own schedule, and schedule() is where that rule lives.
+        ArsdSyncWorker.schedule(getApplication())
     }
 
     /**
@@ -1625,7 +1625,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         syncStage = null,
                         sessionExpired = true,
                         freshness = if (cur.snapshot != null) DataFreshness.CACHED else DataFreshness.FAILED,
-                        syncError = e.message ?: "Saved portal password was rejected. Sign in again to refresh."
+                        syncError = com.arsdportal.core.PlainLanguage.forFailure(e)
                     )
                 }
             } catch (_: RequestCancelledException) {
@@ -1645,7 +1645,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         syncing = false,
                         syncStage = null,
                         freshness = if (cur.snapshot != null) DataFreshness.CACHED else DataFreshness.FAILED,
-                        syncError = if (userInitiated) (e.message ?: "College portal is not responding.") else null
+                        syncError = if (userInitiated) com.arsdportal.core.PlainLanguage.forFailure(e) else null
                     )
                 }
             } catch (e: CancellationException) {
@@ -2026,6 +2026,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setExamRemindersEnabled(enabled: Boolean) {
         store.examReminders = enabled
         _state.update { it.copy(examRemindersEnabled = enabled) }
+        // A reminder is only real if something looks for the exam, so the switch starts and stops
+        // the background check with it instead of leaving it to another setting.
+        if (_state.value.signedIn) {
+            ArsdSyncWorker.schedule(getApplication())
+        } else {
+            ArsdSyncWorker.cancel(getApplication())
+        }
     }
 
     /**
@@ -2050,10 +2057,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setAlertsEnabled(enabled: Boolean) {
         store.shortageAlerts = enabled
         _state.update { it.copy(alertsEnabled = enabled) }
-        // Only shortage + weekly summary notifications are gated by this switch;
-        // background worker continues running for exam reminders and widgets.
+        // This switch gates the shortage and weekly-summary notifications; the check itself is
+        // scheduled by whatever still needs it, which schedule() works out.
         if (_state.value.signedIn) {
             ArsdSyncWorker.schedule(getApplication())
+        } else {
+            ArsdSyncWorker.cancel(getApplication())
         }
     }
 
@@ -2092,10 +2101,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             .fold(
                 onSuccess = { PdfExportOutcome.Ready(it) },
                 onFailure = {
-                    PdfExportOutcome.Failed(
-                        it.message?.takeIf { m -> m.isNotBlank() }
-                            ?: "The PDF could not be written on this device."
-                    )
+                    PdfExportOutcome.Failed(com.arsdportal.core.PlainLanguage.PDF_NOT_WRITTEN)
                 }
             )
     }
@@ -2382,7 +2388,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         updateState = it.updateState.copy(
                             downloading = false,
                             installing = false,
-                            error = e.message?.takeIf { m -> m.isNotBlank() } ?: "Could not download update APK.",
+                            error = com.arsdportal.core.PlainLanguage.forFailure(e),
                             stage = UpdateStage.Failed,
                             failedStep = "Download",
                             speedBytesPerSecond = 0L,

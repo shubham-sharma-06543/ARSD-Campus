@@ -1,6 +1,6 @@
 package com.arsdportal.ui.feed
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,14 +10,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.Tab
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -40,22 +45,24 @@ import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.FeedGate
 import com.arsdportal.data.FeedPost
 import com.arsdportal.data.NoticeCategory
-import com.arsdportal.ui.notices.NoticesScreen
-import com.arsdportal.ui.components.CleanSurfaceCard
+import com.arsdportal.ui.components.LoadingLine
 import com.arsdportal.ui.home.UpdateAchievementsStrip
 import com.arsdportal.ui.home.achievementsOf
+import com.arsdportal.ui.notices.NoticesScreen
 
 /**
  * The Updates tab.
  *
- * Four things live here and they stay apart: the college's first-year channel, the college
- * website's notices, the app's own "ARSD Campus Updates" channel, and events. Each is its own
- * sub-tab with its own spoken name, and a sub-tab with nothing in it says so in words rather than
- * showing an empty panel.
+ * It carries two feeds that belong to everybody: the app's own channel, and the college website's
+ * notices. A third, the college's own first-year channel, is offered only to the students it is
+ * for, and only when it actually has posts in it, so no student is ever handed a tab with nothing
+ * in it and no placeholder is ever shipped in its place.
  *
- * The college's channel opens first because it posts most. A sub-tab can be chosen from outside
- * through [startSection], which is how a "View all" on Home lands on the section it came from
- * instead of the default.
+ * Every section says which feed it is: the section buttons carry the feed's own short name, and
+ * the heading inside a channel section carries the channel's full title.
+ *
+ * A section is chosen from outside through [startSection], which is how a "View all" on Home lands
+ * on the section it came from instead of the default.
  */
 @Composable
 fun NoticesWithChannel(
@@ -70,24 +77,18 @@ fun NoticesWithChannel(
     onSectionConsumed: () -> Unit = {}
 ) {
     val profile = state.snapshot?.profile
-    val batchVisible = profile == null || FeedGate.visible(profile.enrolment, profile.semester)
     val feed = state.feed
     val own = feed?.own
-
-    // Only the sections that exist for this student are offered: no empty tab for a channel the
-    // batch does not have, and no "ARSD Campus Updates" tab before the feed carries it.
-    // Built once per change in what exists, not on every recomposition: a list that changed
-    // identity under the screen is what made a swipe land somewhere else.
-    // Three tabs. The screen opens on his own channel, which is the one he built. The restricted
-    // one sits last: someone who taps it reads the line, someone who does not loses nothing.
-    // What he chose to celebrate on his own channel. The pictures are on Home, not here.
-    val achievements = remember(feed) { achievementsOf(feed) }
-    val sections = remember(own != null) {
-        buildList {
-            add(UpdatesSection.OWN)
-            add(UpdatesSection.WEBSITE)
-            add(UpdatesSection.BATCH)
-        }
+    // The college's channel is the college's own first-year batch channel, so it is shown to that
+    // batch and to nobody else. The app's own channel and the college's notices are not gated at
+    // all: every student sees those, which is why a second- or third-year student no longer opens
+    // Updates on an empty screen.
+    val collegeVisible = profile == null || FeedGate.visible(profile.enrolment, profile.semester)
+    val sections = remember(feed, collegeVisible) {
+        updatesSections(
+            collegeChannelVisible = collegeVisible,
+            collegeChannelHasPosts = feed?.posts?.isNotEmpty() == true
+        )
     }
     val initial = sections.indexOf(startSection ?: UpdatesSection.OWN).let { if (it >= 0) it else 0 }
     // The section is plain state, not a pager's page: a swipe moves it by exactly one and it stays
@@ -105,16 +106,65 @@ fun NoticesWithChannel(
         }
     }
     var openPostChannel by rememberSaveable { mutableStateOf("") }
+    val achievements = remember(feed) { achievementsOf(feed) }
 
     Column(Modifier.fillMaxSize()) {
-        TabRow(selectedTabIndex = safeCurrent) {
-            sections.forEachIndexed { index, section ->
-                Tab(
-                    selected = safeCurrent == index,
-                    onClick = { current = index },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    text = { Text(labelOf(section, feed)) }
-                )
+        // A row of buttons rather than a fixed tab strip. A fixed strip divides the width into
+        // equal parts whatever the words need, so at a larger text size it cut the labels in half
+        // ("Update / s", "Comin / g Soon"). These buttons take the width their words need, the row
+        // scrolls when they do not all fit, and each one carries the tab role and its own selected
+        // state, so the section a student is on is announced with its position.
+        val sectionRow = rememberLazyListState()
+        LaunchedEffect(safeCurrent, sections.size) {
+            val info = sectionRow.layoutInfo
+            val item = info.visibleItemsInfo.firstOrNull { it.index == safeCurrent }
+            val fullyVisible = item != null &&
+                item.offset >= info.viewportStartOffset &&
+                item.offset + item.size <= info.viewportEndOffset
+            if (!fullyVisible) sectionRow.animateScrollToItem(safeCurrent)
+        }
+        LazyRow(
+            state = sectionRow,
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectableGroup(),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            itemsIndexed(sections, key = { _, section -> section.name }) { index, section ->
+                val isSelected = safeCurrent == index
+                Surface(
+                    modifier = Modifier.selectable(
+                        selected = isSelected,
+                        role = Role.Tab,
+                        onClick = { current = index }
+                    ),
+                    shape = MaterialTheme.shapes.small,
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    },
+                    border = BorderStroke(
+                        1.dp,
+                        if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        }
+                    )
+                ) {
+                    Text(
+                        text = labelOf(section, feed),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)
+                    )
+                }
             }
         }
         // One swipe, one section. The drag is measured to its end and applied once, so there is no
@@ -139,28 +189,14 @@ fun NoticesWithChannel(
                 }
         ) {
             when (sections[safeCurrent]) {
-                UpdatesSection.BATCH -> Column(
-                    Modifier.fillMaxSize().padding(16.dp)
-                ) {
-                    CleanSurfaceCard {
-                        Text(
-                            text = "Some features are currently restricted. They will come back once the college approves the app.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = "It is a good feature, and it returns the moment the college approves it.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
                 UpdatesSection.OWN -> ChannelTab(
                     feed = own,
-                    problem = if (own == null) "This channel has not posted anything yet." else null,
+                    problem = state.feedProblem,
                     fetchedAt = state.feedFetchedAt,
-                    emptyLine = "This channel has not posted anything yet.",
+                    loading = state.feedLoading,
+                    onRetry = onRefresh,
+                    emptyLine = "The app's own channel has not posted anything yet.",
+                    feedNote = "Posts from the app itself. Every student sees this channel.",
                     onOpenPost = { openPostChannel = own?.channel?.title.orEmpty(); openPostId = it.id },
                     onDownloadBytes = onDownloadBytes,
                     // Only achievements sit above the posts here. The pictures moved to Home, so
@@ -176,6 +212,20 @@ fun NoticesWithChannel(
                             )
                         }
                     }
+                )
+                UpdatesSection.COLLEGE -> ChannelTab(
+                    feed = feed,
+                    problem = state.feedProblem,
+                    fetchedAt = state.feedFetchedAt,
+                    loading = state.feedLoading,
+                    onRetry = onRefresh,
+                    emptyLine = "The college's channel has not posted anything yet.",
+                    feedNote = "The college's own channel for your batch.",
+                    onOpenPost = {
+                        openPostChannel = feed?.channel?.title.orEmpty()
+                        openPostId = it.id
+                    },
+                    onDownloadBytes = onDownloadBytes
                 )
                 UpdatesSection.WEBSITE -> NoticesScreen(
                     state = state,
@@ -198,21 +248,69 @@ fun NoticesWithChannel(
     }
 }
 
-/** The three sections of Updates, in the order they are offered. */
-enum class UpdatesSection { BATCH, OWN, WEBSITE }
+/** The sections of Updates, in the order they are offered. */
+enum class UpdatesSection { OWN, WEBSITE, COLLEGE }
 
 /**
- * The tab label: one word, so it never breaks in the middle on a narrow phone at a large font
- * scale. The full channel name is the heading of the section itself, where there is room for it.
+ * Which sections Updates offers, and in which order. The app's own channel and the college's
+ * notices are always there, because they are for every student whatever year they are in. The
+ * college's batch channel is offered only when it belongs to this student and only when it has
+ * something in it: a tab that opens on nothing is worse than no tab.
+ *
+ * Read on its own so the rule can be tested without drawing the screen.
+ */
+internal fun updatesSections(
+    collegeChannelVisible: Boolean,
+    collegeChannelHasPosts: Boolean
+): List<UpdatesSection> = buildList {
+    add(UpdatesSection.OWN)
+    add(UpdatesSection.WEBSITE)
+    if (collegeChannelVisible && collegeChannelHasPosts) add(UpdatesSection.COLLEGE)
+}
+
+/**
+ * What a channel section has to show. A failed read is its own state with its own sentence: an
+ * empty channel and a channel the app could not reach are different news, and telling a student
+ * "nothing was posted" when the request failed is a false statement.
+ */
+internal sealed interface ChannelTabState {
+    /** The channel was read: show its posts, or say plainly that it has none. */
+    data object Posts : ChannelTabState
+
+    /** The read failed. [text] is what the app recorded, in words a student can act on. */
+    data class Problem(val text: String) : ChannelTabState
+
+    /** The read is still running. */
+    data object Waiting : ChannelTabState
+
+    /** The read finished and there is nothing at all to show. */
+    data class Empty(val text: String) : ChannelTabState
+}
+
+internal fun channelTabState(
+    feed: CollegeFeed?,
+    problem: String?,
+    loading: Boolean,
+    emptyLine: String
+): ChannelTabState = when {
+    feed != null -> ChannelTabState.Posts
+    !problem.isNullOrBlank() -> ChannelTabState.Problem(problem)
+    loading -> ChannelTabState.Waiting
+    else -> ChannelTabState.Empty(emptyLine)
+}
+
+/**
+ * The tab label: one short word, so it reads as the feed's name rather than as a sentence. The
+ * full channel name is the heading of the section itself, where there is room for it.
  */
 private fun labelOf(section: UpdatesSection, feed: CollegeFeed?): String = when (section) {
     UpdatesSection.OWN -> "Updates"
     UpdatesSection.WEBSITE -> "Notices"
-    UpdatesSection.BATCH -> "Coming Soon"
+    UpdatesSection.COLLEGE -> "College"
 }
 
 /**
- * The channel's posts, newest first, each with the exact date and time it was posted. The feed
+ * One channel's posts, newest first, each with the exact date and time it was posted. The feed
  * carries the channel's whole history in one document, so the list is complete as it stands and
  * there is nothing left to fetch at the end of it.
  */
@@ -224,26 +322,61 @@ fun ChannelTab(
     emptyLine: String = "This channel has not posted anything yet.",
     onOpenPost: (FeedPost) -> Unit,
     onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)? = null,
+    /** The read is still running, so a wait is drawn instead of a verdict. */
+    loading: Boolean = false,
+    /** What a failed read offers: one tap that tries again. */
+    onRetry: (() -> Unit)? = null,
+    /** One line that says whose channel this is, when the title alone could be read two ways. */
+    feedNote: String? = null,
     /** What sits above the posts on this tab, when this channel has something to put there. */
     header: (@Composable () -> Unit)? = null
 ) {
-    if (feed == null) {
-        Column(Modifier.fillMaxSize().padding(16.dp)) {
-            Text(
-                text = problem ?: emptyLine,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+    val shape = channelTabState(feed, problem, loading, emptyLine)
+    if (shape !is ChannelTabState.Posts) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            when (shape) {
+                is ChannelTabState.Problem -> {
+                    Text(
+                        text = shape.text,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                    )
+                    if (onRetry != null) {
+                        TextButton(onClick = onRetry) { Text("Try again") }
+                    }
+                }
+                ChannelTabState.Waiting -> LoadingLine("Reading the channel.")
+                is ChannelTabState.Empty -> Text(
+                    text = shape.text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                ChannelTabState.Posts -> Unit
+            }
         }
         return
     }
-    if (feed.posts.isEmpty()) {
+    val shown = feed ?: return
+    if (shown.posts.isEmpty()) {
         Column(Modifier.fillMaxSize().padding(16.dp)) {
             Text(
-                text = feed.channel.title,
+                text = shown.channel.title,
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() }
             )
+            feedNote?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Spacer(Modifier.height(6.dp))
             Text(
                 text = emptyLine,
@@ -265,20 +398,27 @@ fun ChannelTab(
             // The heading carries the section's name, so swiping to a section has it read out
             // once, and the name is not repeated on every card below it.
             Text(
-                text = feed.channel.title,
+                text = shown.channel.title,
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics {
                     heading()
                     liveRegion = LiveRegionMode.Polite
                 }
             )
+            feedNote?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Text(
                 text = "Every post keeps its own date and time.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        items(feed.posts, key = { it.id }) { post ->
+        items(shown.posts, key = { it.id }) { post ->
             FeedPostRow(post = post, onClick = { onOpenPost(post) })
         }
         item {

@@ -198,7 +198,7 @@ fun DocumentViewerScreen(
                     }
                 }
             }
-            onMessage(result.getOrElse { it.message ?: "Could not save document." })
+            onMessage(result.getOrElse { com.arsdportal.core.PlainLanguage.FILE_NOT_SAVED })
         }
     }
 

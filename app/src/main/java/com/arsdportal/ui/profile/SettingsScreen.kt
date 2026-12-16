@@ -321,6 +321,17 @@ fun SettingsScreen(
                     modifier = Modifier.width(112.dp)
                 )
             }
+            // Off here does not mean the phone never checks: a notification switch that is on
+            // still needs a check to fire, and it runs twice a day. Saying so here is what keeps
+            // "Off" from reading as a promise the app does not keep.
+            if (state.recordSyncMinutes <= 0 && (state.alertsEnabled || state.examRemindersEnabled)) {
+                Text(
+                    text = "An alert switch above is on, so the phone still checks twice a day. This setting is about your own clock, not about turning the alerts off.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                )
+            }
             Text(
                 text = "Android decides when a background check actually runs. It can be late, and a phone that has been idle for a long time may skip one. Opening the app always checks, whatever this is set to.",
                 style = MaterialTheme.typography.bodySmall,

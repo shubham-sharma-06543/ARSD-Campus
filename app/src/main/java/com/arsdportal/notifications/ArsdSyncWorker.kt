@@ -116,13 +116,37 @@ class ArsdSyncWorker(
 
         internal fun shouldRunForStoredRecord(hasStoredRecord: Boolean): Boolean = hasStoredRecord
 
+        /**
+         * How often the background check has to run, or null when nothing wants it at all.
+         *
+         * The interval the student picked wins. With it off, a notification switch that is on
+         * still needs a check to fire, so the app checks twice a day rather than leaving two
+         * switches reading on while nothing ever runs. Before this, both alert switches were on
+         * out of the box and the worker was never scheduled, so neither ever sent anything.
+         */
+        const val ALERT_CHECK_MINUTES = 720
+
+        internal fun intervalMinutes(
+            recordSyncMinutes: Int,
+            shortageAlerts: Boolean,
+            examReminders: Boolean
+        ): Int? = when {
+            recordSyncMinutes > 0 -> recordSyncMinutes
+            shortageAlerts || examReminders -> ALERT_CHECK_MINUTES
+            else -> null
+        }
+
         fun schedule(context: Context) {
             val wm = runCatching { WorkManager.getInstance(context.applicationContext) }.getOrNull() ?: return
             // Cancel any legacy duplicate worker from earlier releases.
             runCatching { wm.cancelUniqueWork(LEGACY_ATTENDANCE_WORK) }
-            val minutes = runCatching { SecureStore(context.applicationContext).recordSyncMinutes }
-                .getOrDefault(60)
-            if (minutes <= 0) {
+            val store = runCatching { SecureStore(context.applicationContext) }.getOrNull()
+            val minutes = intervalMinutes(
+                recordSyncMinutes = store?.recordSyncMinutes ?: 0,
+                shortageAlerts = store?.shortageAlerts ?: false,
+                examReminders = store?.examReminders ?: false
+            )
+            if (minutes == null) {
                 runCatching { wm.cancelUniqueWork(WORK_NAME) }
                 return
             }
