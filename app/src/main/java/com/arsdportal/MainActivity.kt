@@ -81,7 +81,13 @@ class MainActivity : FragmentActivity() {
         // How long this launch took, timed by the app itself: from the moment the phone started
         // this process to the first frame it can draw. One read of the platform's own clock, kept
         // on this phone, and it goes nowhere.
-        val processStartedAt = android.os.Process.getStartUptimeMillis()
+        // Android 7 and later can say when the process itself started; Android 6 has no such
+        // clock, so there the measurement begins here instead and reads slightly short.
+        val processStartedAt = if (android.os.Build.VERSION.SDK_INT >= 24) {
+            android.os.Process.getStartUptimeMillis()
+        } else {
+            android.os.SystemClock.uptimeMillis()
+        }
         val decor = window.decorView
         decor.viewTreeObserver.addOnPreDrawListener(
             object : android.view.ViewTreeObserver.OnPreDrawListener {
