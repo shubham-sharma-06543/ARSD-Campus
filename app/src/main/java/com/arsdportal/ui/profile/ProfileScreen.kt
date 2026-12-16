@@ -88,7 +88,11 @@ fun ProfileScreen(
     onCheckForUpdates: () -> Unit = {},
     onOpenUpdateDialog: () -> Unit = {},
     /** 0 is Student Profile, 1 is Papers & Faculties. The bottom bar owns the choice. */
-    half: Int = 0
+    half: Int = 0,
+    // Which of the two papers views is showing, held above this screen so it survives a document
+    // opening over the tab.
+    papersByFaculty: Boolean = false,
+    onSelectPapersView: (Boolean) -> Unit = {}
 ) {
     val snap = state.snapshot
     val p = snap?.profile
@@ -97,7 +101,7 @@ fun ProfileScreen(
     val scope = rememberCoroutineScope()
     var exporting by rememberSaveable { mutableStateOf(false) }
     var confirmLogout by rememberSaveable { mutableStateOf(false) }
-    var byFaculty by rememberSaveable { mutableStateOf(false) }
+    val byFaculty = papersByFaculty
 
     PullRefreshHost(
         isRefreshing = state.syncing,
@@ -127,7 +131,7 @@ fun ProfileScreen(
                     SectionSwitchRow(
                         labels = listOf("Papers", "Faculty"),
                         selectedIndex = if (byFaculty) 1 else 0,
-                        onSelect = { byFaculty = it == 1 },
+                        onSelect = { onSelectPapersView(it == 1) },
                         testTag = "you_papers_sections"
                     )
                 }

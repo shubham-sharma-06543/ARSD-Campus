@@ -12,7 +12,6 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -32,6 +30,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -62,7 +61,12 @@ fun InAppWebScreen(
     portalCookies: String = "",
     authenticatedPortal: Boolean = false,
     onOpenDocument: (InAppDocument) -> Unit,
-    onMessage: (String) -> Unit
+    onMessage: (String) -> Unit,
+    /**
+     * The one back step this screen owns, handed to the shell so the gesture and the top bar's arrow
+     * both call it. Null means there is no page to go back to, and the shell leaves the portal.
+     */
+    onBackStep: ((() -> Boolean)?) -> Unit = {}
 ) {
     val context = LocalContext.current
     val toolbarColor = MaterialTheme.colorScheme.surface.toArgb()
@@ -72,8 +76,15 @@ fun InAppWebScreen(
     var loadError by remember(initialUrl) { mutableStateOf<String?>(null) }
     var webViewRef by remember(initialUrl) { mutableStateOf<WebView?>(null) }
 
-    BackHandler(enabled = canGoBack) {
-        webViewRef?.goBack()
+    // One back rule for this screen. It used to have three: a handler of its own that stepped back a
+    // page, a shell arrow that left the portal, and an in-page arrow labelled "Back" while the top
+    // bar's said "Navigate back". Now the shell's arrow and the gesture call this one step, and when
+    // there is no history the step reports false and the shell leaves the portal.
+    SideEffect {
+        onBackStep(if (canGoBack) ({ webViewRef?.goBack(); true }) else null)
+    }
+    DisposableEffect(Unit) {
+        onDispose { onBackStep(null) }
     }
 
     DisposableEffect(initialUrl) {
@@ -95,11 +106,6 @@ fun InAppWebScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            if (canGoBack) {
-                TappableIconButton(onClick = { webViewRef?.goBack() }) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                }
-            }
             Column(Modifier.weight(1f).padding(start = 4.dp)) {
                 val host = runCatching { Uri.parse(currentUrl).host.orEmpty() }.getOrDefault("")
                 Text(

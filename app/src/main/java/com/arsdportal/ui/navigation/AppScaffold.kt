@@ -174,6 +174,13 @@ fun MainAppScaffold(
     // them pushes nothing, and back from You leaves You for the tab he came from, which is why
     // youReturnTab is kept.
     var youHalf by rememberSaveable { mutableStateOf(0) }
+    // The Study half and the Papers half were rememberSaveable inside their own composables, which
+    // are disposed when a document or a paper opens over them - so back from a document landed on
+    // the other half. They live here now, the way Attendance's scroll and sort do.
+    var studySection by rememberSaveable { mutableStateOf("notes") }
+    var papersByFaculty by rememberSaveable { mutableStateOf(false) }
+    // The web portal owns the back step while it has history; the shell owns everything else.
+    val webBackStep = remember { mutableStateOf<(() -> Boolean)?>(null) }
     var youReturnTab by rememberSaveable { mutableStateOf(PrimaryTab.HOME) }
     val selectTabOnce: (PrimaryTab) -> Unit = { tab ->
         // The tab is the key: a different tab straight after another is allowed.
@@ -235,9 +242,15 @@ fun MainAppScaffold(
         youHalf = 0
         onSelectPrimaryTab(youReturnTab)
     }
+    // One back function, called by the gesture and by the top bar's arrow, so the two cannot
+    // disagree. A page inside the web portal is stepped back first; when there is no page left, the
+    // route is popped.
+    val goBackOnce: () -> Unit = {
+        if (webBackStep.value?.invoke() != true) onNavigateBack()
+    }
     BackHandler(enabled = canPop || backFromTabRoot) {
         when {
-            canPop -> onNavigateBack()
+            canPop -> goBackOnce()
             inYou -> leaveYou()
             else -> onSelectPrimaryTab(PrimaryTab.HOME)
         }
@@ -252,8 +265,7 @@ fun MainAppScaffold(
         else -> false
     }
     // The way back exists wherever the bar does not, and it is the same way back: the top bar's
-    // Back and the system gesture call one function. Before this, the routes missing from
-    // isSecondaryRoute had neither a bar nor a visible Back.
+    // Back and the system gesture call one function.
     val showBack = !atTabRoot
     // A subject is a full-screen detail: no bottom bar under it, its own name in the bar, and a
     // way back that says "Back" instead of an arrow that only a sighted reader can follow.
@@ -280,12 +292,14 @@ fun MainAppScaffold(
                         )
                     },
                     navigationIcon = {
-                        if (showBack && isSubjectDetail) {
-                            TextButton(onClick = { onNavigateBack() }) {
+                        // A Back that does nothing is worse than no Back: it is drawn only when
+                        // there is a route under this one to return to.
+                        if (showBack && canPop && isSubjectDetail) {
+                            TextButton(onClick = goBackOnce) {
                                 Text("Back")
                             }
-                        } else if (showBack) {
-                            TappableIconButton(onClick = { onNavigateBack() }) {
+                        } else if (showBack && canPop) {
+                            TappableIconButton(onClick = goBackOnce) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                     contentDescription = "Navigate back"
@@ -436,6 +450,8 @@ fun MainAppScaffold(
                     is AppRoute.Academics -> AcademicsScreen(
                         state = state,
                         onSelectSubTab = selectAcademicsTabOnce,
+                        studySection = studySection,
+                        onSelectStudySection = { studySection = it },
                         onUpsertSlot = onUpsertSlot,
                         onDeleteSlot = onDeleteSlot,
                         onUndoDeleteSlot = onUndoDeleteSlot,
@@ -477,6 +493,8 @@ fun MainAppScaffold(
                         onOpenRecordSection = { navigateOnce(AppRoute.RecordDetails) },
                         onOpenConnect = { navigateOnce(AppRoute.Connect) },
                         onOpenActions = { navigateOnce(AppRoute.YourActions) },
+                        papersByFaculty = papersByFaculty,
+                        onSelectPapersView = { papersByFaculty = it },
                         onOpenAboutAndLegal = { navigateOnce(AppRoute.AboutAndLegal) },
                         onOpenCalendar = { navigateOnce(AppRoute.AcademicCalendar) },
                         onExportPdf = onExportPdf,
@@ -624,7 +642,8 @@ fun MainAppScaffold(
                         portalCookies = portalCookies,
                         authenticatedPortal = route.authenticatedPortal,
                         onOpenDocument = openDocumentOnce,
-                        onMessage = onMessage
+                        onMessage = onMessage,
+                        onBackStep = { step -> webBackStep.value = step }
                     )
                 }
             }

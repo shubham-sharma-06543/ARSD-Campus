@@ -365,14 +365,6 @@ data class AppUiState(
     val whatsNew: List<ChangelogNotes.Entry> = emptyList()
 ) {
     val currentRoute: AppRoute get() = backStack.lastOrNull() ?: AppRoute.Home
-    val isSecondaryRoute: Boolean
-        get() = when (currentRoute) {
-            is AppRoute.SubjectDetail, AppRoute.Settings, AppRoute.CampusLinks,
-            AppRoute.HelpDesk, AppRoute.Scholarships,
-            AppRoute.AcademicCalendar, AppRoute.Societies, AppRoute.About,
-            is AppRoute.DocumentViewer, is AppRoute.WebPortal -> true
-            else -> false
-        }
 }
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {

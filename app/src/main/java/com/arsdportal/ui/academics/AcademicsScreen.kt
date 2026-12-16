@@ -4,8 +4,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,7 +39,11 @@ fun AcademicsScreen(
     // A caller can ask for one half of the Study tab - Home's Syllabus tile does - and the request
     // is honoured once, then cleared.
     studyStartSection: String? = null,
-    onStudySectionConsumed: () -> Unit = {}
+    onStudySectionConsumed: () -> Unit = {},
+    // The Study half lives above this screen now: a document opened from it disposes it, and a
+    // rememberSaveable here came back on the wrong half.
+    studySection: String = "notes",
+    onSelectStudySection: (String) -> Unit = {}
 ) {
     val allTabs = AcademicsTab.entries
     Column(modifier = Modifier.fillMaxSize()) {
@@ -81,6 +83,8 @@ fun AcademicsScreen(
                 state = state,
                 startSection = studyStartSection,
                 onSectionConsumed = onStudySectionConsumed,
+                section = studySection,
+                onSelectSection = onSelectStudySection,
                 onRefreshSyllabi = onRefreshSyllabi,
                 onOpenDocument = onOpenDocument,
                 onOpenWebPortal = onOpenWebPortal,
@@ -104,6 +108,8 @@ private fun StudyHome(
     state: AppUiState,
     startSection: String? = null,
     onSectionConsumed: () -> Unit = {},
+    section: String = "notes",
+    onSelectSection: (String) -> Unit = {},
     onRefreshSyllabi: () -> Unit,
     onOpenDocument: (InAppDocument) -> Unit,
     onOpenWebPortal: (String, String, Boolean) -> Unit,
@@ -112,16 +118,19 @@ private fun StudyHome(
     onOpenStudyNote: (com.arsdportal.data.StudyNoteItem) -> Unit,
     onOpenQBankPaper: (com.arsdportal.data.QuestionPaperItem) -> Unit
 ) {
-    var section by rememberSaveable {
-        mutableStateOf(if (startSection == "syllabus") "syllabus" else "notes")
+    // The half comes from the shell, so it survives a document opening over this screen. A request
+    // from a Home tile moves the same state, once: the next visit opens where Study normally opens.
+    LaunchedEffect(startSection) {
+        if (startSection != null) {
+            onSelectSection(startSection)
+            onSectionConsumed()
+        }
     }
-    // Honoured once: the next visit opens where Study normally opens.
-    LaunchedEffect(startSection) { if (startSection != null) onSectionConsumed() }
     Column(modifier = Modifier.fillMaxSize()) {
         SectionSwitchRow(
             labels = listOf("Notes & past papers", "Syllabus"),
             selectedIndex = if (section == "syllabus") 1 else 0,
-            onSelect = { section = if (it == 1) "syllabus" else "notes" }
+            onSelect = { onSelectSection(if (it == 1) "syllabus" else "notes") }
         )
         when (section) {
             "syllabus" -> SyllabusTab(state, onRefreshSyllabi, onOpenDocument)
