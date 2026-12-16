@@ -133,10 +133,17 @@ fun HomeScreen(
     }
     // What the Exams tile says, from the same list the Exams tab shows. It answers "when is the
     // next exam" in one line, and says plainly when no date has been published.
-    val examTileSubtitle = remember(state.exams) {
+    val examTileSubtitle = remember(state.exams, state.examBusy, state.examProblem) {
         val next = state.exams?.entries?.let { ExamsRepository.upcomingExams(it).firstOrNull() }
         if (next == null) {
-            "No dates yet"
+            // The Exams tab answers this question in three states - still reading, could not be
+            // read, nothing published - and this tile said "No dates yet" for all three. Two screens
+            // must not answer the same question differently.
+            when {
+                state.examBusy -> "Reading DU date sheets…"
+                state.examProblem != null -> "Could not be read just now"
+                else -> "No dates yet"
+            }
         } else {
             val days = if (next.whenMillis > 0L) ExamsRepository.istDaysUntil(next.whenMillis) else null
             val date = if (next.whenMillis > 0L) examDateFormatter.format(Date(next.whenMillis)) else next.dateText
