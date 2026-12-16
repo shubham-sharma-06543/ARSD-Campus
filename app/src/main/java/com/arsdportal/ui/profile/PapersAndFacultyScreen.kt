@@ -144,8 +144,8 @@ private fun FacultyList(papers: List<PaperDetail>) {
     val byName = LinkedHashMap<String, MutableList<PaperDetail>>()
     papers.forEach { paper ->
         val names = buildList {
-            if (paper.faculty.isNotBlank()) add(paper.faculty.trim())
-            paper.teachers.forEach { if (it.name.isNotBlank()) add(it.name.trim()) }
+            if (paper.faculty.isNotBlank()) add(foldSpacing(paper.faculty))
+            paper.teachers.forEach { if (it.name.isNotBlank()) add(foldSpacing(it.name)) }
         }.distinct()
         if (names.isEmpty()) {
             byName.getOrPut("Not named by the portal") { mutableListOf() }.add(paper)
@@ -185,3 +185,13 @@ private fun FacultyList(papers: List<PaperDetail>) {
         }
     }
 }
+
+/**
+ * A name with its runs of spaces folded to one, and the ends trimmed.
+ *
+ * The portal writes the same teacher as "Dr. A  Sharma" on one paper and "Dr. A Sharma" on another.
+ * The Faculty view keys on this, so one person is one card and one paper is counted once. Only
+ * spacing is folded: case and punctuation are left as the portal prints them, because a change
+ * there could join two different people.
+ */
+private fun foldSpacing(raw: String): String = raw.trim().replace(Regex("\\s+"), " ")
