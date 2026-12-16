@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.5.34] - 2026-12-16 (Your Password Stays With The College)
+
+### Fixed
+- **Your sign-in details can no longer be sent to another site.** The form that carries the roll number, the name and the password is now only ever posted to the college's own hosts, and a redirect can no longer carry it to a different address. Before, a page or a redirect naming another host could have taken the password there.
+- **Signing out takes the notification token off the server, not only off Firebase.** The app tells the server to forget the token before it clears the phone, and a failed call does not hold up the sign-out.
+
 ## [2.5.33] - 2026-12-16 (Everything Stays Where You Left It)
 
 ### Fixed
