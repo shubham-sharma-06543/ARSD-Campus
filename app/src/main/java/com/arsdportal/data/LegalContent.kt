@@ -3,6 +3,10 @@ package com.arsdportal.data
 /**
  * Centralized institutional disclaimer, developer story, Notice to College Administration,
  * Privacy Policy, and Terms of Use. Kept honest and aligned strictly with actual app behavior.
+ *
+ * The student-facing text here was rewritten against the shipped code. Every factual sentence in it
+ * was checked against this app: the keys, the plain files, the hosts the app contacts, what signing
+ * out deletes, and what the cache keeps. If a sentence here stops being true, it changes here first.
  */
 object LegalContent {
 
@@ -11,8 +15,6 @@ object LegalContent {
      * did not choose to have written here.
      */
     val credits = """
-        Credits and testers
-
         Ankit Pal - app tester. He looks at the design and suggests new ideas.
 
         Yash Deval - accessibility tester. He goes through the app's interface and reports what works and what does not with a screen reader. He is a B.A. (Hons) Political Science student.
@@ -35,84 +37,130 @@ object LegalContent {
     // The same paragraph is used on the sign-in dialog and on About, so it has to stand on its own.
     // It deliberately does not name the developer: the one sentence that names him belongs on About
     // and on the welcome screen, and nowhere else, and About prints it directly above this.
-    val aboutDeveloper: String =
-        "This app was built as a personal student project by a student at Atma Ram Sanatan Dharma College.\n\n" +
-            "The app is for every student of the college. The aim is to make college information and services simpler to reach through one clear, reliable interface."
+    // Rendered as plain prose, one paragraph per line: About prints these lines as they are.
+    val aboutDeveloper: String = """
+        This app was built by a student at Atma Ram Sanatan Dharma College, as a personal project, for other students of the college. The college does not run it, and it is not an official app. The aim is simple: the things a student needs every day, in one place, without fighting the portal on a phone.
+    """.trimIndent()
 
-    val whyCreated: String =
-        "ARSD Campus shows your attendance, marks, timetable and papers straight from the ARSD student portal. It is built by a student at ARSD, and the college does not run it.\n\n" +
-            "It started because several parts of the portal are slow and awkward to work through on a phone. The aim is one clear place for the things a student needs every day, for every student of the college.\n\n" +
-            "For anything that changes your record, the app opens the college's own page with you already signed in."
+    val whyCreated: String = """
+        ARSD Campus shows your attendance, marks, timetable, papers and exam dates, most of it read from the college's own student portal through your own login. It started because several parts of the portal are slow and awkward on a phone, and because the things a student needs each week are scattered across the portal, the college website, the university's exam site and a Telegram channel.
 
-    val noticeToAdministration: String =
-        "This application was developed as a personal student project with the sole intention of making the college's information and services easier to use for students.\n\n" +
-            "There is no intention to harm the college, misuse its services, misrepresent its identity, or interfere with its official platforms.\n\n" +
-            "The developer respects Atma Ram Sanatan Dharma College, its administration, faculty, staff, policies, and official digital platforms.\n\n" +
-            "If the college administration has any concerns, objections, or suggestions regarding this project, the developer welcomes direct discussion and is willing to cooperate, modify features, or discontinue components where requested."
+        For anything that changes your record, the app opens the college's own page with you already signed in. It never changes your record itself.
+    """.trimIndent()
 
-    val privacyPolicy: String =
-        "## What is stored on your phone\n\n" +
-            "Your roll number, name, portal password and session cookies, and your attendance, marks, timetable, exam dates, teacher list and saved question papers.\n\n" +
-            "## How it is protected\n\n" +
-            "All of that is encrypted with a key generated inside the phone's keystore, which cannot be read out of it. Your display preferences and the app's settings are encrypted the same way.\n\n" +
-            "Your photograph and your signature, when the college holds them, are encrypted with a second key of the same kind. Saved portal documents are encrypted with a third.\n\n" +
-            "Two things are plain files inside the app's own storage, which another app cannot read: the local crash note, and the log of the last sync steps.\n\n" +
-            "## What leaves your phone\n\n" +
-            "Your record: requests to the college's student portal, arsdcollege.in, made as your own signed-in session. Only those requests carry your session.\n\n" +
-            "Read anonymously, as any visitor would: the college's own website (arsdcollege.ac.in and www.arsdcollege.in), the University of Delhi's sites and libraries (du.ac.in and its subdomains, including exam.du.ac.in, misc.exam.du.ac.in, crl.du.ac.in, durslt.du.ac.in and slc.uod.ac.in), and eGyanKosh (egyankosh.ac.in). None of those reads carries your session.\n\n" +
-            "GitHub: the update check, and the app's own updates channel. That channel is the developer's own, written by him and mirrored into the app's repository; it is not a college feed.\n\n" +
-            "Google Firebase and the notification service: when you allow notifications, Firebase issues this phone a delivery token and the token is sent to the app's notification service at divyaability.org, which the divyaability foundation runs, so an announcement can reach this phone. What is sent is the token alone, a delivery address for one phone; it carries no name, no roll number and no record, and nothing is read back from it.\n\n" +
-            "Nothing else leaves the phone. There is no analytics, no advertising, no crash reporting service and no account with the developer. The build carries no analytics library at all.\n\n" +
-            "## What is never collected\n\n" +
-            "Contacts, location, messages, call logs, the other apps on your phone, your files outside the app, and anything from the microphone or camera. None of these permissions is requested; the full list is on the Data and permissions page.\n\n" +
-            "## How long it is kept, and how to delete it\n\n" +
-            "Everything stays on your phone until you sign out or clear it. Signing out deletes your record, your photograph, your saved documents, the local crash note and the notification token, and it tells the notification service to forget the token and asks Firebase to delete it. Clearing the app's storage in the phone's Settings deletes the rest.\n\n" +
-            "One copy is outside your phone while notifications are on: the delivery token, held by the notification service so it can reach this phone. Signing out removes it, and it stops being usable when it expires. There is no copy of your record on any server.\n\n"
+    val noticeToAdministration: String = """
+        This app signs in to the student portal with each student's own credentials, on the student's own instruction, and reads that student's own record. It does not read another student's data, it does not change any record, and for anything that changes a record it opens the college's own page. It is a personal student project with no commercial interest.
 
-    val termsOfUse: String =
-        "## What this app is for\n\n" +
-            "Personal, non-commercial use by students of Atma Ram Sanatan Dharma College. It is not for resale, not for a business, and not for presenting college data as your own service.\n\n" +
-            "## Your account, your credentials\n\n" +
-            "You sign in with your own roll number, name and portal password. Use your own account only. Never use another student's credentials, and do not share yours.\n\n" +
-            "## No promise of availability or accuracy\n\n" +
-            "The app is offered as it is. It may be unavailable, it may show a figure the college's own page would show differently, and it may stop working if the college changes its website, its portal or its session handling. For anything that changes your record, the college's own page is the authority, and the app opens it for you signed in.\n\n" +
-            "## Changes to the app\n\n" +
-            "Features may change, and a feature may be withdrawn. The app is not affiliated with the college, and the college may ask for a change or for the app to stop; where that happens, the app follows.\n\n" +
-            "## Misuse\n\n" +
-            "Do not use the app to attack, overload or probe the college's systems, to reach another student's record, to copy the college's material for commercial use, or to break any law. Such use is not permitted and is not what this app is for.\n\n"
+        There is no intention to harm, misuse or misrepresent the college, or to interfere with its platforms. It respects the administration and its policies, and any part of the app can be discussed, changed or withdrawn if the college asks.
+    """.trimIndent()
 
-    val disclaimerAndPurpose: String =
-        "## Not an official app\n\n" +
-            "ARSD Campus is not affiliated with, endorsed by, or an official application of Atma Ram Sanatan Dharma College or the University of Delhi. The college's name, marks and crest belong to the college. The crest is shown on this app's About screen only to say which college the app is for.\n\n" +
-            "## Where the data comes from\n\n" +
-            "Your attendance, marks, papers, exam form choices and profile are read from the college's student portal through your own signed-in session, at the moment the app asks for them.\n\n" +
-            "The rest comes from elsewhere, and each part says where it came from on the screen that shows it: exam dates from the University of Delhi's own date sheets; syllabi, notices, campus pages and timetables from the college's public website and the university's sites; question papers from a public question-paper library run by another college; and offline copies of pages the app saved on an earlier read, which the app marks as saved when it shows them.\n\n" +
-            "The attendance planner is the one place the app calculates rather than reads: it works out how many classes you can miss or must attend from the figures the college published. It never changes a figure the college published.\n\n" +
-            "The app does not invent or estimate a value the college has not published, and when it cannot read something it says so instead of showing a guess.\n\n" +
-            "## Built by a student\n\n" +
-            "This is a personal student project, made because parts of the portal are slow and awkward on a phone. It is offered to other students free of charge.\n\n"
+    val privacyPolicy: String = """
+        ## What this app keeps on your phone
 
-    /** Who made the app, why, and how to reach him. */
-    val aboutUs: String =
-        "## Who made it\n\n" +
-            "Built by Shubham Sharma, a student of Atma Ram Sanatan Dharma College, University of Delhi. A friend helped with the artwork.\n\n" +
-            "## Why\n\n" +
-            "Because the portal is slow and awkward to work through on a phone, and the things a student needs every day are scattered across it. The aim is one clear place for attendance, marks, timetable, papers and notices, for every student of the college, at no cost.\n\n" +
-            "## Contact\n\n" +
-            "Write to shubham.ss06543@gmail.com for a bug, a question, or anything the college would like changed.\n\n" +
-            "## This copy\n\n" +
-            "The version and build number of this copy are shown below.\n\n"
+        Your roll number, name, college course and semester. Your portal password and the session cookie the portal gives you. Your attendance, marks, timetable, exam dates, paper list and teacher list. The photograph the portal shows for you. Any portal document you save in the app.
+
+        All of this is encrypted, using a key that is generated inside your phone's keystore and does not leave it. Your display preferences and the app's settings are encrypted the same way. Your photograph and signature are sealed with a second key of the same kind, and saved portal documents with a third.
+
+        One consequence you should know: because the app keeps your password, it can refresh your record without asking you to sign in again. That is why it works offline and why a background check can run. On a phone that has been rooted, this protection is weaker than on a normal phone.
+
+        ## What is not encrypted
+
+        Three small things are kept as ordinary files inside the app's own storage, which other apps cannot read: the last crash note, a short log of background checks, and a count of notifications. None of them holds your name, your roll number or your marks.
+
+        ## What leaves your phone
+
+        Your requests to the college's student portal, arsdcollege.in, signed in as you, using your own session. These are the only requests that carry your login.
+
+        Anonymous requests, with no login attached, to the college's public website (arsdcollege.ac.in and www.arsdcollege.in), to the University of Delhi's exam pages and library servers (exam.du.ac.in, misc.exam.du.ac.in, crl.du.ac.in, durslt.du.ac.in, slc.uod.ac.in and related Delhi University sites), to a study notes library at egyankosh.ac.in, and to another college's library server that hosts previous year papers.
+
+        Anonymous requests to GitHub, for the app's update check and for the updates channel the app shows. That channel is the developer's own, written by him on his own Telegram channel and mirrored into the app's repository; it is not a college feed.
+
+        Your phone's notification token, sent to divyaability.org, the DivyaAbility Foundation's server, so that announcements can reach you. This happens only after you allow notifications. The token is a delivery address for your phone. It carries no name, no roll number and no marks, and the app never reads anything back from that server. Google's Firebase service, which delivers notifications, also receives the information it needs to reach your phone.
+
+        Links you tap yourself, such as the scholarship portal or the e-District portal, open in the app's browser and go where you send them.
+
+        ## What this app never collects
+
+        Your contacts, your location, your messages, your call log, the other apps on your phone, your files outside the app, your camera and your microphone. The app does not ask for any of these permissions. There is no analytics, no advertising and no crash reporting service, and the app has no account for you to create.
+
+        ## How long things are kept
+
+        Your record and your documents stay on your phone until you sign out or clear the app's storage. Saved portal documents are dropped oldest first once the app is holding twenty five of them or forty megabytes. Your notification token stays on the notification server until it expires, or until the app tells the server to delete it when you sign out.
+
+        An exported report is a normal PDF in your Downloads folder. It is yours, it is not encrypted, and the app cannot delete it for you.
+
+        ## How to delete everything
+
+        Signing out deletes your record, your photograph, your saved documents, the crash note and the notification token from your phone, clears the app's browser cookies, tells the notification server to forget the token, and asks Firebase to delete this phone's token. Clearing the app's storage in your phone's Settings removes everything else the app holds. Your exported PDF stays in Downloads until you delete it.
+    """.trimIndent()
+
+    val termsOfUse: String = """
+        ## What this app is for
+
+        Personal use by students of Atma Ram Sanatan Dharma College. It is free, it has no ads, and it is not for resale or for presenting college data as your own service.
+
+        ## Your account
+
+        You sign in with your own roll number, name and portal password, and you use your own account only. The app keeps your password on your phone, encrypted, so it can refresh your record without asking again. Signing out removes it.
+
+        ## The background check
+
+        If you turn on the background check, the app signs in to the portal on the interval you choose and looks for a change in your record. It is off until you turn it on, and you can set it to never.
+
+        ## No promise of availability
+
+        The app is offered as it is. It may be unavailable, and it may show a figure the college's own page would show differently. For anything that changes your record, the college's page is the authority, and the app opens it for you signed in.
+
+        ## Changes
+
+        Features may change and a feature may be withdrawn. The app is not affiliated with the college, and if the college asks for a change, or for the app to stop, the app follows.
+
+        ## Misuse
+
+        Do not use the app to attack, overload or probe the college's systems, to reach another student's record, to copy the college's material for commercial use, or to break any law.
+    """.trimIndent()
+
+    val disclaimerAndPurpose: String = """
+        ## Not an official app
+
+        ARSD Campus is not affiliated with, endorsed by, or an official application of Atma Ram Sanatan Dharma College or the University of Delhi. The college's name, marks and crest belong to the college. The crest appears on this app's About screen only, to say which college the app is for.
+
+        ## Where the numbers come from
+
+        Most of what the app shows is read from the college's own pages through your own signed-in session. Exam dates come from the university's published date sheets, matched to the paper codes your portal already shows. The timetable comes from the college's public timetable pages. Previous year papers come from a public paper library. Some pages are kept as offline copies after an earlier read, and the app marks them as saved when it shows them. When the app cannot read something, it says so instead of showing a guess.
+
+        Two things are worked out rather than read: the attendance planner projects what a future absence or attendance would do to your percentage, and the exam match infers which sitting is yours from your paper code and your semester. Both are marked as such on the screen. Everything else is shown as the college or the university published it.
+
+        ## Built by a student
+
+        This is a personal student project, made because parts of the portal are slow and awkward on a phone. It is offered to other students free of charge.
+    """.trimIndent()
+
+    /** Who made the app, why, and how to reach him. Rendered as plain prose, then the build line. */
+    val aboutUs: String = """
+        Built by Shubham Sharma, a student of Atma Ram Sanatan Dharma College, University of Delhi. Contact him at shubham.ss06543@gmail.com for a bug, a question, or anything the college would like changed.
+    """.trimIndent()
 
     /** Every permission the app asks for, why, and what a refusal costs. */
-    val permissionsAndDeletion: String =
-        "## Permissions this app asks for\n\n" +
-            "Internet: to reach the college's sites, the update check and the notification service. Without it the app has nothing to show.\n\n" +
-            "Network state: to tell you when you are offline instead of blaming the college. Without it that message is only less precise.\n\n" +
-            "Notifications (Android 13 and newer): to tell you about a change in your record, an exam reminder, a finished download or a new version. This is also the permission that lets the app register this phone for notifications. Without it there are no notifications; the app keeps working, and it does not ask again until you turn it on in the phone's Settings.\n\n" +
-            "Battery optimisation exemption (offered to any signed-in student, most useful if you use reminders): so a reminder or a background check is not held back by power saving. Without it a reminder can arrive late.\n\n" +
-            "Biometric unlock (asked only if you turn the app lock on): to open the app with your fingerprint or face. Without it the app lock stays off.\n\n" +
-            "Install unknown apps (offered to any signed-in student, needed when you install an update): so an update you downloaded can be installed. Without it you install the update yourself from your Downloads folder.\n\n" +
-            "Storage, Android 9 and older only: to save a document you exported into your Downloads folder. Without it the export cannot be written.\n\n" +
-            "## Deleting your data\n\n" +
-            "Signing out deletes your record, your photograph, your saved documents, the local crash note and the notification token, and tells the notification service to forget the token. To delete everything at once, clear the app's storage in the phone's Settings, or uninstall the app.\n\n"
+    val permissionsAndDeletion: String = """
+        ## Permissions this app asks for
+
+        Internet. To reach the college, the university and the update check. Without it there is nothing to show.
+
+        Network state. To tell you when you are offline instead of blaming the college.
+
+        Notifications, on Android 13 and newer. For a change in your record, an exam reminder, a post from the channel, a finished download and a new version. This is also the permission that lets your phone register for notifications. Without it the app keeps working and simply stays quiet.
+
+        Battery optimisation exemption. Offered to any signed-in student, so a background check or a reminder is not held back by power saving. You can refuse it, and a check may then run late.
+
+        Biometric unlock. Only if you turn the app lock on.
+
+        Install unknown apps. Offered to any signed-in student, so an update you downloaded can be installed. You can refuse it and install the update yourself from Downloads.
+
+        Storage, on Android 9 and older only. To write an exported report into your Downloads folder.
+
+        ## Deleting your data
+
+        Signing out deletes your record, your photograph, your saved documents, the crash note and the notification token from your phone, and tells the notification server to forget the token. Clearing the app's storage in Settings, or uninstalling the app, removes everything else. An exported report is a file you made, in Downloads, and stays until you delete it.
+    """.trimIndent()
 }
