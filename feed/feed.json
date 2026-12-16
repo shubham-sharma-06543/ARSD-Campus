@@ -1,0 +1,61 @@
+{
+ "schema": 1,
+ "generated_at": "2026-12-15T21:41:40+05:30",
+ "channel": {
+  "id": "0",
+  "title": "ARSD College channel",
+  "photo_url": null,
+  "photo_updated_at": null,
+  "post_count": 0
+ },
+ "posts": [],
+ "announcements": {
+  "generated_at": "2026-12-15T21:41:40+05:30",
+  "channel": {
+   "id": 5932987156,
+   "title": "ARSD Campus Updates",
+   "photo_url": null,
+   "photo_updated_at": null,
+   "post_count": 2
+  },
+  "posts": [
+   {
+    "id": 5,
+    "date": "2026-12-15T21:38:31+05:30",
+    "text": "Test post from ARSD Campus.\n\nIf this reaches your phone as a notification, then updates are working. This is the app telling you the moment the college posts something new.",
+    "entities": [],
+    "links": [],
+    "edited_at": null,
+    "media": []
+   },
+   {
+    "id": 3,
+    "date": "2026-12-15T19:23:02+05:30",
+    "text": "Normal: Welcome to ARSD Campus!\nPreview: Your college life, now just a tap away. Stay informed, stay connected, and never miss an important update!\nDescription: Welcome to ARSD Campus — built for students, by a student.\n\nCollege life should be about learning, exploring, and creating memories, not searching through countless groups and websites for important information.\n\nARSD Campus is designed to bring your college experience closer to you. From important announcements and examination updates to college events, holidays, deadlines, and academic information, everything is just a tap away.\n\nOur vision is simple:\n\n- Keep every student informed and connected.\n- Make college information easier to access.\n- Ensure an inclusive and accessible experience for everyone.\n- Make everyday campus life a little easier.\n\nThis is just the beginning. More exciting features, improvements, and useful services are planned for the future.\n\nYour voice matters!\n\nHave a suggestion, an exciting feature idea, or found something that isn't working properly? I would genuinely love to hear from you.\n\nFeel free to share your feedback, suggestions, and bug reports at shubham.ss06543@gmail.com.\n\nYour feedback will help shape the future of ARSD Campus. Together, we can build something truly useful for our entire college community.\n\nThank you for being part of this journey. Here's to a smarter, more connected, and accessible campus experience!\n\nWarm regards,\nShubham Sharma\nDeveloper and Creator, ARSD Campus\nStudent, Atma Ram Sanatan Dharma College\n\nPinned: Yes",
+    "entities": [
+     {
+      "type": "bold",
+      "offset": 597,
+      "length": 21,
+      "text": "Our vision is simple:"
+     },
+     {
+      "type": "bold",
+      "offset": 933,
+      "length": 19,
+      "text": "Your voice matters!"
+     },
+     {
+      "type": "email",
+      "offset": 1155,
+      "length": 25,
+      "text": "shubham.ss06543@gmail.com"
+     }
+    ],
+    "links": [],
+    "edited_at": null,
+    "media": []
+   }
+  ]
+ }
+}
