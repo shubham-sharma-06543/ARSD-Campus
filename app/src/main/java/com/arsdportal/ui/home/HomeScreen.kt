@@ -1,11 +1,6 @@
 package com.arsdportal.ui.home
 
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,7 +29,6 @@ import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.School
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -50,17 +44,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.arsdportal.AcademicsTab
@@ -72,22 +63,15 @@ import com.arsdportal.data.AttendancePlanner
 import com.arsdportal.data.portalStatusFacts
 import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.CollegeWebsiteClient
-import com.arsdportal.data.DocumentKind
 import com.arsdportal.data.ExamsRepository
 import com.arsdportal.data.InAppDocument
 import com.arsdportal.data.TimetableCodec
 import com.arsdportal.ui.components.CleanSurfaceCard
-import com.arsdportal.ui.components.formatRelativeAge
-import com.arsdportal.ui.feed.FeedSection
 import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.PortalStatusBanners
 import com.arsdportal.ui.components.PullRefreshHost
-import com.arsdportal.ui.components.RemoteThumbnailImage
 import com.arsdportal.ui.components.SectionHeader
-import com.arsdportal.ui.components.SubtleDivider
-import com.arsdportal.ui.components.UpdateBannerCard
 import com.arsdportal.ui.components.formatPercent
-import com.arsdportal.ui.components.formatRelativeSyncTime
 import com.arsdportal.ui.theme.LocalSemanticColors
 import com.arsdportal.ui.theme.Spacing
 import kotlinx.coroutines.delay
@@ -202,14 +186,6 @@ fun HomeScreen(
         return
     }
 
-    val firstName = snap.profile.name.trim()
-        .split(Regex("\\s+"))
-        .firstOrNull()
-        ?.lowercase(Locale.US)
-        ?.replaceFirstChar { it.uppercase(Locale.US) }
-        .orEmpty()
-        .ifBlank { "Student" }
-
     val nextDayPreview = rememberNextClassPreview(state.classes, todayClasses, nowMinutes, is24Hour)
     // The one thing Home answers first: what is happening now, or what is next today.
     val focusClass = todayClasses.firstOrNull {
@@ -223,10 +199,6 @@ fun HomeScreen(
         onRefresh = onRefresh,
         modifier = Modifier.fillMaxSize()
     ) {
-        // The pictures that close Home, worked out once per feed rather than on every frame.
-        val banners = remember(state.feed) { bannersOf(state.feed) }
-        val ownChannelTitle = (state.feed?.own ?: state.feed)?.channel?.title ?: "Updates"
-
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
