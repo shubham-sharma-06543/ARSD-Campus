@@ -249,6 +249,45 @@ internal fun ExamsTab(
                     val past = exams.entries.filter { it.whenMillis in 1 until now }
 
                     if (upcoming.isNotEmpty()) {
+                        item(key = "sec_missing") {
+                            CleanSurfaceCard(borderColor = sem.warning) {
+                                Text(
+                                    text = if (exams.skippedSheets.isNotEmpty()) "Some sheets could not be checked" else "Papers not matched",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = sem.warning
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                // Named papers, not raw codes: a student cannot check a code he has
+                                // never seen, and "not matched" without the names reads as nothing
+                                // being wrong.
+                                val missingNames = exams.missing.map { code ->
+                                    state.snapshot?.papers?.firstOrNull {
+                                        it.paperCode.trim() == code.trim()
+                                    }?.paperName?.takeIf { it.isNotBlank() } ?: code
+                                }
+                                Text(
+                                    text = if (missingNames.size == 1) {
+                                        "No date has been published yet for ${missingNames.single()}."
+                                    } else {
+                                        "No date has been published yet for ${missingNames.size} of your papers: " +
+                                            missingNames.joinToString(", ") + "."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (exams.sheetsRead.isNotEmpty()) {
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = "Checked ${exams.sheetsRead.size} " +
+                                            (if (exams.sheetsRead.size == 1) "sheet" else "sheets") +
+                                            ": " + exams.sheetsRead.joinToString(", ") + ".",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+
                         item(key = "sec_upcoming") {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 SectionHeader("Upcoming exams")
@@ -378,44 +417,6 @@ internal fun ExamsTab(
                     }
 
                     if (exams.missing.isNotEmpty()) {
-                        item(key = "sec_missing") {
-                            CleanSurfaceCard(borderColor = sem.warning) {
-                                Text(
-                                    text = if (exams.skippedSheets.isNotEmpty()) "Some sheets could not be checked" else "Papers not matched",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = sem.warning
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                // Named papers, not raw codes: a student cannot check a code he has
-                                // never seen, and "not matched" without the names reads as nothing
-                                // being wrong.
-                                val missingNames = exams.missing.map { code ->
-                                    state.snapshot?.papers?.firstOrNull {
-                                        it.paperCode.trim() == code.trim()
-                                    }?.paperName?.takeIf { it.isNotBlank() } ?: code
-                                }
-                                Text(
-                                    text = if (missingNames.size == 1) {
-                                        "No date has been published yet for ${missingNames.single()}."
-                                    } else {
-                                        "No date has been published yet for ${missingNames.size} of your papers: " +
-                                            missingNames.joinToString(", ") + "."
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                if (exams.sheetsRead.isNotEmpty()) {
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        text = "Checked ${exams.sheetsRead.size} " +
-                                            (if (exams.sheetsRead.size == 1) "sheet" else "sheets") +
-                                            ": " + exams.sheetsRead.joinToString(", ") + ".",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
                     }
                 }
 
