@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -49,7 +50,6 @@ import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.CollegeWebsiteClient
 import com.arsdportal.data.NoticeCategory
 import com.arsdportal.ui.components.CleanSurfaceCard
-import com.arsdportal.ui.components.CompactDropdownSelector
 import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.SearchBarField
@@ -69,8 +69,6 @@ fun NoticesScreen(
 ) {
     val context = LocalContext.current
     var sourceFilter by rememberSaveable { mutableStateOf("ALL") }
-    var categoryMenuOpen by rememberSaveable { mutableStateOf(false) }
-    var sourceMenuOpen by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(state.newNoticeIds) {
         if (sourceFilter == "UNREAD" && state.newNoticeIds.isEmpty()) {
@@ -118,12 +116,12 @@ fun NoticesScreen(
         buildList {
             add("ALL" to allSourcesLabel)
             if (state.newNoticeIds.isNotEmpty()) {
-                add("UNREAD" to unreadLabel.format(state.newNoticeIds.size))
+                add("UNREAD" to unreadLabel)
             }
             val arsdCount = state.notices.count { it.source.contains("arsdcollege", ignoreCase = true) }
             val duCount = state.notices.count { it.source.contains("exam.du", ignoreCase = true) }
-            if (arsdCount > 0) add("ARSD" to arsdLabel.format(arsdCount))
-            if (duCount > 0) add("DU" to duLabel.format(duCount))
+            if (arsdCount > 0) add("ARSD" to arsdLabel)
+            if (duCount > 0) add("DU" to duLabel)
         }
     }
     val activeSourceLabel = sourceOptions.firstOrNull { it.first == sourceFilter }?.second ?: allSourcesLabel
@@ -176,64 +174,37 @@ fun NoticesScreen(
                 val categoryOptions = remember(categoryCounts, state.noticeCategory) {
                     NoticeCategory.entries.filter { cat ->
                         cat == NoticeCategory.ALL || (categoryCounts[cat] ?: 0) > 0 || state.noticeCategory == cat
-                    }.map { cat ->
-                        cat to "${cat.label} (${categoryCounts[cat] ?: 0})"
+                    }.map { cat -> cat to cat.label }
+                }
+                // Chips rather than two half-width dropdowns. A dropdown hides every choice but one
+                // and cuts its value to a single line, so at a large text size the filter read
+                // "Skill Enhan..." and the student could not see what he had chosen. A wrapping chip
+                // row shows every choice, says which is on, and takes the width it needs.
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.small),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.small)
+                ) {
+                    sourceOptions.forEach { (key, label) ->
+                        FilterChip(
+                            selected = sourceFilter == key,
+                            onClick = { sourceFilter = key },
+                            label = { Text(label) }
+                        )
                     }
                 }
-                val activeCatLabel = "${state.noticeCategory.label} (${categoryCounts[state.noticeCategory] ?: 0})"
-                // Two dropdowns side by side each get half the width, and the shared selector cuts
-                // its value to one line with an ellipsis - so at a large text size "Skill Enhancement
-                // (SEC) (12)" became "Skill Enhan...". They stack when the text is large, which is
-                // what the Attendance filters already do.
-                val largeText = LocalDensity.current.fontScale >= 1.3f
-                if (largeText) {
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.insideCard)) {
-                        CompactDropdownSelector(
-                            activeLabel = activeCatLabel,
-                            options = categoryOptions,
-                            selectedKey = state.noticeCategory,
-                            onSelect = onCategoryChange,
-                            accessibilityLabel = "Filter notices by category",
-                            expanded = categoryMenuOpen,
-                            onExpandedChange = { categoryMenuOpen = it },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        CompactDropdownSelector(
-                            activeLabel = activeSourceLabel,
-                            options = sourceOptions,
-                            selectedKey = sourceFilter,
-                            onSelect = { sourceFilter = it },
-                            accessibilityLabel = "Filter notices by source",
-                            expanded = sourceMenuOpen,
-                            onExpandedChange = { sourceMenuOpen = it },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.insideCard),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        CompactDropdownSelector(
-                            activeLabel = activeCatLabel,
-                            options = categoryOptions,
-                            selectedKey = state.noticeCategory,
-                            onSelect = onCategoryChange,
-                            accessibilityLabel = "Filter notices by category",
-                            expanded = categoryMenuOpen,
-                            onExpandedChange = { categoryMenuOpen = it },
-                            modifier = Modifier.weight(1f)
-                        )
-                        CompactDropdownSelector(
-                            activeLabel = activeSourceLabel,
-                            options = sourceOptions,
-                            selectedKey = sourceFilter,
-                            onSelect = { sourceFilter = it },
-                            accessibilityLabel = "Filter notices by source",
-                            expanded = sourceMenuOpen,
-                            onExpandedChange = { sourceMenuOpen = it },
-                            modifier = Modifier.weight(1f)
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.small),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.small)
+                ) {
+                    categoryOptions.forEach { (cat, label) ->
+                        FilterChip(
+                            selected = state.noticeCategory == cat,
+                            onClick = { onCategoryChange(cat) },
+                            label = { Text(label) }
                         )
                     }
                 }

@@ -154,9 +154,9 @@
     <!-- The notices source filter. Counts are in the label because the number is the reason to pick
          one source over another. -->
     <string name="notices_source_all">All sources</string>
-    <string name="notices_source_unread">Unread (%1$d)</string>
-    <string name="notices_source_arsd">ARSD College (%1$d)</string>
-    <string name="notices_source_du">DU Exams (%1$d)</string>
+    <string name="notices_source_unread">Unread</string>
+    <string name="notices_source_arsd">ARSD College</string>
+    <string name="notices_source_du">DU Exams</string>
     <string name="home_tile_syllabus_sub">Course &amp; subjects</string>
     <!-- %1$d is the number of syllabus documents found for the course. -->
     <string name="home_tile_syllabus_count">%1$d for course</string>
