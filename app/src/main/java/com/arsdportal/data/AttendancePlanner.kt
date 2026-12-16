@@ -112,8 +112,11 @@ object AttendancePlanner {
         )
 
     /**
-     * The last day of the term the app is in, as the sheets name it: July to December for the
-     * odd semester, January to May for the even one.
+     * The last moment of the term the app is in, as the sheets name it: 31 December for the odd
+     * semester, 31 May for the even one.
+     *
+     * The end of that day, not its midnight: the term's last day is a teaching day, and a
+     * midnight end made the whole of it look like the term was already over.
      */
     fun termEnd(nowMillis: Long = System.currentTimeMillis()): Long {
         val zone = java.util.TimeZone.getTimeZone("Asia/Kolkata")
@@ -124,19 +127,26 @@ object AttendancePlanner {
             set(
                 now.get(java.util.Calendar.YEAR),
                 if (odd) java.util.Calendar.DECEMBER else java.util.Calendar.MAY,
-                31
+                31,
+                23,
+                59,
+                59
             )
+            set(java.util.Calendar.MILLISECOND, 999)
         }.timeInMillis
     }
 
     /**
-     * How many classes the timetable still holds before the term ends, or null when that cannot
-     * be worked out.
+     * How many classes the timetable still holds before the term ends, or null when there is no
+     * timetable to count.
      *
-     * Every slot in the week is counted once per remaining occurrence, and today counts for the
-     * classes whose time has not passed yet. Null, not 0, when there is no timetable or the term
-     * has already ended: the sentence this feeds tells the student that a target is out of
-     * reach, and an empty timetable is not evidence that no classes are left.
+     * Every slot in the week is counted once per remaining occurrence. Today counts a class that
+     * has not finished yet, including one that is running right now: a class already under way
+     * can still be attended, and leaving it out made the last class of a day disappear.
+     *
+     * Null only means "cannot know", which is the empty timetable. Zero is a real answer: a term
+     * with no classes left is the one case where the sentence it feeds is certainly true, so it
+     * must not be hidden behind the same value as "no idea".
      */
     fun remainingClasses(
         classes: List<ClassSlot>,
@@ -144,7 +154,6 @@ object AttendancePlanner {
     ): Int? {
         if (classes.isEmpty()) return null
         val end = termEnd(nowMillis)
-        if (end < nowMillis) return null
         val zone = java.util.TimeZone.getTimeZone("Asia/Kolkata")
         val now = java.util.Calendar.getInstance(zone).apply { timeInMillis = nowMillis }
         val nowMinutes = now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE)
@@ -164,14 +173,15 @@ object AttendancePlanner {
             val index = if (dow == java.util.Calendar.SUNDAY) 7 else dow - 1
             val slots = byDay[index].orEmpty()
             left += if (day.timeInMillis == todayStart) {
-                slots.count { TimetableCodec.minutes(it.start) > nowMinutes }
+                // Not finished yet, rather than not started yet.
+                slots.count { TimetableCodec.minutes(it.end) > nowMinutes }
             } else {
                 slots.size
             }
             day.add(java.util.Calendar.DAY_OF_MONTH, 1)
             guard++
         }
-        return if (left > 0) left else null
+        return left
     }
 
     fun shortPapers(snapshot: Snapshot, targetPercent: Double = DEFAULT_TARGET): List<PaperPlan> =
