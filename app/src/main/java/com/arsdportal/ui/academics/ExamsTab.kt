@@ -578,44 +578,68 @@ private fun ExamEntryCard(
     // routes below are all built from that same condition, so none of them can drift from it.
     val canAddToCalendar = onAddToCalendar != null && !entry.unsettled
     var sheetOpen by remember { mutableStateOf(false) }
-    CleanSurfaceCard(onClick = if (entry.sheetUrl.isNotBlank()) onOpenPdf else null) {
+    // One stop per exam. The card itself is the single accessibility node, so a screen reader reads
+    // the exam once, in the order a student asks the question: the date, which paper, which shift,
+    // then how far away it is. The calendar action rides on that same node as a custom action, so the
+    // three sighted-or-spoken routes are one stop rather than three, and the whole card merges its
+    // children instead of exposing the title and the date as separate fragments.
+    //
+    // The countdown is computed here and nowhere else: it is deliberately absent from the list keys
+    // and from any remembered state, because it changes every midnight and a key that carried it
+    // would rebuild the row for no reason.
+    val interaction = if (canAddToCalendar) {
+        Modifier
+            // A long press only: an empty onClick here would swallow the card's own tap, which opens
+            // the date sheet.
+            .pointerInput(Unit) { detectTapGestures(onLongPress = { sheetOpen = true }) }
+            .semantics {
+                customActions = listOf(
+                    androidx.compose.ui.semantics.CustomAccessibilityAction("Add to calendar") {
+                        onAddToCalendar?.invoke(); true
+                    }
+                )
+            }
+    } else Modifier
+    CleanSurfaceCard(
+        modifier = interaction.semantics(mergeDescendants = true) {},
+        onClick = if (entry.sheetUrl.isNotBlank()) onOpenPdf else null
+    ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (canAddToCalendar) {
-                        Modifier
-                            // A long press only: an empty onClick here would swallow the card's own
-                            // tap, which opens the date sheet.
-                            .pointerInput(Unit) { detectTapGestures(onLongPress = { sheetOpen = true }) }
-                            .semantics {
-                                customActions = listOf(
-                                    androidx.compose.ui.semantics.CustomAccessibilityAction("Add to calendar") {
-                                        onAddToCalendar?.invoke(); true
-                                    }
-                                )
-                            }
-                    } else Modifier
-                ),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(
                 Modifier
                     .weight(1f)
                     .padding(end = 8.dp)
-                    .semantics(mergeDescendants = true) {}
             ) {
                 Text(
-                    text = entry.paperName.ifBlank { "Exam paper" },
+                    text = dateLabel,
                     style = MaterialTheme.typography.titleSmall,
-                    color = if (isPast) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = listOf(dateLabel, entry.timeText, countdown).filter { it.isNotBlank() }.joinToString(" · "),
-                    style = MaterialTheme.typography.bodyMedium,
                     color = if (isPast) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
                 )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = entry.paperName.ifBlank { "Exam paper" },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (isPast) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                )
+                if (entry.timeText.isNotBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = entry.timeText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (countdown.isNotBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = countdown,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
                 if (entry.unsettled) {
                     Spacer(Modifier.height(4.dp))
                     Text(
