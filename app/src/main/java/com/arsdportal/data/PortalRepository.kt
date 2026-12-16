@@ -23,6 +23,13 @@ private const val COMBINED_THEORY_TUTORIAL = "'TE','TU'"
 /** Practical, asked for on its own only when the combined pass brought none. */
 private const val PRACTICAL_ONLY = "'PE'"
 
+/** One attendance request, what it parsed, and the college's own overall percentage if printed. */
+private class AttendancePass(
+    val option: String,
+    val report: PortalParser.ParseReport<AttendanceRow>,
+    val collegePercent: Double?
+)
+
 class PortalRepository(
     private val store: SecureStore,
     private val portal: PortalClient = PortalClient(),
@@ -107,6 +114,44 @@ class PortalRepository(
             }
         }
 
+    /**
+     * One sentence when the college's own total and the app's sum disagree, and nothing when
+     * they agree or when the page did not print a total. The college's figure is the one it will
+     * act on, so the sentence says that rather than leaving the student to pick.
+     */
+    private fun attendanceTotalMismatch(
+        pass: AttendancePass?,
+        grouped: List<PaperAttendance>
+    ): String? {
+        if (pass == null) return null
+        val appHeld = grouped.sumOf { it.effectiveHeld }
+        val appAttended = grouped.sumOf { it.effectiveAttended }
+        if (appHeld <= 0) return null
+        val appPercent = appAttended * 100.0 / appHeld
+        val collegeHeld = pass.report.summaryHeld
+        val collegeAttended = pass.report.summaryAttended
+        val collegePercent = pass.collegePercent
+        return when {
+            collegeHeld != null && collegeAttended != null -> {
+                if (collegeHeld == appHeld && collegeAttended == appAttended) return null
+                val college = collegePercent?.let { " (${percentText(it)}%)" }.orEmpty()
+                "The college's own total reads $collegeHeld held and $collegeAttended attended$college. " +
+                    "Your subjects add up to $appHeld held and $appAttended attended. " +
+                    "The college's figures are the ones it will act on."
+            }
+            collegePercent != null -> {
+                if (kotlin.math.abs(collegePercent - appPercent) < 0.05) return null
+                "The college's own total reads ${percentText(collegePercent)}%. " +
+                    "Your subjects add up to ${percentText(appPercent)}%. " +
+                    "The college's figure is the one it will act on."
+            }
+            else -> null
+        }
+    }
+
+    /** One decimal, the way the college prints a percentage. */
+    private fun percentText(value: Double): String = String.format(java.util.Locale.US, "%.2f", value)
+
     private fun attendanceTypeLabel(option: String): String = when {
         option.contains("TE") && option.contains("TU") -> "theory and tutorial"
         option.contains("TE") -> "theory"
@@ -166,7 +211,7 @@ class PortalRepository(
         val missingAttendanceColumns = LinkedHashSet<String>()
         var attendanceTableMissing = false
 
-        fun readPass(opt: String, recordFailure: Boolean = true): Boolean {
+        fun readPass(opt: String, recordFailure: Boolean = true): AttendancePass? {
             val res = runCatching {
                 val doc = try {
                     portal.studentPost(
@@ -191,20 +236,21 @@ class PortalRepository(
                         initialDoc = null
                     )
                 }
-                PortalParser.attendanceReport(doc, fallbackType = opt.replace("'", ""))
+                val report = PortalParser.attendanceReport(doc, fallbackType = opt.replace("'", ""))
+                AttendancePass(opt, report, PortalParser.collegeAttendancePercent(doc))
             }
             val err = res.exceptionOrNull()
             if (err is SessionExpiredException) throw err
             if (err is RequestCancelledException) throw err
             if (err is CancellationException) throw err
-            res.onSuccess { report ->
+            res.onSuccess { pass ->
                 attSuccess = true
-                attendanceRows.addAll(report.rows)
-                if (report.tableMissing) attendanceTableMissing = true
-                missingAttendanceColumns.addAll(report.missingColumns)
+                attendanceRows.addAll(pass.report.rows)
+                if (pass.report.tableMissing) attendanceTableMissing = true
+                missingAttendanceColumns.addAll(pass.report.missingColumns)
             }
             if (res.isFailure && recordFailure) failedTypes.add(attendanceTypeLabel(opt))
-            return res.isSuccess
+            return res.getOrNull()
         }
 
         // Theory and Tutorial come back in one request, because the college's own dropdown takes
@@ -212,18 +258,28 @@ class PortalRepository(
         // only when the first pass did not already bring a practical row: asking again for rows
         // the page just sent only doubles the wait.
         val bothOption = PortalParser.attendanceBothOption(attLandingDoc) ?: COMBINED_THEORY_TUTORIAL
-        val combinedRead = readPass(bothOption, recordFailure = false)
-        if (combinedRead && attendanceRows.isNotEmpty()) {
-            val sawPractical = attendanceRows.any {
+        val passes = ArrayList<AttendancePass>()
+        val combinedPass = readPass(bothOption, recordFailure = false)
+        if (combinedPass != null && combinedPass.report.rows.isNotEmpty()) {
+            passes.add(combinedPass)
+            val sawPractical = combinedPass.report.rows.any {
                 PaperCategory.fromCode(it.paperType) == PaperCategory.PRACTICAL
             }
-            if (!sawPractical) readPass(PRACTICAL_ONLY)
+            if (!sawPractical) readPass(PRACTICAL_ONLY)?.let { passes.add(it) }
         } else {
             // The combined value brought nothing back this time (a refused post, or a page that
             // only answers one paper type at a time). Read one type per request instead of
             // showing an empty record: slower, but the record is the point.
-            optionTypes.filter { it != bothOption }.forEach { readPass(it) }
+            optionTypes.filter { it != bothOption }.forEach { opt ->
+                readPass(opt)?.let { passes.add(it) }
+            }
         }
+        // The college's own total only describes the whole record when one page carried all of
+        // it: the combined pass, and nothing added after it. A second pass that did bring rows
+        // means the first page did not have them, so its total is not the record's total.
+        val wholeRecordPass = if (passes.firstOrNull()?.option == bothOption &&
+            passes.drop(1).all { it.report.rows.isEmpty() }
+        ) passes.first() else null
         val attendance = if (attSuccess) {
             // A partial read must never look whole: the totals below only cover the parts that
             // were actually read, so the app says which part is missing.
@@ -244,7 +300,12 @@ class PortalRepository(
                     "The attendance page has no column for ${joinNames(missingAttendanceColumns)}, so those numbers show as zero. A heading on the page may have been renamed."
                 )
             }
-            PortalParser.groupAttendance(attendanceRows)
+            val grouped = PortalParser.groupAttendance(attendanceRows)
+            // The college prints its own overall total on the same page. When it disagrees with
+            // what the subjects add up to, one strip says so: two numbers that quietly mean
+            // different things are worse than one that admits it is out.
+            attendanceTotalMismatch(wholeRecordPass, grouped)?.let { warnings.add(it) }
+            grouped
         } else {
             warnings.add("Attendance page could not be refreshed.")
             previous?.attendance ?: emptyList()

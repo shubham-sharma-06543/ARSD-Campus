@@ -215,7 +215,10 @@ object PortalParser {
     data class ParseReport<T>(
         val rows: List<T>,
         val missingColumns: List<String> = emptyList(),
-        val tableMissing: Boolean = false
+        val tableMissing: Boolean = false,
+        /** The college's own total from a summary row on the page, when it prints one. */
+        val summaryHeld: Int? = null,
+        val summaryAttended: Int? = null
     )
 
     /**
@@ -421,6 +424,19 @@ object PortalParser {
             }
     }
 
+    /**
+     * The overall attendance percentage the college prints on its own attendance page, in
+     * `#lbl_percentage`, as a number. Null when the page does not carry it, so the app says
+     * nothing rather than inventing a total.
+     */
+    fun collegeAttendancePercent(doc: Document?): Double? {
+        if (doc == null) return null
+        val text = clean(doc.selectFirst("#lbl_percentage")?.text())
+        if (text.isBlank()) return null
+        val match = Regex("""(\d+(?:\.\d+)?)""").find(text) ?: return null
+        return match.groupValues[1].toDoubleOrNull()
+    }
+
     fun hasNoAttendanceRecordMessage(doc: Document): Boolean {
         val msg = clean(doc.selectFirst("#lblmsg")?.text()).lowercase(Locale.US)
         return msg.contains("no record") || msg.contains("not found")
@@ -468,10 +484,21 @@ object PortalParser {
             if (iName < 0 && iCode < 0) add("the paper name or code")
         }
 
+        // The page ends its grid with the college's own total ("Total", 168, 123, 73.21). It is
+        // not a paper, so it never becomes a row, but it is the figure the college will act on
+        // and the app compares its own sum against it.
+        var summaryHeld: Int? = null
+        var summaryAttended: Int? = null
         val parsed = rows.mapNotNull { r ->
             val code = cleanPaperCode(cell(r, iCode))
             val name = cell(r, iName)
-            if ((code.isBlank() && name.isBlank()) || isSummaryRow(code, name)) return@mapNotNull null
+            if ((code.isBlank() && name.isBlank()) || isSummaryRow(code, name)) {
+                if (isSummaryRow(code, name)) {
+                    summaryHeld = strictInt(cell(r, iHeld)) ?: summaryHeld
+                    summaryAttended = strictInt(cell(r, iAttd)) ?: summaryAttended
+                }
+                return@mapNotNull null
+            }
             val rawHeld = strictInt(cell(r, iHeld)) ?: 0
             val rawAttended = strictInt(cell(r, iAttd)) ?: 0
             val parsedFinalHeld = strictInt(cell(r, iFinalHeld))
@@ -497,7 +524,7 @@ object PortalParser {
                 totalAttendedWithBenefit = strictInt(cell(r, iTotalBft)) ?: 0
             )
         }
-        return ParseReport(parsed, missing)
+        return ParseReport(parsed, missing, summaryHeld = summaryHeld, summaryAttended = summaryAttended)
     }
 
     fun groupAttendance(rows: List<AttendanceRow>): List<PaperAttendance> {
