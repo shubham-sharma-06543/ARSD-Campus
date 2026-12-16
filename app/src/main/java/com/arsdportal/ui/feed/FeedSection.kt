@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,7 +54,12 @@ fun FeedSection(
     modifier: Modifier = Modifier
 ) {
     if (feed == null && problem == null && !loading) return
-    var openPost by remember { mutableStateOf<FeedPost?>(null) }
+    // The opened post is remembered by its id: the post itself is not something a rotation can
+    // carry, but the id is, and the list it came from is right here.
+    var openPostId by rememberSaveable { mutableStateOf<String?>(null) }
+    val openPost = remember(openPostId, feed) {
+        openPostId?.let { id -> feed?.posts?.firstOrNull { it.id == id } }
+    }
     Column(modifier = modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val photo = feed?.channel?.photoUrl
@@ -103,7 +109,7 @@ fun FeedSection(
             }
             else -> {
                 feed.posts.take(3).forEach { post ->
-                    FeedPostRow(post = post, onClick = { openPost = post })
+                    FeedPostRow(post = post, onClick = { openPostId = post.id })
                 }
                 if (fetchedAt > 0L) {
                     Spacer(Modifier.height(2.dp))
@@ -120,7 +126,7 @@ fun FeedSection(
         FeedPostDialog(
             post = post,
             channelTitle = feed?.channel?.title ?: "College channel",
-            onClose = { openPost = null },
+            onClose = { openPostId = null },
             onDownloadBytes = onDownloadBytes
         )
     }

@@ -323,7 +323,11 @@ fun UpdateAchievementsStrip(
     modifier: Modifier = Modifier
 ) {
     if (posts.isEmpty()) return
-    var openPost by remember { mutableStateOf<FeedPost?>(null) }
+    // Kept by id, so an open post survives a rotation like the list it came from.
+    var openPostId by rememberSaveable { mutableStateOf<String?>(null) }
+    val openPost = remember(openPostId, posts) {
+        openPostId?.let { id -> posts.firstOrNull { it.id == id } }
+    }
 
     Column(modifier.fillMaxWidth()) {
         SectionHeader("Achievements")
@@ -336,7 +340,7 @@ fun UpdateAchievementsStrip(
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 96.dp),
-                    onClick = { openPost = post }
+                    onClick = { openPostId = post.id }
                 ) {
                     Text(
                         text = post.text.trim(),
@@ -361,7 +365,7 @@ fun UpdateAchievementsStrip(
         FeedPostDialog(
             post = post,
             channelTitle = channelTitle,
-            onClose = { openPost = null }
+            onClose = { openPostId = null }
         )
     }
 }

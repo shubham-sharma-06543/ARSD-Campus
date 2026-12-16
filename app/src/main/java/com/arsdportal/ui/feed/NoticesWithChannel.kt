@@ -97,7 +97,13 @@ fun NoticesWithChannel(
     // The request is honoured once, then cleared, so the next visit opens on the default section.
     LaunchedEffect(startSection) { if (startSection != null) onSectionConsumed() }
     val swipeThreshold = with(LocalDensity.current) { 72.dp.toPx() }
-    var openPost by remember { mutableStateOf<FeedPost?>(null) }
+    // An open post is kept by id, so a rotation does not close what the student was reading.
+    var openPostId by rememberSaveable { mutableStateOf<String?>(null) }
+    val openPost = remember(openPostId, feed) {
+        openPostId?.let { id ->
+            feed?.posts?.firstOrNull { it.id == id } ?: feed?.own?.posts?.firstOrNull { it.id == id }
+        }
+    }
     var openPostChannel by rememberSaveable { mutableStateOf("") }
 
     Column(Modifier.fillMaxSize()) {
@@ -155,7 +161,7 @@ fun NoticesWithChannel(
                     problem = if (own == null) "This channel has not posted anything yet." else null,
                     fetchedAt = state.feedFetchedAt,
                     emptyLine = "This channel has not posted anything yet.",
-                    onOpenPost = { openPostChannel = own?.channel?.title.orEmpty(); openPost = it },
+                    onOpenPost = { openPostChannel = own?.channel?.title.orEmpty(); openPostId = it.id },
                     onDownloadBytes = onDownloadBytes,
                     // Only achievements sit above the posts here. The pictures moved to Home, so
                     // this tab is notices and posts from the first swipe: nothing has to be walked
@@ -186,7 +192,7 @@ fun NoticesWithChannel(
         FeedPostDialog(
             post = post,
             channelTitle = openPostChannel,
-            onClose = { openPost = null },
+            onClose = { openPostId = null },
             onDownloadBytes = onDownloadBytes
         )
     }
