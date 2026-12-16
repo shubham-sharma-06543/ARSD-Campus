@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.5.26] - 2026-12-16 (Waiting On Approval)
+
+### Changed
+- **The college's channel section is replaced by one line for now.** It reads "Some features are currently restricted. They will come back once the college approves the app." Everything else on the home screen is unchanged.
+- **The app icon is the artwork you chose:** the cap, the ARSD book and the college, with a single-colour layer for themed icons and a copy at every screen density.
+- **Background sync is off until you turn it on.** The app no longer refreshes your record in the background by default; the Settings switch turns it on and sets how often.
+- **Notifications need your yes.** Nothing is registered with the notification service until you turn on "Notifications from the college" in Settings, and signing out deletes the token from the phone and from Firebase.
+- **The signature is no longer fetched.** The photograph still appears; a signature left from an older version is removed from the phone.
+
 ## [2.5.25] - 2026-12-16 (Said In Words)
 
 ### Fixed
