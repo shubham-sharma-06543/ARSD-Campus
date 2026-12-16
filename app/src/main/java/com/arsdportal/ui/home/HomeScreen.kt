@@ -457,7 +457,8 @@ fun HomeScreen(
         // a shape to read, and the plan sentence is the app's own arithmetic and says so.
         item {
             val hasClasses = snap.overallHeld > 0
-            val isShortOverall = hasClasses && snap.overallPercentExact < target
+            val isShortOverall = hasClasses &&
+                !AttendancePlanner.meetsTarget(snap.overallAttended, snap.overallHeld, target)
             val plan = remember(snap, target) { AttendancePlanner.overallPlan(snap, target) }
             val planLine = when {
                 !hasClasses -> null

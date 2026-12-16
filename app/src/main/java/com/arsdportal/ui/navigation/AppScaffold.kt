@@ -220,7 +220,7 @@ fun MainAppScaffold(
     // A subject is a full-screen detail: no bottom bar under it, its own name in the bar, and a
     // way back that says "Back" instead of an arrow that only a sighted reader can follow.
     val subjectPaper = (route as? AppRoute.SubjectDetail)?.let { detail ->
-        state.snapshot?.attendance?.firstOrNull { it.id == detail.paperId }
+        state.snapshot?.attendanceById?.get(detail.paperId)
     }
     val isSubjectDetail = route is AppRoute.SubjectDetail
     val barTitle = subjectPaper?.paperName ?: route.title

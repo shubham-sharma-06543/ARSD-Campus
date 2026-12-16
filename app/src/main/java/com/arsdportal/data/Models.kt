@@ -108,8 +108,9 @@ data class PaperAttendance(
     val percentExact: Double
         get() = if (effectiveHeld <= 0) 0.0 else (effectiveAttended.coerceIn(0, effectiveHeld) * 100.0) / effectiveHeld
 
+    /** Decided on the counts, not on the percentage, so a paper on the target is not short. */
     fun isShort(threshold: Double = AttendancePlanner.DEFAULT_TARGET): Boolean =
-        effectiveHeld > 0 && percentExact < threshold
+        effectiveHeld > 0 && !AttendancePlanner.meetsTarget(effectiveAttended, effectiveHeld, threshold)
 }
 
 /** Internal assessment, tutorial, class test and assignment marks for one paper. */
@@ -273,6 +274,29 @@ data class Snapshot(
     val overallAttended: Int get() = attendance.sumOf { it.effectiveAttended }
     val overallPercentExact: Double
         get() = if (overallHeld <= 0) 0.0 else (overallAttended.coerceIn(0, overallHeld) * 100.0) / overallHeld
+
+    /**
+     * The record by paper id, built once per snapshot.
+     *
+     * Opening a subject asks for one paper by id, and the bar title asks again for the same one
+     * on every recomposition. One pass into a map answers both, instead of a scan per ask.
+     */
+    val attendanceById: Map<String, PaperAttendance> by lazy { attendance.associateBy { it.id } }
+
+    /**
+     * The marks rows by paper code, built once per snapshot, for matching the attendance page to
+     * the marks page. Codes are compared with their spaces and case removed, because the two
+     * pages print them differently.
+     */
+    val marksByCode: Map<String, MarksRow> by lazy {
+        marks.associateBy { it.paperCode.filter { c -> c.isLetterOrDigit() }.uppercase(java.util.Locale.US) }
+    }
+
+    /** The marks row for a paper code, or null when the marks page does not carry that paper. */
+    fun marksFor(paperCode: String): MarksRow? {
+        val key = paperCode.filter { c -> c.isLetterOrDigit() }.uppercase(java.util.Locale.US)
+        return if (key.isEmpty()) null else marksByCode[key]
+    }
 }
 
 enum class ThemeMode(val label: String) {

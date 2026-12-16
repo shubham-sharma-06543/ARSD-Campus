@@ -1,6 +1,5 @@
 package com.arsdportal.data
 
-import kotlin.math.ceil
 
 data class PaperPlan(
     val paperId: String,
@@ -40,6 +39,34 @@ object AttendancePlanner {
 
     const val DEFAULT_TARGET = 67.0
 
+    /** A percentage in hundredths of a percent: 67% is 6700. The target has two decimals. */
+    private const val HUNDRED_PERCENT_HUNDREDTHS = 10_000L
+
+    /** The old searches stopped at 500 classes; the closed forms keep the same ceiling. */
+    private const val MAX_CLASSES = 500
+
+    /**
+     * The target as an integer in hundredths of a percent, clamped to the range the app allows.
+     * Rounding here is the only rounding in a comparison: everything after it is Int arithmetic.
+     */
+    private fun targetHundredths(targetPercent: Double): Long {
+        val clamped = if (targetPercent.isNaN()) DEFAULT_TARGET else targetPercent.coerceIn(50.0, 95.0)
+        return Math.round(clamped * 100.0)
+    }
+
+    /**
+     * Whether a paper at [attended] of [held] is at or above [targetPercent], decided by
+     * cross-multiplication on Ints: attended x 100% against target x held. A paper exactly on the
+     * target counts as above it, which is what the "Close" state is built on.
+     *
+     * A paper with no classes is not short of anything, so it answers true.
+     */
+    fun meetsTarget(attended: Int, held: Int, targetPercent: Double = DEFAULT_TARGET): Boolean {
+        if (held <= 0) return true
+        val a = attended.coerceIn(0, held).toLong() * HUNDRED_PERCENT_HUNDREDTHS
+        return a >= targetHundredths(targetPercent) * held.toLong()
+    }
+
     fun plan(paper: PaperAttendance, targetPercent: Double = DEFAULT_TARGET): PaperPlan {
         return calculatePlan(
             paperId = paper.id,
@@ -73,29 +100,30 @@ object AttendancePlanner {
             )
         }
         val safeAttended = attended.coerceIn(0, held)
+        // The percentage is a ratio of two integers. It is divided once, here, for display; every
+        // decision below is made by cross-multiplication on Ints, so a paper sitting exactly on
+        // the target is not decided by a rounding error in a Double.
         val pct = (safeAttended * 100.0) / held
-        val safe = pct >= clampedTarget
+        val target = targetHundredths(clampedTarget)
+        val credited = safeAttended.toLong() * HUNDRED_PERCENT_HUNDREDTHS
+        val required = target * held.toLong()
+        val safe = credited >= required
 
-        var canMiss = 0
-        if (safe) {
-            while (canMiss < 500 && (safeAttended * 100.0) / (held + canMiss + 1) >= clampedTarget) {
-                canMiss++
-            }
-        }
+        // The largest number of further misses that still leaves the paper at or above the
+        // target: the whole inequality solved once, rather than a search that asks it again for
+        // every class.
+        val canMiss = if (safe) ((credited - required) / target).coerceAtMost(MAX_CLASSES).toInt() else 0
 
-        var mustAttend = 0
-        if (!safe) {
-            val denom = 100.0 - clampedTarget
-            val estimate = if (denom > 0.0) {
-                ceil((clampedTarget * held - 100.0 * safeAttended) / denom).toInt().coerceAtLeast(1)
-            } else 0
-            mustAttend = estimate
-            while (mustAttend > 0 && ((safeAttended + mustAttend - 1) * 100.0) / (held + mustAttend - 1) >= clampedTarget) {
-                mustAttend--
-            }
-            while (((safeAttended + mustAttend) * 100.0) / (held + mustAttend) < clampedTarget && mustAttend < 500) {
-                mustAttend++
-            }
+        // The smallest number of further classes to attend that reaches the target. Ceiling
+        // division of (target * held - credited) by (100% - target), and never zero: a paper
+        // below the target needs at least one class.
+        val mustAttend = if (safe) {
+            0
+        } else {
+            val denominator = HUNDRED_PERCENT_HUNDREDTHS - target
+            val numerator = required - credited
+            (((numerator + denominator - 1) / denominator).coerceAtLeast(1L))
+                .coerceAtMost(MAX_CLASSES.toLong()).toInt()
         }
 
         return PaperPlan(

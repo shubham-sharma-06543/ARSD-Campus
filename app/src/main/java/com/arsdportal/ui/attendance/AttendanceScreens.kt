@@ -226,7 +226,8 @@ fun AttendanceListScreen(
         // the app's own arithmetic and say so.
         item {
             val hasClasses = snap.overallHeld > 0
-            val isShort = hasClasses && snap.overallPercentExact < target
+            val isShort = hasClasses &&
+                !AttendancePlanner.meetsTarget(snap.overallAttended, snap.overallHeld, target)
             val overallPlan = remember(snap, target) { AttendancePlanner.overallPlan(snap, target) }
             val heldText = pluralStringResource(R.plurals.classes, snap.overallHeld, snap.overallHeld)
             // No plan sentence on a record with no classes: there are no numbers behind it.
@@ -241,13 +242,13 @@ fun AttendanceListScreen(
             // Said only when the timetable proves it: every class left this term, attended, still
             // falls short. With no timetable there is nothing to prove.
             val classesLeft = remember(state.classes) { AttendancePlanner.remainingClasses(state.classes) }
+            // Even attending every class left still falls short: the counts, not a percentage.
             val outOfReach = hasClasses && !overallPlan.safe && classesLeft != null &&
-                AttendancePlanner.project(
-                    attended = snap.overallAttended,
-                    held = snap.overallHeld,
-                    attendExtra = classesLeft,
-                    missExtra = 0
-                ) < target
+                !AttendancePlanner.meetsTarget(
+                    attended = snap.overallAttended + classesLeft,
+                    held = snap.overallHeld + classesLeft,
+                    targetPercent = target
+                )
             val outOfReachLine = if (outOfReach) {
                 "Even attending every class left this semester will not reach ${state.targetAttendancePercent}%."
             } else null
@@ -534,7 +535,7 @@ fun SubjectDetailScreen(
     onRefresh: () -> Unit = {}
 ) {
     val sem = LocalSemanticColors.current
-    val paper = state.snapshot?.attendance?.firstOrNull { it.id == paperId }
+    val paper = state.snapshot?.attendanceById?.get(paperId)
     if (paper == null) {
         // A paper from an earlier read keeps its state rather than becoming a blank screen: it
         // says what happened and offers the one action that can bring it back.
@@ -614,10 +615,7 @@ fun SubjectDetailScreen(
             // The attendance marks the paper's percentage earns, from the university's own band
             // table. It needs the paper's IA size, which the marks page prints; a paper whose
             // size is not 30 or 25 has no published band, so the card says nothing.
-            val iaMax = state.snapshot?.marks
-                ?.firstOrNull {
-                    it.paperCode.isNotBlank() && it.paperCode.equals(paper.paperCode, ignoreCase = true)
-                }
+            val iaMax = state.snapshot?.marksFor(paper.paperCode)
                 ?.maxIa?.trim()?.toDoubleOrNull()?.toInt()
             // Practical papers carry no attendance component at all, so the line is only for a
             // paper whose attendance is actually worth marks.
@@ -917,7 +915,8 @@ fun SubjectDetailScreen(
                     Spacer(Modifier.height(14.dp))
                     SubtleDivider()
                     Spacer(Modifier.height(12.dp))
-                    val projLow = projectedHeld > 0 && projectedPercent < target
+                    val projLow = projectedHeld > 0 &&
+                        !AttendancePlanner.meetsTarget(projectedAttended, projectedHeld, target)
                     val projectedLine = if (projectedHeld > 0) {
                         "${formatPercent(projectedPercent)} ($projectedAttended of $projectedHeld)" +
                             if (projLow) " · below ${state.targetAttendancePercent}%" else " · on track"
