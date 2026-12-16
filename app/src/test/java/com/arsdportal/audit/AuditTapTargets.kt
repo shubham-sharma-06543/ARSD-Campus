@@ -542,6 +542,20 @@ open class AuditTapTargets {
         }
     }
 
+    /** The picture strip on its own, with the fifteen pictures that ship in the app. */
+    @Test
+    fun homePhotoStrip() = render("home-photo-strip") {
+        AppFrame("Home", PrimaryTab.HOME) {
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(16.dp)) {
+                com.arsdportal.ui.home.HomePhotoStrip(
+                    banners = com.arsdportal.ui.home.bannersOf(null),
+                    channelTitle = "ARSD Campus Updates",
+                    onDownloadBytes = null
+                )
+            }
+        }
+    }
+
     /** Home with his pictures closing the screen, where three of them sit at the very bottom. */
     @Test
     fun homePictures() = render("home-pictures") {
