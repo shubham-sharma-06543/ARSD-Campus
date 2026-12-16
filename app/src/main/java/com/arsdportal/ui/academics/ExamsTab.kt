@@ -194,7 +194,7 @@ internal fun ExamsTab(
                     }.take(35)
                     if (matchedCatalog.isNotEmpty()) {
                         item(key = "sec_catalog_hits") {
-                            SectionHeader("Extracted papers matching \"$trimmed\" (${matchedCatalog.size})")
+                            SectionHeader("Papers in the date sheets that match \"$trimmed\" (${matchedCatalog.size})")
                         }
                         items(matchedCatalog, key = { "cat_${it.code}|${it.dateText}|${it.sheetUrl}" }) { entry ->
                             ExamEntryCard(

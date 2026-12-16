@@ -356,7 +356,7 @@ private fun ViewerActionBar(
                 is ViewerPayload.XlsxReady -> "${counted(payload.workbook.sheets.size, "sheet")} · Spreadsheet"
                 is ViewerPayload.ArticleReady -> payload.article.dateText.ifBlank { "Official update" }
                 ViewerPayload.Loading -> "Loading..."
-                is ViewerPayload.Failed -> "Unavailable offline"
+                is ViewerPayload.Failed -> "Not saved on this phone"
             }
             Text(
                 text = subtitle,
@@ -543,7 +543,7 @@ private fun PdfContentView(
 
             if (state.pageCount > 80) {
                 StatusBanner(
-                    message = "Large document (${counted(state.pageCount, "page")}). The text view extracts the first 80 pages; every page is visible in the Pages view.",
+                    message = "Large document (${counted(state.pageCount, "page")}). The text view covers the first 80 pages. Swipe through Pages to see all ${state.pageCount}.",
                     isError = false,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )

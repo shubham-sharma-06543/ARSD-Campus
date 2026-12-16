@@ -178,7 +178,7 @@ internal fun AutoTimetableBetaTab(
                     )
                     val sheetDesc = listOfNotNull(
                         res?.coreWorkbookTitle?.takeIf { it.isNotBlank() },
-                        res?.coreSheetName?.takeIf { it.isNotBlank() }?.let { "Sheet: $it" },
+                        res?.coreSheetName?.takeIf { it.isNotBlank() }?.let { "From the college file $it" },
                         res?.fetchedAt?.takeIf { it > 0L }?.let { formatRelativeSyncTime(it) }
                     ).joinToString(" · ")
                     if (sheetDesc.isNotBlank()) {
@@ -378,7 +378,7 @@ internal fun AutoTimetableBetaTab(
 
                 if (res.electives.isNotEmpty()) {
                     item(key = "beta_elec_hdr") {
-                        SectionHeader("Your GE / SEC / VAC electives (${res.electives.size})")
+                        SectionHeader("Your elective papers (GE, SEC, VAC and AEC) (${res.electives.size})")
                     }
                     items(res.electives, key = { "beta_elec_${it.category}|${it.paperCode}|${it.paperName}" }) { elec ->
                         AutoElectiveCard(elec = elec, onOpenDocument = onOpenDocument)
@@ -393,7 +393,7 @@ internal fun AutoTimetableBetaTab(
                                     onClick = onImportToPersonal,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text("Import all ${counted(res.classes.size, "class", "classes")} to Timetable")
+                                    Text("Add ${counted(res.classes.size, "class", "classes")} to my timetable")
                                 }
                             }
                             if (res.coreWorkbookUrl.isNotBlank()) {

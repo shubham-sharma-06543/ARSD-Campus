@@ -57,7 +57,7 @@ fun PermissionAsks(
             add(
                 Ask(
                     key = "battery",
-                    title = "Keep the background check running",
+                    title = "Let reminders arrive on time",
                     reason = "So the background check keeps running and you are not left with old data.",
                     grant = {
                         runCatching {

@@ -137,7 +137,7 @@ fun AboutScreen(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "Student-made app. Not an official ARSD College app.",
+                text = "Made by a student. Not an official ARSD College app.",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.align(androidx.compose.ui.Alignment.CenterHorizontally)

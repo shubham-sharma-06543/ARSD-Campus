@@ -135,7 +135,7 @@ internal fun StudyAndPyqTab(
             ) {
                 if (state.pyqPapers.isNotEmpty()) {
                     item(key = "pyq_hdr") {
-                        SectionHeader("Past papers for your papers (${state.pyqPapers.size})")
+                        SectionHeader("Past papers for your subjects (${state.pyqPapers.size})")
                     }
                     items(state.pyqPapers, key = { paper -> "pyq_${paper.pdfUrl}" }) { paper ->
                         CleanSurfaceCard(
@@ -200,12 +200,12 @@ internal fun StudyAndPyqTab(
                         OutlinedButton(onClick = {
                             onOpenWebPortal("DU Official Question Bank", CollegeWebsiteClient.DU_QBANK_URL, false)
                         }) {
-                            Text("Browse DU QBank")
+                            Text("Browse the DU question bank")
                         }
                         OutlinedButton(onClick = {
                             onOpenWebPortal("ARSD Question Papers", CollegeWebsiteClient.QUESTION_PAPERS_URL, false)
                         }) {
-                            Text("ARSD PYQs")
+                            Text("ARSD question papers")
                         }
                     }
                 }
@@ -247,7 +247,7 @@ internal fun StudyAndPyqTab(
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
-                                text = listOf(note.source, note.year).filter { it.isNotBlank() }.joinToString(" · ") + " · Opens PDF in app",
+                                text = listOf(note.source, note.year).filter { it.isNotBlank() }.joinToString(" · ") + " · opens as a PDF here",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary
                             )

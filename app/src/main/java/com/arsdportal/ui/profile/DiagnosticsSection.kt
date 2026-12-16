@@ -157,8 +157,8 @@ fun DiagnosticsSection() {
             Spacer(Modifier.height(8.dp))
             SubtleDivider()
             CompactActionRow(
-                title = "Recent update steps",
-                subtitle = "What the update flow did the last few times it ran",
+                title = "Last few update attempts",
+                subtitle = "What the app did the last few times you updated",
                 trailingText = if (showSteps) "Hide" else "Show",
                 onClick = {
                     showSteps = !showSteps

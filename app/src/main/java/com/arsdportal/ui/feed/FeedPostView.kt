@@ -155,7 +155,7 @@ fun FeedPostDialog(
                     if (post.media.isNotEmpty()) {
                         item {
                             Text(
-                                text = if (post.media.size == 1) "What came with it" else "What came with it",
+                                text = "What came with it",
                                 style = MaterialTheme.typography.titleSmall,
                                 modifier = Modifier.semantics { heading() }
                             )

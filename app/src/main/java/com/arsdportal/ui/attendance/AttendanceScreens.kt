@@ -396,7 +396,7 @@ fun AttendanceListScreen(
                                 append(" · No classes yet")
                             }
                             if (paper.totalBenefit > 0) {
-                                append(" · +${paper.totalBenefit} credit")
+                                append(" · +${paper.totalBenefit} benefit lectures")
                             }
                         }
                         val metaSpoken = buildString {
@@ -407,7 +407,7 @@ fun AttendanceListScreen(
                                 append(", no classes yet")
                             }
                             if (paper.totalBenefit > 0) {
-                                append(", plus ${paper.totalBenefit} credit")
+                                append(", plus ${paper.totalBenefit} benefit lectures")
                             }
                         }
                         Text(
@@ -430,7 +430,7 @@ fun AttendanceListScreen(
                         )
                         if (paper.hasClasses) {
                             Text(
-                                text = if (isShort) "Need ${plan.mustAttend} more" else "Can miss ${plan.canMiss}",
+                                text = if (isShort) "Attend ${plan.mustAttend} more" else "Can miss ${counted(plan.canMiss, "class", "classes")}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (isShort) sem.warning else MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -461,8 +461,8 @@ fun SubjectDetailScreen(
     val paper = state.snapshot?.attendance?.firstOrNull { it.id == paperId }
     if (paper == null) {
         EmptyOrErrorState(
-            title = "Subject not found",
-            body = "This subject is no longer in the latest portal snapshot."
+            title = "This subject is not in your record",
+            body = "It was in an earlier read of the portal and is not in the newest one. Refresh to check again."
         )
         return
     }

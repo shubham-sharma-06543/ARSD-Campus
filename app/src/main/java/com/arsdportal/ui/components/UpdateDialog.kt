@@ -440,7 +440,7 @@ fun UpdateDialog(
                         val stepLabel = updateState.failedStep
                         if (!stepLabel.isNullOrBlank()) {
                             Text(
-                                text = "Stopped at: $stepLabel",
+                                text = "The update stopped while it was checking the file.",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

@@ -184,7 +184,7 @@ internal fun MarksTab(
                         }
                         if (iaScoredTotal != null) {
                             Text(
-                                text = "${iaScoredTotal.first} / ${iaScoredTotal.second} IA",
+                                text = "${iaScoredTotal.first} of ${iaScoredTotal.second} internal assessment marks",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.primary
                             )

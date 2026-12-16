@@ -120,7 +120,7 @@ class AttendanceWidget : AppWidgetProvider() {
                 }
                 val short = AttendancePlanner.shortPapers(snapshot, target).firstOrNull()
                 val detailPair = if (short != null) {
-                    String.format(Locale.US, "Short: %s (%.1f%%)", short.paperName, short.percent) to true
+                    String.format(Locale.US, "Below target: %s (%.1f%%)", short.paperName, short.percent) to true
                 } else {
                     val lowest = snapshot.attendance.filter { it.hasClasses }.minByOrNull { it.percentExact }
                     val txt = if (lowest != null) {

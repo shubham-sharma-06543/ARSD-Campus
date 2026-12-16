@@ -97,7 +97,7 @@ fun InAppWebScreen(
         ) {
             if (canGoBack) {
                 TappableIconButton(onClick = { webViewRef?.goBack() }) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back inside page")
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
             }
             Column(Modifier.weight(1f).padding(start = 4.dp)) {
@@ -142,7 +142,7 @@ fun InAppWebScreen(
         if (!initialUrl.startsWith("https://", ignoreCase = true) || !PortalHosts.isAllowed(initialUrl)) {
             Column(Modifier.fillMaxWidth()) {
                 EmptyOrErrorState(
-                    title = "That page was not opened",
+                    title = "This page was not opened here",
                     body = "This page is not on the college's own secure site, so it was not opened here."
                 )
                 TextButton(

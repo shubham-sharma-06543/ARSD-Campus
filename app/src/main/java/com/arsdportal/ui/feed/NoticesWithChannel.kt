@@ -279,8 +279,8 @@ internal fun channelTabState(
  * full channel name is the heading of the section itself, where there is room for it.
  */
 private fun labelOf(section: UpdatesSection): String = when (section) {
-    UpdatesSection.OWN -> "App"
-    UpdatesSection.WEBSITE -> "College"
+    UpdatesSection.OWN -> "App posts"
+    UpdatesSection.WEBSITE -> "College notices"
 }
 
 /**

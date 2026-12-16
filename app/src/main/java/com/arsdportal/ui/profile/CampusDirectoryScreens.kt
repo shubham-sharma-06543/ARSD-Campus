@@ -491,7 +491,7 @@ fun ScholarshipsScreen(
                     }) {
                         Text("National Scholarship Portal (NSP)", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Apply or track central/state scholarships in your browser",
+                            "Opens the National Scholarship Portal",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -504,7 +504,7 @@ fun ScholarshipsScreen(
                     }) {
                         Text("E-District Delhi Scholarship Portal", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Track Delhi SC/ST/OBC/Minority fee reimbursement in your browser",
+                            "Opens the Delhi e-District portal",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary
                         )

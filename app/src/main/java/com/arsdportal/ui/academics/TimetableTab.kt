@@ -281,7 +281,7 @@ internal fun TimetableTab(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(Modifier.width(6.dp))
-                            Text("Import")
+                            Text("Import from a classmate")
                         }
                     }
                 }
@@ -589,7 +589,7 @@ internal fun TimetableTab(
                         putExtra(Intent.EXTRA_TEXT, "My ARSD Campus timetable:\n$shareUri")
                     }
                     runCatching { context.startActivity(Intent.createChooser(send, "Share timetable")) }
-                }) { Text("Share link") }
+                }) { Text("Share the calendar file") }
             },
             dismissButton = {
                 Row {
@@ -616,7 +616,7 @@ internal fun TimetableTab(
                                 }
                             }
                         }
-                    ) { Text(if (exportingIcs) "Exporting..." else ".ics") }
+                    ) { Text(if (exportingIcs) "Exporting..." else "Save as a calendar file (.ics)") }
                     TextButton(onClick = {
                         clipboard.setText(AnnotatedString(shareUri))
                         onMessage("Timetable link copied.")
@@ -654,7 +654,7 @@ internal fun TimetableTab(
                     } else {
                         importError = "Invalid or corrupted timetable code."
                     }
-                }) { Text("Import") }
+                }) { Text("Import from a classmate") }
             },
             dismissButton = {
                 TextButton(onClick = { showImportDialog = false }) { Text("Cancel") }

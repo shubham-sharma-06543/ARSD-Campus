@@ -75,8 +75,8 @@ internal fun SyllabusTab(
             if (studentCourse.isNotBlank() || studentPaperNames.isNotEmpty()) {
                 add("MY" to "My course & subjects")
             }
-            add("UG" to "Undergraduate")
-            add("PG" to "Postgraduate")
+            add("UG" to "Undergraduate (UG)")
+            add("PG" to "Postgraduate (PG)")
             add("UGCF" to "UGCF 2022")
         }
     }
@@ -160,7 +160,7 @@ internal fun SyllabusTab(
                     }
                 }
                 CompactDropdownSelector(
-                    activeLabel = "Program: $activeLevelLabel",
+                    activeLabel = "Course: $activeLevelLabel",
                     options = levelOptions,
                     selectedKey = levelFilter,
                     onSelect = { levelFilter = it },

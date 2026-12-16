@@ -387,7 +387,7 @@ fun LoginScreen(
                 // Privacy and terms live on their own screens under About, so they are not
                 // offered a second time here.
                 TextButton(onClick = {
-                    legalTitle = "About Developer"
+                    legalTitle = "About the developer"
                     legalBody = LegalContent.aboutDeveloper
                 }) {
                     Text(stringResource(R.string.login_about))
