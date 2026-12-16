@@ -47,21 +47,25 @@ class AttendancePlannerRemainingTest {
 
     @Test
     fun classesStillToComeTodayAreCountedAndFinishedClassesAreNot() {
-        // 10:00 on a Tuesday. The 09:00 to 10:00 class has just finished; the 14:00 one has not.
-        // The Wednesday class falls on the 16th, 23rd and 30th before the term ends on the 31st.
+        // 10:00 on Tuesday 15 December. Every slot recurs until the term ends on the 31st, and
+        // the Tuesdays left are the 22nd and the 29th; the Wednesdays are the 16th, 23rd, 30th.
+        //   09:00 to 10:00 on Tuesday: today's has finished, so 2 (the 22nd and the 29th).
+        //   14:00 to 15:00 on Tuesday: today's is still to come, so 3.
+        //   Wednesday 09:00 to 10:00: 3.
         val classes = listOf(
             slot("tue-morning", 2, "09:00", "10:00"),
             slot("tue-afternoon", 2, "14:00", "15:00"),
             slot("wed-morning", 3, "09:00", "10:00")
         )
-        assertEquals(4, AttendancePlanner.remainingClasses(classes, at(2026, 12, 15, 10)))
+        assertEquals(8, AttendancePlanner.remainingClasses(classes, at(2026, 12, 15, 10)))
     }
 
     @Test
     fun aClassInProgressCountsAsRemaining() {
-        // A class that started at 09:00 and runs to 11:00 can still be attended at 10:00.
+        // A class that started at 09:00 and runs to 11:00 can still be attended at 10:00, and
+        // the same slot recurs on Tuesday the 22nd and Tuesday the 29th: three in all.
         val classes = listOf(slot("running", 2, "09:00", "11:00"))
-        assertEquals(1, AttendancePlanner.remainingClasses(classes, at(2026, 12, 15, 10)))
+        assertEquals(3, AttendancePlanner.remainingClasses(classes, at(2026, 12, 15, 10)))
     }
 
     @Test

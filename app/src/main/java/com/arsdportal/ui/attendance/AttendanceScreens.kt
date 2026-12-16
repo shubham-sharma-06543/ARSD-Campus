@@ -818,13 +818,14 @@ private fun StepperColumn(
                 ) {
                     Text("-", style = MaterialTheme.typography.titleMedium, modifier = Modifier.clearAndSetSemantics { })
                 }
+                // Read before the modifier: a resource lookup is composable, and the lambda
+                // inside semantics { } is not.
+                val valueText = "$label: " + pluralStringResource(R.plurals.classes, value, value)
                 Text(
                     text = value.toString(),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.semantics {
-                        contentDescription = "$label: ${pluralStringResource(R.plurals.classes, value, value)}"
-                    }
+                    modifier = Modifier.semantics { contentDescription = valueText }
                 )
                 OutlinedButton(
                     onClick = onIncrement,

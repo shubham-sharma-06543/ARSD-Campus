@@ -15,11 +15,28 @@ data class PaperPlan(
     val safe: Boolean
 )
 
+/** What a paper's number means, in one word. */
+enum class PaperStatus { SHORT, CLOSE, SAFE, NO_CLASSES }
+
 /**
  * Pure attendance arithmetic with configurable target threshold (default 67%).
  * Never misrepresents 0 conducted classes as a shortage.
  */
 object AttendancePlanner {
+
+    /**
+     * The one word a row leads with.
+     *
+     * Close is not a band the app invented: it means at or above the target with no room left,
+     * so one more missed class puts the paper below it. Without it a paper exactly at the limit
+     * said "Can miss 0 classes", which reads like a machine talking.
+     */
+    fun statusOf(plan: PaperPlan): PaperStatus = when {
+        !plan.hasClasses -> PaperStatus.NO_CLASSES
+        !plan.safe -> PaperStatus.SHORT
+        plan.canMiss == 0 -> PaperStatus.CLOSE
+        else -> PaperStatus.SAFE
+    }
 
     const val DEFAULT_TARGET = 67.0
 

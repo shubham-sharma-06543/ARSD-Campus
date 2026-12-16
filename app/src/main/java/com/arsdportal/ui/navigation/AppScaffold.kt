@@ -635,10 +635,11 @@ internal fun BottomTabBar(
                             }
                         )
                         if (count > 0) {
+                            // Read before the modifier: a resource lookup is composable, and the
+                            // lambda inside semantics { } is not.
+                            val unreadText = pluralStringResource(R.plurals.unread_notices, count, count)
                             Badge(
-                                modifier = Modifier.semantics {
-                                    contentDescription = "${pluralStringResource(R.plurals.unread_notices, count, count)}"
-                                }
+                                modifier = Modifier.semantics { contentDescription = unreadText }
                             ) {
                                 Text(if (count > 9) "9+" else count.toString())
                             }

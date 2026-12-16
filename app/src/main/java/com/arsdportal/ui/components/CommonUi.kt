@@ -43,8 +43,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
+import com.arsdportal.R
 import com.arsdportal.data.PublicLoadNotice
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -741,6 +743,9 @@ fun <K> CompactDropdownSelector(
     onExpandedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Read before the modifier: a resource lookup is composable, and the lambda inside
+    // semantics { } is not.
+    val stateText = stringResource(if (expanded) R.string.dropdown_expanded else R.string.dropdown_collapsed)
     Box(modifier = modifier) {
         OutlinedButton(
             onClick = { onExpandedChange(true) },
@@ -751,7 +756,7 @@ fun <K> CompactDropdownSelector(
                     contentDescription = "$accessibilityLabel: $activeLabel"
                     // Without this the button sounds the same before and after a tap, so a
                     // screen-reader user cannot tell whether the menu opened.
-                    stateDescription = if (expanded) "expanded" else "collapsed"
+                    stateDescription = stateText
                 }
         ) {
             Text(

@@ -87,6 +87,8 @@
     <string name="login_close">Close</string>
     <string name="login_remember">Remember roll number &amp; name</string>
     <string name="login_remember_hint">For quicker sign-in later (password is cleared on log out).</string>
+    <string name="dropdown_expanded">expanded</string>
+    <string name="dropdown_collapsed">collapsed</string>
     <string name="login_theme">Theme</string>
     <string name="login_theme_hint">Light, dark, or follow the phone</string>
     <string name="login_high_contrast">High contrast</string>
