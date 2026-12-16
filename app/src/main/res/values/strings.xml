@@ -32,7 +32,17 @@
     <!-- Updater -->
     <string name="you_section_studies">Your studies</string>
     <string name="you_papers_title">Papers &amp; faculty</string>
-    <string name="you_section_more">The app</string>
+    <string name="you_section_record">Your record</string>
+    <string name="you_connect_title">Connect</string>
+    <string name="you_connect_subtitle">Email, LinkedIn, GitHub, portfolio and Instagram</string>
+    <string name="you_connect_note">These open outside the app, in your browser or in that service\'s own app.</string>
+    <string name="you_actions_title">Your actions</string>
+    <string name="you_actions_no_record">Nothing to act on yet</string>
+    <string name="you_actions_no_record_hint">These are the college portal pages that are yours to fill in. They appear once your record has synced.</string>
+    <string name="you_details_title">My Profile</string>
+    <string name="you_details_subtitle">Name, roll numbers, course, family, contact, address, mentor and papers</string>
+    <string name="you_record_copy_hint">Your record (tap a field to copy it)</string>
+    <string name="you_section_more">App &amp; account</string>
     <string name="you_campus_title">Campus</string>
     <string name="you_campus_subtitle">Services, help desk, scholarships, societies and pictures</string>
     <string name="you_no_name">No name synced yet</string>

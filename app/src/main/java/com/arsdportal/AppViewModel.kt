@@ -164,6 +164,16 @@ sealed interface AppRoute {
         override val parentTab = PrimaryTab.PROFILE
         override val title = "My details"
     }
+    /** His own links, all on one screen. */
+    data object Connect : AppRoute {
+        override val parentTab = PrimaryTab.PROFILE
+        override val title = "Connect"
+    }
+    /** The two college portal pages that are his to fill in. */
+    data object YourActions : AppRoute {
+        override val parentTab = PrimaryTab.PROFILE
+        override val title = "Your actions"
+    }
     /** The college's pages: one row on the You tab, one screen here. */
     data object CampusHub : AppRoute {
         override val parentTab = PrimaryTab.PROFILE

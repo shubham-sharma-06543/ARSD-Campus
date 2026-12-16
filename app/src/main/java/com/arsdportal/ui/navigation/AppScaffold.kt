@@ -475,7 +475,8 @@ fun MainAppScaffold(
                         onOpenSettings = { navigateOnce(AppRoute.Settings) },
                         onOpenCampusHub = { navigateOnce(AppRoute.CampusHub) },
                         onOpenRecordSection = { navigateOnce(AppRoute.RecordDetails) },
-                        onOpenWebPortal = onOpenWebPortal,
+                        onOpenConnect = { navigateOnce(AppRoute.Connect) },
+                        onOpenActions = { navigateOnce(AppRoute.YourActions) },
                         onOpenAboutAndLegal = { navigateOnce(AppRoute.AboutAndLegal) },
                         onOpenCalendar = { navigateOnce(AppRoute.AcademicCalendar) },
                         onExportPdf = onExportPdf,
@@ -504,7 +505,13 @@ fun MainAppScaffold(
                         onOpenCampusPictures = { navigateOnce(AppRoute.CampusPictures) }
                     )
                     AppRoute.RecordDetails -> com.arsdportal.ui.profile.RecordDetailsScreen(
-                        state = state
+                        state = state,
+                        onMessage = onMessage
+                    )
+                    AppRoute.Connect -> com.arsdportal.ui.profile.ConnectScreen()
+                    AppRoute.YourActions -> com.arsdportal.ui.profile.YourActionsScreen(
+                        state = state,
+                        onOpenWebPortal = onOpenWebPortal
                     )
                     AppRoute.Settings -> SettingsScreen(
                         state = state,

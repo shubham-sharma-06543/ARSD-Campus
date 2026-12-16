@@ -1,10 +1,13 @@
 package com.arsdportal.ui.profile
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -16,14 +19,20 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.semantics.heading
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.AnnotatedString
 import com.arsdportal.AppUiState
 import com.arsdportal.R
 import com.arsdportal.data.PaperDetail
@@ -46,69 +55,31 @@ import androidx.compose.ui.res.stringResource
 internal fun LazyListScope.studentProfileItems(
     state: AppUiState,
     onOpenDetails: () -> Unit,
-    onOpenWebPortal: (String, String, Boolean) -> Unit
+    onOpenActions: () -> Unit
 ) {
     val snapshot = state.snapshot
     item {
-        SectionHeader("Who I am")
+        SectionHeader("Your record")
         CleanSurfaceCard {
             CompactActionRow(
-                title = "Your details",
-                subtitle = "Name, roll numbers, course, family, contact, address and mentor",
+                title = "My Profile",
+                subtitle = "Name, roll numbers, course, family, contact, address, mentor and papers",
                 icon = Icons.Filled.Person,
                 onClick = onOpenDetails
             )
-        }
-    }
-
-    // Nothing to do and nothing to say: the section is absent rather than a card of grey rows.
-    if (snapshot != null) {
-        item {
-            SectionHeader("Your actions")
-            CleanSurfaceCard {
-                val status = snapshot.iaConfirmStatus.trim()
-                CompactActionRow(
-                    title = stringResource(R.string.you_ia_title),
-                    // The portal's own words, and "Nil" when the portal says Nil. This row never
-                    // reads like a submit: the app does not confirm marks on his behalf.
-                    subtitle = if (status.isBlank()) {
-                        stringResource(R.string.you_ia_subtitle_unknown)
-                    } else {
-                        stringResource(R.string.you_ia_subtitle, status)
-                    },
-                    showsChevron = false,
-                    onClick = {
-                        onOpenWebPortal(
-                            "Internal assessment confirmation",
-                            IA_CONFIRM_URL,
-                            true
-                        )
-                    }
-                )
+            // Nothing to act on and nothing to say: the row is absent rather than a dead end. When
+            // there is a record, one row opens the two portal pages that are his to fill in.
+            if (snapshot != null) {
                 SubtleDivider()
                 CompactActionRow(
-                    title = stringResource(R.string.you_tentative_title),
-                    subtitle = stringResource(R.string.you_tentative_subtitle),
-                    showsChevron = false,
-                    onClick = {
-                        onOpenWebPortal(
-                            "Tentative exam form",
-                            TENTATIVE_FORM_URL,
-                            true
-                        )
-                    }
+                    title = "Your actions",
+                    subtitle = "The college portal pages that are yours to fill in",
+                    onClick = onOpenActions
                 )
             }
         }
     }
 }
-
-// The two pages on the college's own portal that are a student's to fill in. The app reads them and
-// does not write to them: no request the app makes is anything but a GET.
-private const val IA_CONFIRM_URL =
-    "https://arsdcollege.in/Internet/Student/Submit_Confirmation_Of_IA_Marks.aspx"
-private const val TENTATIVE_FORM_URL =
-    "https://arsdcollege.in/Internet/Student/Std_Tentative_Exam_Form_New.aspx"
 
 /** The Student Profile half: one row per group of the record, then the two things that are his to do. */
 internal fun LazyListScope.studentProfileItems(
@@ -217,7 +188,12 @@ private const val TENTATIVE_FORM_URL =
  * information. One screen, headings inside it, one stop per field.
  */
 @Composable
-fun RecordDetailsScreen(state: AppUiState) {
+fun RecordDetailsScreen(state: AppUiState, onMessage: (String) -> Unit = {}) {
+    val clipboard = LocalClipboardManager.current
+    val copyField: (String, String) -> Unit = { label, value ->
+        clipboard.setText(AnnotatedString(value))
+        onMessage("Copied $label")
+    }
     val snapshot = state.snapshot
     val profile = snapshot?.profile
     val papers = snapshot?.papers.orEmpty().filter {
@@ -229,13 +205,18 @@ fun RecordDetailsScreen(state: AppUiState) {
         modifier = Modifier.fillMaxSize()
     ) {
         item {
-            RecordContent(recordSections(profile))
+            RecordContent(
+                sections = recordSections(profile),
+                heading = stringResource(R.string.you_record_copy_hint),
+                onCopy = copyField
+            )
         }
         val mentor = snapshot?.mentor
         if (mentor != null && mentor.name.isNotBlank()) {
             item {
                 RecordGroupCard(
                     title = "Mentor",
+                    onCopy = copyField,
                     rows = listOf(
                         "Mentor" to recordValue(mentor.name),
                         "Department" to recordValue(mentor.department),
@@ -306,7 +287,11 @@ internal fun paperFacts(paper: PaperDetail): String = listOfNotNull(
 
 /** A titled group of fields, drawn the way the record draws its own groups. */
 @Composable
-private fun RecordGroupCard(title: String, rows: List<Pair<String, String>>) {
+private fun RecordGroupCard(
+    title: String,
+    rows: List<Pair<String, String>>,
+    onCopy: ((String, String) -> Unit)? = null
+) {
     CleanSurfaceCard {
         Text(
             text = title,
@@ -315,7 +300,7 @@ private fun RecordGroupCard(title: String, rows: List<Pair<String, String>>) {
             modifier = Modifier.semantics { heading() }
         )
         Spacer(Modifier.height(Spacing.tight))
-        RecordRows(rows)
+        RecordRows(rows, onCopy)
     }
 }
 
@@ -406,4 +391,85 @@ internal fun recordSections(p: com.arsdportal.data.Profile?): List<RecordSection
             )
         )
     )
+}
+
+/**
+ * The record, drawn as headings and fields, in one scroll.
+ *
+ * It is here rather than in a screen because two callers draw it: the record screen and the render
+ * harness that pictures it. [onCopy] is what the older version of this tab did and what he liked -
+ * a field is tapped to copy it, and the tap says so.
+ */
+@Composable
+internal fun RecordContent(
+    sections: List<RecordSection>,
+    heading: String? = null,
+    onCopy: ((String, String) -> Unit)? = null
+) {
+    if (heading != null) {
+        Text(
+            text = heading,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(Spacing.insideCard))
+    }
+    sections.forEachIndexed { sectionIdx, section ->
+        if (sectionIdx > 0) Spacer(Modifier.height(Spacing.betweenCards))
+        Text(
+            text = section.title,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.semantics { heading() }
+        )
+        Spacer(Modifier.height(Spacing.tight))
+        RecordRows(section.rows, onCopy)
+        if (section.more.isNotEmpty()) {
+            var open by rememberSaveable { mutableStateOf(false) }
+            Spacer(Modifier.height(Spacing.small))
+            TextButton(onClick = { open = !open }) {
+                Text(
+                    if (open) stringResource(R.string.you_hide_more)
+                    else stringResource(R.string.you_show_more, section.more.size)
+                )
+            }
+            if (open) RecordRows(section.more, onCopy)
+        }
+    }
+}
+
+private fun RecordRows(rows: List<Pair<String, String>>, onCopy: ((String, String) -> Unit)? = null) {
+    rows.forEachIndexed { idx, (label, value) ->
+        if (idx > 0) SubtleDivider()
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .then(
+                    if (onCopy != null) {
+                        // Tap a field to copy it. A roll number is something he copies, not
+                        // something he reads out, and the label says what the tap does.
+                        Modifier.clickable(onClickLabel = "Copy $label") { onCopy(label, value) }
+                    } else {
+                        Modifier
+                    }
+                )
+                .padding(vertical = Spacing.insideCard)
+                // One stop per field. Drawn as two texts, a screen reader read the label and then
+                // the value as two separate swipes, and the field felt repeated. It is one fact,
+                // so it is one node, read as "Name, Shubham Sharma".
+                .clearAndSetSemantics { contentDescription = "$label, $value" }
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (value == NOT_GIVEN) MaterialTheme.colorScheme.onSurfaceVariant
+                else MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
 }
