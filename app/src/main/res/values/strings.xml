@@ -128,7 +128,7 @@
     <string name="login_high_contrast">High contrast</string>
     <string name="login_high_contrast_hint">Stronger text contrast and border outlines.</string>
     <string name="login_unofficial">Unofficial app. Not affiliated with, or endorsed by, ARSD College or Delhi University.</string>
-    <string name="login_password_promise">An independent student project by Shubham Sharma. Your password goes only to the college sign-in page, never to the developer.</string>
+    <string name="login_password_promise">An independent student project by Shubham Sharma. Your password goes only to the college sign-in page. It is kept encrypted on this phone so the app can refresh your record, and it never goes to the developer.</string>
     <string name="login_help_title">How portal sign-in works</string>
     <string name="login_help_body">1. Enter your roll number (e.g. 24/12345) and full name exactly as recorded by the college.\n2. First-time students should tap \'Generate / reset password\' to set up a portal password.\n3. If login still fails, contact the college student help desk or admin office.</string>
     <string name="login_subtitle">Sign in with your college roll number</string>
@@ -164,7 +164,7 @@
     <string name="settings_open_app_settings">Open app settings</string>
     <string name="settings_device_lock">Device lock</string>
     <string name="settings_remember">Remember roll number &amp; name</string>
-    <string name="settings_remember_hint">Fills them in on the sign-in screen. Your password is never kept.</string>
+    <string name="settings_remember_hint">Fills them in on the sign-in screen. This switch is only about your roll number and name: your password is saved on this phone, encrypted, so the app can refresh your record without asking you again.</string>
     <string name="settings_clear_pages">Clear saved college pages &amp; downloads</string>
     <string name="settings_clear_pages_hint">Removes saved college pages and downloaded documents.</string>
     <string name="settings_clear_pages_confirm">Clear saved college pages?</string>
