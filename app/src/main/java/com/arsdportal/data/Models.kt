@@ -124,12 +124,7 @@ data class MarksRow(
     val classTest: String = "",
     val maxClassTest: String = "",
     val assignment: String = "",
-    val maxAssignment: String = "",
-    /**
-     * The attendance mark the college itself has awarded for this paper, as the marks page prints
-     * it. Empty until the college uploads one, which is why the app never shows a zero for it.
-     */
-    val attendanceMarks: String = ""
+    val maxAssignment: String = ""
 )
 
 /** One teacher of a paper, with the section that teacher marks for it. */

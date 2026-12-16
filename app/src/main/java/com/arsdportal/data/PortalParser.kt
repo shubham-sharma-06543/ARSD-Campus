@@ -664,17 +664,6 @@ object PortalParser {
         val iIa = indexOf(header, "IA Marks")
         val iMaxTu = indexOf(header, "Max TU")
         val iTu = indexOf(header, "TU Marks")
-        // The college's own attendance mark, when the page has a column for it. The heading has
-        // to name marks as well as attendance: the marks page also prints attendance figures as
-        // percentages, and reading one of those as a mark out of six would be worse than silence.
-        val iAttdMarks = indexOf(
-            header,
-            "Attendance Marks",
-            "Attd. Marks",
-            "Attd Marks",
-            "Attendance Mark",
-            "Marks for Attendance"
-        )
         val missing = buildList {
             if (iName < 0) add("the paper name")
             if (iIa < 0 && iTu < 0) add("the IA or TU marks")
@@ -689,8 +678,7 @@ object PortalParser {
                 maxIa = cell(r, iMaxIa),
                 ia = cell(r, iIa),
                 maxTu = cell(r, iMaxTu),
-                tu = cell(r, iTu),
-                attendanceMarks = cell(r, iAttdMarks)
+                tu = cell(r, iTu)
             )
         }
         return ParseReport(parsed, missing)

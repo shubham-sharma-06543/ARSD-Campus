@@ -54,17 +54,4 @@ object AttendanceMarks {
         25 -> AttendanceMarkAward(outOfSix(percent) * 5.0 / 6.0, 5)
         else -> null
     }
-
-    /**
-     * The attendance mark the college has already awarded, from whatever the marks page printed,
-     * or null when it has not uploaded one.
-     *
-     * A figure outside 0 and the paper's own maximum is not an attendance mark, whatever column
-     * it came from, so it is treated as no figure at all: the card stays silent rather than
-     * printing a percentage or a total as if it were a mark out of six.
-     */
-    fun awardedByCollege(raw: String, outOf: Int): Double? {
-        val value = raw.trim().toDoubleOrNull() ?: return null
-        return if (value >= 0.0 && value <= outOf.toDouble()) value else null
-    }
 }

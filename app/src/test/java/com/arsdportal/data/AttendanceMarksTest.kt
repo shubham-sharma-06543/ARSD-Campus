@@ -61,21 +61,6 @@ class AttendanceMarksTest {
     }
 
     @Test
-    fun theCollegesOwnMarkIsOnlyReadWhenItIsAMark() {
-        // Nothing uploaded yet: the field is empty and there is no figure to show.
-        assertNull(AttendanceMarks.awardedByCollege("", 6))
-        assertNull(AttendanceMarks.awardedByCollege("  ", 6))
-        // A real mark, including one the college has given as zero.
-        assertEquals(3.6, AttendanceMarks.awardedByCollege("3.6", 6) ?: -1.0, 0.0001)
-        assertEquals(0.0, AttendanceMarks.awardedByCollege("0", 6) ?: -1.0, 0.0001)
-        // A figure that cannot be a mark out of six is not one, whatever column it came from.
-        assertNull(AttendanceMarks.awardedByCollege("73.21", 6))
-        assertNull(AttendanceMarks.awardedByCollege("25", 6))
-        assertNull(AttendanceMarks.awardedByCollege("-1", 6))
-        assertNull(AttendanceMarks.awardedByCollege("not a number", 6))
-    }
-
-    @Test
     fun theMinimumToSitIsTwoThirds() {
         assertEquals(66.67, AttendanceMarks.MIN_PERCENT_TO_SIT, 0.0001)
         // A paper between the minimum and the first band can sit the exam and earns nothing.
