@@ -727,8 +727,14 @@ private fun UnresolvedSheetNamesCard(
 ) {
     var assigning by remember { mutableStateOf<AutoTimetableClass?>(null) }
     CleanSurfaceCard {
+        // The heading carries the count, so the list has an audible start and its size is known
+        // before the first entry is read.
         SectionHeader(
-            title = "Classes the sheet names by abbreviation",
+            title = if (entries.size == 1) {
+                "1 class the sheet names by abbreviation"
+            } else {
+                "${entries.size} classes the sheet names by abbreviation"
+            },
             style = MaterialTheme.typography.titleSmall
         )
         Text(

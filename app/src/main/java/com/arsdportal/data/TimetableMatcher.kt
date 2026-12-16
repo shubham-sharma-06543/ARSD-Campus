@@ -133,6 +133,8 @@ object TimetableMatcher {
     private fun isMarkerToken(token: String): Boolean {
         val t = token.trim()
         if (t.isEmpty()) return true
+        // A room is never part of a paper's name, whatever shape the sheet printed it in.
+        if (RoomCode.isRoom(t)) return true
         return t.matches(Regex("[IVX]{1,4}\\s*[-–]\\s*[A-F]", RegexOption.IGNORE_CASE)) ||  // I-A
             t.matches(Regex("SEC(?:TION)?\\.?", RegexOption.IGNORE_CASE)) ||                 // Sec
             t.matches(Regex("(?:R|RM|ROOM|LAB|CL|T)\\s*[-–]?\\s*\\d+.*", RegexOption.IGNORE_CASE)) || // R-T-10

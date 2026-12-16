@@ -897,12 +897,22 @@ object CourseTimetableEngine {
                 "CD\\s*-?\\s*\\d+|T\\s*-?\\s*\\d+|CL\\d+|(?:Physics|Chem(?:istry)?|CS|Comp|Bio)?\\s*Lab\\s*-?\\s*[A-Za-z0-9-]+|\\bBL\\b)",
             RegexOption.IGNORE_CASE
         )
-        val rooms = roomRegex.findAll(flat).map { it.value.trim() }.distinct().toList()
+        // Two passes, because the sheets print rooms in shapes the general pattern misses (RR1,
+        // RT): the pattern's matches, then any single token that RoomCode recognises. Every room
+        // is normalised to one display form, so "R- CD5" and "CD5" are the same room.
+        val rawRooms = LinkedHashSet<String>()
+        roomRegex.findAll(flat).forEach { rawRooms.add(it.value.trim()) }
+        flat.split(Regex("[\\s,;/]+")).filter { it.isNotBlank() }.forEach { tok ->
+            if (RoomCode.isRoom(tok)) rawRooms.add(tok)
+        }
+        val rooms = rawRooms.map { RoomCode.decode(it) ?: it.trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
         val room = rooms.joinToString(", ")
 
         // Strip room tokens, section markers & tutorial tags cleanly to inspect remaining chunks for teacher & subject
         var stripped = flat
-        rooms.forEach { r -> stripped = stripped.replace(r, " ") }
+        rawRooms.forEach { r -> stripped = stripped.replace(r, " ") }
         stripped = stripped
             .replace(Regex("\\b(?:Tutorial|Theory|Practical|Prac|TUT)\\b|\\(\\s*T\\s*\\)", RegexOption.IGNORE_CASE), " ")
             .replace(Regex("\\b(?:I{1,4}|V|VI|VII|VIII)\\s*-\\s*[A-F]\\b"), " ")
