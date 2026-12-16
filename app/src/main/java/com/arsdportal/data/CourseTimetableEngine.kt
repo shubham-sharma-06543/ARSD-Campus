@@ -823,13 +823,17 @@ object CourseTimetableEngine {
             .map { it.uppercase(Locale.US).replace("-", "") }
             .toSet()
 
+        // The sheet's own period-to-time header, read once. A cell with no time of its own takes
+        // its period's time from here, and a period the header does not name stays untimed.
+        val headerTimes = PeriodTimes.fromRows(sheet.fallbackRows + listOf(listOf(sheet.subtitle)))
+
         for (daySched in sheet.daySchedules) {
             val dayNum = dayNameToNumber(daySched.dayName) ?: continue
-            for ((idx, cell) in daySched.entries.withIndex()) {
+            for ((_, cell) in daySched.entries.withIndex()) {
                 val (start, end) = parseTimeRange(
                     rawTime = cell.timeLabel,
                     rawDetails = cell.details,
-                    fallbackSlotIdx = idx
+                    headerTimes = headerTimes
                 ) ?: continue
 
                 val cleanedDetails = cell.details.replace(Regex("\\s*\\[until[^\\]]*]"), "").trim()
@@ -926,7 +930,7 @@ object CourseTimetableEngine {
     internal fun parseTimeRange(
         rawTime: String,
         rawDetails: String = "",
-        fallbackSlotIdx: Int = 0
+        headerTimes: Map<String, Pair<String, String>> = emptyMap()
     ): Pair<String, String>? {
         val norm = rawTime.replace('.', ':').lowercase(Locale.US)
         val rangeMatch = Regex("(\\d{1,2}:\\d{2})\\s*(am|pm)?\\s*[-–to]+\\s*(\\d{1,2}:\\d{2})\\s*(am|pm)?")
@@ -944,23 +948,15 @@ object CourseTimetableEngine {
                 val sMin = TimetableCodec.minutes(start)
                 if (sMin >= 0) end = TimetableCodec.format24(sMin + 60)
             } else {
-                // Infer standard ARSD period times from Roman period index if timing row is missing
-                val periodMap = mapOf(
-                    "I" to ("08:30" to "09:30"),
-                    "II" to ("09:30" to "10:30"),
-                    "III" to ("10:30" to "11:30"),
-                    "IV" to ("11:30" to "12:30"),
-                    "V" to ("12:30" to "13:30"),
-                    "VI" to ("13:30" to "14:30"),
-                    "VII" to ("14:30" to "15:30"),
-                    "VIII" to ("15:30" to "16:30"),
-                    "IX" to ("16:30" to "17:30")
-                )
-                val tok = norm.uppercase(Locale.US).trim().split(Regex("\\s+")).firstOrNull().orEmpty()
-                val pair = periodMap[tok] ?: periodMap.values.elementAtOrNull(fallbackSlotIdx)
-                if (pair != null) {
-                    start = pair.first
-                    end = pair.second
+                // No time in the cell and none printed in it: take the period's time from the
+                // sheet's own header, and if the header does not give one, leave the class untimed.
+                // Nothing is invented from the slot index: an index is a position in a row, not a
+                // statement about when the class meets.
+                val period = PeriodTimes.normalisePeriod(norm.trim().split(Regex("\\s+")).firstOrNull().orEmpty())
+                val fromHeader = headerTimes[period]
+                if (fromHeader != null) {
+                    start = fromHeader.first
+                    end = fromHeader.second
                 }
             }
         }
