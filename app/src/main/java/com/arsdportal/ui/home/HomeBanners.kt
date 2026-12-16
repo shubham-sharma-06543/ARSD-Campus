@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -112,7 +112,9 @@ fun PhotoListContent(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = modifier
     ) {
-        items(banners, key = { it.asset ?: it.photoUrl ?: it.caption }) { banner ->
+        // Keyed by position, not by content: two posts can carry the same photo URL or the same
+        // caption, and a repeated key throws. A picture's identity here is where it sits.
+        itemsIndexed(banners, key = { index, _ -> "picture_$index" }) { _, banner ->
             Column(Modifier.fillMaxWidth()) {
                 PhotoWindow(banner = banner, onDownloadBytes = onDownloadBytes)
                 Spacer(Modifier.height(8.dp))
