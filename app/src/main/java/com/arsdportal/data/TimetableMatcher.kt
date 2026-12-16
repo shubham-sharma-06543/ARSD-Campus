@@ -293,17 +293,30 @@ object TimetableMatcher {
      * "POLITICAL  THEORY." compare equal. Words that carry no identity are dropped; words that do,
      * such as Theory and Practical, are kept, because they tell two papers apart.
      */
-    fun nameKey(raw: String): String =
-        raw.lowercase(Locale.US)
+    fun nameKey(raw: String): String {
+        val words = raw.lowercase(Locale.US)
             .replace(Regex("[^a-z0-9]+"), " ")
+            .trim()
             .split(' ')
-            .filter { it.isNotBlank() && it !in NAME_FILLER }
-            .joinToString(" ")
+            .filter { it.isNotBlank() }
+        if (words.isEmpty()) return ""
+        // A trailing numeral is normally filler, but it is the one thing that separates two papers
+        // with the same name: "Political Theory I" and "Political Theory II" reduce to the same key
+        // without it, and then both look like matches and the rule refuses both.
+        val last = words.last()
+        val keepTrailingNumeral = last in NAME_FILLER && last !in PLAIN_FILLER
+        return words.filterIndexed { i, w ->
+            w !in NAME_FILLER || (keepTrailingNumeral && i == words.lastIndex)
+        }.joinToString(" ")
+    }
 
     private val NAME_FILLER = setOf(
         "paper", "papers", "the", "of", "and", "for", "sem", "semester",
         "i", "ii", "iii", "iv", "v", "vi", "vii", "viii"
     )
+
+    /** Filler that is never a distinguishing numeral, so it is always dropped. */
+    private val PLAIN_FILLER = setOf("paper", "papers", "the", "of", "and", "for", "sem", "semester")
 
     /**
      * A teacher's name reduced to the part that survives the college's spelling: the first letter

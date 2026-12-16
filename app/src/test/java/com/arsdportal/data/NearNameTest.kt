@@ -35,4 +35,18 @@ class NearNameTest {
         assertNull(name("COMMERCE"))
         assertNull(name("HINDI"))
     }
+
+    @Test
+    fun twoPapersDifferingOnlyByATrailingNumeralStayApart() {
+        val two = listOf(
+            RegisteredPaper("20", "Political Theory I"),
+            RegisteredPaper("21", "Political Theory II")
+        )
+        assertEquals("political theory i", TimetableMatcher.nameKey("Political Theory I"))
+        assertEquals("political theory ii", TimetableMatcher.nameKey("Political Theory II"))
+        assertEquals(
+            "Political Theory II",
+            (TimetableMatcher.resolve("Political Theory II", "", two) as? TimetableMatch.Resolved)?.paper?.name
+        )
+    }
 }

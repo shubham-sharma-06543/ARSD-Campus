@@ -27,8 +27,10 @@ object CourseTimetableEngine {
 
     /**
      * One fetch of a sheet per day. The sheets change a few times a term, so a second download in
-     * the same day is cost with no new information; a pull to refresh still forces one, and a
-     * changed file re-parses because its bytes no longer match the cached hash.
+     * the same day is cost with no new information. While the cache is under a day old no request
+     * is made at all, so a repost in the middle of the day is picked up on the next day's fetch or
+     * on a pull to refresh, not before. Catching a mid-day repost would need a conditional request,
+     * which is a separate decision.
      */
     const val CACHE_TTL_MILLIS = 24L * 60 * 60 * 1000L
     private const val MAX_XLSX_BYTES = 10_000_000
