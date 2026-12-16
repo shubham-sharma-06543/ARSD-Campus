@@ -53,6 +53,13 @@ object ExamsRepository {
      */
     const val CACHE_TTL_MILLIS = 3 * 24 * 60 * 60 * 1000L
 
+    // A paper code is a run of digits. The university prints eight or ten for most programmes,
+    // and shorter ones for older and certificate courses, so the window is wide rather than
+    // exact. Six is the floor because four digits is a year, and every date sheet is full of
+    // those.
+    private const val PAPER_CODE_MIN = 6
+    private const val PAPER_CODE_MAX = 12
+
     private const val MAX_SHEET_BYTES = 25_000_000
     // Every Regular date sheet the university publishes for the sitting is scanned, not only the
     // ones that name the student's programme: a paper code can sit in another programme's sheet.
@@ -79,15 +86,25 @@ object ExamsRepository {
         semester: String = ""
     ): ExamResult = withContext(Dispatchers.IO) {
         val normalizedPapers = LinkedHashMap<String, String>()
+        val unusableCodes = ArrayList<String>()
         papers.forEach { (rawCode, name) ->
             val digits = cleanPaperCodeDigits(rawCode)
-            if (digits.length in 8..10 && !normalizedPapers.containsKey(digits)) {
-                normalizedPapers[digits] = name
+            if (digits.length in PAPER_CODE_MIN..PAPER_CODE_MAX) {
+                if (!normalizedPapers.containsKey(digits)) normalizedPapers[digits] = name
+            } else {
+                // Not a code the sheets can print, so this paper can never be matched. It used
+                // to be dropped here without a word, and the screen showed nothing for the
+                // paper rather than saying why.
+                unusableCodes.add(name.ifBlank { rawCode.trim() }.ifBlank { "an unnamed paper" })
             }
         }
         val targets = normalizedPapers.keys.toList()
         val hisSemester = arabicSemester(semester)
-        val preferCbcs = targets.isNotEmpty() && targets.all { it.length == 8 }
+        // The CBCS sheets carry the eight-digit codes and the NEP sheets the longer ones. A
+        // course whose codes are all eight digits is a CBCS course; one with a mix still
+        // prefers the CBCS sheets when most of its codes are eight digits, where before any
+        // odd code in the list sent it to the NEP sheets.
+        val preferCbcs = targets.isNotEmpty() && targets.count { it.length == 8 } * 2 >= targets.size
         val indexUrl = discoverActiveDatesheetIndex(course)
         val html = runCatching { http.get(indexUrl, retries = 2).body }.getOrNull()
             ?: return@withContext ExamResult(
@@ -180,6 +197,8 @@ object ExamsRepository {
 
         val problem = when {
             entries.isNotEmpty() -> ""
+            targets.isEmpty() && unusableCodes.isNotEmpty() ->
+                "The paper codes on your portal are not the shape the university's date sheets print, so no date can be found for: ${unusableCodes.joinToString(", ")}. The college's own sheets are below."
             targets.isEmpty() && catalog.isNotEmpty() ->
                 "No paper codes found on your portal yet — search the extracted schedule below."
             targets.isEmpty() ->
@@ -192,6 +211,7 @@ object ExamsRepository {
         ExamResult(
             entries = entries,
             missing = targets.filter { !found.containsKey(it) },
+            unusableCodes = unusableCodes,
             sheetsRead = read,
             skippedSheets = skipped,
             allSheets = browsableSheets,
@@ -571,7 +591,9 @@ object ExamsRepository {
         }
     }
 
-    private val codeRe = Regex("\\b(?:\\d{8,10}|\\d{3}-\\d{3}-\\d{4})\\b")
+    // The sheet side has to accept the same shapes as the portal side, or a shorter code is
+    // never seen on the sheet and the paper is never matched.
+    private val codeRe = Regex("\\b(?:\\d{$PAPER_CODE_MIN,$PAPER_CODE_MAX}|\\d{3}-\\d{3}-\\d{4})\\b")
     private val fullDateRe = Regex("\\b(\\d{1,2})[-/.](\\d{1,2})[-/.](\\d{4})\\b")
     private val partDateRe = Regex("^(\\d{2})-(\\d{2})-$")
     private val timeRe = Regex("\\b(\\d{1,2}:\\d{2})\\s*(AM|PM)\\b", RegexOption.IGNORE_CASE)
@@ -811,7 +833,7 @@ object ExamsRepository {
 
             for (rawCode in codesOnLine) {
                 val code = rawCode.filter { it.isDigit() }
-                if (code.length !in 8..10) continue
+                if (code.length !in PAPER_CODE_MIN..PAPER_CODE_MAX) continue
                 val date = rowDate ?: announcedDate ?: headerDate ?: continue
                 val key = "$code|$date"
                 if (!seen.add(key)) continue
@@ -926,6 +948,7 @@ object ExamsRepository {
         o.put("problem", r.problem)
         o.put("sourceIndexUrl", r.sourceIndexUrl)
         o.put("missing", JSONArray(r.missing))
+        o.put("unusable", JSONArray(r.unusableCodes))
         o.put("sheets", JSONArray(r.sheetsRead))
         o.put("skipped", JSONArray(r.skippedSheets))
         val arr = JSONArray()
@@ -988,6 +1011,8 @@ object ExamsRepository {
         }
         val missing = ArrayList<String>()
         o.optJSONArray("missing")?.let { for (i in 0 until it.length()) it.optString(i).takeIf { v -> v.isNotBlank() }?.let(missing::add) }
+        val unusable = ArrayList<String>()
+        o.optJSONArray("unusable")?.let { for (i in 0 until it.length()) it.optString(i).takeIf { v -> v.isNotBlank() }?.let(unusable::add) }
         val sheets = ArrayList<String>()
         o.optJSONArray("sheets")?.let { for (i in 0 until it.length()) it.optString(i).takeIf { v -> v.isNotBlank() }?.let(sheets::add) }
         val skipped = ArrayList<String>()
@@ -1021,6 +1046,7 @@ object ExamsRepository {
         ExamResult(
             entries = entries,
             missing = missing,
+            unusableCodes = unusable,
             sheetsRead = sheets,
             skippedSheets = skipped,
             allSheets = allSheets,

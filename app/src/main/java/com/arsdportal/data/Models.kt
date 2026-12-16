@@ -224,6 +224,10 @@ data class ExamSheetLink(
 data class ExamResult(
     val entries: List<ExamEntry> = emptyList(),
     val missing: List<String> = emptyList(),
+    // Papers whose code cannot be used to look for a date sheet at all: the portal printed
+    // something that is not the shape the university prints. They are named on the screen
+    // instead of being dropped without a word.
+    val unusableCodes: List<String> = emptyList(),
     val sheetsRead: List<String> = emptyList(),
     val skippedSheets: List<String> = emptyList(),
     val allSheets: List<ExamSheetLink> = emptyList(),

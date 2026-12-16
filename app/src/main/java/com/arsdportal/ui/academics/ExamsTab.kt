@@ -341,6 +341,27 @@ internal fun ExamsTab(
                         }
                     }
 
+                    if (exams.unusableCodes.isNotEmpty()) {
+                        item(key = "sec_unusable") {
+                            CleanSurfaceCard(borderColor = sem.warning) {
+                                Text(
+                                    text = "Papers with a code the sheets cannot use",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = sem.warning
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    // The code on the portal is not the shape the university
+                                    // prints, so no date can be found for these papers. Saying
+                                    // so is the difference between "no exam" and "could not look".
+                                    text = "These papers have a code the university's date sheets do not print, so no date can be found for them: ${exams.unusableCodes.joinToString(", ")}. The college's own sheets are below.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
                     if (exams.missing.isNotEmpty()) {
                         item(key = "sec_missing") {
                             CleanSurfaceCard(borderColor = sem.warning) {
