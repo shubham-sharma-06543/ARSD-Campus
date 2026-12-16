@@ -225,6 +225,22 @@ object CourseTimetableEngine {
 
         sourceSheets.add("${coreLink.title} (${targetSheet.name})")
 
+        // The portal prints no section, so say which section this is and where it came from: the
+        // sheet's own single section, or an assumption. A section the student cannot see the source
+        // of is a section he cannot correct.
+        if (statedSection.isBlank() && chosenSection == detectedSection) {
+            warnings.add(
+                if (availSections.size == 1) {
+                    "Your portal record does not print a section. Semester $targetSem has only " +
+                        "section $chosenSection in the college's workbook, so that is what is shown."
+                } else {
+                    "Your portal record does not print a section, and the college's workbook for " +
+                        "semester $targetSem has sections ${availSections.joinToString(", ")}. " +
+                        "Section $chosenSection is assumed, not read."
+                }
+            )
+        }
+
         val facultyPapers = buildFacultyLookup(snapshot)
         // One sheet can hold several timetables stacked one under another. The block for this
         // student's semester and section is the one read; when no block says which it is, the
