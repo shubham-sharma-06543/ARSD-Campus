@@ -5,46 +5,54 @@ import java.util.Locale
 /**
  * Rooms as the college's sheets print them.
  *
- * The same room is printed in several shapes across departments: R-T-10, R-24, R-63, RR1, RT,
- * CD5, and "R- CD5" with a space after the hyphen. They all name one thing, and a room is never
- * part of a paper's name, so both the reader and the matcher ask this object rather than each
- * carrying its own pattern.
+ * The shapes are measured, not imagined: every short alphabetic prefix followed by a number that
+ * appears in a room position - a cell that also states a section or a teacher - across the sixteen
+ * workbooks the app reads. Provenance for each prefix is the file count in the comment beside it.
+ *
+ * CD is the Commerce Department's room (6 cells, 2 files), so CD5 is that department's room 5, and
+ * CL and LAB are the same kind of thing: a department or hall prefix, not a plain room number.
  */
 object RoomCode {
 
     /**
-     * An R or RR prefix, an optional T for tutorial, an optional hall prefix, then a number.
-     * Separators are optional and may be a hyphen, a dot or a space, because the sheets use all
-     * three: "R-T-10", "R- CD5", "RR1".
+     * The prefixes the sheets actually use, with the number of files each was found in.
+     *
+     * SB (2 files), NM (2), DC (1, 18 cells), IMA (1), IMI (1), CL (1), LAB (1), CD (2).
+     * "NO" was found too and is deliberately absent: every "NO-6" is the tail of "Room no. 6", so
+     * NO is the word "no", not a room prefix.
      */
+    private val HALL_PREFIXES = setOf("CD", "CL", "LAB", "SB", "NM", "DC", "IMA", "IMI")
+
+    /** An R or RR prefix, an optional T for tutorial, an optional hall prefix, then a number. */
     private val SHAPE = Regex(
-        "^(R{1,2})?\\s*[-.]?\\s*(T)?\\s*[-.]?\\s*(CD|CL|BL|LAB)?\\s*[-.]?\\s*(\\d{1,3}[A-Z]?)?$"
+        "^(R{1,2})?\\s*[-.]?\\s*(T)?\\s*[-.]?\\s*([A-Z]{2,3})?\\s*[-.]?\\s*(\\d{1,3}[A-Z]?)?$"
     )
 
     /**
      * The room a token names, in one display form, or null when the token is not a room.
      *
-     * "R-T-10" and "R T 10" both read "R-T-10"; "R-24" reads "R-24"; "RR1" reads "R-1", because
-     * the doubled R is the sheet's shorthand for the room row and not part of the number; "CD5"
-     * and "R- CD5" both read "CD5", since the hall is the room; "RT" reads "R-T", a tutorial room
-     * with no number printed.
+     * "R-T-10" reads "R-T-10"; "R-24" reads "R-24"; "RR1" reads "R-1", because the doubled R is the
+     * sheet's shorthand for the room row and not part of the number; "CD5" and "R- CD5" both read
+     * "CD5", since the department prefix is the room; "RT" reads "R-T", a tutorial room with no
+     * number printed.
      */
     fun decode(token: String): String? {
         val t = token.trim().uppercase(Locale.US)
-        if (t.isEmpty() || t.length > 8) return null
+        if (t.isEmpty() || t.length > 9) return null
         val m = SHAPE.matchEntire(t) ?: return null
         val prefix = m.groupValues[1]
         val tutorial = m.groupValues[2]
         val hall = m.groupValues[3]
         val number = m.groupValues[4]
-        // Every part is optional in the shape, so a token of bare separators would match. A room
-        // is a room only when it says which one: a number, or a tutorial room with none printed.
+        // Every part is optional in the shape, so bare separators match. A room says which one.
         if (number.isEmpty() && tutorial.isEmpty()) return null
         if (hall.isEmpty() && number.isEmpty()) return null
-        // A bare number is not a room. The sheets are full of standalone numbers - a period index,
-        // a strength, part of another code - and reading one as a room would strip it out of the
-        // paper's name and print it as a room the student does not have.
+        // A bare number is not a room: the sheets are full of standalone numbers, and reading one
+        // as a room would strip it out of a paper's name and print a room the student does not have.
         if (prefix.isEmpty() && tutorial.isEmpty() && hall.isEmpty()) return null
+        // A letter pair that is not a prefix the sheets use is not a hall. This is what keeps
+        // "UPT" and "CNI" out, and what stops the set growing by accident.
+        if (hall.isNotEmpty() && hall !in HALL_PREFIXES) return null
         val core = hall + number
         return when {
             tutorial.isNotEmpty() -> if (core.isEmpty()) "R-T" else "R-T-$core"

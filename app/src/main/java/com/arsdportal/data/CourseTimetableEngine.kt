@@ -719,6 +719,10 @@ object CourseTimetableEngine {
         val registeredNames = collectRegisteredPapers(snapshot).map { it.second }.filter { it.isNotBlank() }
         val registered = TimetableMatcher.registeredPapers(snapshot)
         val abbrLegend = parseLegendAbbreviations(sheet.subtitle)
+        // Built once per read rather than per cell: the short forms of every registered paper.
+        val paperShortForms = registered.flatMap { TimetableMatcher.shortForms(it.name) }
+            .map { it.uppercase(Locale.US).replace("-", "") }
+            .toSet()
 
         for (daySched in sheet.daySchedules) {
             val dayNum = dayNameToNumber(daySched.dayName) ?: continue
@@ -736,7 +740,9 @@ object CourseTimetableEngine {
                     continue
                 }
 
-                val parsed = parseCellDetails(cleanedDetails, facultyToPaper, registeredNames, abbrLegend)
+                val parsed = parseCellDetails(
+                    cleanedDetails, facultyToPaper, registeredNames, abbrLegend, paperShortForms
+                )
                 val entry = AutoTimetableClass(
                     day = dayNum,
                     start = start,
@@ -883,7 +889,8 @@ object CourseTimetableEngine {
         raw: String,
         facultyToPaper: Map<String, List<String>>,
         registeredNames: List<String>,
-        abbrLegend: Map<String, String> = emptyMap()
+        abbrLegend: Map<String, String> = emptyMap(),
+        paperShortForms: Set<String> = emptySet()
     ): ParsedCellInfo {
         // Strip leading course/semester labels repeated in every CS / BA Prog cell (e.g. "B.Sc. (H) CS 3rd Sem /")
         val normalizedRaw = raw
@@ -917,7 +924,10 @@ object CourseTimetableEngine {
         val rawRooms = LinkedHashSet<String>()
         roomRegex.findAll(flat).forEach { rawRooms.add(it.value.trim()) }
         flat.split(Regex("[\\s,;/]+")).filter { it.isNotBlank() }.forEach { tok ->
-            if (RoomCode.isRoom(tok)) rawRooms.add(tok)
+            // A token that is one of the student's own papers' short forms is a paper, not a room,
+            // however much it looks like a department prefix.
+            val isPaper = tok.uppercase(Locale.US).replace("-", "") in paperShortForms
+            if (!isPaper && RoomCode.isRoom(tok)) rawRooms.add(tok)
         }
         val rooms = rawRooms.map { RoomCode.decode(it) ?: it.trim() }
             .filter { it.isNotBlank() }

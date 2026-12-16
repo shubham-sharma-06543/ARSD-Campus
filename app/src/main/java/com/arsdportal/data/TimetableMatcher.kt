@@ -113,9 +113,9 @@ object TimetableMatcher {
      * reading "UPT I-A R-T-12 DR. SUMIT PRASAR" both reduce to "upt". When the cell opens with a
      * marker there is no leading token, and the whole cell normalised is the key instead.
      */
-    fun assignmentKey(cellText: String): String {
+    fun assignmentKey(cellText: String, paperShortForms: Set<String> = emptySet()): String {
         val tokens = cellText.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
-        val head = tokens.takeWhile { !isMarkerToken(it) }.joinToString(" ")
+        val head = tokens.takeWhile { !isMarkerToken(it, paperShortForms) }.joinToString(" ")
         return nameKey(head).ifBlank { nameKey(cellText) }
     }
 
@@ -130,11 +130,12 @@ object TimetableMatcher {
     }
 
     /** A token that starts the part of a cell that is not the subject. */
-    private fun isMarkerToken(token: String): Boolean {
+    private fun isMarkerToken(token: String, paperShortForms: Set<String> = emptySet()): Boolean {
         val t = token.trim()
         if (t.isEmpty()) return true
-        // A room is never part of a paper's name, whatever shape the sheet printed it in.
-        if (RoomCode.isRoom(t)) return true
+        // A room is never part of a paper's name, whatever shape the sheet printed it in - unless
+        // the token is one of the student's own papers' short forms, which outranks the room shape.
+        if (RoomCode.isRoom(t) && t.uppercase(Locale.US).replace("-", "") !in paperShortForms) return true
         return t.matches(Regex("[IVX]{1,4}\\s*[-–]\\s*[A-F]", RegexOption.IGNORE_CASE)) ||  // I-A
             t.matches(Regex("SEC(?:TION)?\\.?", RegexOption.IGNORE_CASE)) ||                 // Sec
             t.matches(Regex("(?:R|RM|ROOM|LAB|CL|T)\\s*[-–]?\\s*\\d+.*", RegexOption.IGNORE_CASE)) || // R-T-10
