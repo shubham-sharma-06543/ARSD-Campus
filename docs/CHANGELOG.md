@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.5.35] - 2026-12-16 (Eight Things That Were Wrong)
+
+### Fixed
+- **Updates opens on something for every student.** The app read the channel feed only for the 2026 first-year batch, so a second- or third-year student landed on an empty tab while the app's own channel had posts for them. The feed is now read for everyone, and only the college's own first-year channel is kept to that batch. The section names say which feed each one is.
+- **A failed read no longer says the college posted nothing.** When the channel could not be read, the tab said "this channel has not posted anything yet". It now says what actually happened and offers one tap to try again, on Updates and on Home.
+- **Every error is in words a student can use.** Status codes, file names and programming words are gone from the screens ("The college's site is having a problem of its own. Try again in a few minutes."). The details stay in the local log, where a bug report can find them.
+- **The Coming Soon tab is gone,** and so is the welcome page that promised it. A shipped app carries no placeholder.
+- **The bottom bar and the Updates sections keep their names at a large text size.** The names used to be hidden or cut in half from one and a half times text; they now wrap and the bar grows to hold them.
+- **Signing out clears the notifications already in the tray,** so the last student's attendance and exam lines do not stay on the lock screen.
+- **The two notification switches now do what they say.** Attendance shortage and summary alerts, and exam reminders, were on out of the box while nothing ever ran to send them. Each one now starts its own background check: the interval you set, or twice a day when you leave it off.
+- **Two lines in the privacy policy are corrected.** It names the file that actually reads the feed, and the address of the notification server.
+
 ## [2.5.34] - 2026-12-16 (Your Password Stays With The College)
 
 ### Fixed
