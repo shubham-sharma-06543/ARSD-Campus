@@ -171,6 +171,11 @@ class NetworkClient(
         retries: Int = 1
     ): HttpResponse {
         requireHttps(url)
+        // The body holds the student's password. It is only ever written to the college's own
+        // hosts, whatever address the form on the page happened to name.
+        if (!RequestPolicy.maySendCredentialsTo(url)) {
+            throw PortalUnavailableException("Blocked: your details would have been sent to another site.")
+        }
         val encoded = params.joinToString("&") { enc(it.first) + "=" + enc(it.second) }
         var lastErr: IOException? = null
         for (attempt in 0..retries) {
@@ -348,8 +353,18 @@ class NetworkClient(
                 if (code in 300..399) {
                     val loc = conn.getHeaderField("Location")
                         ?: throw PortalUnavailableException("Portal redirect had no destination.", code, currentUrl)
-                    currentUrl = resolveHttpsRedirect(currentUrl, loc)
+                    val next = resolveHttpsRedirect(currentUrl, loc)
                         ?: throw PortalUnavailableException("Blocked non-HTTPS portal redirect.", code, currentUrl)
+                    // A 307 or a 308 keeps the method and the body, so a redirect to another host
+                    // would post the password there. That hop is refused, not followed.
+                    if (!RequestPolicy.mayFollowRedirect(url, next, currentBody != null)) {
+                        throw PortalUnavailableException(
+                            "Blocked a redirect that would have sent your details to another site.",
+                            code,
+                            currentUrl
+                        )
+                    }
+                    currentUrl = next
                     if (code == 301 || code == 302 || code == 303) {
                         currentMethod = "GET"
                         currentBody = null
