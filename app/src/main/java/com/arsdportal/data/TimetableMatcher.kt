@@ -10,7 +10,7 @@ data class RegisteredPaper(
 )
 
 /** How a cell in the college's sheet was matched to a registered paper. */
-enum class MatchKind { CODE, NAME, NORMALISED_NAME, TEACHER }
+enum class MatchKind { CODE, NAME, NORMALISED_NAME, SHORT_FORM, TEACHER }
 
 sealed interface TimetableMatch {
     data class Resolved(val paper: RegisteredPaper, val kind: MatchKind) : TimetableMatch
@@ -89,7 +89,12 @@ object TimetableMatcher {
             }
         }
 
-        // 4. The teacher, and only when that teacher belongs to exactly one registered paper.
+        // 4. The paper's own short form, derived from its name. This is the rule that places a
+        // sheet's "UPT" without any table of codes: the derivation is the general one, so it works
+        // the same for every department.
+        resolveByShortForm(cellText, registered)?.let { return TimetableMatch.Resolved(it, MatchKind.SHORT_FORM) }
+
+        // 5. The teacher, and only when that teacher belongs to exactly one registered paper.
         val wanted = teacherKey(teacherText)
         if (wanted.length >= 3) {
             registered.filter { paper -> paper.teachers.any { teacherKey(it) == wanted } }
@@ -125,6 +130,56 @@ object TimetableMatcher {
             t.matches(Regex("\\d{1,2}[:.]\\d{2}.*")) ||                                     // 10:30
             t.startsWith("(") || t.endsWith(")")
     }
+
+    /**
+     * The short forms a paper's own name produces, in the way the college writes them on a sheet.
+     *
+     * The first letters of the significant words ("Understanding Political Theory" gives UPT), the
+     * first letters including stop words, the first two letters of each significant word, and the
+     * first three letters of the whole name. Nothing here is a table of known papers: every form
+     * comes from the name the portal prints.
+     */
+    fun shortForms(name: String): Set<String> {
+        val words = name.lowercase(Locale.US)
+            .replace(Regex("[^a-z0-9 ]+"), " ")
+            .split(' ')
+            .filter { it.isNotBlank() }
+        if (words.isEmpty()) return emptySet()
+        val significant = words.filter { it !in STOP_WORDS }
+        if (significant.isEmpty()) return emptySet()
+        val forms = LinkedHashSet<String>()
+        forms.add(significant.map { it.first() }.joinToString(""))
+        forms.add(words.map { it.first() }.joinToString(""))
+        forms.add(significant.map { it.take(2) }.joinToString(""))
+        forms.add(words.joinToString("").take(3))
+        return forms.map { it.uppercase(Locale.US) }.filter { it.length >= 2 }.toSet()
+    }
+
+    /**
+     * A paper matched by its own short form, or null.
+     *
+     * The cell's leading token is compared against every registered paper's forms, in either
+     * direction, because a sheet may print a truncation of the form as well as the form. Two
+     * papers producing a matching form means no answer: the app does not choose between them.
+     * Category codes (DSC, SEC, VAC, GE, AEC and their numbered forms) are not paper short forms
+     * and are never matched this way.
+     */
+    fun resolveByShortForm(cellText: String, registered: List<RegisteredPaper>): RegisteredPaper? {
+        val head = assignmentKey(cellText).uppercase(Locale.US).replace(" ", "")
+        if (head.length < 2) return null
+        if (CATEGORY_CODE.matches(head)) return null
+        val hits = registered.filter { paper ->
+            shortForms(paper.name).any { form -> head.startsWith(form) || form.startsWith(head) }
+        }
+        return hits.singleOrNull()
+    }
+
+    private val STOP_WORDS = setOf(
+        "and", "in", "of", "the", "a", "an", "to", "for", "on", "with", "at", "by", "from"
+    )
+
+    /** GE, SEC, VAC, AEC, DSC and their numbered forms: categories, not paper names. */
+    private val CATEGORY_CODE = Regex("(?:GE|SEC|VAC|AEC|DSC|DSE)\\d*")
 
     /** The pieces of a cell that could name one thing: split on the separators the sheets use. */
     private fun chunksOf(raw: String): List<String> =
