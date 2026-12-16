@@ -581,6 +581,7 @@ private fun writeTimetableIcs(cacheDir: File, slots: List<ClassSlot>): File {
  * The two actions say what they do in words rather than in a symbol, and each spoken label names
  * the class, so a reader knows which row a button belongs to before tapping it.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun WeekClassRow(
     slot: ClassSlot,
@@ -674,19 +675,31 @@ private fun WeekClassRow(
         )
     }
 
-    // The same two verbs for a sighted user, by the button above or a long press on the row.
+    // The same two verbs for a sighted user, by the button above or a long press on the row, in a
+    // sheet that names the class first so a reader knows what the actions belong to.
     if (sheetOpen) {
-        AlertDialog(
+        val sheetState = androidx.compose.material3.rememberModalBottomSheetState()
+        androidx.compose.material3.ModalBottomSheet(
             onDismissRequest = { sheetOpen = false },
-            title = { Text(slot.subject) },
-            text = { Text("What would you like to do with this class?") },
-            confirmButton = {
-                TextButton(onClick = { sheetOpen = false; onEdit() }) { Text("Edit") }
-            },
-            dismissButton = {
-                TextButton(onClick = { sheetOpen = false; onDelete() }) { Text("Delete") }
+            sheetState = sheetState
+        ) {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                Text(
+                    text = slot.subject,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.semantics { heading() }
+                )
+                Spacer(Modifier.height(8.dp))
+                TextButton(
+                    onClick = { sheetOpen = false; onEdit() },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) { Text("Edit") }
+                TextButton(
+                    onClick = { sheetOpen = false; onDelete() },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) { Text("Delete") }
             }
-        )
+        }
     }
 }
 

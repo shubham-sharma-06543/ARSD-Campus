@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -528,6 +529,7 @@ internal fun ExamsTab(
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun ExamEntryCard(
     entry: ExamEntry,
@@ -612,18 +614,23 @@ private fun ExamEntryCard(
         }
     }
     if (sheetOpen) {
-        AlertDialog(
+        val sheetState = androidx.compose.material3.rememberModalBottomSheetState()
+        androidx.compose.material3.ModalBottomSheet(
             onDismissRequest = { sheetOpen = false },
-            title = { Text(entry.paperName.ifBlank { "Exam paper" }) },
-            text = { Text("Add this exam to your calendar?") },
-            confirmButton = {
-                TextButton(onClick = { sheetOpen = false; onAddToCalendar?.invoke() }) {
-                    Text("Add to calendar")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { sheetOpen = false }) { Text("Cancel") }
+            sheetState = sheetState
+        ) {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                Text(
+                    text = entry.paperName.ifBlank { "Exam paper" },
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.semantics { heading() }
+                )
+                Spacer(Modifier.height(8.dp))
+                TextButton(
+                    onClick = { sheetOpen = false; onAddToCalendar?.invoke() },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) { Text("Add to calendar") }
             }
-        )
+        }
     }
 }
