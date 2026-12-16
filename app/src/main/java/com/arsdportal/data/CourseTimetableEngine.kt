@@ -829,7 +829,7 @@ object CourseTimetableEngine {
 
         for (daySched in sheet.daySchedules) {
             val dayNum = dayNameToNumber(daySched.dayName) ?: continue
-            for ((_, cell) in daySched.entries.withIndex()) {
+            for ((idx, cell) in daySched.entries.withIndex()) {
                 // A class whose period the header gives no time for is still a class: it is shown
                 // under its day, ordered by its period, with the period named and no time. Losing a
                 // class is worse than showing one without a time, and the row says what is known.
@@ -860,6 +860,7 @@ object CourseTimetableEngine {
                         start = start,
                         end = end,
                         periodLabel = cell.periodLabel,
+                        periodNumber = idx + 1,
                         subject = parsed.subject,
                         rawDetails = part,
                         teacher = parsed.teacher,

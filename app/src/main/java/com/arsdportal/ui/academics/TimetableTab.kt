@@ -622,7 +622,9 @@ private fun WeekClassRow(
                 contentDescription = spoken
                 customActions = listOf(
                     androidx.compose.ui.semantics.CustomAccessibilityAction("Edit") { onEdit(); true },
-                    androidx.compose.ui.semantics.CustomAccessibilityAction("Delete") { onDelete(); true }
+                    androidx.compose.ui.semantics.CustomAccessibilityAction("Delete") {
+                        confirmDelete = true; true
+                    }
                 )
             }
             .padding(vertical = 10.dp),

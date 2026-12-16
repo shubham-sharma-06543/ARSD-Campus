@@ -414,6 +414,11 @@ data class AutoTimetableClass(
     val type: String = "Theory",
     val isElectivePlaceholder: Boolean = false,
     /**
+     * The period this class sits in, counted from the day's own cells. Carried so a class with no
+     * printed time can be placed in its period rather than at the end of the day.
+     */
+    val periodNumber: Int = 0,
+    /**
      * The workbook this class was read from. A week can be built from more than one, and the source
      * card names them so a student can tell where a row came from.
      */

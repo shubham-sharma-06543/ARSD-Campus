@@ -678,6 +678,7 @@ class SecureStore(context: Context) {
                         put("room", c.room)
                         put("type", c.type)
                         put("isElectivePlaceholder", c.isElectivePlaceholder)
+                        put("periodNumber", c.periodNumber)
                         put("sourceWorkbook", c.sourceWorkbook)
                     })
                 }
@@ -724,6 +725,7 @@ class SecureStore(context: Context) {
                     room = c.optString("room"),
                     type = c.optString("type", "Theory"),
                     isElectivePlaceholder = c.optBoolean("isElectivePlaceholder", false),
+                    periodNumber = c.optInt("periodNumber", 0),
                     sourceWorkbook = c.optString("sourceWorkbook")
                 )
             }
