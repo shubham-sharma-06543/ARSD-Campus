@@ -77,6 +77,22 @@ class MainActivity : FragmentActivity() {
         installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+
+        // How long this launch took, timed by the app itself: from the moment the phone started
+        // this process to the first frame it can draw. One read of the platform's own clock, kept
+        // on this phone, and it goes nowhere.
+        val processStartedAt = android.os.Process.getStartUptimeMillis()
+        val decor = window.decorView
+        decor.viewTreeObserver.addOnPreDrawListener(
+            object : android.view.ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    decor.viewTreeObserver.removeOnPreDrawListener(this)
+                    val taken = android.os.SystemClock.uptimeMillis() - processStartedAt
+                    if (taken > 0L) vm.recordLaunch(taken)
+                    return true
+                }
+            }
+        )
         biometricPrompt = BiometricPrompt(
             this,
             ContextCompat.getMainExecutor(this),

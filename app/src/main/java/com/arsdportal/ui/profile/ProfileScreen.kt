@@ -99,6 +99,7 @@ fun ProfileScreen(
     onOpenHelpDesk: () -> Unit,
     onOpenScholarships: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenCredits: () -> Unit = {},
     onOpenPrivacy: () -> Unit = {},
     onOpenTerms: () -> Unit = {},
     onOpenDisclaimer: () -> Unit = {},
@@ -331,6 +332,13 @@ fun ProfileScreen(
                         subtitle = stringResource(R.string.you_about_subtitle),
                         icon = Icons.Filled.Description,
                         onClick = onOpenAbout
+                    )
+                    SubtleDivider()
+                    CompactActionRow(
+                        title = "Credits and testers",
+                        subtitle = "Who helped with this app, and what they did",
+                        icon = Icons.Filled.Groups,
+                        onClick = onOpenCredits
                     )
                     SubtleDivider()
                     CompactActionRow(

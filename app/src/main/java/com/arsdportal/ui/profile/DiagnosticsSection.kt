@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.arsdportal.data.CrashLog
+import com.arsdportal.data.LaunchTimes
 import com.arsdportal.ui.components.CompactActionRow
 import com.arsdportal.ui.components.SubtleDivider
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +43,7 @@ fun DiagnosticsSection() {
     var crashText by remember { mutableStateOf<String?>(null) }
     var crashSummary by remember { mutableStateOf<String?>(null) }
     var stepText by remember { mutableStateOf<String?>(null) }
+    var launchLine by remember { mutableStateOf<String?>(null) }
     var showCrashDetails by remember { mutableStateOf(false) }
     var showSteps by remember { mutableStateOf(false) }
     var crashNote by remember { mutableStateOf("") }
@@ -55,9 +57,33 @@ fun DiagnosticsSection() {
         crashText = loaded.first
         crashSummary = loaded.second
         stepText = loaded.third
+        // The launch times the app recorded for itself, read off the main thread with the rest.
+        launchLine = withContext(Dispatchers.IO) {
+            runCatching {
+                LaunchTimes.line(LaunchTimes.recent(com.arsdportal.data.SecureStore(context)))
+            }.getOrNull()
+        }
     }
 
     Column {
+        // What this phone actually took to open the app, timed by the app itself, so that "it
+        // feels slow" is a number that can be checked rather than an impression.
+        if (!launchLine.isNullOrBlank()) {
+            Text(
+                text = launchLine.orEmpty(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "From tapping the icon to the app being on screen, timed on this phone. Kept on this phone.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(10.dp))
+            SubtleDivider()
+            Spacer(Modifier.height(10.dp))
+        }
         Text(
             text = "If the app closes by itself",
             style = MaterialTheme.typography.titleSmall,

@@ -31,6 +31,7 @@ import com.arsdportal.data.AutoTimetableResult
 import com.arsdportal.data.CampusEventItem
 import com.arsdportal.data.ChangelogNotes
 import com.arsdportal.data.CrashLog
+import com.arsdportal.data.LaunchTimes
 import com.arsdportal.data.ClassSlot
 import com.arsdportal.data.CollegeFeed
 import com.arsdportal.data.CollegeFeedRepository
@@ -183,6 +184,10 @@ sealed interface AppRoute {
     data object About : AppRoute {
         override val parentTab = PrimaryTab.PROFILE
         override val title = "About ARSD Campus"
+    }
+    data object Credits : AppRoute {
+        override val parentTab = PrimaryTab.PROFILE
+        override val title = "Credits and testers"
     }
     data class DocumentViewer(
         val document: InAppDocument,
@@ -2027,6 +2032,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * The update-alert switch. Turning it on is the only moment the app asks for the notification
      * permission, and the background check starts only once it is on.
      */
+    /** Keeps how long this launch took, on this phone only, for the diagnostics line. */
+    fun recordLaunch(millis: Long) {
+        viewModelScope.launch(Dispatchers.IO) { runCatching { LaunchTimes.record(store, millis) } }
+    }
+
     fun setUpdateAlertsEnabled(enabled: Boolean) {
         store.updateAlerts = enabled
         _state.update { it.copy(updateAlertsEnabled = enabled) }

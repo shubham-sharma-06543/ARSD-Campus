@@ -223,6 +223,14 @@ class SecureStore(context: Context) {
         get() = prefs.getBoolean("examReminders", true)
         set(v) = prefs.edit().putBoolean("examReminders", v).apply()
 
+    /**
+     * The last few launches in milliseconds, newest first, comma separated. Written by the app
+     * timing itself and read by the diagnostics section; nothing here leaves the phone.
+     */
+    var launchMillis: String
+        get() = prefs.getString("launchMillis", "").orEmpty()
+        set(v) = prefs.edit().putString("launchMillis", v).apply()
+
     var updateAlerts: Boolean
         get() = prefs.getBoolean("updateAlerts", false)
         set(v) = prefs.edit().putBoolean("updateAlerts", v).apply()
