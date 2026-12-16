@@ -274,7 +274,12 @@ private fun DayVisual() {
             "11:30" to "Indian Government",
             "2:30" to "Comparative Politics"
         ).forEach { pair ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // The time and the subject are one thought, so they are one stop: "9:30, Political
+            // Theory" rather than two swipes through a table.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.semantics(mergeDescendants = true) { }
+            ) {
                 Text(
                     text = pair.first,
                     style = MaterialTheme.typography.bodySmall,
@@ -294,7 +299,13 @@ private fun DayVisual() {
 /** The second page's picture: the five things the app is given, each with its own mark. */
 @Composable
 private fun PermissionsVisual() {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    // Five marks are decoration: the five lines below already say what each one stands for. Left
+    // as they are they would be five empty stops in the reading order, so the row carries no
+    // semantics at all and the page reads as the heading, then the five lines.
+    Row(
+        modifier = Modifier.clearAndSetSemantics { },
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         listOf(
             Icons.Filled.Person,
             Icons.Filled.Lock,
