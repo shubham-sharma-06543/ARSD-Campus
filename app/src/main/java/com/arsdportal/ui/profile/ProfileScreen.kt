@@ -153,7 +153,11 @@ fun ProfileScreen(
                         )
                     }
                 }
-                papersAndFacultyItems(papers, byFaculty)
+                papersAndFacultyItems(
+                    papers = papers,
+                    byFaculty = byFaculty,
+                    failed = state.syncError != null || state.sessionExpired
+                )
             } else {
                 studentProfileItems(
                     state = state,

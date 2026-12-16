@@ -17,10 +17,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import com.arsdportal.AppUiState
 import com.arsdportal.data.PaperDetail
+import com.arsdportal.data.PaperTeacher
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.SectionHeader
@@ -30,26 +31,30 @@ import com.arsdportal.ui.theme.Spacing
 /**
  * Papers and faculty: one source, two views.
  *
- * The portal gives each paper a code, a name, a type and the teachers who take it. That is one fact
- * about a paper and one fact about a person, and the two views here are the same list read from either
- * end - by paper, and by teacher. Nothing is fetched twice and nothing is stored twice.
+ * The portal gives each paper a code, a name, a type, the section he sits in, the marks it carries
+ * and the teachers who take it. That is one fact about a paper and one fact about a person, and the
+ * two views here are the same list read from either end - by paper, and by teacher. Nothing is
+ * fetched twice and nothing is stored twice.
  *
- * This is not Marks. Marks is what the college has posted for a paper; this is who teaches it and what
- * it is called. A paper's mark is on Marks and is not repeated here.
- *
- * The list is built as items rather than as its own screen, because the You tab draws it under the
- * profile header and above the More section, in the tab's one scroll.
+ * This is not Marks. Marks is what the college has posted for a paper; this is who teaches it, where
+ * he sits for it and what it is worth. A paper's mark is on Marks and is not repeated here.
  */
 internal fun papersAndFacultyItems(
     papers: List<PaperDetail>,
-    byFaculty: Boolean
+    byFaculty: Boolean,
+    failed: Boolean
 ) {
     if (papers.isEmpty()) {
         item {
             EmptyOrErrorState(
-                title = "No papers yet",
-                body = "Your papers come from the college portal. Pull to refresh on Home, or sign in " +
-                    "again if your record has never synced.",
+                title = if (failed) "Your papers could not be read just now" else "No papers yet",
+                // Two different facts, said differently: the portal did not answer, or it answered
+                // and had nothing. The old tab knew the difference and this one had lost it.
+                body = if (failed) {
+                    "The next read will try again. Pull to refresh on Home, or sign in again if your session has expired."
+                } else {
+                    "Your papers come from the college portal. Pull to refresh on Home, or sign in again if your record has never synced."
+                },
                 actionLabel = null,
                 onAction = null
             )
@@ -61,87 +66,208 @@ internal fun papersAndFacultyItems(
     }
 }
 
-/** Every paper he is registered for, with the teacher the portal names for it. */
+/**
+ * Papers keyed so that two identical rows both draw.
+ *
+ * The portal prints the same paper code twice when he sits it in two sections, and a lazy list with
+ * a repeated key throws. The old Papers tab solved this by counting occurrences of
+ * code|name|type|section, and that is carried forward here unchanged, because it was right.
+ */
+internal fun keyedPapers(papers: List<PaperDetail>): List<Pair<String, PaperDetail>> {
+    val seen = HashMap<String, Int>()
+    return papers.map { paper ->
+        val base = "${paper.paperCode}|${paper.paperName}|${paper.paperType}|${paper.section}"
+        val occurrence = (seen[base] ?: 0) + 1
+        seen[base] = occurrence
+        "$base#$occurrence" to paper
+    }
+}
+
+/** Every teacher the portal names for a paper, with spacing folded so one person is one name. */
+internal fun teacherNames(paper: PaperDetail): List<String> = buildList {
+    if (paper.faculty.isNotBlank()) add(foldSpacing(paper.faculty))
+    paper.teachers.forEach { if (it.name.isNotBlank()) add(foldSpacing(it.name)) }
+}.distinct()
+
+/** The section the portal puts him in for this paper, when it prints one. */
+internal fun sectionLabel(paper: PaperDetail): String =
+    paper.section.trim().takeIf { it.isNotBlank() }?.let { "Section $it" }.orEmpty()
+
+/**
+ * One paper as one sentence, in the order a person reads it: what it is, what it is called, where he
+ * sits, what it is worth, and who takes it.
+ *
+ * Every value drawn on the card is in this sentence, so nothing on the card is visible and never
+ * spoken, and a reader hears one paper as one thing rather than as five fragments.
+ */
+internal fun paperSpokenLine(paper: PaperDetail): String {
+    val parts = ArrayList<String>()
+    parts.add(paper.paperName.ifBlank { "Paper ${paper.paperCode}" })
+    if (paper.paperCode.isNotBlank()) parts.add("Code ${paper.paperCode}")
+    if (paper.paperType.isNotBlank()) parts.add(paper.paperType)
+    if (paper.section.isNotBlank()) parts.add("Section ${paper.section}")
+    val maxima = listOfNotNull(
+        paper.maxTheory.trim().takeIf { it.isNotBlank() }?.let { "theory $it" },
+        paper.maxPractical.trim().takeIf { it.isNotBlank() }?.let { "practical $it" },
+        paper.maxIa.trim().takeIf { it.isNotBlank() }?.let { "internal assessment $it" }
+    )
+    if (maxima.isNotEmpty()) parts.add("maximum " + maxima.joinToString(", "))
+    val teachers = teacherNames(paper)
+    // A paper with no teacher is a fact about the portal, said out loud rather than left as a gap.
+    parts.add(
+        if (teachers.isEmpty()) "teacher not listed by the portal"
+        else "taught by " + teachers.joinToString(", ")
+    )
+    return parts.joinToString(". ") + "."
+}
+
+/** Every paper he is registered for: what it is, where he sits, what it is worth, who takes it. */
 internal fun LazyListScope.paperItems(papers: List<PaperDetail>) {
     item { SectionHeader("Your papers (${papers.size})") }
-    items(papers, key = { "paper_" + it.paperCode.ifBlank { it.paperName } }) { paper ->
-        CleanSurfaceCard(modifier = Modifier.semantics(mergeDescendants = true) {}) {
+    items(keyedPapers(papers), key = { it.first }) { (_, paper) ->
+        CleanSurfaceCard(
+            modifier = Modifier.clearAndSetSemantics {
+                contentDescription = paperSpokenLine(paper)
+            }
+        ) {
             Text(
                 text = paper.paperName.ifBlank { "Paper ${paper.paperCode}" },
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Spacer(Modifier.height(Spacing.tight))
-            val line = listOf(paper.paperCode, paper.paperType)
+            val meta = listOf(paper.paperCode, paper.paperType, sectionLabel(paper))
                 .filter { it.isNotBlank() }
                 .joinToString(" · ")
-            if (line.isNotBlank()) {
+            if (meta.isNotBlank()) {
+                Spacer(Modifier.height(Spacing.tight))
                 Text(
-                    text = line,
+                    text = meta,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            val teacher = paper.faculty.trim().ifBlank {
-                paper.teachers.joinToString(", ") { it.name }.trim()
-            }
-            if (teacher.isNotBlank()) {
-                Spacer(Modifier.height(Spacing.tight))
+            val maxima = listOfNotNull(
+                paper.maxTheory.trim().takeIf { it.isNotBlank() }?.let { "Theory $it" },
+                paper.maxPractical.trim().takeIf { it.isNotBlank() }?.let { "Practical $it" },
+                paper.maxIa.trim().takeIf { it.isNotBlank() }?.let { "IA $it" }
+            )
+            if (maxima.isNotEmpty()) {
+                Spacer(Modifier.height(Spacing.hairline))
                 Text(
-                    text = teacher,
+                    text = "Maximum marks: " + maxima.joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            Spacer(Modifier.height(Spacing.tight))
+            val teachers = teacherNames(paper)
+            Text(
+                text = if (teachers.isEmpty()) {
+                    "Teacher not listed by the portal"
+                } else {
+                    "Taught by " + teachers.joinToString(", ")
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (teachers.isEmpty()) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.primary
+                }
+            )
         }
     }
 }
+
+/** One teacher, and the papers they take, each with the section they mark for. */
+internal data class FacultyGroup(
+    val name: String,
+    val papers: List<PaperDetail>,
+    val sections: List<String>
+)
 
 /**
  * The same teachers, grouped by person, with the papers each one takes.
  *
  * One person, however the portal spelled them: the name is folded through [foldSpacing], so
- * "Dr. A  Sharma" and "Dr. A Sharma" are one entry rather than two.
+ * "Dr. A  Sharma" and "Dr. A Sharma" are one entry rather than two. The section a teacher marks for
+ * is read from the paper's teacher entry when the portal prints it, which is data the app parsed and
+ * never showed.
  */
-internal fun facultyGroups(papers: List<PaperDetail>): List<Pair<String, List<PaperDetail>>> {
+internal fun facultyGroups(papers: List<PaperDetail>): List<FacultyGroup> {
     val byName = LinkedHashMap<String, MutableList<PaperDetail>>()
+    val sectionsByName = LinkedHashMap<String, MutableSet<String>>()
     papers.forEach { paper ->
-        val names = buildList {
-            if (paper.faculty.isNotBlank()) add(foldSpacing(paper.faculty))
-            paper.teachers.forEach { if (it.name.isNotBlank()) add(foldSpacing(it.name)) }
-        }.distinct()
+        val names = teacherNames(paper)
         if (names.isEmpty()) {
             byName.getOrPut("Not named by the portal") { mutableListOf() }.add(paper)
         } else {
-            names.forEach { name -> byName.getOrPut(name) { mutableListOf() }.add(paper) }
+            names.forEach { name ->
+                byName.getOrPut(name) { mutableListOf() }.add(paper)
+                paper.teachers
+                    .filter { foldSpacing(it.name) == name && it.section.isNotBlank() }
+                    .forEach { teacher: PaperTeacher ->
+                        sectionsByName.getOrPut(name) { mutableSetOf() }.add(teacher.section.trim())
+                    }
+            }
         }
     }
-    return byName.map { (name, taught) -> name to taught }
+    return byName.map { (name, taught) ->
+        FacultyGroup(
+            name = name,
+            papers = taught,
+            sections = sectionsByName[name]?.toList().orEmpty()
+        )
+    }
 }
 
-/** The Faculty view: each teacher, how many papers they take, and which. */
+/** The Faculty view: each teacher, how many papers they take, which, and which sections. */
 internal fun LazyListScope.facultyItems(papers: List<PaperDetail>) {
     val groups = facultyGroups(papers)
     item { SectionHeader("Faculty (${groups.size})") }
-    items(groups, key = { "fac_" + it.first }) { (name, taught) ->
-        CleanSurfaceCard(modifier = Modifier.semantics(mergeDescendants = true) {}) {
+    items(groups, key = { "fac_" + it.name }) { group ->
+        CleanSurfaceCard(
+            modifier = Modifier.clearAndSetSemantics {
+                contentDescription = buildString {
+                    append(group.name)
+                    append(". ")
+                    append(if (group.papers.size == 1) "1 paper" else "${group.papers.size} papers")
+                    if (group.sections.isNotEmpty()) {
+                        append(", section " + group.sections.joinToString(", "))
+                    }
+                    append(". ")
+                    append(
+                        group.papers.joinToString("; ") { paper ->
+                            paper.paperName.ifBlank { "Paper ${paper.paperCode}" } +
+                                sectionLabel(paper).let { if (it.isBlank()) "" else ", $it" }
+                        }
+                    )
+                }
+            }
+        ) {
             Text(
-                text = name,
+                text = group.name,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(Modifier.height(Spacing.tight))
             Text(
-                text = if (taught.size == 1) "1 paper" else "${taught.size} papers",
+                text = buildString {
+                    append(if (group.papers.size == 1) "1 paper" else "${group.papers.size} papers")
+                    if (group.sections.isNotEmpty()) {
+                        append(" · section " + group.sections.joinToString(", "))
+                    }
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            taught.forEach { paper ->
+            group.papers.forEach { paper ->
                 Spacer(Modifier.height(Spacing.tight))
+                val section = sectionLabel(paper)
                 Text(
-                    text = paper.paperName.ifBlank { "Paper ${paper.paperCode}" },
+                    text = paper.paperName.ifBlank { "Paper ${paper.paperCode}" } +
+                        if (section.isBlank()) "" else " · $section",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -154,9 +280,9 @@ internal fun LazyListScope.facultyItems(papers: List<PaperDetail>) {
  * A name with its runs of spaces folded to one, and the ends trimmed.
  *
  * The portal writes the same teacher as "Dr. A  Sharma" on one paper and "Dr. A Sharma" on another.
- * The Faculty view keys on this, so one person is one card and one paper is counted once. Only
- * spacing is folded: case and punctuation are left as the portal prints them, because a change
- * there could join two different people.
+ * Both views key on this, so one person is one card and one paper is counted once. Only spacing is
+ * folded: case and punctuation are left as the portal prints them, because a change there could join
+ * two different people.
  */
 private fun foldSpacing(raw: String): String = raw.trim().replace(Regex("\\s+"), " ")
 
@@ -186,7 +312,11 @@ fun PapersAndFacultyScreen(
             verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards),
             modifier = Modifier.fillMaxSize()
         ) {
-            papersAndFacultyItems(papers, byFaculty)
+            papersAndFacultyItems(
+                papers = papers,
+                byFaculty = byFaculty,
+                failed = state.syncError != null || state.sessionExpired
+            )
         }
     }
 }
