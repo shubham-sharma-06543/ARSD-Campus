@@ -86,4 +86,32 @@
     <string name="welcome_identity">Built by Shubham Sharma, a visually impaired student of Atma Ram Sanatan Dharma College.</string>
     <string name="welcome_what_it_is">Your attendance, marks, timetable and papers, straight from the ARSD student portal.</string>
     <string name="welcome_not_run_by_college">The college does not run this app.</string>
+
+    <!-- Sign-in -->
+    <string name="login_roll_label">College roll number</string>
+    <string name="login_roll_hint">e.g. 24/12345</string>
+    <string name="login_name_label">Student name</string>
+    <string name="login_name_hint">As printed on your college ID card</string>
+    <string name="login_password_label">Portal password</string>
+    <string name="login_sign_in">Sign in</string>
+    <string name="login_signing_in">Signing in</string>
+    <string name="login_view_saved">View saved record offline</string>
+    <string name="login_cancel">Cancel</string>
+    <string name="login_reset_password">Generate / reset password</string>
+    <string name="login_portal_index">Portal index</string>
+    <string name="login_official_portal">Official Portal</string>
+    <string name="login_about">About</string>
+    <string name="login_close">Close</string>
+    <string name="login_remember">Remember roll number & name</string>
+    <string name="login_remember_hint">For quicker sign-in later (password is cleared on log out).</string>
+    <string name="login_theme">Theme</string>
+    <string name="login_theme_hint">Light, dark, or follow the phone</string>
+    <string name="login_high_contrast">High contrast</string>
+    <string name="login_high_contrast_hint">Stronger text contrast and border outlines.</string>
+    <string name="login_unofficial">Unofficial app. Not affiliated with, or endorsed by, ARSD College or Delhi University.</string>
+    <string name="login_password_promise">An independent student project by Shubham Sharma. Your password goes only to the college sign-in page, never to the developer.</string>
+    <string name="login_help_title">How portal sign-in works</string>
+    <string name="login_help_body">1. Enter your roll number (e.g. 24/12345) and full name exactly as recorded by the college.\n2. First-time students should tap 'Generate / reset password' to set up a portal password.\n3. If login still fails, contact the college student help desk or admin office.</string>
+    <string name="login_subtitle">Sign in with your college roll number</string>
+
 </resources>

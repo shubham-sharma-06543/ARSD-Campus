@@ -44,6 +44,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.error
@@ -148,7 +149,7 @@ fun LoginScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "Unofficial app. Not affiliated with, or endorsed by, ARSD College or Delhi University.",
+                    text = stringResource(R.string.login_unofficial),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
@@ -160,8 +161,8 @@ fun LoginScreen(
                     OutlinedTextField(
                         value = roll,
                         onValueChange = { if (it.length <= 20) roll = it; rollError = null },
-                        label = { Text("College roll number") },
-                        placeholder = { Text("e.g. 24/12345") },
+                        label = { Text(stringResource(R.string.login_roll_label)) },
+                        placeholder = { Text(stringResource(R.string.login_roll_hint)) },
                         singleLine = true,
                         enabled = !busy,
                         isError = rollError != null,
@@ -181,8 +182,8 @@ fun LoginScreen(
                     OutlinedTextField(
                         value = name,
                         onValueChange = { if (it.length <= 100) name = it; nameError = null },
-                        label = { Text("Student name") },
-                        placeholder = { Text("As printed on your college ID card") },
+                        label = { Text(stringResource(R.string.login_name_label)) },
+                        placeholder = { Text(stringResource(R.string.login_name_hint)) },
                         singleLine = true,
                         enabled = !busy,
                         isError = nameError != null,
@@ -203,7 +204,7 @@ fun LoginScreen(
                     OutlinedTextField(
                         value = password,
                         onValueChange = { if (it.length <= 20) password = it; passError = null },
-                        label = { Text("Portal password") },
+                        label = { Text(stringResource(R.string.login_password_label)) },
                         singleLine = true,
                         enabled = !busy,
                         isError = passError != null,
@@ -241,8 +242,8 @@ fun LoginScreen(
                     }
 
                     AccessibleSwitchRow(
-                        title = "Remember roll number & name",
-                        subtitle = "For quicker sign-in later (password is cleared on log out).",
+                        title = stringResource(R.string.login_remember),
+                        subtitle = stringResource(R.string.login_remember_hint),
                         checked = rememberIdentity,
                         enabled = !busy,
                         onCheckedChange = onSetRememberIdentity
@@ -264,9 +265,9 @@ fun LoginScreen(
                                 color = MaterialTheme.colorScheme.onPrimary
                             )
                             Spacer(Modifier.width(10.dp))
-                            Text(stage ?: "Signing in")
+                            Text(stage ?: stringResource(R.string.login_signing_in))
                         } else {
-                            Text("Sign in")
+                            Text(stringResource(R.string.login_sign_in))
                         }
                     }
 
@@ -278,7 +279,7 @@ fun LoginScreen(
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
                         ) {
-                            Text("View saved record offline")
+                            Text(stringResource(R.string.login_view_saved))
                         }
                     }
 
@@ -287,7 +288,7 @@ fun LoginScreen(
                             onClick = onCancel,
                             modifier = Modifier.align(Alignment.CenterHorizontally)
                         ) {
-                            Text("Cancel")
+                            Text(stringResource(R.string.login_cancel))
                         }
                     }
 
@@ -302,12 +303,12 @@ fun LoginScreen(
                     ) {
                         Column(Modifier.weight(1f).padding(end = 10.dp)) {
                             Text(
-                                text = "Theme",
+                                text = stringResource(R.string.login_theme),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Light, dark, or follow the phone",
+                                text = stringResource(R.string.login_theme_hint),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -324,8 +325,8 @@ fun LoginScreen(
                         )
                     }
                     AccessibleSwitchRow(
-                        title = "High contrast",
-                        subtitle = "Stronger text contrast and border outlines.",
+                        title = stringResource(R.string.login_high_contrast),
+                        subtitle = stringResource(R.string.login_high_contrast_hint),
                         checked = highContrast,
                         onCheckedChange = onSetHighContrast
                     )
@@ -340,12 +341,12 @@ fun LoginScreen(
                 TextButton(
                     onClick = { runCatching { uriHandler.openUri(PortalClient.GENERATE_PASSWORD_URL) } }
                 ) {
-                    Text("Generate / reset password")
+                    Text(stringResource(R.string.login_reset_password))
                 }
                 TextButton(
                     onClick = { runCatching { uriHandler.openUri(PortalClient.BASE_URL + "Index.aspx") } }
                 ) {
-                    Text("Portal index")
+                    Text(stringResource(R.string.login_portal_index))
                 }
                 TextButton(onClick = { showHelp = !showHelp }) {
                     Text(if (showHelp) "Hide help" else "Login help")
@@ -355,12 +356,12 @@ fun LoginScreen(
             if (showHelp) {
                 CleanSurfaceCard {
                     Text(
-                        text = "How portal sign-in works",
+                        text = stringResource(R.string.login_help_title),
                         style = MaterialTheme.typography.titleSmall
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "1. Enter your roll number (e.g. 24/12345) and full name exactly as recorded by the college.\n2. First-time students should tap 'Generate / reset password' to set up a portal password.\n3. If login still fails, contact the college student help desk or admin office.",
+                        text = stringResource(R.string.login_help_body),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -368,7 +369,7 @@ fun LoginScreen(
             }
 
             Text(
-                text = "An independent student project by Shubham Sharma. Your password goes only to the college sign-in page, never to the developer.",
+                text = stringResource(R.string.login_password_promise),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -381,7 +382,7 @@ fun LoginScreen(
                 TextButton(
                     onClick = { runCatching { uriHandler.openUri(LegalContent.OFFICIAL_PORTAL) } }
                 ) {
-                    Text("Official Portal")
+                    Text(stringResource(R.string.login_official_portal))
                 }
                 // Privacy and terms live on their own screens under About, so they are not
                 // offered a second time here.
@@ -389,7 +390,7 @@ fun LoginScreen(
                     legalTitle = "About Developer"
                     legalBody = LegalContent.aboutDeveloper
                 }) {
-                    Text("About")
+                    Text(stringResource(R.string.login_about))
                 }
             }
         }
@@ -417,7 +418,7 @@ fun LoginScreen(
             },
             confirmButton = {
                 TextButton(onClick = { legalTitle = null; legalBody = null }) {
-                    Text("Close")
+                    Text(stringResource(R.string.login_close))
                 }
             }
         )
@@ -457,7 +458,7 @@ private fun LoginHeader() {
                 modifier = Modifier.semantics { heading() }
             )
             Text(
-                text = "Sign in with your college roll number",
+                text = stringResource(R.string.login_subtitle),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary
             )
