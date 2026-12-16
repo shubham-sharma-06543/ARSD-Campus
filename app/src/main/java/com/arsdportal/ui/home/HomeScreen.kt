@@ -90,6 +90,9 @@ fun HomeScreen(
     /** Opens Updates on the section a "View all" belongs to, instead of the default section. */
     onOpenUpdates: (String) -> Unit = { onSelectTab(PrimaryTab.NOTICES) },
     onOpenAcademicsTab: (AcademicsTab) -> Unit,
+    // The Syllabus tile names the syllabus, so it opens the syllabus. Study opens on its notes by
+    // default, and a tile that lands somewhere else is a promise the screen does not keep.
+    onOpenStudySyllabus: () -> Unit = { onOpenAcademicsTab(AcademicsTab.STUDY) },
     onOpenDocument: (InAppDocument) -> Unit,
     onSignInAgain: () -> Unit = {},
     onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)? = null,
@@ -809,8 +812,9 @@ fun HomeScreen(
                             .fillMaxHeight()
                     ) {
                         // Syllabus is not a tab of its own: the Study tab is where the syllabus,
-                        // the notes and the past papers live, so the tile opens that.
-                        onOpenAcademicsTab(AcademicsTab.STUDY)
+                        // the notes and the past papers live, and this tile asks for the syllabus
+                        // half rather than whatever Study happens to open on.
+                        onOpenStudySyllabus()
                     }
                 }
                 Row(

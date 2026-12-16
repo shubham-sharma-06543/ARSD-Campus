@@ -175,6 +175,9 @@ fun MainAppScaffold(
     // Which section of Updates a "View all" asked for. It is used once, then dropped, so opening
     // the tab by hand lands on its own default rather than on the last thing a card asked for.
     var requestedUpdatesSection by rememberSaveable { mutableStateOf<String?>(null) }
+    // The same idea as requestedUpdatesSection: a tile that names one half of a tab asks for that
+    // half, and the request is honoured once.
+    var requestedStudySection by rememberSaveable { mutableStateOf<String?>(null) }
     // The Attendance list's sort and scroll position live here, above the screens, because a
     // subject opens as its own screen: the list is disposed while it is open, and without this
     // it came back sorted from the start and scrolled to the top.
@@ -344,6 +347,13 @@ fun MainAppScaffold(
                                 onSelectAcademicsTab(tab)
                             }
                         },
+                        onOpenStudySyllabus = {
+                            if (activation.allow()) {
+                                requestedStudySection = "syllabus"
+                                onSelectPrimaryTab(PrimaryTab.ACADEMICS)
+                                onSelectAcademicsTab(AcademicsTab.STUDY)
+                            }
+                        },
                         onOpenDocument = openDocumentOnce,
                         onSignInAgain = onSignInAgain,
                         onDownloadBytes = onDownloadDocumentBytes,
@@ -379,6 +389,8 @@ fun MainAppScaffold(
                         onOpenDocument = openDocumentOnce,
                         onMessage = onMessage,
                         onRefreshSyllabi = onRefreshSyllabi,
+                        studyStartSection = requestedStudySection,
+                        onStudySectionConsumed = { requestedStudySection = null },
                         onSearchNotes = onSearchNotes,
                         onRefreshQBank = onRefreshQBank,
                         onOpenStudyNote = onOpenStudyNote,

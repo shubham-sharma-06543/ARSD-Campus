@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.arsdportal.AcademicsTab
@@ -51,7 +52,11 @@ fun AcademicsScreen(
     onSearchNotes: (String) -> Unit = {},
     onRefreshQBank: () -> Unit = {},
     onOpenStudyNote: (com.arsdportal.data.StudyNoteItem) -> Unit = {},
-    onOpenQBankPaper: (com.arsdportal.data.QuestionPaperItem) -> Unit = {}
+    onOpenQBankPaper: (com.arsdportal.data.QuestionPaperItem) -> Unit = {},
+    // A caller can ask for one half of the Study tab - Home's Syllabus tile does - and the request
+    // is honoured once, then cleared.
+    studyStartSection: String? = null,
+    onStudySectionConsumed: () -> Unit = {}
 ) {
     val allTabs = AcademicsTab.entries
     Column(modifier = Modifier.fillMaxSize()) {
@@ -88,6 +93,8 @@ fun AcademicsScreen(
             // other. The tab keeps one job: finding the material for a paper.
             AcademicsTab.STUDY -> StudyHome(
                 state = state,
+                startSection = studyStartSection,
+                onSectionConsumed = onStudySectionConsumed,
                 onRefreshSyllabi = onRefreshSyllabi,
                 onOpenDocument = onOpenDocument,
                 onOpenWebPortal = onOpenWebPortal,
@@ -109,6 +116,8 @@ fun AcademicsScreen(
 @Composable
 private fun StudyHome(
     state: AppUiState,
+    startSection: String? = null,
+    onSectionConsumed: () -> Unit = {},
     onRefreshSyllabi: () -> Unit,
     onOpenDocument: (InAppDocument) -> Unit,
     onOpenWebPortal: (String, String, Boolean) -> Unit,
@@ -117,7 +126,11 @@ private fun StudyHome(
     onOpenStudyNote: (com.arsdportal.data.StudyNoteItem) -> Unit,
     onOpenQBankPaper: (com.arsdportal.data.QuestionPaperItem) -> Unit
 ) {
-    var section by rememberSaveable { mutableStateOf("notes") }
+    var section by rememberSaveable {
+        mutableStateOf(if (startSection == "syllabus") "syllabus" else "notes")
+    }
+    // Honoured once: the next visit opens where Study normally opens.
+    LaunchedEffect(startSection) { if (startSection != null) onSectionConsumed() }
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
