@@ -177,6 +177,7 @@ object ExamsRepository {
         val read = ArrayList<String>()
         val skipped = ArrayList<String>()
         val garbled = ArrayList<String>()
+        val noTime = ArrayList<ExamNoTimePaper>()
         val versions = ArrayList<SheetVersion>()
         val excludedNonRegular = ArrayList<String>()
         var total = 0
@@ -243,11 +244,13 @@ object ExamsRepository {
                 readStartedAt + MAX_READ_MILLIS
             )
             var parsedCleanly = true
+            val sheetNoTimeCodes = ArrayList<String>()
             val parsedRows = if (targets.isNotEmpty()) {
                 val rows = runCatching {
                     parsePdfText(
                         text, sheet.label, sheet.url, targets, hisSemester, normalizedPapers,
                         excludedNonRegular = excludedNonRegular,
+                        noTimeCodes = sheetNoTimeCodes,
                         deadlineAtMillis = sheetDeadline
                     )
                 }
@@ -266,6 +269,14 @@ object ExamsRepository {
             // sheet the student can open himself.
             if (System.currentTimeMillis() > sheetDeadline) parsedCleanly = false
             if (parsedCleanly) {
+                // A code dropped for a blank time on this sheet, unless the same sheet gave it a
+                // sitting on another date. Collected with the sheet it came from, so the reason can
+                // name both the paper and the file.
+                for (code in sheetNoTimeCodes.distinct()) {
+                    if (parsedRows.none { digitsOnly(it.code) == digitsOnly(code) }) {
+                        noTime.add(ExamNoTimePaper(code, sheet.label))
+                    }
+                }
                 for (e in parsedRows) {
                     // Keyed by paper and date: the same paper really does sit on more than one
                     // date in these sheets, and keeping only the first hid the right one.
@@ -318,6 +329,11 @@ object ExamsRepository {
             }
             .sortedBy { if (it.whenMillis == 0L) Long.MAX_VALUE else it.whenMillis }
 
+        // A paper that found its sitting on another sheet, or in the catalog fallback above, is not
+        // short of anything, so it is not named as having no printed time.
+        val sittingCodes = found.values.map { digitsOnly(it.code) }.toSet()
+        val noTimePapers = noTime.filter { digitsOnly(it.paperCode) !in sittingCodes }
+
         val problem = when {
             entries.isNotEmpty() -> ""
             targets.isEmpty() && unusableCodes.isNotEmpty() ->
@@ -337,6 +353,7 @@ object ExamsRepository {
             unusableCodes = unusableCodes,
             sheetsRead = read,
             skippedSheets = skipped,
+            noTimePapers = noTimePapers,
             garbledSheets = garbled,
             sheetVersions = versions,
             seasonLabel = seasonLabel(),
@@ -1066,6 +1083,9 @@ object ExamsRepository {
         // Rows the sheet limits to students who are not regular students here. Collected rather than
         // silently dropped, so the screen can say once what it left out.
         excludedNonRegular: MutableList<String>? = null,
+        // Codes whose row was dropped because the sheet printed no time for the sitting. Collected so
+        // the screen can say why a paper he holds has no date, instead of leaving it unexplained.
+        noTimeCodes: MutableList<String>? = null,
         // Wall-clock time after which the parse stops and returns what it has. A deliberately slow
         // sheet held the whole refresh open with nothing on screen and no way out; the caller sets
         // this per sheet and for the whole read, and names the sheet it had to stop.
@@ -1311,7 +1331,10 @@ object ExamsRepository {
                     ?: ""
                 // No printed time means no sitting to show: a paper without a time would put an
                 // exam in his calendar that he cannot sit.
-                if (time.isBlank()) continue
+                if (time.isBlank()) {
+                    noTimeCodes?.add(code)
+                    continue
+                }
                 // Every argument is named: the last three are Booleans, and a positional list that
                 // slipped by one would put the name flag into the carried flag without a word from
                 // the compiler.
@@ -1511,6 +1534,14 @@ object ExamsRepository {
         o.put("unusable", JSONArray(r.unusableCodes))
         o.put("sheets", JSONArray(r.sheetsRead))
         o.put("skipped", JSONArray(r.skippedSheets))
+        val noTimeArr = JSONArray()
+        r.noTimePapers.forEach { p ->
+            noTimeArr.put(JSONObject().apply {
+                put("code", p.paperCode)
+                put("sheet", p.sheet)
+            })
+        }
+        o.put("noTime", noTimeArr)
         o.put("garbled", JSONArray(r.garbledSheets))
         val versionsArr = JSONArray()
         r.sheetVersions.forEach { v ->
@@ -1624,6 +1655,12 @@ object ExamsRepository {
             unusableCodes = unusable,
             sheetsRead = sheets,
             skippedSheets = skipped,
+            // Absent in a result cached before this field existed, which reads as none.
+            noTimePapers = (0 until (o.optJSONArray("noTime")?.length() ?: 0)).mapNotNull { i ->
+                o.optJSONArray("noTime")?.optJSONObject(i)?.let { p ->
+                    ExamNoTimePaper(paperCode = p.optString("code"), sheet = p.optString("sheet"))
+                }
+            },
             garbledSheets = (0 until (o.optJSONArray("garbled")?.length() ?: 0)).mapNotNull {
                 o.optJSONArray("garbled")?.optString(it)
             },

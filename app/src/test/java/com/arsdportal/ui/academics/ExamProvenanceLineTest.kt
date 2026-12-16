@@ -1,5 +1,6 @@
 package com.arsdportal.ui.academics
 
+import com.arsdportal.data.ExamNoTimePaper
 import com.arsdportal.data.ExamResult
 import com.arsdportal.data.SheetVersion
 import org.junit.Assert.assertEquals
@@ -70,6 +71,26 @@ class ExamProvenanceLineTest {
             )
         )
         assertTrue(line.contains("3 sittings are for SOL or NCWEB students only and are not shown."))
+    }
+
+    @Test
+    fun aPaperWithNoPrintedTimeIsNamedWithItsReason() {
+        // A sheet that prints two session times leaves rows with no time of their own; those rows are
+        // dropped, so the paper has no date on screen. Before this the line said nothing and the paper
+        // simply had no date, with no reason he could read.
+        val line = provenanceLine(
+            ExamResult(
+                sheetsRead = listOf("B.A. (Hons) · December 2026"),
+                sheetVersions = listOf(SheetVersion("B.A. (Hons) · December 2026")),
+                noTimePapers = listOf(ExamNoTimePaper("1201", "B.A. (Hons) · December 2026"))
+            )
+        )
+        assertTrue(
+            line.endsWith(
+                "The sheets print no sitting time for 1201 on B.A. (Hons) · December 2026, " +
+                    "so no date is shown for that paper."
+            )
+        )
     }
 
     @Test

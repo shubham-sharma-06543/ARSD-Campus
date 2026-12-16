@@ -247,6 +247,16 @@ data class SheetVersion(
     val fileDated: String = ""
 )
 
+/**
+ * A paper whose sheet prints no sitting time for it. The row and the date are real, but a date with
+ * no time is not a sitting he can be sent to, so it is not shown - and the reason is named on the
+ * screen instead of the paper going quietly missing.
+ */
+data class ExamNoTimePaper(
+    val paperCode: String,
+    val sheet: String
+)
+
 data class ExamResult(
     val entries: List<ExamEntry> = emptyList(),
     val missing: List<String> = emptyList(),
@@ -256,6 +266,9 @@ data class ExamResult(
     val unusableCodes: List<String> = emptyList(),
     val sheetsRead: List<String> = emptyList(),
     val skippedSheets: List<String> = emptyList(),
+    // Papers the sheets print no sitting time for. Dropped from the list - a date with no time is not
+    // a sitting - and named with that reason rather than left unexplained.
+    val noTimePapers: List<ExamNoTimePaper> = emptyList(),
     // Sheets that were read but whose text layer came out garbled. Their dates and codes are usable;
     // their headings are not, so the screen says so instead of pretending the sheet was clean or
     // dropping a file whose dates are intact.

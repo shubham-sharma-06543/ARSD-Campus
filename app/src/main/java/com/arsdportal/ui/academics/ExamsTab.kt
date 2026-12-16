@@ -620,6 +620,19 @@ internal fun provenanceLine(exams: com.arsdportal.data.ExamResult): String {
                 " could not be read: " + exams.skippedSheets.joinToString(", ") + "."
         )
     }
+    if (exams.noTimePapers.isNotEmpty()) {
+        // A paper whose sheet prints no time has a date in the file and no sitting the app can put
+        // in front of him, so it is not shown. It is named here with that reason: a paper that goes
+        // quietly missing is the failure this line exists to prevent.
+        val named = exams.noTimePapers.take(4).joinToString(", ") { "${it.paperCode} on ${it.sheet}" }
+        val rest = exams.noTimePapers.size - 4
+        parts.add(
+            "The sheets print no sitting time for " + named +
+                (if (rest > 0) " and $rest more" else "") +
+                ", so no date is shown for " +
+                (if (exams.noTimePapers.size == 1) "that paper." else "those papers.")
+        )
+    }
     return parts.joinToString(" ")
 }
 
