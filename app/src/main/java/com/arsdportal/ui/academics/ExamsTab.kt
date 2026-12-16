@@ -248,7 +248,7 @@ internal fun ExamsTab(
                     val upcoming = ExamsRepository.upcomingExams(exams.entries, now)
                     val past = exams.entries.filter { it.whenMillis in 1 until now }
 
-                    if (upcoming.isNotEmpty()) {
+                    if (exams.missing.isNotEmpty()) {
                         item(key = "sec_missing") {
                             CleanSurfaceCard(borderColor = sem.warning) {
                                 Text(
@@ -287,6 +287,9 @@ internal fun ExamsTab(
                                 }
                             }
                         }
+                    }
+
+                    if (upcoming.isNotEmpty()) {
 
                         item(key = "sec_upcoming") {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
