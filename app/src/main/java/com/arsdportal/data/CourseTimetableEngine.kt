@@ -113,12 +113,21 @@ object CourseTimetableEngine {
 
         val warnings = ArrayList<String>()
         val sourceSheets = ArrayList<String>()
+        val portalSemStated = parseSemesterToken(profile.semester) != null
         val rawPortalSem = semesterOverride ?: resolveSemesterNumber(profile.semester, profile.part, session.isOddTerm)
         val statedSection = sectionOverride.trim().ifBlank { inferStudentSection(snapshot) }
         val detectedSection = statedSection.uppercase(Locale.US).ifBlank { "A" }
         // Neither of these is the student's own unless the portal said so. A section it does
         // not print, and a semester worked out from the part instead of read, both mean the
         // sheet below may belong to somebody else, and the screen says which sheet it is.
+        if (!portalSemStated && semesterOverride == null) {
+            // Worked out from the part and the term, not read from the portal, so it is labelled as
+            // worked out. Same rule as the section: a guess never looks like a reading.
+            warnings.add(
+                "Your portal record does not print a semester, so semester $rawPortalSem was worked " +
+                    "out from your part and the current term."
+            )
+        }
         if (statedSection.isBlank()) {
             warnings.add(
                 "Your section is not printed on the portal, so this is section A's timetable. If you are in another section, pick yours above."
@@ -213,14 +222,6 @@ object CourseTimetableEngine {
                     ", so this is section $chosenSection's timetable, not yours."
             )
             targetSheet = pickBestSheet(coreWorkbook.sheets, targetSem, chosenSection) ?: targetSheet
-            // Say when the semester came from a tab name rather than from the sheet's own body,
-            // because a tab name is not evidence: "II(H)A" has held third-semester rows.
-            if (bodySemester(targetSheet) == null) {
-                warnings.add(
-                    "The \"${targetSheet.name}\" tab does not state its semester inside the sheet, " +
-                        "so semester $targetSem was taken from the tab name. Check it against your portal record."
-                )
-            }
         }
         if (targetSheet == null) {
             targetSheet = coreWorkbook.sheets.firstOrNull { it.daySchedules.isNotEmpty() } ?: coreWorkbook.sheets.first()
@@ -249,6 +250,19 @@ object CourseTimetableEngine {
                         "Section $chosenSection is assumed, not read."
                 }
             )
+        }
+
+        // A semester taken from a tab name is a guess, and it says so wherever the sheet came from -
+        // not only in the section-fallback branch, which is how it used to be silent in the ordinary
+        // case. The tab numeral is not evidence: Mathematics tabs are years, so "II(H)A" is
+        // semester III.
+        targetSheet?.let { sheet ->
+            if (bodySemester(sheet) == null) {
+                warnings.add(
+                    "The \"${sheet.name}\" tab does not state its semester inside the sheet, so " +
+                        "semester $targetSem was taken from the tab name. Check it against your portal record."
+                )
+            }
         }
 
         val facultyPapers = buildFacultyLookup(snapshot)

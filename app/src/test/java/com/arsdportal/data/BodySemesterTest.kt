@@ -32,4 +32,10 @@ class BodySemesterTest {
         )
         assertEquals("II(H)A", CourseTimetableEngine.pickBestSheet(sheets, 3, "")?.name)
     }
+
+    @Test
+    fun theFourthYearTabStatesSeventhSemester() {
+        // "IV(H)" is the fourth year, which is semester VII. The tab numeral is a year, not a semester.
+        assertEquals(7, CourseTimetableEngine.bodySemester(sheet("IV(H)", "BSc(H)Maths- VII Sem Riemann")))
+    }
 }
