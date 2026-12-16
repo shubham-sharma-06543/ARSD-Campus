@@ -220,7 +220,13 @@ object PortalParser {
          * The page said it has nothing to show ("no record found"), which is an answer, not a
          * fault: no warning belongs on the screen and there is nothing more to ask it for.
          */
-        val noRecord: Boolean = false
+        val noRecord: Boolean = false,
+        /**
+         * The grid printed its own paper-type column. Rows from such a page are already distinct
+         * by paper, type and month, so passes must be added to each other without merging: a
+         * practical row legitimately shares a paper and month with a theory row.
+         */
+        val hasTypeColumn: Boolean = false
     )
 
     /**
@@ -466,29 +472,34 @@ object PortalParser {
     }
 
     /**
-     * Rows from one paper-type pass added to what earlier passes already brought.
+     * One paper-type pass added to what earlier passes already brought.
      *
-     * A page with no paper-type column stamps every row with the label of the pass that asked
-     * for it, so a second pass returns the same papers under a different label and each paper
-     * would appear twice in the record. A row that arrived without a type of its own, for a
-     * paper and month already counted, is therefore dropped. A row the page typed itself is
-     * always kept: a paper can hold theory and practical classes in the same month.
+     * Which of two things happens is decided by the page, not by the rows:
+     *
+     * - The grid printed a paper-type column, so its rows are distinct by paper, type and month.
+     *   They are added as they are. A paper can hold theory and practical classes in the same
+     *   month, and dropping one of them would lose lectures and show the wrong percentage.
+     * - The grid printed no type column, so every row carries the label of the pass that asked
+     *   for it and a second pass returns the same papers under a different label. Those are
+     *   merged on paper and month, which is the whole of their identity.
+     *
+     * This used to compare a row's type with the pass's own label to decide, which is the same
+     * string for a typed practical row on the practical pass: every practical row was dropped.
      */
-    fun mergeAttendanceRows(
+    fun addAttendanceRows(
         existing: List<AttendanceRow>,
-        incoming: List<AttendanceRow>,
-        fallbackType: String
+        report: ParseReport<AttendanceRow>
     ): List<AttendanceRow> {
-        if (existing.isEmpty()) return existing + incoming
-        val seen = existing.mapTo(HashSet()) { "${it.paperCode.ifBlank { it.paperName.trim().uppercase(Locale.US) }}|${it.month.trim().uppercase(Locale.US)}" }
+        if (report.hasTypeColumn || existing.isEmpty()) return existing + report.rows
+        val seen = existing.mapTo(HashSet()) { paperMonthKey(it) }
         val merged = ArrayList(existing)
-        incoming.forEach { row ->
-            val typedByThePage = row.paperType != fallbackType
-            val key = "${row.paperCode.ifBlank { row.paperName.trim().uppercase(Locale.US) }}|${row.month.trim().uppercase(Locale.US)}"
-            if (typedByThePage || seen.add(key)) merged.add(row)
-        }
+        report.rows.forEach { row -> if (seen.add(paperMonthKey(row))) merged.add(row) }
         return merged
     }
+
+    private fun paperMonthKey(row: AttendanceRow): String =
+        "${row.paperCode.ifBlank { row.paperName.trim().uppercase(Locale.US) }}|" +
+            row.month.trim().uppercase(Locale.US)
 
     fun hasNoAttendanceRecordMessage(doc: Document): Boolean {
         val msg = clean(doc.selectFirst("#lblmsg")?.text()).lowercase(Locale.US)
@@ -568,7 +579,7 @@ object PortalParser {
                 totalAttendedWithBenefit = strictInt(cell(r, iTotalBft)) ?: 0
             )
         }
-        return ParseReport(parsed, missing)
+        return ParseReport(parsed, missing, hasTypeColumn = iType >= 0)
     }
 
     fun groupAttendance(rows: List<AttendanceRow>): List<PaperAttendance> {

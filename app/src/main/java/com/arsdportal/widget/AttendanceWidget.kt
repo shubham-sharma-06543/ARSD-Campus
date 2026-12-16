@@ -13,6 +13,7 @@ import android.widget.RemoteViews
 import com.arsdportal.MainActivity
 import com.arsdportal.PrimaryTab
 import com.arsdportal.R
+import com.arsdportal.core.formatPercent
 import com.arsdportal.data.AttendancePlanner
 import com.arsdportal.data.SecureStore
 import com.arsdportal.data.Snapshot
@@ -115,7 +116,7 @@ class AttendanceWidget : AppWidgetProvider() {
             else -> {
                 val target = targetPercent.toDouble()
                 val percent = if (snapshot.overallHeld <= 0) "--"
-                else String.format(Locale.US, "%.1f%%", snapshot.overallPercentExact)
+                else formatPercent(snapshot.overallPercentExact)
                 val countText = if (snapshot.overallHeld > 0) {
                     "${snapshot.overallAttended} of ${
                         resources.getQuantityString(R.plurals.classes, snapshot.overallHeld, snapshot.overallHeld)
@@ -125,11 +126,11 @@ class AttendanceWidget : AppWidgetProvider() {
                 }
                 val short = AttendancePlanner.shortPapers(snapshot, target).firstOrNull()
                 val detailPair = if (short != null) {
-                    String.format(Locale.US, "Below target: %s (%.1f%%)", short.paperName, short.percent) to true
+                    "Below target: ${short.paperName} (${formatPercent(short.percent)})" to true
                 } else {
                     val lowest = snapshot.attendance.filter { it.hasClasses }.minByOrNull { it.percentExact }
                     val txt = if (lowest != null) {
-                        String.format(Locale.US, "Lowest: %s (%.1f%%)", lowest.paperName, lowest.percentExact)
+                        "Lowest: ${lowest.paperName} (${formatPercent(lowest.percentExact)})"
                     } else {
                         "No classes recorded yet"
                     }

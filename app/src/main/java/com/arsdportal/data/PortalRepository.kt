@@ -243,13 +243,10 @@ class PortalRepository(
             if (err is CancellationException) throw err
             res.onSuccess { pass ->
                 attSuccess = true
-                // A page with no paper-type column stamps every row with the label of the pass
-                // that asked for it, so a second pass would count the same papers again.
-                val merged = PortalParser.mergeAttendanceRows(
-                    attendanceRows.toList(),
-                    pass.report.rows,
-                    opt.replace("'", "")
-                )
+                // The parser decides whether these rows can be added as they are or have to be
+                // merged: a page that prints its own paper types sends distinct rows, and a page
+                // that does not sends the same papers again under the pass's label.
+                val merged = PortalParser.addAttendanceRows(attendanceRows.toList(), pass.report)
                 attendanceRows.clear()
                 attendanceRows.addAll(merged)
                 if (pass.report.tableMissing) attendanceTableMissing = true
@@ -311,15 +308,29 @@ class PortalRepository(
                 )
             }
             val grouped = PortalParser.groupAttendance(attendanceRows)
+            // "No record found" on a page that answered before is a page that returned nothing
+            // this time, not a student whose attendance was erased. The saved record stays and
+            // the strip says what happened, because an emptied screen looks like a real answer.
+            val noRecordThisTime = grouped.isEmpty() && passes.any { it.report.noRecord }
+            val keptRecord = previous?.attendance.orEmpty()
             // The college prints its own overall total on the same page. When it disagrees with
             // what the subjects add up to, one strip says so: two numbers that quietly mean
             // different things are worse than one that admits it is out. A partial read is not a
             // disagreement, so a failed pass silences the comparison rather than explaining a
             // gap in the app's sum.
-            if (failedTypes.isEmpty() && !attendanceTableMissing) {
-                attendanceTotalMismatch(totalsPass, grouped)?.let { warnings.add(it) }
+            if (noRecordThisTime) {
+                if (keptRecord.isNotEmpty()) {
+                    warnings.add(
+                        "The college returned no attendance this time, so the record saved from the last read is shown."
+                    )
+                }
+                keptRecord
+            } else {
+                if (failedTypes.isEmpty() && !attendanceTableMissing) {
+                    attendanceTotalMismatch(totalsPass, grouped)?.let { warnings.add(it) }
+                }
+                grouped
             }
-            grouped
         } else {
             warnings.add("Attendance page could not be refreshed.")
             previous?.attendance ?: emptyList()

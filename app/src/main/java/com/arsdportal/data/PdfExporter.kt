@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
+import com.arsdportal.core.formatPercent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -82,21 +83,19 @@ object PdfExporter {
                 canvas.drawText("Attendance", margin, y, bold)
                 y += 18f
                 val overallStr = if (snapshot.overallHeld > 0) {
-                    String.format(
-                        Locale.US,
-                        "%d of %d classes (%.1f%%)",
-                        snapshot.overallAttended,
-                        snapshot.overallHeld,
-                        snapshot.overallPercentExact
-                    )
+                    "${snapshot.overallAttended} of ${snapshot.overallHeld} classes " +
+                        "(${formatPercent(snapshot.overallPercentExact)})"
                 } else "No classes recorded yet"
                 canvas.drawText(fitText(overallStr, ink, pageWidth - 2 * margin), margin, y, ink)
                 y += 20f
 
                 snapshot.attendance.forEach { p ->
                     if (y > pageHeight - margin - 40) newPage()
+                    // The fraction stays compact here because this column is a fixed width on
+                    // the page; the percentage comes from the one formatter the screens use, so
+                    // the paper and the app cannot print the same number two ways.
                     val count = if (p.hasClasses) {
-                        String.format(Locale.US, "%d/%d (%.1f%%)", p.effectiveAttended, p.effectiveHeld, p.percentExact)
+                        "${p.effectiveAttended}/${p.effectiveHeld} (${formatPercent(p.percentExact)})"
                     } else "0/0"
                     val rightColX = pageWidth - margin - 110f
                     val label = fitText("${p.paperName} (${p.category.label})", ink, rightColX - margin - 10f)

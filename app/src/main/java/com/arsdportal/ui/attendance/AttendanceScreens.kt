@@ -300,7 +300,10 @@ fun AttendanceListScreen(
                                 color = sem.warning
                             )
                         }
-                        if (hasClasses) {
+                        // The bar is a rate drawn as a shape, so it appears on the same condition
+                        // as the rate itself. A two-class record with a bar would show exactly the
+                        // 50% the rule above exists to stop implying.
+                        if (showsOverallPercent) {
                             Spacer(Modifier.height(10.dp))
                             DecorativeProgressBar(
                                 fraction = (snap.overallPercentExact / 100.0).toFloat(),
@@ -759,6 +762,14 @@ fun SubjectDetailScreen(
                     )
                     Text(
                         text = "It credits a few classes to a paper for medical or activity reasons. Those are added to what you attended.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    // The months and the paper total can disagree, and the screen shows both:
+                    // without this line the month rows would look like they add up to more than
+                    // the paper, with nothing saying why.
+                    Text(
+                        text = "The months can repeat a lecture the college later revised, so they may add up to more than the paper's own total. The paper total is the one it acts on.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )

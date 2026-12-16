@@ -60,8 +60,14 @@ class AttendanceCaptureTest {
         </tr>
     """.trimIndent()
 
+    private val typedRows = """
+            <tr><td>1</td><td>2322101101</td><td>Political Theory</td><td>TE</td><td>Aug</td><td>--</td><td>10</td><td>8</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>8</td><td>--</td><td>10</td><td>8</td><td>PLSP</td><td>Dr. Rao</td></tr>
+            <tr><td>2</td><td>2322101101</td><td>Political Theory</td><td>TE</td><td>Sep</td><td>--</td><td>10</td><td>6</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>6</td><td>--</td><td>20</td><td>14</td><td>PLSP</td><td>Dr. Rao</td></tr>
+            <tr><td>3</td><td>2322101102</td><td>Hindi</td><td>TU</td><td>Aug</td><td>--</td><td>6</td><td>6</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>6</td><td>--</td><td>6</td><td>6</td><td>PLSP</td><td>Dr. Sen</td></tr>
+    """.trimIndent()
+
     /** A typed page: the grid carries PAPER_TYPE, so the parser reads the type the page printed. */
-    private fun typedPage(): String = """
+    private fun typedPage(rows: String = typedRows): String = """
         <html><body>
         <select name="ddlpapertype" id="ddlpapertype" class="txtbox">
             <option value="&lt;-----Select-----&gt;">&lt;-----Select-----&gt;</option>
@@ -75,9 +81,7 @@ class AttendanceCaptureTest {
         </table>
         <table id="gvshow">
             $gridHeader
-            <tr><td>1</td><td>2322101101</td><td>Political Theory</td><td>TE</td><td>Aug</td><td>--</td><td>10</td><td>8</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>8</td><td>--</td><td>10</td><td>8</td><td>PLSP</td><td>Dr. Rao</td></tr>
-            <tr><td>2</td><td>2322101101</td><td>Political Theory</td><td>TE</td><td>Sep</td><td>--</td><td>10</td><td>6</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>6</td><td>--</td><td>20</td><td>14</td><td>PLSP</td><td>Dr. Rao</td></tr>
-            <tr><td>3</td><td>2322101102</td><td>Hindi</td><td>TU</td><td>Aug</td><td>--</td><td>6</td><td>6</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>6</td><td>--</td><td>6</td><td>6</td><td>PLSP</td><td>Dr. Sen</td></tr>
+            $rows
         </table>
         </body></html>
     """.trimIndent()
@@ -170,22 +174,43 @@ class AttendanceCaptureTest {
     @Test
     fun aSecondPassOnAnUntypedPageDoesNotDuplicateThePapers() {
         val doc = Jsoup.parse(untypedPage())
-        val first = PortalParser.attendanceReport(doc, fallbackType = "TE,TU").rows
-        val second = PortalParser.attendanceReport(doc, fallbackType = "PE").rows
-        assertEquals(2, first.size)
-        assertEquals(2, second.size)
-        val merged = PortalParser.mergeAttendanceRows(first, second, "PE")
-        assertEquals(2, merged.size)
-        assertEquals(2, PortalParser.groupAttendance(merged).size)
+        val first = PortalParser.attendanceReport(doc, fallbackType = "TE,TU")
+        val second = PortalParser.attendanceReport(doc, fallbackType = "PE")
+        // The grid has no PAPER_TYPE column, so the pass label is all the rows have.
+        assertEquals(false, first.hasTypeColumn)
+        assertEquals(2, first.rows.size)
+        assertEquals(2, second.rows.size)
+        val once = PortalParser.addAttendanceRows(emptyList(), first)
+        val twice = PortalParser.addAttendanceRows(once, second)
+        assertEquals(2, twice.size)
+        assertEquals(2, PortalParser.groupAttendance(twice).size)
     }
 
     @Test
-    fun aRowThePageTypedItselfIsKeptEvenInTheSameMonth() {
-        val doc = Jsoup.parse(typedPage())
-        val theory = PortalParser.attendanceReport(doc, fallbackType = "TE,TU").rows
-        // A practical row for the same paper and month the theory row already covers.
-        val practical = theory.first().copy(paperType = "PE")
-        val merged = PortalParser.mergeAttendanceRows(theory, listOf(practical), "PE")
-        assertEquals(theory.size + 1, merged.size)
+    fun aPageThatTypesItsRowsKeepsTheoryAndPracticalInTheSameMonth() {
+        // The real case, and the one that was dropping lectures: the grid prints PAPER_TYPE, so a
+        // practical row for a paper and month a theory row already covers is a different row. The
+        // old merge compared the row's type with the pass's own label, which are the same string
+        // on the practical pass, so every practical row was thrown away and the paper's percentage
+        // came out wrong.
+        val practicalRow = """
+            <tr><td>4</td><td>2322101101</td><td>Political Theory</td><td>PE</td><td>Aug</td><td>--</td><td>4</td><td>4</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>4</td><td>--</td><td>4</td><td>4</td><td>PLSP</td><td>Dr. Rao</td></tr>
+        """.trimIndent()
+        val doc = Jsoup.parse(typedPage(typedRows + "\n" + practicalRow))
+        val first = PortalParser.attendanceReport(doc, fallbackType = "TE,TU")
+        val second = PortalParser.attendanceReport(doc, fallbackType = "PE")
+        assertTrue(first.hasTypeColumn)
+        val once = PortalParser.addAttendanceRows(emptyList(), first)
+        val twice = PortalParser.addAttendanceRows(once, second)
+        // Nothing is merged away: the rows are already distinct.
+        assertEquals(8, twice.size)
+        val papers = PortalParser.groupAttendance(twice)
+        assertEquals(
+            setOf(PaperCategory.THEORY, PaperCategory.PRACTICAL),
+            papers.map { it.category }.toSet()
+        )
+        val practical = papers.first { it.category == PaperCategory.PRACTICAL }
+        assertEquals(4, practical.effectiveHeld)
+        assertEquals(4, practical.effectiveAttended)
     }
 }

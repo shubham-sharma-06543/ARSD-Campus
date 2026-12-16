@@ -14,13 +14,13 @@ import com.arsdportal.AcademicsTab
 import com.arsdportal.MainActivity
 import com.arsdportal.PrimaryTab
 import com.arsdportal.R
+import com.arsdportal.core.formatPercent
 import com.arsdportal.data.AttendancePlanner
 import com.arsdportal.data.ExamResult
 import com.arsdportal.data.ExamsRepository
 import com.arsdportal.data.SecureStore
 import com.arsdportal.data.RecordChanges
 import com.arsdportal.data.Snapshot
-import java.util.Locale
 
 /**
  * Unified notification manager for attendance shortage alerts, weekly digests,
@@ -237,20 +237,11 @@ object ArsdAlerts {
             val overallPlan = AttendancePlanner.overallPlan(snapshot, target)
             val digestText = if (minSafePaper != null) {
                 val (paper, plan) = minSafePaper
-                String.format(
-                    Locale.US,
-                    "Overall %.1f%% · Safe across subjects. Tightest margin: %s (can miss %d).",
-                    snapshot.overallPercentExact,
-                    paper.paperName,
-                    plan.canMiss
-                )
+                "Overall ${formatPercent(snapshot.overallPercentExact)} · Safe across subjects. " +
+                    "Tightest margin: ${paper.paperName} (can miss ${plan.canMiss})."
             } else {
-                String.format(
-                    Locale.US,
-                    "Overall %.1f%% · Can miss up to %d classes overall.",
-                    snapshot.overallPercentExact,
-                    overallPlan.canMiss
-                )
+                "Overall ${formatPercent(snapshot.overallPercentExact)} · " +
+                    "Can miss up to ${overallPlan.canMiss} classes overall."
             }
             val digestNotif = NotificationCompat.Builder(context, CHANNEL_ATTENDANCE)
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
