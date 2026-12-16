@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
@@ -72,6 +73,7 @@ import com.arsdportal.PrimaryTab
 import com.arsdportal.R
 import com.arsdportal.data.ActivationGuard
 import com.arsdportal.data.ArticleDetail
+import com.arsdportal.data.AttendanceSortOption
 import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.DataFreshness
 import com.arsdportal.data.InAppDocument
@@ -177,6 +179,11 @@ fun MainAppScaffold(
     // Which section of Updates a "View all" asked for. It is used once, then dropped, so opening
     // the tab by hand lands on its own default rather than on the last thing a card asked for.
     var requestedUpdatesSection by rememberSaveable { mutableStateOf<String?>(null) }
+    // The Attendance list's sort and scroll position live here, above the screens, because a
+    // subject opens as its own screen: the list is disposed while it is open, and without this
+    // it came back sorted from the start and scrolled to the top.
+    var attendanceSort by rememberSaveable { mutableStateOf(AttendanceSortOption.LOWEST_FIRST) }
+    val attendanceListState = rememberLazyListState()
     val selectAcademicsTabOnce: (AcademicsTab) -> Unit = { tab ->
         if (activation.allow(key = "academics:" + tab.name)) onSelectAcademicsTab(tab)
     }
@@ -354,7 +361,10 @@ fun MainAppScaffold(
                         state = state,
                         onRefresh = onRefreshPortal,
                         onSelectPaper = { paper -> navigateOnce(AppRoute.SubjectDetail(paper.id)) },
-                        onSignInAgain = onSignInAgain
+                        onSignInAgain = onSignInAgain,
+                        sortOption = attendanceSort,
+                        onSortChange = { attendanceSort = it },
+                        listState = attendanceListState
                     )
                     // No study callbacks: the Attendance flow has no Notes, PYQs or Syllabus
                     // links in it any more. They live in their own tab.

@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -71,7 +73,12 @@ fun AttendanceListScreen(
     state: AppUiState,
     onRefresh: () -> Unit,
     onSelectPaper: (PaperAttendance) -> Unit,
-    onSignInAgain: () -> Unit = {}
+    onSignInAgain: () -> Unit = {},
+    // The sort and the scroll position are owned above this screen, so opening a subject and
+    // coming back lands where the student left off instead of at the top of a reset list.
+    sortOption: AttendanceSortOption = AttendanceSortOption.LOWEST_FIRST,
+    onSortChange: (AttendanceSortOption) -> Unit = {},
+    listState: LazyListState = rememberLazyListState()
 ) {
     val snap = state.snapshot
     val sem = LocalSemanticColors.current
@@ -151,7 +158,6 @@ fun AttendanceListScreen(
         return
     }
 
-    var sortOption by rememberSaveable { mutableStateOf(AttendanceSortOption.LOWEST_FIRST) }
     var sortMenuOpen by rememberSaveable { mutableStateOf(false) }
 
     val shortCount = remember(snap.attendance, target) {
@@ -181,6 +187,7 @@ fun AttendanceListScreen(
         modifier = Modifier.fillMaxSize()
     ) {
         LazyColumn(
+            state = listState,
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize()
@@ -323,7 +330,7 @@ fun AttendanceListScreen(
                     activeLabel = sortOption.label,
                     options = AttendanceSortOption.entries.map { it to it.label },
                     selectedKey = sortOption,
-                    onSelect = { sortOption = it },
+                    onSelect = { onSortChange(it) },
                     accessibilityLabel = "Sort subjects",
                     expanded = sortMenuOpen,
                     onExpandedChange = { sortMenuOpen = it },
