@@ -128,7 +128,9 @@ fun ProfileScreen(
         modifier = Modifier.fillMaxSize()
     ) {
         LazyColumn(
-            contentPadding = PaddingValues(16.dp),
+            // A little more room at the bottom than at the sides, so the last row of a long list
+            // ends above the tab bar instead of flush against it.
+            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize()
         ) {

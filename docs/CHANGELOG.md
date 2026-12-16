@@ -1,5 +1,6 @@
 # Changelog
 
+ HEAD
 ## [2.5.29] - 2026-12-16 (It Starts On Its Own Icon)
 
 Designed and tested with Ankit Pal, who suggested the campus photo idea, the outside sources idea and the startup work, and who reviewed the design.
@@ -9,6 +10,15 @@ Designed and tested with Ankit Pal, who suggested the campus photo idea, the out
 - **A campus photo strip at the top of Updates.** Pictures published on the app's own channel, each with the caption written for it. A picture with no caption is not shown at all. A photo keeps its own shape: it is fitted inside a 16:9 window and letterboxed rather than cropped, so nothing is cut off. "See all" shows the full set as a plain list.
 - **Three pictures at the end of Home,** under "Campus in pictures", and nothing else on Home changes.
 - **An achievements strip** above the posts on Updates: a post that uses the word achievement appears as a card with its words and its date.
+## [2.5.28] - 2026-12-16 (Nothing Cut Off)
+
+### Fixed
+- **The welcome pages scroll when the words need more room.** With a large text size, the second page ended mid-sentence behind the dots and the Next button, and the last two items could not be reached at all. The page now scrolls, and the dots and the button stay outside it, so nothing is ever drawn over a sentence.
+- **The You tab leaves a little room at the bottom,** so the last row ends above the tab bar instead of against it.
+
+### Changed
+- **The build draws each welcome page at the normal text size and at the largest one,** so a page that runs out of room is caught here instead of on your phone.
+ origin/main
 
 ## [2.5.27] - 2026-12-16 (Plain Words)
 

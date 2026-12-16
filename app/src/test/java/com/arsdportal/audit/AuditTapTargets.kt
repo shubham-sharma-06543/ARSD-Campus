@@ -113,7 +113,13 @@ open class AuditTapTargets {
         save(name, bitmap)
     }
 
-    private fun render(name: String, content: @Composable () -> Unit) {
+    private fun render(
+        name: String,
+        fontScale: Float = 1f,
+        widthDp: Int? = null,
+        heightDp: Int? = null,
+        content: @Composable () -> Unit
+    ) {
         try {
             val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
             val startedAt = System.nanoTime()
@@ -121,7 +127,7 @@ open class AuditTapTargets {
                 androidx.compose.runtime.CompositionLocalProvider(
                     androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
                         androidx.compose.ui.platform.LocalDensity.current.density,
-                        1.5f
+                        fontScale
                     )
                 ) {
                     ArsdCampusTheme(themeMode = ThemeMode.LIGHT) { content() }
@@ -131,8 +137,13 @@ open class AuditTapTargets {
             println("COMPOSE|$name|${composeMs}ms")
             pump(400)
             val view = activity.window.decorView
-            val width = if (view.width > 0) view.width else 1179
-            val height = if (view.height > 0) view.height else 2619
+            val windowWidth = if (view.width > 0) view.width else 1179
+            val windowHeight = if (view.height > 0) view.height else 2619
+            // A smaller screen than the qualifier says, for the pages that have to survive one:
+            // a short phone at the largest font, where the words need more room than there is.
+            val density = densityOf(view)
+            val width = widthDp?.let { Math.round(it * density) } ?: windowWidth
+            val height = heightDp?.let { Math.round(it * density) } ?: windowHeight
             view.measure(
                 android.view.View.MeasureSpec.makeMeasureSpec(width, android.view.View.MeasureSpec.EXACTLY),
                 android.view.View.MeasureSpec.makeMeasureSpec(height, android.view.View.MeasureSpec.EXACTLY)
@@ -141,6 +152,12 @@ open class AuditTapTargets {
             pump(200)
             auditTapTargets(name, view)
             drawView(name, width, height) { canvas -> view.draw(canvas) }
+            // Which text size and screen the picture was drawn at, so a picture is never read as
+            // if it were the ordinary case when it is the worst one.
+            println(
+                "RENDER-SETUP|$name|text=${fontScale}x|" +
+                    "${Math.round(width / density)}x${Math.round(height / density)}dp"
+            )
         } catch (t: Throwable) {
             println("RENDER-FAIL|$name|${t.javaClass.simpleName}: ${t.message}")
         }
@@ -380,6 +397,42 @@ open class AuditTapTargets {
 
     // ---------------------------------------------------------------- the screens
 
+    /** One welcome page, drawn on its own, at whatever text size the caller asks for. */
+    @Composable
+    private fun welcomePage(index: Int) {
+        com.arsdportal.ui.onboarding.FirstLaunchOnboardingScreen(
+            onAgreeAndContinue = {},
+            onOpenSourceCode = {},
+            initialPage = index
+        )
+    }
+
+    @Test
+    fun welcomeOne() = render("welcome-1") { welcomePage(0) }
+
+    @Test
+    fun welcomeTwo() = render("welcome-2") { welcomePage(1) }
+
+    @Test
+    fun welcomeThree() = render("welcome-3") { welcomePage(2) }
+
+    // The largest text size the phone allows. The words need more room than the screen has here,
+    // which is the case that used to end mid-sentence.
+    @Test
+    fun welcomeOneLarge() = render("welcome-1-large", fontScale = 2f) { welcomePage(0) }
+
+    @Test
+    fun welcomeTwoLarge() = render("welcome-2-large", fontScale = 2f) { welcomePage(1) }
+
+    @Test
+    fun welcomeThreeLarge() = render("welcome-3-large", fontScale = 2f) { welcomePage(2) }
+
+    // The hardest case there is: the largest text on a short, narrow phone.
+    @Test
+    fun welcomeTwoSmall() = render("welcome-2-small", fontScale = 2f, widthDp = 240, heightDp = 400) {
+        welcomePage(1)
+    }
+
     @Test
     fun home() = render("home") {
         AppFrame("Home", PrimaryTab.HOME) {
@@ -445,6 +498,25 @@ open class AuditTapTargets {
 
     @Test
     fun you() = render("you") {
+        AppFrame("You", PrimaryTab.PROFILE) {
+            ProfileScreen(
+                state = demoState,
+                onOpenSettings = {},
+                onOpenCampusLinks = {},
+                onOpenCalendar = {},
+                onOpenHelpDesk = {},
+                onOpenScholarships = {},
+                onOpenAbout = {},
+                onExportPdf = { PdfExportOutcome.NoRecord },
+                onSignOut = {},
+                onMessage = {}
+            )
+        }
+    }
+
+    /** The same tab at the largest text size, where each row needs two or three lines. */
+    @Test
+    fun youLarge() = render("you-large", fontScale = 2f) {
         AppFrame("You", PrimaryTab.PROFILE) {
             ProfileScreen(
                 state = demoState,
