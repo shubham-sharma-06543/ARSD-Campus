@@ -291,6 +291,19 @@ internal fun ExamsTab(
                         }
                     }
 
+                    // Which sitting this list is for, said once: the folder name is the only place
+                    // the season is stated, and a student should not have to read it.
+                    if (exams.seasonLabel.isNotBlank()) {
+                        item(key = "exam_season") {
+                            Text(
+                                text = "These are the ${exams.seasonLabel} exams.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
+                        }
+                    }
+
                     // Which sheet the list came from, and which version of it, said once. Nothing
                     // inside these PDFs says "tentative" or "rescheduled", so the version marks are
                     // the only way a stale sheet can be seen rather than trusted.

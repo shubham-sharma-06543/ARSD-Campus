@@ -269,6 +269,8 @@ data class ExamResult(
     val garbledSheets: List<String> = emptyList(),
     // One entry per sheet that was read: its label and whichever version marks the file carries.
     val sheetVersions: List<SheetVersion> = emptyList(),
+    // The sitting the list is for, in words - "December 2026" - so the screen can say it once.
+    val seasonLabel: String = "",
     val allSheets: List<ExamSheetLink> = emptyList(),
     val catalog: List<ExamEntry> = emptyList(),
     val sourceIndexUrl: String = "",

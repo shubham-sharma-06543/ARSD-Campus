@@ -34,10 +34,12 @@ class ExamSeasonTest {
     }
 
     @Test
-    fun lastYearsSessionsAreTriedLast() {
+    fun onlyTheCurrentSeasonIsRead() {
+        // Rule 8: the older season folders all answer 404 now, so a fallback that cannot answer is a
+        // slower way to fail - and it let a past season's sheet be read as if it were this one's.
         val folders = ExamsRepository.seasonFolders(at(2026, Calendar.NOVEMBER))
-        assertTrue(folders.last().contains("mj25"))
-        assertEquals(4, folders.size)
+        assertEquals(1, folders.size)
+        assertTrue(folders.single().contains("nd26"))
     }
 
     @Test

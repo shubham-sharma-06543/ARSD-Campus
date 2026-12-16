@@ -37,12 +37,25 @@ object ExamsRepository {
         val yy = now.get(java.util.Calendar.YEAR) % 100
         val month = now.get(java.util.Calendar.MONTH) + 1
         val winter = month >= 9 || month <= 2
-        val order = if (winter) {
-            listOf("nd$yy", "mj$yy", "nd${yy - 1}", "mj${yy - 1}")
-        } else {
-            listOf("mj$yy", "nd$yy", "mj${yy - 1}", "nd${yy - 1}")
-        }
-        return order.map { "https://misc.exam.du.ac.in/datesheet$it/" }
+        val folder = if (winter) "nd$yy" else "mj$yy"
+        // One folder, the current season's. The older seasons used to be tried as fallbacks, and all
+        // of them answer 404 now: a fallback that cannot answer is a slower way to fail, and it also
+        // let a past season's sheet be read as if it were this one's.
+        return listOf("https://misc.exam.du.ac.in/datesheet$folder/")
+    }
+
+    /**
+     * The season the list is for, in words, so the screen can say it once.
+     *
+     * The folder name carries it - nd26 is the November-December sitting of 2026, mj26 the May-June
+     * one - and a student should not have to read a folder name to know which sitting he is looking at.
+     */
+    fun seasonLabel(now: java.util.Calendar = java.util.Calendar.getInstance()): String {
+        val yy = now.get(java.util.Calendar.YEAR) % 100
+        val month = now.get(java.util.Calendar.MONTH) + 1
+        val winter = month >= 9 || month <= 2
+        val year = if (month >= 9) 2000 + yy else if (month <= 2) 1999 + yy else 2000 + yy
+        return if (winter) "December $year" else "May-June $year"
     }
 
     val FALLBACK_INDEX: String get() = seasonFolders().first()
@@ -317,6 +330,7 @@ object ExamsRepository {
             skippedSheets = skipped,
             garbledSheets = garbled,
             sheetVersions = versions,
+            seasonLabel = seasonLabel(),
             allSheets = browsableSheets,
             catalog = catalog.values.sortedBy { if (it.whenMillis == 0L) Long.MAX_VALUE else it.whenMillis },
             sourceIndexUrl = indexUrl,
@@ -1349,6 +1363,7 @@ object ExamsRepository {
             })
         }
         o.put("versions", versionsArr)
+        o.put("season", r.seasonLabel)
         val arr = JSONArray()
         r.entries.forEach { e ->
             arr.put(JSONObject().apply {
@@ -1453,6 +1468,7 @@ object ExamsRepository {
             garbledSheets = (0 until (o.optJSONArray("garbled")?.length() ?: 0)).mapNotNull {
                 o.optJSONArray("garbled")?.optString(it)
             },
+            seasonLabel = o.optString("season"),
             sheetVersions = (0 until (o.optJSONArray("versions")?.length() ?: 0)).mapNotNull { i ->
                 o.optJSONArray("versions")?.optJSONObject(i)?.let { v ->
                     SheetVersion(
