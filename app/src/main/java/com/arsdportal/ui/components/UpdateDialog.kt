@@ -8,8 +8,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,53 +54,6 @@ import com.arsdportal.data.manualInstallNotice
 import com.arsdportal.data.primaryUpdateAction
 import com.arsdportal.ui.theme.LocalSemanticColors
 import java.io.File
-
-/**
- * Home-screen prompt when a newer app release is available.
- * Avoids nested clickable card + button focus traps and wraps cleanly on scaled fonts.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun UpdateBannerCard(
-    updateState: AppUpdateUiState,
-    onOpenDialog: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    val info = updateState.available ?: return
-    if (info.tagName == updateState.dismissedBannerTag) return
-
-    CleanSurfaceCard(
-        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
-        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
-        modifier = Modifier.animateContentSize()
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
-                Text(
-                    text = "A new version is ready",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(Modifier.height(2.dp))
-                val sizeLabel = AppUpdater.formatSize(info.apkSizeBytes)
-                Text(
-                    text = if (sizeLabel.isNotBlank()) "About $sizeLabel to download" else "Tap Update to see what changed",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Button(onClick = onOpenDialog) { Text("Update") }
-                TextButton(onClick = onDismiss) { Text("Later") }
-            }
-        }
-    }
-}
 
 /**
  * In-app release update dialog with changelog notes, resumable download progress,

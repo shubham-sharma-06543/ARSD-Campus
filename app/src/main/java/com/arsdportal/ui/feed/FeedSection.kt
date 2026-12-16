@@ -2,139 +2,21 @@ package com.arsdportal.ui.feed
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.arsdportal.data.CollegeFeed
 import com.arsdportal.data.ChannelPostParser
 import com.arsdportal.data.FeedMediaKind
 import com.arsdportal.data.FeedPost
 import com.arsdportal.ui.components.CleanSurfaceCard
-import com.arsdportal.ui.components.LoadingLine
-import com.arsdportal.ui.components.RemoteThumbnailImage
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-/**
- * A channel the student's batch belongs to, on Home. It says which channel it is, because a
- * able to tell the college's posts apart from the app's own words, and it shows the newest few
- * posts with the exact date and time each was posted.
- */
-@Composable
-fun FeedSection(
-    feed: CollegeFeed?,
-    problem: String?,
-    fetchedAt: Long,
-    loading: Boolean,
-    onViewAll: () -> Unit,
-    onOpenPost: (FeedPost) -> Unit = {},
-    onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)? = null,
-    /** What a failed read offers: one tap that tries again. */
-    onRetry: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
-) {
-    if (feed == null && problem == null && !loading) return
-    // The opened post is remembered by its id: the post itself is not something a rotation can
-    // carry, but the id is, and the list it came from is right here.
-    var openPostId by rememberSaveable { mutableStateOf<String?>(null) }
-    val openPost = remember(openPostId, feed) {
-        openPostId?.let { id -> feed?.posts?.firstOrNull { it.id == id } }
-    }
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            val photo = feed?.channel?.photoUrl
-            if (!photo.isNullOrBlank()) {
-                RemoteThumbnailImage(
-                    url = photo,
-                    contentDescription = null,
-                    onDownloadBytes = onDownloadBytes,
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                )
-                Spacer(Modifier.width(10.dp))
-            }
-            Text(
-                text = feed?.channel?.title ?: "College channel",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { heading() }
-            )
-            if (feed != null) {
-                TextButton(onClick = onViewAll) { Text("View all") }
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        when {
-            feed == null && !problem.isNullOrBlank() -> {
-                Text(
-                    text = problem,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (onRetry != null) {
-                    TextButton(onClick = onRetry) { Text("Try again") }
-                }
-            }
-            feed == null -> {
-                // A line that moves and says what it is doing, so the wait never looks like a
-                // frozen screen and is announced once.
-                LoadingLine("Reading the channel.")
-            }
-            feed.posts.isEmpty() -> {
-                Text(
-                    text = "This channel has no posts yet.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            else -> {
-                feed.posts.take(3).forEach { post ->
-                    FeedPostRow(post = post, onClick = { openPostId = post.id })
-                }
-                if (fetchedAt > 0L) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "From ${feed?.channel?.title ?: "the channel"}, read ${clockOf(fetchedAt)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-    }
-    openPost?.let { post ->
-        FeedPostDialog(
-            post = post,
-            channelTitle = feed?.channel?.title ?: "College channel",
-            onClose = { openPostId = null },
-            onDownloadBytes = onDownloadBytes
-        )
-    }
-}
 
 /** One post as it appears in a list: when it was posted, what it says, and what came with it. */
 @Composable
@@ -219,10 +101,4 @@ fun mediaSummary(post: FeedPost): String? {
     val notHosted = post.media.count { !it.hosted }
     val suffix = if (notHosted > 0) " · $notHosted too large to open here" else ""
     return parts.joinToString(", ") + suffix
-}
-
-private fun clockOf(millis: Long): String {
-    val format = SimpleDateFormat("d MMM, h:mm a", Locale.US)
-    format.timeZone = java.util.TimeZone.getTimeZone("Asia/Kolkata")
-    return format.format(Date(millis))
 }
