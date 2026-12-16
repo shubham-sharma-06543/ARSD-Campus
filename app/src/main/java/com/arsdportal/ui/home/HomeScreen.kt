@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -318,46 +319,149 @@ fun HomeScreen(
             }
         }
 
-        // What is happening now or next. One card, because that is the question a student opens
-        // the app to answer; the rest of the day and the week live in the Timetable tab.
+        // Block 2: today, the largest thing on the screen. At most five lines: the label row,
+        // the class that is happening or next, up to two more of today's classes, and the way to
+        // the timetable. The whole card is one stop, and its one sentence is the same facts.
         item {
             val focus = focusClass
             if (focus != null) {
                 val sMin = TimetableCodec.minutes(focus.start)
                 val eMin = TimetableCodec.minutes(focus.end)
                 val running = nowMinutes in sMin until eMin
-                val moreToday = todayClasses.count { TimetableCodec.minutes(it.start) > sMin }
-                NextUpCard(
-                    label = if (running) stringResource(R.string.home_happening_now) else stringResource(R.string.home_next_class),
-                    title = focus.subject,
-                    detail = listOfNotNull(
-                        TimetableCodec.formatRange(focus, is24Hour),
-                        focus.room.takeIf { it.isNotBlank() }?.let { "Room $it" },
-                        if (moreToday > 0) "$moreToday more today" else null
-                    ).joinToString(" · "),
-                    trailing = when {
-                        running -> "${eMin - nowMinutes} min left"
-                        sMin - nowMinutes <= 60 -> "In ${sMin - nowMinutes} min"
-                        else -> TimetableCodec.formatDisplay(focus.start, is24Hour)
-                    },
-                    running = running,
-                    actionLabel = stringResource(R.string.home_open_timetable),
-                    onClick = { onOpenAcademicsTab(AcademicsTab.TIMETABLE) }
-                )
+                val trailing = when {
+                    running -> "${eMin - nowMinutes} min left"
+                    sMin - nowMinutes <= 60 -> "In ${sMin - nowMinutes} min"
+                    else -> TimetableCodec.formatDisplay(focus.start, is24Hour)
+                }
+                // Today's classes after this one, in time order. A slot whose time cannot be read
+                // is skipped rather than drawn with a blank time.
+                val rest = todayClasses
+                    .filter { TimetableCodec.minutes(it.start) > sMin }
+                    .sortedBy { TimetableCodec.minutes(it.start) }
+                    .take(2)
+                val range = TimetableCodec.formatRange(focus, is24Hour)
+                val room = focus.room.takeIf { it.isNotBlank() }
+                val spoken = buildString {
+                    append(if (running) "Happening now: " else "Next class: ")
+                    append(focus.subject)
+                    append(", ")
+                    append(range)
+                    if (room != null) {
+                        append(", room ")
+                        append(room)
+                    }
+                    rest.forEach { later ->
+                        append(". Then ")
+                        append(later.subject)
+                        append(", ")
+                        append(TimetableCodec.formatRange(later, is24Hour))
+                    }
+                    append(". Opens the timetable.")
+                }
+                CleanSurfaceCard(
+                    onClick = { onOpenAcademicsTab(AcademicsTab.TIMETABLE) },
+                    modifier = Modifier.semantics(mergeDescendants = true) {
+                        heading()
+                        contentDescription = spoken
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (running) stringResource(R.string.home_happening_now) else stringResource(R.string.home_next_class),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = trailing,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                    Spacer(Modifier.height(Spacing.tight))
+                    Text(
+                        text = androidx.compose.ui.text.buildAnnotatedString {
+                            androidx.compose.ui.text.withStyle(
+                                androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold)
+                            ) { append(focus.subject) }
+                            append("  ")
+                            androidx.compose.ui.text.withStyle(
+                                androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            ) {
+                                append(range)
+                                if (room != null) {
+                                    append(" · Room ")
+                                    append(room)
+                                }
+                            }
+                        },
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                    rest.forEach { later ->
+                        Spacer(Modifier.height(Spacing.tight))
+                        Text(
+                            text = buildString {
+                                append(TimetableCodec.formatDisplay(later.start, is24Hour))
+                                append(" · ")
+                                append(later.subject)
+                                later.room.takeIf { it.isNotBlank() }?.let {
+                                    append(" · Room ")
+                                    append(it)
+                                }
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(Modifier.height(Spacing.insideCard))
+                    Text(
+                        text = stringResource(R.string.home_open_timetable),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             } else {
-                NextUpCard(
-                    label = stringResource(R.string.home_today),
-                    title = if (state.classes.isEmpty()) stringResource(R.string.home_no_timetable) else stringResource(R.string.home_nothing_left),
-                    detail = if (state.classes.isEmpty()) {
-                        stringResource(R.string.home_add_classes_hint)
-                    } else {
-                        nextDayPreview ?: stringResource(R.string.home_no_classes_today)
-                    },
-                    trailing = null,
-                    running = false,
-                    actionLabel = if (state.classes.isEmpty()) stringResource(R.string.home_set_up_timetable) else stringResource(R.string.home_view_week),
-                    onClick = { onOpenAcademicsTab(AcademicsTab.TIMETABLE) }
-                )
+                CleanSurfaceCard(
+                    onClick = { onOpenAcademicsTab(AcademicsTab.TIMETABLE) },
+                    modifier = Modifier.semantics(mergeDescendants = true) { heading() }
+                ) {
+                    Text(
+                        text = if (state.classes.isEmpty()) {
+                            stringResource(R.string.home_no_timetable)
+                        } else {
+                            stringResource(R.string.home_nothing_left)
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(Spacing.tight))
+                    Text(
+                        text = if (state.classes.isEmpty()) {
+                            stringResource(R.string.home_add_classes_hint)
+                        } else {
+                            nextDayPreview ?: stringResource(R.string.home_no_classes_today)
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(Spacing.insideCard))
+                    Text(
+                        text = if (state.classes.isEmpty()) {
+                            stringResource(R.string.home_set_up_timetable)
+                        } else {
+                            stringResource(R.string.home_view_week)
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
         }
 
