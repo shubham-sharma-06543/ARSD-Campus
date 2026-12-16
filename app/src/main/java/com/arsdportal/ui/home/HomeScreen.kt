@@ -801,7 +801,9 @@ fun HomeScreen(
                             .weight(1f)
                             .fillMaxHeight()
                     ) {
-                        onOpenAcademicsTab(AcademicsTab.SYLLABI)
+                        // Syllabus is not a tab of its own: the Study tab is where the syllabus,
+                        // the notes and the past papers live, so the tile opens that.
+                        onOpenAcademicsTab(AcademicsTab.STUDY)
                     }
                 }
                 Row(

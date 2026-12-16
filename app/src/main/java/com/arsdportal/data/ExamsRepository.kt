@@ -1293,11 +1293,22 @@ object ExamsRepository {
                 // No printed time means no sitting to show: a paper without a time would put an
                 // exam in his calendar that he cannot sit.
                 if (time.isBlank()) continue
+                // Every argument is named: the last three are Booleans, and a positional list that
+                // slipped by one would put the name flag into the carried flag without a word from
+                // the compiler.
                 out.add(
                     ExamEntry(
-                        code, extractPaperDesc(line, rawCode), date, time, sheet, sheetUrl,
-                        millisOf(date, time), rowSemester, unverified, nameUnverified,
-                        semesterCarried = semesterCarried
+                        code = code,
+                        paperName = extractPaperDesc(line, rawCode),
+                        dateText = date,
+                        timeText = time,
+                        sheet = sheet,
+                        sheetUrl = sheetUrl,
+                        whenMillis = millisOf(date, time),
+                        semesterText = rowSemester,
+                        semesterUnverified = unverified,
+                        semesterCarried = semesterCarried,
+                        nameUnverified = nameUnverified
                     )
                 )
             }
