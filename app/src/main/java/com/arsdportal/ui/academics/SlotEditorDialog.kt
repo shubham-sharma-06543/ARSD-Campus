@@ -264,7 +264,9 @@ internal fun SlotEditorDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 CompactDropdownSelector(
-                    activeLabel = TimetableCodec.dayNames[day - 1],
+                    // A day outside Monday to Sunday cannot happen from this screen, and a stored
+                    // slot that somehow carries one still reads as a day rather than closing the app.
+                    activeLabel = TimetableCodec.dayNames.getOrElse(day - 1) { TimetableCodec.dayNames.first() },
                     options = TimetableCodec.dayNames.mapIndexed { idx, name -> (idx + 1) to name },
                     selectedKey = day,
                     onSelect = { day = it },

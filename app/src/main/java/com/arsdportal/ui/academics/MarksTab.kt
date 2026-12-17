@@ -221,7 +221,9 @@ internal fun MarksTab(
             items(mergedRows, key = { it.first }) { (_, m) ->
                 CleanSurfaceCard {
                     Text(
-                        text = m.paperName,
+                        text = m.paperName.ifBlank {
+                            if (m.paperCode.isNotBlank()) "Paper ${m.paperCode}" else "Paper"
+                        },
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )

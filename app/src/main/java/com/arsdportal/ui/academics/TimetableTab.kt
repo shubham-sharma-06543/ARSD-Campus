@@ -348,7 +348,7 @@ internal fun TimetableTab(
 
     if (showEditDialog) {
         SlotEditorDialog(
-            initialDay = editingSlot?.day ?: TimetableCodec.todayIndex().coerceIn(1, 7),
+            initialDay = (editingSlot?.day ?: TimetableCodec.todayIndex()).coerceIn(1, 7),
             existing = editingSlot,
             allSlots = state.classes,
             knownSubjects = knownSubjects,

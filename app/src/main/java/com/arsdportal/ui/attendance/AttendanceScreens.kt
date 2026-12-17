@@ -425,7 +425,7 @@ private fun AttendanceRow(
             .semantics(mergeDescendants = true) {
                 // Facts are separated by a full stop in speech, so a reader pauses between them.
                 contentDescription = buildString {
-                    append(paper.paperName)
+                    append(paperHeading(paper))
                     append(". ")
                     percentText?.let { append(it); append(". ") }
                     append(countedLine)
@@ -441,7 +441,7 @@ private fun AttendanceRow(
             verticalAlignment = Alignment.Top
         ) {
             Text(
-                text = paper.paperName,
+                text = paperHeading(paper),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f).padding(end = Spacing.betweenCards)
@@ -595,7 +595,7 @@ fun SubjectDetailScreen(
                         .fillMaxWidth()
                         .semantics(mergeDescendants = true) {
                             contentDescription = buildString {
-                                append(paper.paperName)
+                                append(paperHeading(paper))
                                 append(". ")
                                 append(typeLine)
                                 append(". ")
@@ -615,7 +615,7 @@ fun SubjectDetailScreen(
                         }
                 ) {
                     Text(
-                        text = paper.paperName,
+                        text = paperHeading(paper),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -1107,3 +1107,10 @@ private fun benefitPhrase(kinds: Map<String, Int>): String? {
 
 internal fun visiblePartialWarnings(snapshot: Snapshot?): List<String> =
     snapshot?.partialWarnings?.filter { it.isNotBlank() }.orEmpty()
+
+/**
+ * The paper's name as the portal printed it, or the code it printed when the name cell came back
+ * empty. A card with no heading at all left a reader with marks and no paper to attach them to.
+ */
+private fun paperHeading(paper: com.arsdportal.data.PaperAttendance): String =
+    paper.paperName.ifBlank { if (paper.paperCode.isNotBlank()) "Paper ${paper.paperCode}" else "Paper" }
