@@ -97,7 +97,7 @@ enum class PrimaryTab(val label: String) {
     HOME("Home"),
     ATTENDANCE("Attendance"),
     ACADEMICS("Academics"),
-    NOTICES("Notices"),
+    NOTICES("Updates"),
     PROFILE("Profile")
 }
 
@@ -282,7 +282,7 @@ data class AppUiState(
     val sessionExpired: Boolean = false,
     val isOffline: Boolean = false,
     val backStack: List<AppRoute> = listOf(AppRoute.Home),
-    val academicsTab: AcademicsTab = AcademicsTab.MARKS,
+    val academicsTab: AcademicsTab = AcademicsTab.TIMETABLE,
     val classes: List<ClassSlot> = emptyList(),
     val deptTimetables: List<DepartmentTimetableLink> = emptyList(),
     val deptTimetablesLoading: Boolean = false,

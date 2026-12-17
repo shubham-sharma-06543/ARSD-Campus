@@ -72,7 +72,7 @@ fun NoticesWithChannel(
     // and has no section here; the college's public website notices sit beside it.
     val own = feed?.own ?: feed
     val sections = remember { updatesSections() }
-    val initial = sections.indexOf(startSection ?: UpdatesSection.OWN).let { if (it >= 0) it else 0 }
+    val initial = sections.indexOf(startSection ?: UpdatesSection.WEBSITE).let { if (it >= 0) it else 0 }
     // A request from a "View all" moves the same state the tab uses, once.
     // The section is plain state, not a pager's page: a swipe moves it by exactly one and it stays
     // there, and nothing can move it on its own.
@@ -173,8 +173,12 @@ fun NoticesWithChannel(
 enum class UpdatesSection { OWN, WEBSITE }
 
 /**
- * Which sections Updates offers, and in which order: the app's own channel and the college's public
- * website notices, in that order, for every student whatever year they are in.
+ * Which sections Updates offers, and in which order: the college's public website notices first,
+ * then the app's own channel, for every student whatever year they are in.
+ *
+ * The college's notices come first because they are the news a student opens this tab for, and
+ * because the unread count on the tab is a count of them: a badge over a section the student is not
+ * looking at contradicts the screen. App posts are the app's own news, and they sit second.
  *
  * The comment here used to describe a third section, a college batch channel offered only when it
  * belonged to this student and had something in it. There is no such section and no such read: the
@@ -183,8 +187,8 @@ enum class UpdatesSection { OWN, WEBSITE }
  * Read on its own so the rule can be tested without drawing the screen.
  */
 internal fun updatesSections(): List<UpdatesSection> = listOf(
-    UpdatesSection.OWN,
-    UpdatesSection.WEBSITE
+    UpdatesSection.WEBSITE,
+    UpdatesSection.OWN
 )
 
 /**

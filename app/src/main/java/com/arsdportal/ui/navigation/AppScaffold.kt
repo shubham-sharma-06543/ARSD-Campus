@@ -23,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
@@ -41,8 +40,10 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -97,6 +98,7 @@ import com.arsdportal.ui.profile.SettingsScreen
 import com.arsdportal.ui.profile.SocietiesScreen
 import com.arsdportal.ui.viewer.DocumentViewerScreen
 import com.arsdportal.ui.viewer.InAppWebScreen
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -171,25 +173,42 @@ fun MainAppScaffold(
     val activation = remember(tapSlopPx) { ActivationGuard(slopPx = tapSlopPx) }
     // You's two halves are chosen in the bottom bar, so the choice lives here, above both the bar
     // and the screen that draws the half. The halves are not back-stack entries: switching between
-    // them pushes nothing, and back from You leaves You for the tab he came from, which is why
-    // youReturnTab is kept.
+    // them pushes nothing, and back from You goes Home like every other tab root.
     var youHalf by rememberSaveable { mutableStateOf(0) }
     // The Study half and the Papers half were rememberSaveable inside their own composables, which
     // are disposed when a document or a paper opens over them - so back from a document landed on
     // the other half. They live here now, the way Attendance's scroll and sort do.
     var studySection by rememberSaveable { mutableStateOf("notes") }
     var papersByFaculty by rememberSaveable { mutableStateOf(false) }
+    // Section 0 is the first section Updates offers, which is the college's notices.
     var noticesSection by rememberSaveable { mutableStateOf(0) }
     // The web portal owns the back step while it has history; the shell owns everything else.
     val webBackStep = remember { mutableStateOf<(() -> Boolean)?>(null) }
-    var youReturnTab by rememberSaveable { mutableStateOf(PrimaryTab.HOME) }
+    // The Attendance list's sort and scroll position live here, above the screens, because a
+    // subject opens as its own screen: the list is disposed while it is open, and without this
+    // it came back sorted from the start and scrolled to the top.
+    val attendanceListState = rememberLazyListState()
+    // Re-tapping the tab that is already open returns that screen's list to the top. The four
+    // screens that keep their list state inside themselves are rebuilt through this counter, which
+    // is the one thing that resets it; Attendance's list state is hoisted here instead, so it is
+    // scrolled directly. The route does not change, so nothing else on the screen moves.
+    var reselectTick by remember { mutableStateOf(0) }
+    val reselectScope = rememberCoroutineScope()
+    val openTab = state.currentRoute.parentTab
     val selectTabOnce: (PrimaryTab) -> Unit = { tab ->
         // The tab is the key: a different tab straight after another is allowed.
         if (activation.allow(key = "tab:" + tab.name)) {
+            if (tab == openTab) {
+                // The same tab: the screen stays, and its list goes back to the top.
+                if (tab == PrimaryTab.ATTENDANCE) {
+                    reselectScope.launch { attendanceListState.scrollToItem(0) }
+                } else {
+                    reselectTick++
+                }
+            }
             if (tab == PrimaryTab.PROFILE) {
-                // Opening You starts on Student Profile, and back from You returns to the tab he
-                // was on when he opened it.
-                youReturnTab = state.currentRoute.parentTab
+                // Opening You starts on Student Profile. Back out of You goes Home like every
+                // other tab root, so there is no tab to remember.
                 youHalf = 0
             }
             onSelectPrimaryTab(tab)
@@ -201,10 +220,6 @@ fun MainAppScaffold(
     // The same idea as requestedUpdatesSection: a tile that names one half of a tab asks for that
     // half, and the request is honoured once.
     var requestedStudySection by rememberSaveable { mutableStateOf<String?>(null) }
-    // The Attendance list's sort and scroll position live here, above the screens, because a
-    // subject opens as its own screen: the list is disposed while it is open, and without this
-    // it came back sorted from the start and scrolled to the top.
-    val attendanceListState = rememberLazyListState()
     val selectAcademicsTabOnce: (AcademicsTab) -> Unit = { tab ->
         if (activation.allow(key = "academics:" + tab.name)) onSelectAcademicsTab(tab)
     }
@@ -247,24 +262,20 @@ fun MainAppScaffold(
     // the same bar with different contents, not a second navigation. The halves are not back-stack
     // entries, so switching between them never pushes a screen and back never lands on the other
     // half. One back rule, used by the gesture and by the top bar's Back button, so the two cannot
-    // disagree: back from You leaves You for the tab he came from.
+    // disagree: back from You goes Home, the same rule the other four tabs follow.
     val inYou = route == AppRoute.Profile
-    val leaveYou: () -> Unit = {
-        youHalf = 0
-        onSelectPrimaryTab(youReturnTab)
-    }
     // One back function, called by the gesture and by the top bar's arrow, so the two cannot
     // disagree. A page inside the web portal is stepped back first; when there is no page left, the
     // route is popped.
     val goBackOnce: () -> Unit = {
-        if (webBackStep.value?.invoke() != true) onNavigateBack()
+        if (webBackStep.value?.invoke() != true) {
+            // A route under this one is popped. A screen with nothing under it goes Home, so the
+            // arrow drawn wherever the bar is not can never be a tap that does nothing.
+            if (canPop) onNavigateBack() else onSelectPrimaryTab(PrimaryTab.HOME)
+        }
     }
     BackHandler(enabled = canPop || backFromTabRoot) {
-        when {
-            canPop -> goBackOnce()
-            inYou -> leaveYou()
-            else -> onSelectPrimaryTab(PrimaryTab.HOME)
-        }
+        if (canPop) goBackOnce() else onSelectPrimaryTab(PrimaryTab.HOME)
     }
     val activeTab = route.parentTab
     // A tab root is one of the five tabs, and the five tabs are drawn at a root and nowhere else.
@@ -303,25 +314,18 @@ fun MainAppScaffold(
                         )
                     },
                     navigationIcon = {
-                        // A Back that does nothing is worse than no Back: it is drawn only when
-                        // there is a route under this one to return to.
-                        if (showBack && canPop && isSubjectDetail) {
+                        // A Back that does nothing is worse than no Back, so the arrow is drawn
+                        // wherever the five tabs are not, and it always has a destination: the
+                        // route under this one, or Home.
+                        if (showBack && isSubjectDetail) {
                             TextButton(onClick = goBackOnce) {
                                 Text("Back")
                             }
-                        } else if (showBack && canPop) {
+                        } else if (showBack) {
                             TappableIconButton(onClick = goBackOnce) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                     contentDescription = "Navigate back"
-                                )
-                            }
-                        } else if (inYou) {
-                            // Two ways back while You is open, and both call the same function.
-                            TappableIconButton(onClick = leaveYou) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Back to the main tabs"
                                 )
                             }
                         }
@@ -369,7 +373,10 @@ fun MainAppScaffold(
                 } else {
                     BottomTabBar(
                         activeTab = activeTab,
-                        unreadCount = state.newNoticeIds.size,
+                        // Hidden while Updates is open: a count over the list the student is
+                        // reading contradicts the screen. When a notice is marked read does not
+                        // change.
+                        unreadCount = if (activeTab == PrimaryTab.NOTICES) 0 else state.newNoticeIds.size,
                         onSelect = selectTabOnce
                     )
                 }
@@ -413,251 +420,257 @@ fun MainAppScaffold(
                 // One screen is composed at a time: a fade would draw the outgoing and incoming screens
                 // together, so a tap or focus landing in that window would hit the screen
                 // on its way out, and both screens would read as one.
-                when (route) {
-                    AppRoute.Home -> HomeScreen(
-                        state = state,
-                        onRefresh = onRefreshPortal,
-                        onSelectTab = selectTabOnce,
-                        onOpenUpdates = { section ->
-                            requestedUpdatesSection = section
-                            selectTabOnce(PrimaryTab.NOTICES)
-                        },
-                        onOpenAcademicsTab = { tab ->
-                            // One tap that moves tab and sub-tab is one screen change, not two.
-                            if (activation.allow()) {
-                                onSelectPrimaryTab(PrimaryTab.ACADEMICS)
-                                onSelectAcademicsTab(tab)
-                            }
-                        },
-                        onOpenStudySyllabus = {
-                            if (activation.allow()) {
-                                requestedStudySection = "syllabus"
-                                onSelectPrimaryTab(PrimaryTab.ACADEMICS)
-                                onSelectAcademicsTab(AcademicsTab.STUDY)
-                            }
-                        },
-                        onOpenDocument = openDocumentOnce,
-                        onSignInAgain = onSignInAgain,
-                        onDownloadBytes = onDownloadDocumentBytes,
-                        onOpenNotice = openNoticeOnce,
-                        onOpenUpdateDialog = onOpenUpdateDialog,
-                        onDismissUpdateBanner = onDismissUpdateBanner,
-                        onRefreshEvents = onRefreshEvents,
-                        // The college's own page for the event, in the app's viewer: the same
-                        // viewer every other college page opens in, and not a signed-in one.
-                        onOpenEvent = { title, url -> onOpenWebPortal(title, url, false) }
-                    )
-                    AppRoute.Attendance -> AttendanceListScreen(
-                        state = state,
-                        onRefresh = onRefreshPortal,
-                        onSelectPaper = { paper -> navigateOnce(AppRoute.SubjectDetail(paper.id)) },
-                        onSignInAgain = onSignInAgain,
-                        listState = attendanceListState
-                    )
-                    // No study callbacks: the Attendance flow has no Notes, PYQs or Syllabus
-                    // links in it any more. They live in their own tab.
-                    is AppRoute.SubjectDetail -> SubjectDetailScreen(
-                        paperId = route.paperId,
-                        state = state,
-                        onRefresh = onRefreshPortal
-                    )
-                    is AppRoute.Academics -> AcademicsScreen(
-                        state = state,
-                        onSelectSubTab = selectAcademicsTabOnce,
-                        studySection = studySection,
-                        onSelectStudySection = { studySection = it },
-                        onUpsertSlot = onUpsertSlot,
-                        onDeleteSlot = onDeleteSlot,
-                        onUndoDeleteSlot = onUndoDeleteSlot,
-                        onImportTimetable = onImportTimetable,
-                        onRefreshPortal = onRefreshPortal,
-                        onRefreshExams = onRefreshExams,
-                        onRefreshDeptTimetables = onRefreshDeptTimetables,
-                        onOpenDocument = openDocumentOnce,
-                        onMessage = onMessage,
-                        onRefreshSyllabi = onRefreshSyllabi,
-                        studyStartSection = requestedStudySection,
-                        onStudySectionConsumed = { requestedStudySection = null },
-                        onSearchNotes = onSearchNotes,
-                        onRefreshQBank = onRefreshQBank,
-                        onOpenStudyNote = onOpenStudyNote,
-                        onOpenQBankPaper = onOpenQBankPaper,
-                        onOpenWebPortal = onOpenWebPortal,
-                        onSignInAgain = onSignInAgain
-                    )
-                    AppRoute.Notices -> com.arsdportal.ui.feed.NoticesWithChannel(
-                        state = state,
-                        onRefresh = onRefreshNotices,
-                        onQueryChange = onNoticeQuery,
-                        onCategoryChange = onNoticeCategory,
-                        onOpenNotice = openNoticeOnce,
-                        onMarkAllRead = onMarkAllNoticesRead,
-                        onDownloadBytes = onDownloadDocumentBytes,
-                        startSection = requestedUpdatesSection?.let { name ->
-                            runCatching {
-                                com.arsdportal.ui.feed.UpdatesSection.valueOf(name)
-                            }.getOrNull()
-                        },
-                        onSectionConsumed = { requestedUpdatesSection = null },
-                        sectionIndex = noticesSection,
-                        onSelectSection = { noticesSection = it }
-                    )
-                    AppRoute.Profile -> ProfileScreen(
-                        state = state,
-                        onOpenSettings = { navigateOnce(AppRoute.Settings) },
-                        onOpenCampusHub = { navigateOnce(AppRoute.CampusHub) },
-                        onOpenRecordSection = { navigateOnce(AppRoute.RecordDetails) },
-                        onOpenConnect = { navigateOnce(AppRoute.Connect) },
-                        onOpenActions = { navigateOnce(AppRoute.YourActions) },
-                        papersByFaculty = papersByFaculty,
-                        onSelectPapersView = { papersByFaculty = it },
-                        onOpenStudyForPaper = { paper ->
-                            openStudyForPaper(paper.paperName.ifBlank { paper.paperCode })
-                        },
-                        onOpenAbout = { navigateOnce(AppRoute.About) },
-                        onOpenPrivacy = { navigateOnce(AppRoute.Privacy) },
-                        onOpenTerms = { navigateOnce(AppRoute.Terms) },
-                        onOpenDisclaimer = { navigateOnce(AppRoute.Disclaimer) },
-                        onOpenCalendar = { navigateOnce(AppRoute.AcademicCalendar) },
-                        onExportPdf = onExportPdf,
-                        onSignOut = onSignOut,
-                        onMessage = onMessage,
-                        onRefresh = onRefreshPortal,
-                        onCheckForUpdates = onCheckForUpdates,
-                        onOpenUpdateDialog = onOpenUpdateDialog,
-                        half = youHalf
-                    )
-                    AppRoute.CampusHub -> com.arsdportal.ui.profile.CampusHubScreen(
-                        onOpenCampusLinks = { navigateOnce(AppRoute.CampusLinks) },
-                        onOpenHelpDesk = { navigateOnce(AppRoute.HelpDesk) },
-                        onOpenScholarships = { navigateOnce(AppRoute.Scholarships) },
-                        onOpenSocieties = { navigateOnce(AppRoute.Societies) },
-                        onOpenCampusPictures = { navigateOnce(AppRoute.CampusPictures) }
-                    )
-                    AppRoute.RecordDetails -> com.arsdportal.ui.profile.RecordDetailsScreen(
-                        state = state,
-                        onMessage = onMessage
-                    )
-                    AppRoute.Connect -> com.arsdportal.ui.profile.ConnectScreen()
-                    AppRoute.YourActions -> com.arsdportal.ui.profile.YourActionsScreen(
-                        state = state,
-                        onOpenWebPortal = onOpenWebPortal
-                    )
-                    AppRoute.Settings -> SettingsScreen(
-                        state = state,
-                        onSetThemeMode = onSetThemeMode,
-                        onSetHighContrast = onSetHighContrast,
-                        onSetBiometricLock = onSetBiometricLock,
-                        onSetAlerts = onSetAlerts,
-                        onSetExamReminders = onSetExamReminders,
-                        onSetTargetPercent = onSetTargetPercent,
-                        onSetRememberIdentity = onSetRememberIdentity,
-                        onSetUpdateAlerts = onSetUpdateAlerts,
-                        onSetRecordSyncMinutes = onSetRecordSyncMinutes,
-                        onSetRecordNotifications = onSetRecordNotifications,
-                        onRefreshNow = onRefreshPortal,
-                        onClearPublicCache = onClearPublicCache,
-                        onSignInAgain = onSignInAgain
-                    )
-                    AppRoute.CampusPictures -> CampusPicturesScreen(
-                        onDownloadBytes = onDownloadDocumentBytes
-                    )
-                    AppRoute.CampusLinks -> CampusLinksScreen(
-                        portalLinks = state.snapshot?.portalLinks.orEmpty(),
-                        departments = state.departments,
-                        departmentsFetched = state.departmentsFetched,
-                        departmentsLoading = state.departmentsLoading,
-                        departmentsNotice = state.publicNotices[com.arsdportal.data.PublicSource.Departments],
-                        onRefreshDepartments = onRefreshDepartments,
-                        onOpenDocument = openDocumentOnce,
-                        onOpenWebPortal = onOpenWebPortal,
-                        studentCourse = state.snapshot?.profile?.let { it.courseName.ifBlank { it.courseCode } }.orEmpty(),
-                        onMessage = onMessage
-                    )
-                    AppRoute.AcademicCalendar -> AcademicCalendarScreen(
-                        items = state.calendarItems,
-                        loading = state.calendarLoading,
-                        onRefresh = onRefreshCalendar,
-                        onOpenDocument = openDocumentOnce,
-                        notice = state.publicNotices[com.arsdportal.data.PublicSource.Calendar]
-                    )
-                    AppRoute.HelpDesk -> HelpDeskScreen(
-                        liveContacts = state.helpDeskContacts,
-                        loading = state.helpDeskLoading,
-                        onRefresh = onRefreshHelpDesk,
-                        notice = state.publicNotices[com.arsdportal.data.PublicSource.HelpDesk]
-                    )
-                    AppRoute.Scholarships -> ScholarshipsScreen(
-                        items = state.scholarships,
-                        loading = state.scholarshipsLoading,
-                        onRefresh = onRefreshScholarships,
-                        studentCourse = state.snapshot?.profile?.let { it.courseName.ifBlank { it.courseCode } }.orEmpty(),
-                        onOpenWebPortal = onOpenWebPortal,
-                        notice = state.publicNotices[com.arsdportal.data.PublicSource.Scholarships]
-                    )
-                    AppRoute.Societies -> SocietiesScreen(
-                        items = state.societies,
-                        loading = state.societiesLoading,
-                        onRefresh = onRefreshSocieties,
-                        onOpenDocument = openDocumentOnce,
-                        notice = state.publicNotices[com.arsdportal.data.PublicSource.Societies]
-                    )
-                    AppRoute.About -> AboutScreen(
-                        state = state,
-                        onOpenWebPortal = onOpenWebPortal,
-                        onOpenTerms = { navigateOnce(AppRoute.Terms) },
-                        onOpenPrivacy = { navigateOnce(AppRoute.Privacy) },
-                        onOpenDisclaimer = { navigateOnce(AppRoute.Disclaimer) },
-                        onOpenAboutUs = { navigateOnce(AppRoute.AboutUs) },
-                        onOpenCredits = { navigateOnce(AppRoute.Credits) },
-                        onOpenPermissions = { navigateOnce(AppRoute.Permissions) }
-                    )
-                    AppRoute.Credits -> LegalScreen(
-                        title = "Credits and testers",
-                        body = com.arsdportal.data.LegalContent.credits
-                    )
-                    AppRoute.Terms -> LegalScreen(
-                        title = "Terms and Conditions",
-                        body = com.arsdportal.data.LegalContent.termsOfUse
-                    )
-                    AppRoute.Privacy -> LegalScreen(
-                        title = "Privacy Policy",
-                        body = com.arsdportal.data.LegalContent.privacyPolicy
-                    )
-                    AppRoute.Disclaimer -> LegalScreen(
-                        title = "Disclaimer",
-                        body = com.arsdportal.data.LegalContent.disclaimerAndPurpose
-                    )
-                    AppRoute.AboutUs -> LegalScreen(
-                        title = "About the developer",
-                        body = com.arsdportal.data.LegalContent.aboutUs +
-                            "\nVersion " + com.arsdportal.BuildConfig.VERSION_NAME +
-                            ", build " + com.arsdportal.BuildConfig.VERSION_CODE + ".\n"
-                    )
-                    AppRoute.Permissions -> LegalScreen(
-                        title = "Data and permissions",
-                        body = com.arsdportal.data.LegalContent.permissionsAndDeletion
-                    )
-                    is AppRoute.DocumentViewer -> DocumentViewerScreen(
-                        document = route.document,
-                        studentSemester = state.snapshot?.profile?.semester.orEmpty(),
-                        onDownloadBytes = onDownloadDocumentBytes,
-                        onLoadArticle = onLoadArticle,
-                        onOpenNestedDocument = openDocumentOnce,
-                        onImportSlot = { day, start, end, subject, teacher, room, type ->
-                            onUpsertSlot(null, day, start, end, subject, teacher, room, type)
-                        },
-                        onMessage = onMessage
-                    )
-                    is AppRoute.WebPortal -> InAppWebScreen(
-                        title = route.title,
-                        initialUrl = route.url,
-                        portalCookies = portalCookies,
-                        authenticatedPortal = route.authenticatedPortal,
-                        onOpenDocument = openDocumentOnce,
-                        onMessage = onMessage,
-                        onBackStep = { step -> webBackStep.value = step }
-                    )
+                // A re-tap on the tab that is already open changes reselectTick, which rebuilds the
+                // screen the student is looking at. Those screens keep their list state inside
+                // themselves, so a rebuild is what puts the list back at the top; nothing outside
+                // the screen moves, because the route has not changed.
+                key(reselectTick) {
+                    when (route) {
+                        AppRoute.Home -> HomeScreen(
+                            state = state,
+                            onRefresh = onRefreshPortal,
+                            onSelectTab = selectTabOnce,
+                            onOpenUpdates = { section ->
+                                requestedUpdatesSection = section
+                                selectTabOnce(PrimaryTab.NOTICES)
+                            },
+                            onOpenAcademicsTab = { tab ->
+                                // One tap that moves tab and sub-tab is one screen change, not two.
+                                if (activation.allow()) {
+                                    onSelectPrimaryTab(PrimaryTab.ACADEMICS)
+                                    onSelectAcademicsTab(tab)
+                                }
+                            },
+                            onOpenStudySyllabus = {
+                                if (activation.allow()) {
+                                    requestedStudySection = "syllabus"
+                                    onSelectPrimaryTab(PrimaryTab.ACADEMICS)
+                                    onSelectAcademicsTab(AcademicsTab.STUDY)
+                                }
+                            },
+                            onOpenDocument = openDocumentOnce,
+                            onSignInAgain = onSignInAgain,
+                            onDownloadBytes = onDownloadDocumentBytes,
+                            onOpenNotice = openNoticeOnce,
+                            onOpenUpdateDialog = onOpenUpdateDialog,
+                            onDismissUpdateBanner = onDismissUpdateBanner,
+                            onRefreshEvents = onRefreshEvents,
+                            // The college's own page for the event, in the app's viewer: the same
+                            // viewer every other college page opens in, and not a signed-in one.
+                            onOpenEvent = { title, url -> onOpenWebPortal(title, url, false) }
+                        )
+                        AppRoute.Attendance -> AttendanceListScreen(
+                            state = state,
+                            onRefresh = onRefreshPortal,
+                            onSelectPaper = { paper -> navigateOnce(AppRoute.SubjectDetail(paper.id)) },
+                            onSignInAgain = onSignInAgain,
+                            listState = attendanceListState
+                        )
+                        // No study callbacks: the Attendance flow has no Notes, PYQs or Syllabus
+                        // links in it any more. They live in their own tab.
+                        is AppRoute.SubjectDetail -> SubjectDetailScreen(
+                            paperId = route.paperId,
+                            state = state,
+                            onRefresh = onRefreshPortal
+                        )
+                        is AppRoute.Academics -> AcademicsScreen(
+                            state = state,
+                            onSelectSubTab = selectAcademicsTabOnce,
+                            studySection = studySection,
+                            onSelectStudySection = { studySection = it },
+                            onUpsertSlot = onUpsertSlot,
+                            onDeleteSlot = onDeleteSlot,
+                            onUndoDeleteSlot = onUndoDeleteSlot,
+                            onImportTimetable = onImportTimetable,
+                            onRefreshPortal = onRefreshPortal,
+                            onRefreshExams = onRefreshExams,
+                            onRefreshDeptTimetables = onRefreshDeptTimetables,
+                            onOpenDocument = openDocumentOnce,
+                            onMessage = onMessage,
+                            onRefreshSyllabi = onRefreshSyllabi,
+                            studyStartSection = requestedStudySection,
+                            onStudySectionConsumed = { requestedStudySection = null },
+                            onSearchNotes = onSearchNotes,
+                            onRefreshQBank = onRefreshQBank,
+                            onOpenStudyNote = onOpenStudyNote,
+                            onOpenQBankPaper = onOpenQBankPaper,
+                            onOpenWebPortal = onOpenWebPortal,
+                            onSignInAgain = onSignInAgain
+                        )
+                        AppRoute.Notices -> com.arsdportal.ui.feed.NoticesWithChannel(
+                            state = state,
+                            onRefresh = onRefreshNotices,
+                            onQueryChange = onNoticeQuery,
+                            onCategoryChange = onNoticeCategory,
+                            onOpenNotice = openNoticeOnce,
+                            onMarkAllRead = onMarkAllNoticesRead,
+                            onDownloadBytes = onDownloadDocumentBytes,
+                            startSection = requestedUpdatesSection?.let { name ->
+                                runCatching {
+                                    com.arsdportal.ui.feed.UpdatesSection.valueOf(name)
+                                }.getOrNull()
+                            },
+                            onSectionConsumed = { requestedUpdatesSection = null },
+                            sectionIndex = noticesSection,
+                            onSelectSection = { noticesSection = it }
+                        )
+                        AppRoute.Profile -> ProfileScreen(
+                            state = state,
+                            onOpenSettings = { navigateOnce(AppRoute.Settings) },
+                            onOpenCampusHub = { navigateOnce(AppRoute.CampusHub) },
+                            onOpenRecordSection = { navigateOnce(AppRoute.RecordDetails) },
+                            onOpenConnect = { navigateOnce(AppRoute.Connect) },
+                            onOpenActions = { navigateOnce(AppRoute.YourActions) },
+                            papersByFaculty = papersByFaculty,
+                            onSelectPapersView = { papersByFaculty = it },
+                            onOpenStudyForPaper = { paper ->
+                                openStudyForPaper(paper.paperName.ifBlank { paper.paperCode })
+                            },
+                            onOpenAbout = { navigateOnce(AppRoute.About) },
+                            onOpenPrivacy = { navigateOnce(AppRoute.Privacy) },
+                            onOpenTerms = { navigateOnce(AppRoute.Terms) },
+                            onOpenDisclaimer = { navigateOnce(AppRoute.Disclaimer) },
+                            onOpenCalendar = { navigateOnce(AppRoute.AcademicCalendar) },
+                            onExportPdf = onExportPdf,
+                            onSignOut = onSignOut,
+                            onMessage = onMessage,
+                            onRefresh = onRefreshPortal,
+                            onCheckForUpdates = onCheckForUpdates,
+                            onOpenUpdateDialog = onOpenUpdateDialog,
+                            half = youHalf
+                        )
+                        AppRoute.CampusHub -> com.arsdportal.ui.profile.CampusHubScreen(
+                            onOpenCampusLinks = { navigateOnce(AppRoute.CampusLinks) },
+                            onOpenHelpDesk = { navigateOnce(AppRoute.HelpDesk) },
+                            onOpenScholarships = { navigateOnce(AppRoute.Scholarships) },
+                            onOpenSocieties = { navigateOnce(AppRoute.Societies) },
+                            onOpenCampusPictures = { navigateOnce(AppRoute.CampusPictures) }
+                        )
+                        AppRoute.RecordDetails -> com.arsdportal.ui.profile.RecordDetailsScreen(
+                            state = state,
+                            onMessage = onMessage
+                        )
+                        AppRoute.Connect -> com.arsdportal.ui.profile.ConnectScreen()
+                        AppRoute.YourActions -> com.arsdportal.ui.profile.YourActionsScreen(
+                            state = state,
+                            onOpenWebPortal = onOpenWebPortal
+                        )
+                        AppRoute.Settings -> SettingsScreen(
+                            state = state,
+                            onSetThemeMode = onSetThemeMode,
+                            onSetHighContrast = onSetHighContrast,
+                            onSetBiometricLock = onSetBiometricLock,
+                            onSetAlerts = onSetAlerts,
+                            onSetExamReminders = onSetExamReminders,
+                            onSetTargetPercent = onSetTargetPercent,
+                            onSetRememberIdentity = onSetRememberIdentity,
+                            onSetUpdateAlerts = onSetUpdateAlerts,
+                            onSetRecordSyncMinutes = onSetRecordSyncMinutes,
+                            onSetRecordNotifications = onSetRecordNotifications,
+                            onRefreshNow = onRefreshPortal,
+                            onClearPublicCache = onClearPublicCache,
+                            onSignInAgain = onSignInAgain
+                        )
+                        AppRoute.CampusPictures -> CampusPicturesScreen(
+                            onDownloadBytes = onDownloadDocumentBytes
+                        )
+                        AppRoute.CampusLinks -> CampusLinksScreen(
+                            portalLinks = state.snapshot?.portalLinks.orEmpty(),
+                            departments = state.departments,
+                            departmentsFetched = state.departmentsFetched,
+                            departmentsLoading = state.departmentsLoading,
+                            departmentsNotice = state.publicNotices[com.arsdportal.data.PublicSource.Departments],
+                            onRefreshDepartments = onRefreshDepartments,
+                            onOpenDocument = openDocumentOnce,
+                            onOpenWebPortal = onOpenWebPortal,
+                            studentCourse = state.snapshot?.profile?.let { it.courseName.ifBlank { it.courseCode } }.orEmpty(),
+                            onMessage = onMessage
+                        )
+                        AppRoute.AcademicCalendar -> AcademicCalendarScreen(
+                            items = state.calendarItems,
+                            loading = state.calendarLoading,
+                            onRefresh = onRefreshCalendar,
+                            onOpenDocument = openDocumentOnce,
+                            notice = state.publicNotices[com.arsdportal.data.PublicSource.Calendar]
+                        )
+                        AppRoute.HelpDesk -> HelpDeskScreen(
+                            liveContacts = state.helpDeskContacts,
+                            loading = state.helpDeskLoading,
+                            onRefresh = onRefreshHelpDesk,
+                            notice = state.publicNotices[com.arsdportal.data.PublicSource.HelpDesk]
+                        )
+                        AppRoute.Scholarships -> ScholarshipsScreen(
+                            items = state.scholarships,
+                            loading = state.scholarshipsLoading,
+                            onRefresh = onRefreshScholarships,
+                            studentCourse = state.snapshot?.profile?.let { it.courseName.ifBlank { it.courseCode } }.orEmpty(),
+                            onOpenWebPortal = onOpenWebPortal,
+                            notice = state.publicNotices[com.arsdportal.data.PublicSource.Scholarships]
+                        )
+                        AppRoute.Societies -> SocietiesScreen(
+                            items = state.societies,
+                            loading = state.societiesLoading,
+                            onRefresh = onRefreshSocieties,
+                            onOpenDocument = openDocumentOnce,
+                            notice = state.publicNotices[com.arsdportal.data.PublicSource.Societies]
+                        )
+                        AppRoute.About -> AboutScreen(
+                            state = state,
+                            onOpenWebPortal = onOpenWebPortal,
+                            onOpenTerms = { navigateOnce(AppRoute.Terms) },
+                            onOpenPrivacy = { navigateOnce(AppRoute.Privacy) },
+                            onOpenDisclaimer = { navigateOnce(AppRoute.Disclaimer) },
+                            onOpenAboutUs = { navigateOnce(AppRoute.AboutUs) },
+                            onOpenCredits = { navigateOnce(AppRoute.Credits) },
+                            onOpenPermissions = { navigateOnce(AppRoute.Permissions) }
+                        )
+                        AppRoute.Credits -> LegalScreen(
+                            title = "Credits and testers",
+                            body = com.arsdportal.data.LegalContent.credits
+                        )
+                        AppRoute.Terms -> LegalScreen(
+                            title = "Terms and Conditions",
+                            body = com.arsdportal.data.LegalContent.termsOfUse
+                        )
+                        AppRoute.Privacy -> LegalScreen(
+                            title = "Privacy Policy",
+                            body = com.arsdportal.data.LegalContent.privacyPolicy
+                        )
+                        AppRoute.Disclaimer -> LegalScreen(
+                            title = "Disclaimer",
+                            body = com.arsdportal.data.LegalContent.disclaimerAndPurpose
+                        )
+                        AppRoute.AboutUs -> LegalScreen(
+                            title = "About the developer",
+                            body = com.arsdportal.data.LegalContent.aboutUs +
+                                "\nVersion " + com.arsdportal.BuildConfig.VERSION_NAME +
+                                ", build " + com.arsdportal.BuildConfig.VERSION_CODE + ".\n"
+                        )
+                        AppRoute.Permissions -> LegalScreen(
+                            title = "Data and permissions",
+                            body = com.arsdportal.data.LegalContent.permissionsAndDeletion
+                        )
+                        is AppRoute.DocumentViewer -> DocumentViewerScreen(
+                            document = route.document,
+                            studentSemester = state.snapshot?.profile?.semester.orEmpty(),
+                            onDownloadBytes = onDownloadDocumentBytes,
+                            onLoadArticle = onLoadArticle,
+                            onOpenNestedDocument = openDocumentOnce,
+                            onImportSlot = { day, start, end, subject, teacher, room, type ->
+                                onUpsertSlot(null, day, start, end, subject, teacher, room, type)
+                            },
+                            onMessage = onMessage
+                        )
+                        is AppRoute.WebPortal -> InAppWebScreen(
+                            title = route.title,
+                            initialUrl = route.url,
+                            portalCookies = portalCookies,
+                            authenticatedPortal = route.authenticatedPortal,
+                            onOpenDocument = openDocumentOnce,
+                            onMessage = onMessage,
+                            onBackStep = { step -> webBackStep.value = step }
+                        )
+                    }
                 }
             }
         }
@@ -757,7 +770,7 @@ internal fun BottomTabBar(
                             imageVector = when (tab) {
                                 PrimaryTab.HOME -> Icons.Filled.Home
                                 PrimaryTab.ATTENDANCE -> Icons.Filled.CheckCircle
-                                PrimaryTab.ACADEMICS -> Icons.Filled.DateRange
+                                PrimaryTab.ACADEMICS -> Icons.AutoMirrored.Filled.MenuBook
                                 PrimaryTab.NOTICES -> Icons.Filled.Notifications
                                 PrimaryTab.PROFILE -> Icons.Filled.Person
                             },
@@ -838,7 +851,7 @@ internal fun YouTabBar(
 ) {
     val halves = listOf(
         Triple("Student Profile", Icons.Filled.Person, 0),
-        Triple("Papers & Faculties", Icons.AutoMirrored.Filled.MenuBook, 1)
+        Triple("Papers & teachers", Icons.AutoMirrored.Filled.MenuBook, 1)
     )
     Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
         Column(
@@ -846,20 +859,10 @@ internal fun YouTabBar(
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.navigationBars)
         ) {
-            // One announcement when the bar changes contents, and nothing on each switch after that:
-            // a reader who lands in a group of two where there were five is told once, politely, and
-            // then the tab's own selected state carries the rest. It is visible rather than hidden
-            // because a zero-height node is not reliably in the accessibility tree, and because a
-            // sighted student deserves the same warning that the bar has changed.
-            Text(
-                text = "You is open: Student Profile and Papers & Faculties are the two tabs. Back returns to the main tabs.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 2.dp)
-                    .semantics { liveRegion = LiveRegionMode.Polite }
-            )
+            // The sentence that used to sit here told the student, in words, that You had two tabs
+            // and that Back left them. The bar already says both: two items with the tab role, and
+            // an arrow in the top bar. A line explaining the bar was clutter in the one place the
+            // screen has no room to spare.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -904,7 +907,25 @@ internal fun YouTabBar(
                                 MaterialTheme.colorScheme.primary
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
-                            }
+                            },
+                            // The same treatment as the main bar: a name is never cut, it wraps and
+                            // the bar grows to hold it.
+                            maxLines = 3,
+                            softWrap = true,
+                            textAlign = TextAlign.Center
+                        )
+                        // The same second signal as the main bar, so the selected half is not told
+                        // by colour alone.
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 4.dp)
+                                .width(20.dp)
+                                .height(3.dp)
+                                .clip(MaterialTheme.shapes.extraSmall)
+                                .background(
+                                    if (selected) MaterialTheme.colorScheme.primary
+                                    else Color.Transparent
+                                )
                         )
                     }
                 }

@@ -8,14 +8,15 @@ import org.junit.Test
  *
  * The college's own first-year channel is a restricted channel: the app does not read it and must
  * not offer a section for it, not even one that is hidden when it is empty. What is left is the
- * app's own channel, which every student sees, and the college website's public notices.
+ * college website's public notices, which come first because they are the news the tab is opened
+ * for and the unread count is a count of them, and the app's own channel, which every student sees.
  */
 class UpdatesSectionsTest {
 
     @Test
-    fun updatesIsTheAppsOwnChannelAndTheCollegesPublicNotices() {
+    fun updatesIsTheCollegesPublicNoticesThenTheAppsOwnChannel() {
         assertEquals(
-            listOf(UpdatesSection.OWN, UpdatesSection.WEBSITE),
+            listOf(UpdatesSection.WEBSITE, UpdatesSection.OWN),
             updatesSections()
         )
     }
@@ -27,10 +28,11 @@ class UpdatesSectionsTest {
     }
 
     @Test
-    fun theTabOpensOnAChannelThatExistsForEveryStudent() {
-        // The first section is the one the tab opens on: it must never be a section that a
-        // student's batch or the college's approval can take away.
-        assertEquals(UpdatesSection.OWN, updatesSections().first())
+    fun theTabOpensOnTheCollegeNoticesBecauseTheUnreadCountIsTheirs() {
+        // The first section is the one the tab opens on, and it is the section the unread badge
+        // counts: a badge over a section the student is not looking at contradicts the screen.
+        // Neither section can be taken away by a student's batch or by the college.
+        assertEquals(UpdatesSection.WEBSITE, updatesSections().first())
     }
 
     @Test

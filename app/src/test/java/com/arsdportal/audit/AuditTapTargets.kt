@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
@@ -445,7 +445,7 @@ open class AuditTapTargets {
                                     imageVector = when (tab) {
                                         PrimaryTab.HOME -> Icons.Filled.Home
                                         PrimaryTab.ATTENDANCE -> Icons.Filled.CheckCircle
-                                        PrimaryTab.ACADEMICS -> Icons.Filled.DateRange
+                                        PrimaryTab.ACADEMICS -> Icons.AutoMirrored.Filled.MenuBook
                                         PrimaryTab.NOTICES -> Icons.Filled.Notifications
                                         PrimaryTab.PROFILE -> Icons.Filled.Person
                                     },
