@@ -347,9 +347,15 @@ object ExamsRepository {
             else -> "Your paper codes were not found in the scanned sheets; try searching below."
         }
 
+        // `found` is keyed "code|date" and a paper can sit on more than one date, so a bare code
+        // is never a key in it. Asking it here returned every target every time, and the screen
+        // drew "No exam date has been published for this paper yet" for papers whose date was in
+        // the list right above it.
+        val missing = missingPapers(targets, found.values)
+
         ExamResult(
             entries = entries,
-            missing = targets.filter { !found.containsKey(it) },
+            missing = missing,
             unusableCodes = unusableCodes,
             sheetsRead = read,
             skippedSheets = skipped,
@@ -1468,6 +1474,17 @@ object ExamsRepository {
 
     /** True when the sheet printed a clock time for this sitting. */
     internal fun hasPrintedTime(entry: ExamEntry): Boolean = statedTime(entry.timeText) != null
+
+    /**
+     * The papers the sheets gave no sitting to. A paper is only missing when nothing was found for
+     * its code, compared on digits alone: the portal and the sheet print the same code with
+     * different spacing, and the found rows are keyed by code and date, so a bare code is never a
+     * key in them. Kept as its own function so the rule can be tested without a network.
+     */
+    internal fun missingPapers(targets: List<String>, found: Collection<ExamEntry>): List<String> {
+        val sitting = found.mapTo(HashSet()) { digitsOnly(it.code) }
+        return targets.filter { digitsOnly(it) !in sitting }
+    }
 
     fun upcomingExams(entries: List<ExamEntry>, nowMillis: Long = System.currentTimeMillis()): List<ExamEntry> =
         entries
