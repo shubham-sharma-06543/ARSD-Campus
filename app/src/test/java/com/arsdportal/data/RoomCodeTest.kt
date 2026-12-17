@@ -71,8 +71,7 @@ class RoomCodeTest {
             RegisteredPaper("1", "Understanding Political Theory"),
             RegisteredPaper("2", "Colonialism and Nationalism in India")
         )
-        val forms = papers.flatMap { TimetableMatcher.shortForms(it.name) }.toSet()
-        assertEquals("UNDERSTANDING POLITICAL THEORY", TimetableMatcher.assignmentKey("UPT I-A R-T-10 DR. SUMIT PRASAR", forms).uppercase())
-        assertEquals("COLONIALISM AND NATIONALISM IN INDIA", TimetableMatcher.assignmentKey("CNI I-A", forms).uppercase())
+        assertEquals("UNDERSTANDING POLITICAL THEORY", TimetableMatcher.assignmentKey("UPT I-A R-T-10 DR. SUMIT PRASAR", papers).uppercase())
+        assertEquals("COLONIALISM AND NATIONALISM IN INDIA", TimetableMatcher.assignmentKey("CNI I-A", papers).uppercase())
     }
 }

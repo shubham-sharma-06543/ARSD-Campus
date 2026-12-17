@@ -74,9 +74,18 @@ object TimetableMatcher {
                 .singleOrNull()?.let { return TimetableMatch.Resolved(it, MatchKind.NAME) }
         }
         val wholeCode = CourseTimetableEngine.normalizePaperCode(cellText.trim())
-        if (wholeCode.isNotEmpty()) {
+        if (wholeCode.isNotEmpty() && isPaperCodeShape(wholeCode)) {
             registered.filter { CourseTimetableEngine.normalizePaperCode(it.code) == wholeCode }
                 .singleOrNull()?.let { return TimetableMatch.Resolved(it, MatchKind.CODE) }
+        }
+        // A cell that is nothing but a paper's short form ("IIIPT", "CN") is a class the same way:
+        // some sheets print the form alone in the cell, with no section and no room. One token only,
+        // so a header phrase cannot reach it, and the category, period and course guard inside
+        // still refuses GE, DSC-1 and III.
+        if (cellText.trim().isNotEmpty() && cellText.trim().none { it.isWhitespace() }) {
+            shortFormPaper(cellText, registered)?.let {
+                return TimetableMatch.Resolved(it, MatchKind.SHORT_FORM)
+            }
         }
         // The same for a piece of the cell: "UPT (Political Theory)" and "Hindi / Dr. Sushma Rani"
         // carry a place-less short form and the paper's own name in brackets or after a slash, and
@@ -108,7 +117,7 @@ object TimetableMatcher {
         // 1. A paper code anywhere in the cell, exact against the portal's own code.
         chunksOf(cellText).forEach { chunk ->
             val code = CourseTimetableEngine.normalizePaperCode(chunk)
-            if (code.isNotEmpty()) {
+            if (code.isNotEmpty() && isPaperCodeShape(code)) {
                 registered.filter { CourseTimetableEngine.normalizePaperCode(it.code) == code }
                     .singleOrNull()?.let { return TimetableMatch.Resolved(it, MatchKind.CODE) }
             }
@@ -200,11 +209,28 @@ object TimetableMatcher {
      * reading "UPT I-A R-T-12 DR. SUMIT PRASAR" both reduce to "upt". When the cell opens with a
      * marker there is no leading token, and the whole cell normalised is the key instead.
      */
-    fun assignmentKey(cellText: String, paperShortForms: Set<String> = emptySet()): String {
+    fun assignmentKey(cellText: String, papers: List<RegisteredPaper> = emptyList()): String {
+        val forms = papers.flatMap { shortForms(it.name) }.toSet()
         val tokens = cellText.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
-        val head = tokens.takeWhile { !isMarkerToken(it, paperShortForms) }.joinToString(" ")
-        return nameKey(head).ifBlank { nameKey(cellText) }
+        val head = tokens.takeWhile { !isMarkerToken(it, forms) }.joinToString(" ")
+        val key = nameKey(head).ifBlank { nameKey(cellText) }
+        // A sheet may print the paper's short form where another prints its name. Both are the
+        // same assignment, so the key is the paper's own name whenever the head is one of its
+        // forms: a re-posting then cannot look like a class the student has never seen.
+        if (papers.isNotEmpty()) {
+            val flat = key.replace(" ", "").uppercase(Locale.US)
+            papers.filter { flat in shortForms(it.name) }.singleOrNull()?.let { return it.name }
+        }
+        return key
     }
+
+    /**
+     * Whether a token is shaped like a paper code.
+     *
+     * The college's codes carry ten digits. The floor of four digits is what stops a room number
+     * being read as a code: "R-T-1" splits into "T" and "1", and "1" is not a paper code.
+     */
+    private fun isPaperCodeShape(code: String): Boolean = code.count { it.isDigit() } >= 4
 
     /** A token that starts the part of a cell that is not the subject. */
     private fun isMarkerToken(token: String, paperShortForms: Set<String> = emptySet()): Boolean {
@@ -255,15 +281,26 @@ object TimetableMatcher {
      * and are never matched this way.
      */
     fun resolveByShortForm(cellText: String, registered: List<RegisteredPaper>): RegisteredPaper? {
+        // Only a cell shaped like a class can carry a paper. A header, a department label or a
+        // teacher row has no section and no room, and those are exactly the cells that used to be
+        // claimed by a short form.
+        if (!CellSplitter.looksLikeClass(cellText)) return null
+        return shortFormPaper(cellText, registered)
+    }
+
+    /**
+     * The paper whose derived short form the cell's head is, or null.
+     *
+     * Separate from the class-shape gate because a cell can be nothing but the form itself: some
+     * sheets print "IIIPT" or "CN" alone in the cell, with no section and no room, and that is a
+     * class the same way a bare paper code is.
+     */
+    private fun shortFormPaper(cellText: String, registered: List<RegisteredPaper>): RegisteredPaper? {
         val head = assignmentKey(cellText).uppercase(Locale.US).replace(" ", "")
         if (head.length < 2) return null
         // A head that names a course, a category or a period can never name a paper, however well
         // its letters fit a derived form. One rule for all three, in one place.
         if (NOT_A_PAPER_HEAD.matches(head)) return null
-        // Only a cell shaped like a class can carry a paper. A header, a department label or a
-        // teacher row has no section and no room, and those are exactly the cells that used to be
-        // claimed by a short form.
-        if (!CellSplitter.looksLikeClass(cellText)) return null
         // The sheets print the derived form itself - UPT, IIIPT, CNI - so the match is the exact
         // token and nothing else. A truncation direction let "COMMERCE" claim COM and
         // "Understanding Intenational Relations" claim UND, which is a different paper.
@@ -282,7 +319,10 @@ object TimetableMatcher {
 
     /** A registered paper whose name differs from the cell's by one word, or null. */
     fun nearNameMatch(cellText: String, registered: List<RegisteredPaper>): RegisteredPaper? {
-        val cellWords = nameKey(cellText).split(' ').filter { it.isNotBlank() }
+        // The subject part of the cell, not the whole cell: a room, a section and a period are
+        // printed after the name, and counting them as words made every real cell look like a
+        // name of a different length from the paper's, so the rung never fired on a real sheet.
+        val cellWords = nameKey(assignmentKey(cellText)).split(' ').filter { it.isNotBlank() }
         if (cellWords.size < 3) return null
         val hits = registered.filter { paper ->
             val words = nameKey(paper.name).split(' ').filter { it.isNotBlank() }
