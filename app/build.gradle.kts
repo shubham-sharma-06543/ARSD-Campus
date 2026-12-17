@@ -100,6 +100,17 @@ android {
             // appeared twice and read as if one of them was the real one.
             isReturnDefaultValues = true
             all { test ->
+                // A failing test has to say which test it is, on the runner, in the log. A red run
+                // that names nothing cost a whole afternoon: the task exited non-zero with no test
+                // name, no count and no assertion anywhere in the output.
+                test.testLogging {
+                    events("failed", "skipped")
+                    exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+                    showStandardStreams = true
+                    showExceptions = true
+                    showCauses = true
+                    showStackTraces = true
+                }
                 // Write the PNGs rather than comparing them, so CI always has pictures to publish.
                 test.systemProperty("roborazzi.test.record", "true")
                 // The design renders run only when a render pass asks for them, so an ordinary
