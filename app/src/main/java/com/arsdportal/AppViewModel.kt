@@ -2437,7 +2437,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun openUpdateDialog() {
         val current = _state.value.updateState
         if (current.available != null) {
-            _state.update { it.copy(updateState = it.updateState.copy(showDialog = true, error = null)) }
+            _state.update {
+                it.copy(
+                    updateState = it.updateState.copy(
+                        showDialog = true,
+                        error = null,
+                        // The card is open again, so the row on Home comes back with it. Skipping a
+                        // version hides the row; opening the card by hand is the student asking
+                        // about it again, and a card offering the release while Home hides it is
+                        // two screens disagreeing.
+                        dismissedBannerTag = ""
+                    )
+                )
+            }
             return
         }
         // A background check can find a release while the app is already open, and the tap on its
@@ -2446,7 +2458,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val stored = storedOffer()
         if (stored != null) {
             _state.update {
-                it.copy(updateState = it.updateState.copy(available = stored, showDialog = true, error = null))
+                it.copy(
+                    updateState = it.updateState.copy(
+                        available = stored,
+                        showDialog = true,
+                        error = null,
+                        dismissedBannerTag = ""
+                    )
+                )
             }
             return
         }
@@ -2678,6 +2697,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             try {
+                // The file may have been downloaded in an earlier run, so it is checked again here
+                // before the installer sees it: the download path's checks are the only thing that
+                // stands between a replaced or truncated file and the installer.
+                val problem = withContext(Dispatchers.IO) {
+                    AppUpdater.verifyReadyApk(getApplication(), file, info)
+                }
+                if (problem != null) {
+                    runCatching { file.delete() }
+                    store.pendingUpdateJson = ""
+                    _state.update {
+                        it.copy(
+                            updateState = it.updateState.copy(
+                                downloadedApkPath = null,
+                                installing = false,
+                                error = problem
+                            )
+                        )
+                    }
+                    return@launch
+                }
                 launchInstallerForFile(info, file)
             } catch (t: Throwable) {
                 CrashLog.recordStep(getApplication(), "install-crashed", t.toString())
