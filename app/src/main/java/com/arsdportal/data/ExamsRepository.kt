@@ -998,6 +998,10 @@ object ExamsRepository {
     private val alnumRunRe = Regex("\\b[A-Za-z0-9]{6,12}\\b")
     private val fullDateRe = Regex("\\b(\\d{1,2})[-/.](\\d{1,2})[-/.](\\d{4})\\b")
     private val partDateRe = Regex("^(\\d{2})-(\\d{2})-$")
+    /** The first half of a wrapped date, at the start of its line, time or no time. */
+    private val PARTIAL_DATE_AT_START = Regex("^\\d{2}-\\d{2}-")
+    /** The second half: a year at the start of its line, meridiem or no meridiem. */
+    private val YEAR_AT_START = Regex("^\\d{4}(?!\\d)")
     // A sheet prints a time as 9:00 AM, 9.00 AM, 09:00 hrs, or 14:30 on a 24-hour clock. The
     // meridiem is optional for a colon, because a 24-hour sheet prints none. A dot needs one:
     // "13.12.2026" is a date, and a dotted time with nothing after it cannot be told from one.
@@ -1107,6 +1111,9 @@ object ExamsRepository {
         var headerTime: String? = null
         var pendingDate: String? = null
         var pendingTime: String? = null
+        // Rows whose own date is the first half of a wrapped date, waiting for the year line. They
+        // are emitted when it arrives, in the order they were read, and dropped if it never does.
+        val heldRows = ArrayList<ExamEntry>()
         // The live sheets print a row's own time in its own column, so the time and the paper
         // code land on different lines: "23-12-   02:30   COMPUTER" then the code underneath.
         // The time is carried to the code that follows it in the same section, and a section
@@ -1207,13 +1214,35 @@ object ExamsRepository {
             }
             if (rowTime != null) carryTime = rowTime
             var ownDate = parseInlineDate(line)
-            if (ownDate == null && pendingDate != null && yearRe.matches(line)) {
-                ownDate = pendingDate + line
+            var completedByYear = false
+            if (ownDate == null && pendingDate != null && codesOnLine.isEmpty() && YEAR_AT_START.containsMatchIn(line)) {
+                // The NEP sheets wrap a date across two lines: "20-12-  09:30" and, under it,
+                // "2026   AM". Both halves carry something else on the same line, so neither is a
+                // bare date and neither is a bare year; the year is read where it starts.
+                ownDate = pendingDate + YEAR_AT_START.find(line)!!.value
+                completedByYear = true
             }
-            partDateRe.find(line)?.let { pendingDate = it.value }
+            // The first half of a wrapped date, whether or not a time shares its line.
+            PARTIAL_DATE_AT_START.find(line)?.let { pendingDate = it.value }
             if (ownDate != null) {
+                // Rows that sit between the two halves of a wrapped date are held until the year
+                // arrives, and completed here. A held row never invents a date: if the block ends
+                // first, it is dropped exactly as it was before this rule existed.
+                // Only a date that was itself completed from a year line can complete a held row.
+                // A full date line is a new block, and a held row must never take its date: that
+                // would put a paper on a day the sheet never printed against it.
+                if (completedByYear && pendingDate != null && heldRows.isNotEmpty()) {
+                    for (held in heldRows) {
+                        val completed = pendingDate + ownDate.takeLast(4)
+                        out.add(held.copy(dateText = completed, whenMillis = millisOf(completed, held.timeText)))
+                    }
+                }
+                heldRows.clear()
                 pendingDate = null
                 if (codesOnLine.isEmpty()) {
+                    // A new block starts here. Anything still held was waiting on a year that this
+                    // date line says is not coming, so it is dropped, not given this block's date.
+                    if (heldRows.isNotEmpty() && ownDate != announcedDate) heldRows.clear()
                     announcedDate = ownDate
                     // A date separator starts a new block, so nothing is carried across it - except a
                     // semester printed on the date line itself, which the South Campus sheets do
@@ -1304,7 +1333,8 @@ object ExamsRepository {
                 // and on the 23rd at 2:30). Dropping every repeat after the first is what showed
                 // a morning time for a paper held in the evening, so a repeat is dropped only
                 // when it is the same paper on the same date.
-                val date = rowDate ?: announcedDate ?: headerDate ?: continue
+                val carriedPartial = if (rowDate == null && announcedDate == null && headerDate == null) pendingDate else null
+                val date = rowDate ?: announcedDate ?: headerDate ?: carriedPartial ?: continue
                 if (out.any { it.code == code && it.dateText == date }) continue
                 // Carried only when the block's semester is known; a row in a block that never
                 // prints one stays dropped, because there is nothing to carry.
@@ -1371,19 +1401,20 @@ object ExamsRepository {
                 // Every argument is named: the last three are Booleans, and a positional list that
                 // slipped by one would put the name flag into the carried flag without a word from
                 // the compiler.
-                out.add(
-                    ExamEntry(
-                        code = code,
-                        paperName = extractPaperDesc(line, rawCode),
-                        dateText = date,
-                        timeText = time,
-                        sheet = sheet,
-                        sheetUrl = sheetUrl,
-                        whenMillis = millisOf(date, time),
-                        semesterCarried = semesterCarried,
-                        nameUnverified = nameUnverified
-                    )
+                val entry = ExamEntry(
+                    code = code,
+                    paperName = extractPaperDesc(line, rawCode),
+                    dateText = date,
+                    timeText = time,
+                    sheet = sheet,
+                    sheetUrl = sheetUrl,
+                    whenMillis = millisOf(date, time),
+                    semesterCarried = semesterCarried,
+                    nameUnverified = nameUnverified
                 )
+                // A row that is only half dated is held, not shown: a date of "20-12-" is not a
+                // date, and a row shown with one would put an exam on the wrong day.
+                if (carriedPartial != null) heldRows.add(entry) else out.add(entry)
             }
         }
         return out

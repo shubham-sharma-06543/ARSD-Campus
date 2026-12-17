@@ -101,6 +101,58 @@ class DuDateNotationsTest {
     }
 
     @Test
+    fun aRowBetweenTheTwoHalvesWaitsForTheYear() {
+        // The real NEP shape: the row sits between "20-12-" and "2026", so at the moment the row is
+        // read its date does not exist yet. It is held, and completed when the year arrives.
+        val rows = parse(
+            """
+            TIME OF COMMENCEMENT              :      9:30 AM TO 12:30 PM
+            20-12-         09:30
+            Applied Psychology      III    12113301     Stress Management
+            2026           AM
+            """.trimIndent(),
+            listOf("12113301")
+        )
+        assertEquals(1, rows.size)
+        assertEquals("20-12-2026", rows.single().dateText)
+    }
+
+    @Test
+    fun twoRowsBetweenTheHalvesAreEachEmittedOnceAndInOrder() {
+        val rows = parse(
+            """
+            TIME OF COMMENCEMENT              :      9:30 AM TO 12:30 PM
+            20-12-         09:30
+            Applied Psychology      III    12113301     Stress Management
+            Bengali                 III    12113302     Stress Management
+            2026           AM
+            """.trimIndent(),
+            listOf("12113301", "12113302")
+        )
+        assertEquals(listOf("12113301", "12113302"), rows.map { it.code })
+        assertTrue(rows.all { it.dateText == "20-12-2026" })
+    }
+
+    @Test
+    fun aHeldRowIsDroppedRatherThanGivenTheNextBlocksDate() {
+        // No year ever arrives, and a new date line does. The held row must not inherit it: that
+        // would put a paper on a date the sheet never printed against it.
+        val rows = parse(
+            """
+            TIME OF COMMENCEMENT              :      9:30 AM TO 12:30 PM
+            20-12-         09:30
+            Applied Psychology      III    12113301     Stress Management
+            04th December, 2026 (Friday)                Skill Enhancement Course (SEC)
+            Bengali                 III    12113302     Stress Management
+            """.trimIndent(),
+            listOf("12113301", "12113302")
+        )
+        assertTrue(rows.none { it.code == "12113301" })
+        assertEquals("04-12-2026", rows.single().dateText)
+        assertEquals("12113302", rows.single().code)
+    }
+
+    @Test
     fun aDateRowGovernsEveryPaperUnderIt() {
         // A date row is the whole block's date: failing to read it loses every row below, which is
         // why all three notations have to work.

@@ -15,7 +15,9 @@ class ParseTimeBudgetTest {
         appendLine("DATE OF EXAM: 20TH DECEMBER, 2026 (SUNDAY) | SESSION: MORNING | TIME: 09:30 AM TO 12:30 PM")
         repeat(rows) {
             appendLine("20-12-         09:30")
-            appendLine("   1   2322101101 UNDERSTANDING POLITICAL THEORY")
+            // The semester is printed, as every real sheet prints it: a row with no semester is
+            // dropped by the fail-closed rule, and this test is about the deadline, not that rule.
+            appendLine("   1    III    2322101101 UNDERSTANDING POLITICAL THEORY")
             appendLine("2026           AM")
         }
     }
