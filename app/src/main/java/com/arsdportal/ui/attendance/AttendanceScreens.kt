@@ -34,11 +34,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -79,7 +81,13 @@ fun AttendanceListScreen(
     onSignInAgain: () -> Unit = {},
     // The sort and the scroll position are owned above this screen, so opening a subject and
     // coming back lands where the student left off instead of at the top of a reset list.
-    listState: LazyListState = rememberLazyListState()
+    listState: LazyListState = rememberLazyListState(),
+    /**
+     * The subject open in the pane beside this list, on a screen wide enough for both. It is drawn
+     * and spoken as the selected row, so the list says which of its rows the other pane belongs to.
+     * On a phone nothing is open beside the list and this stays null.
+     */
+    selectedPaperId: String? = null
 ) {
     val snap = state.snapshot
     val sem = LocalSemanticColors.current
@@ -375,6 +383,7 @@ fun AttendanceListScreen(
                     AttendanceRow(
                         paper = paper,
                         targetPercent = state.targetAttendancePercent,
+                        selected = selectedPaperId != null && paper.id == selectedPaperId,
                         onClick = { onSelectPaper(paper) }
                     )
                 }
@@ -392,6 +401,7 @@ fun AttendanceListScreen(
 private fun AttendanceRow(
     paper: PaperAttendance,
     targetPercent: Int,
+    selected: Boolean = false,
     onClick: () -> Unit
 ) {
     val sem = LocalSemanticColors.current
@@ -421,8 +431,15 @@ private fun AttendanceRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            // The row the pane beside this list belongs to. It is tinted and marked selected in
+            // semantics, so the fact is on screen and in speech rather than only in colour.
+            .background(
+                if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                else Color.Transparent
+            )
             .clickable(onClick = onClick)
             .semantics(mergeDescendants = true) {
+                this.selected = selected
                 // Facts are separated by a full stop in speech, so a reader pauses between them.
                 contentDescription = buildString {
                     append(paperHeading(paper))

@@ -1,7 +1,12 @@
 package com.arsdportal.ui.academics
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -11,8 +16,10 @@ import androidx.compose.ui.Modifier
 import com.arsdportal.AcademicsTab
 import com.arsdportal.AppUiState
 import com.arsdportal.data.InAppDocument
+import com.arsdportal.ui.components.SectionSwitchColumn
 import com.arsdportal.ui.components.SectionSwitchRow
 import com.arsdportal.ui.components.SubtleDivider
+import com.arsdportal.ui.theme.LocalSemanticColors
 
 @Composable
 fun AcademicsScreen(
@@ -43,23 +50,19 @@ fun AcademicsScreen(
     // The Study half lives above this screen now: a document opened from it disposes it, and a
     // rememberSaveable here came back on the wrong half.
     studySection: String = "notes",
-    onSelectStudySection: (String) -> Unit = {}
+    onSelectStudySection: (String) -> Unit = {},
+    /**
+     * True on a screen wide enough for two panes: the four destinations stand down the side and
+     * the chosen one fills the pane beside them, instead of the four of them sitting in a row
+     * across the top of a wide screen with the width below them unused.
+     */
+    wide: Boolean = false
 ) {
     val allTabs = AcademicsTab.entries
-    Column(modifier = Modifier.fillMaxSize()) {
-        // Four destinations in a row that wraps rather than scrolls. A tab strip that scrolls
-        // hides a destination off the edge at a large font setting, and a hidden destination is
-        // the same as a missing one; here the fourth tab moves to a second line instead. Each tab
-        // is one stop, carries the tab role and its own selected state, so the current section is
-        // announced without the reader having to work it out from the colours.
-        SectionSwitchRow(
-            labels = allTabs.map { it.label },
-            selectedIndex = allTabs.indexOf(state.academicsTab).coerceAtLeast(0),
-            onSelect = { onSelectSubTab(allTabs[it]) },
-            testTag = "academics_sections"
-        )
-        SubtleDivider()
-
+    val selectedTabIndex = allTabs.indexOf(state.academicsTab).coerceAtLeast(0)
+    // The same content, composed once, whichever frame draws it: the two layouts cannot show
+    // different tabs because there is only one place the tab is read.
+    val content: @Composable () -> Unit = {
         // One sub tab at a time, for the same reason as the main screens: a crossfade composes and
         // draws the outgoing and incoming tab together, so a tap during the fade can land on the tab
         // he just left and both can be read.
@@ -93,6 +96,50 @@ fun AcademicsScreen(
                 onOpenStudyNote = onOpenStudyNote,
                 onOpenQBankPaper = onOpenQBankPaper
             )
+        }
+    }
+    if (wide) {
+        Row(modifier = Modifier.fillMaxSize()) {
+            SectionSwitchColumn(
+                labels = allTabs.map { it.label },
+                selectedIndex = selectedTabIndex,
+                onSelect = { onSelectSubTab(allTabs[it]) },
+                testTag = "academics_sections",
+                modifier = Modifier
+                    .width(224.dp)
+                    .fillMaxHeight()
+            )
+            // The same hairline the row uses under itself, stood on its end: one divider, one
+            // colour, in both layouts.
+            Box(
+                Modifier
+                    .fillMaxHeight()
+                    .width(1.dp)
+                    .background(LocalSemanticColors.current.hairline)
+            )
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            ) {
+                content()
+            }
+        }
+    } else {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Four destinations in a row that wraps rather than scrolls. A tab strip that scrolls
+            // hides a destination off the edge at a large font setting, and a hidden destination is
+            // the same as a missing one; here the fourth tab moves to a second line instead. Each tab
+            // is one stop, carries the tab role and its own selected state, so the current section is
+            // announced without the reader having to work it out from the colours.
+            SectionSwitchRow(
+                labels = allTabs.map { it.label },
+                selectedIndex = selectedTabIndex,
+                onSelect = { onSelectSubTab(allTabs[it]) },
+                testTag = "academics_sections"
+            )
+            SubtleDivider()
+            content()
         }
     }
 }

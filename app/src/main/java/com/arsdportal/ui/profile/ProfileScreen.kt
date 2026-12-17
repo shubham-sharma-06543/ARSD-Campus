@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
@@ -54,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.arsdportal.AppUiState
+import com.arsdportal.data.PaperDetail
 import com.arsdportal.R
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.CompactActionRow
@@ -62,6 +65,7 @@ import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.SectionSwitchRow
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.saveBytesToDownloads
+import com.arsdportal.ui.theme.LocalSemanticColors
 import com.arsdportal.ui.theme.Spacing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -95,6 +99,12 @@ fun ProfileScreen(
     onOpenUpdateDialog: () -> Unit = {},
     /** 0 is Student Profile, 1 is Papers & teachers. The bottom bar owns the choice. */
     half: Int = 0,
+    /**
+     * True on a screen wide enough to show both halves at once: the record on the left, the
+     * papers and teachers on the right, and the app section under the right-hand one. The bar
+     * stops offering a choice between two halves because both of them are already on screen.
+     */
+    wide: Boolean = false,
     // Which of the two papers views is showing, held above this screen so it survives a document
     // opening over the tab.
     papersByFaculty: Boolean = false,
@@ -110,11 +120,68 @@ fun ProfileScreen(
     var confirmLogout by rememberSaveable { mutableStateOf(false) }
     val byFaculty = papersByFaculty
 
+        val papers = snap?.papers.orEmpty().filter {
+            it.paperCode.isNotBlank() || it.paperName.isNotBlank()
+        }
+        val papersFailed = state.syncError != null || state.sessionExpired
     PullRefreshHost(
         isRefreshing = state.syncing,
         onRefresh = onRefresh,
         modifier = Modifier.fillMaxSize()
     ) {
+        if (wide) {
+            // Two panes, and the same two halves the phone switches between: the record on the
+            // left, the papers on the right, each with its own list so neither one's scroll
+            // moves the other. Nothing is drawn twice: the header is in the left pane, the app
+            // section at the end of the right one, and the same state drives both.
+            Row(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(
+                    contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                ) {
+                    item {
+                        ProfileHeader(
+                            name = p?.name.orEmpty(),
+                            roll = p?.collegeRoll.orEmpty(),
+                            course = p?.courseName.orEmpty(),
+                            hasPhoto = state.hasPhoto
+                        )
+                    }
+                    studentProfileItems(
+                        state = state,
+                        onOpenDetails = onOpenRecordSection,
+                        onOpenActions = onOpenActions,
+                        failed = papersFailed
+                    )
+                }
+                Box(
+                    Modifier
+                        .fillMaxHeight()
+                        .width(1.dp)
+                        .background(LocalSemanticColors.current.hairline)
+                )
+                LazyColumn(
+                    contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                ) {
+                    youPapersItems(
+                        papers = papers,
+                        byFaculty = byFaculty,
+                        onSelectPapersView = onSelectPapersView,
+                        failed = papersFailed,
+                        onOpenStudyForPaper = onOpenStudyForPaper,
+                        onRefresh = onRefresh
+                    )
+                    item { youMore() }
+                }
+            }
+        } else {
         LazyColumn(
             // A little more room at the bottom than at the sides, so the last row of a long list
             // ends above the tab bar instead of flush against it.
@@ -130,48 +197,21 @@ fun ProfileScreen(
                     hasPhoto = state.hasPhoto
                 )
             }
+        }
 
+
+
+            // The same app section under both halves: the college's own pages, then the student's
+            // tools, then the app's own settings and the way out. Connect sits beside About, where
+            // the developer's other addresses belong: it is a way to reach him, not one of the
+            // student's own tools, and it used to sit above Settings as a section of its own.
+            // On a phone the bar picks one half and this column draws it.
             if (half == 1) {
-                // Papers and their teachers are one list read from two ends, so the second half of
-                // You is one screen with a two-way switch rather than two destinations in the
-                // bottom bar.
-                item {
-                    SectionSwitchRow(
-                        labels = listOf("Papers", "Teachers"),
-                        selectedIndex = if (byFaculty) 1 else 0,
-                        onSelect = { onSelectPapersView(it == 1) },
-                        testTag = "you_papers_sections"
-                    )
-                }
-                val papers = snap?.papers.orEmpty().filter {
-                    it.paperCode.isNotBlank() || it.paperName.isNotBlank()
-                }
-                if (papers.isNotEmpty()) {
-                    // The one fact the two views share, said once at the top: how much there is.
-                    // The count of teachers leaves out the card that holds papers the portal
-                    // names no teacher for: that card is not a person, and counting it made the
-                    // line say one more teacher than the list below shows.
-                    val teacherCount = facultyGroups(papers).count { it.name != TEACHER_UNNAMED }
-                    item {
-                        Text(
-                            text = buildString {
-                                append(if (papers.size == 1) "1 subject" else "${papers.size} subjects")
-                                append(", taught by ")
-                                append(
-                                    if (teacherCount == 1) "1 teacher"
-                                    else "$teacherCount teachers"
-                                )
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.semantics(mergeDescendants = true) {}
-                        )
-                    }
-                }
-                papersAndFacultyItems(
+                youPapersItems(
                     papers = papers,
                     byFaculty = byFaculty,
-                    failed = state.syncError != null || state.sessionExpired,
+                    onSelectPapersView = onSelectPapersView,
+                    failed = papersFailed,
                     onOpenStudyForPaper = onOpenStudyForPaper,
                     onRefresh = onRefresh
                 )
@@ -180,7 +220,7 @@ fun ProfileScreen(
                     state = state,
                     onOpenDetails = onOpenRecordSection,
                     onOpenActions = onOpenActions,
-                    failed = state.syncError != null || state.sessionExpired
+                    failed = papersFailed
                 )
             }
 
@@ -350,6 +390,7 @@ fun ProfileScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            item { youMore() }
         }
     }
 
@@ -500,4 +541,64 @@ internal fun rememberProfileBitmap(has: Boolean, signature: Boolean): ImageBitma
         }
     }
     return bitmap
+}
+
+/**
+ * The second half of You: the papers, and the teachers who take them.
+ *
+ * It is one list read from two ends, so it is one screen with a two-way switch rather than two
+ * destinations in the bar. The block lives here rather than inline in the screen so the wide
+ * layout can put it in a pane of its own and the phone can put it in the column, from one copy.
+ */
+private fun LazyListScope.youPapersItems(
+    papers: List<PaperDetail>,
+    byFaculty: Boolean,
+    onSelectPapersView: (Boolean) -> Unit,
+    failed: Boolean,
+    onOpenStudyForPaper: ((PaperDetail) -> Unit)?,
+    onRefresh: () -> Unit
+) {
+        // Papers and their teachers are one list read from two ends, so the second half of
+        // You is one screen with a two-way switch rather than two destinations in the
+        // bottom bar.
+        item {
+            SectionSwitchRow(
+                labels = listOf("Papers", "Teachers"),
+                selectedIndex = if (byFaculty) 1 else 0,
+                onSelect = { onSelectPapersView(it == 1) },
+                testTag = "you_papers_sections"
+            )
+        }
+        val papers = snap?.papers.orEmpty().filter {
+            it.paperCode.isNotBlank() || it.paperName.isNotBlank()
+        }
+        if (papers.isNotEmpty()) {
+            // The one fact the two views share, said once at the top: how much there is.
+            // The count of teachers leaves out the card that holds papers the portal
+            // names no teacher for: that card is not a person, and counting it made the
+            // line say one more teacher than the list below shows.
+            val teacherCount = facultyGroups(papers).count { it.name != TEACHER_UNNAMED }
+            item {
+                Text(
+                    text = buildString {
+                        append(if (papers.size == 1) "1 paper" else "${papers.size} papers")
+                        append(", taught by ")
+                        append(
+                            if (teacherCount == 1) "1 teacher"
+                            else "$teacherCount teachers"
+                        )
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.semantics(mergeDescendants = true) {}
+                )
+            }
+        }
+        papersAndFacultyItems(
+            papers = papers,
+            byFaculty = byFaculty,
+            failed = state.syncError != null || state.sessionExpired,
+            onOpenStudyForPaper = onOpenStudyForPaper,
+            onRefresh = onRefresh
+        )
 }

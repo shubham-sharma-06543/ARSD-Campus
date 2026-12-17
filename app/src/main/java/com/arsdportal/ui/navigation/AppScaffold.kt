@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -98,6 +99,8 @@ import com.arsdportal.ui.attendance.AttendanceListScreen
 import com.arsdportal.ui.attendance.SubjectDetailScreen
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.TappableIconButton
+import com.arsdportal.ui.theme.LocalSemanticColors
+import com.arsdportal.ui.theme.isWideLayout
 import com.arsdportal.ui.home.CampusPicturesScreen
 import com.arsdportal.ui.home.HomeScreen
 import com.arsdportal.ui.profile.AboutScreen
@@ -279,6 +282,8 @@ fun MainAppScaffold(
         onClearMessage()
     }
 
+    // Two panes from 600dp up. Below that the app is the one column it has always been.
+    val wide = isWideLayout()
     val route = state.currentRoute
     // Back, in one place, so the system gesture and the toolbar arrow cannot drift apart: a detail
     // screen returns to whatever opened it, a tab other than Home returns to Home, and Home is the
@@ -378,9 +383,12 @@ fun MainAppScaffold(
             }
         },
         bottomBar = {
-            // The bar is on the five tabs and nowhere else: on an inner screen it would offer tabs
-            // that leave the screen the student is on, and he asked for it not to be there.
-            if (showsBottomBar) {
+            // Hidden while a subject is open: the subject is the whole screen, and a bar under it
+            // would offer tabs that leave it. Hidden on a wide screen as well, where the same five
+            // destinations are drawn down the side: a bar along the bottom of a tablet costs the
+            // height that two panes need, and the side rail is where a finger already is on a
+            // device held in two hands.
+            if (!wide && showsBottomBar) {
                 if (inYou) {
                     YouTabBar(
                         activeHalf = youHalf,
@@ -401,9 +409,22 @@ fun MainAppScaffold(
             }
         },
     ) { innerPadding ->
+        Row(
+            Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            if (wide && atTabRoot) {
+                SideTabRail(
+                    activeTab = activeTab,
+                    unreadCount = if (activeTab == PrimaryTab.NOTICES) 0 else state.newNoticeIds.size,
+                    onSelect = selectTabOnce
+                )
+            }
         Box(
             Modifier
-                .padding(innerPadding)
+                .weight(1f)
+                .fillMaxHeight()
                 // No pane title here. It was read out as the screen's name on top of the visible
                 // heading, and it kept being announced inside a full-screen document, where the
                 // tab's name is not what the reader is looking at. The title Text above carries
@@ -432,7 +453,10 @@ fun MainAppScaffold(
             Box(
                 Modifier
                     .align(Alignment.TopCenter)
-                    .widthIn(max = 600.dp)
+                    // A phone column keeps the 600dp cap it has always had. A wide window gets the
+                    // room it has, up to the width where a card starts to read as a wall; the two
+                    // panes share it between them.
+                    .widthIn(max = if (wide) 1280.dp else 600.dp)
                     .fillMaxWidth()
             ) {
                 // One screen is composed at a time: a crossfade would draw the outgoing and incoming
@@ -495,11 +519,53 @@ fun MainAppScaffold(
                         )
                         // No study callbacks: the Attendance flow has no Notes, PYQs or Syllabus
                         // links in it any more. They live in their own tab.
-                        is AppRoute.SubjectDetail -> SubjectDetailScreen(
-                            paperId = route.paperId,
-                            state = state,
-                            onRefresh = onRefreshPortal
-                        )
+                        is AppRoute.SubjectDetail -> if (wide) {
+                            // The list and the subject it opened, side by side: choosing a row
+                            // still pushes the same route, so back still returns to the list, and
+                            // the list keeps the same scroll position it owns above this point.
+                            // Nothing is fetched twice: both panes read the one snapshot.
+                            Row(modifier = Modifier.fillMaxSize()) {
+                                Box(
+                                    Modifier
+                                        .weight(0.42f)
+                                        .fillMaxHeight()
+                                ) {
+                                    AttendanceListScreen(
+                                        state = state,
+                                        onRefresh = onRefreshPortal,
+                                        onSelectPaper = { paper ->
+                                            navigateOnce(AppRoute.SubjectDetail(paper.id))
+                                        },
+                                        onSignInAgain = onSignInAgain,
+                                        listState = attendanceListState,
+                                        selectedPaperId = route.paperId
+                                    )
+                                }
+                                Box(
+                                    Modifier
+                                        .fillMaxHeight()
+                                        .width(1.dp)
+                                        .background(LocalSemanticColors.current.hairline)
+                                )
+                                Box(
+                                    Modifier
+                                        .weight(0.58f)
+                                        .fillMaxHeight()
+                                ) {
+                                    SubjectDetailScreen(
+                                        paperId = route.paperId,
+                                        state = state,
+                                        onRefresh = onRefreshPortal
+                                    )
+                                }
+                            }
+                        } else {
+                            SubjectDetailScreen(
+                                paperId = route.paperId,
+                                state = state,
+                                onRefresh = onRefreshPortal
+                            )
+                        }
                         is AppRoute.Academics -> AcademicsScreen(
                             state = state,
                             onSelectSubTab = selectAcademicsTabOnce,
@@ -522,7 +588,8 @@ fun MainAppScaffold(
                             onOpenStudyNote = onOpenStudyNote,
                             onOpenQBankPaper = onOpenQBankPaper,
                             onOpenWebPortal = onOpenWebPortal,
-                            onSignInAgain = onSignInAgain
+                            onSignInAgain = onSignInAgain,
+                            wide = wide
                         )
                         AppRoute.Notices -> com.arsdportal.ui.feed.NoticesWithChannel(
                             state = state,
@@ -562,7 +629,8 @@ fun MainAppScaffold(
                             onRefresh = onRefreshPortal,
                             onCheckForUpdates = onCheckForUpdates,
                             onOpenUpdateDialog = onOpenUpdateDialog,
-                            half = youHalf
+                            half = youHalf,
+                            wide = wide
                         )
                         AppRoute.CampusHub -> com.arsdportal.ui.profile.CampusHubScreen(
                             onOpenCampusLinks = { navigateOnce(AppRoute.CampusLinks) },
@@ -600,7 +668,8 @@ fun MainAppScaffold(
                             onReadDocumentCache = onReadDocumentCache,
                             onRefreshNow = onRefreshPortal,
                             onClearPublicCache = onClearPublicCache,
-                            onSignInAgain = onSignInAgain
+                            onSignInAgain = onSignInAgain,
+                            wide = wide
                         )
                         AppRoute.CampusPictures -> CampusPicturesScreen(
                             onDownloadBytes = onDownloadDocumentBytes
@@ -681,6 +750,7 @@ fun MainAppScaffold(
                 }
                 }
             }
+        }
         }
     }
 }
@@ -848,6 +918,119 @@ private fun labelSizeFor(
     if (width <= available || width.value == 0f) return style.fontSize
     val scaled = style.fontSize.value * (available.value / width.value)
     return scaled.coerceAtLeast(MIN_LABEL_SP).sp
+}
+
+/**
+ * The five destinations down the side of a wide screen.
+ *
+ * It is the same navigation as the bottom bar, not a second one: the same five tabs in the same
+ * order, the same words from the same strings, the same icon for each, the same unread count on
+ * Notifications, the same selectable group with the tab role and the selected state, and the same
+ * second signal under the name so the open tab is not carried by colour alone. What changes is
+ * where it sits: down the side it costs no height, which is the thing a two-pane layout is short
+ * of, and it stays put while the pane beside it scrolls.
+ *
+ * You's two halves are not offered here. On a wide screen both halves are shown at once, so there
+ * is no choice between them to put in a bar.
+ */
+@Composable
+internal fun SideTabRail(
+    activeTab: PrimaryTab,
+    unreadCount: Int,
+    onSelect: (PrimaryTab) -> Unit
+) {
+    Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .width(96.dp)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .selectableGroup()
+                .padding(horizontal = 4.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            PrimaryTab.entries.forEach { tab ->
+                val selected = activeTab == tab
+                val labelRes = when (tab) {
+                    PrimaryTab.HOME -> R.string.tab_home
+                    PrimaryTab.ATTENDANCE -> R.string.tab_attendance
+                    PrimaryTab.ACADEMICS -> R.string.tab_academics
+                    PrimaryTab.NOTICES -> R.string.tab_notices
+                    PrimaryTab.PROFILE -> R.string.tab_profile
+                }
+                val label = stringResource(labelRes)
+                val count = if (tab == PrimaryTab.NOTICES) unreadCount else 0
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .selectable(
+                            selected = selected,
+                            role = Role.Tab,
+                            onClick = { onSelect(tab) }
+                        )
+                        .padding(horizontal = 2.dp, vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Box(contentAlignment = Alignment.TopEnd) {
+                        Icon(
+                            imageVector = when (tab) {
+                                PrimaryTab.HOME -> Icons.Filled.Home
+                                PrimaryTab.ATTENDANCE -> Icons.Filled.CheckCircle
+                                PrimaryTab.ACADEMICS -> Icons.AutoMirrored.Filled.MenuBook
+                                PrimaryTab.NOTICES -> Icons.Filled.Notifications
+                                PrimaryTab.PROFILE -> Icons.Filled.Person
+                            },
+                            contentDescription = null,
+                            tint = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                        if (count > 0) {
+                            val unreadText = pluralStringResource(R.plurals.unread_notices, count, count)
+                            Badge(
+                                modifier = Modifier.semantics { contentDescription = unreadText }
+                            ) {
+                                Text(if (count > 9) "9+" else count.toString())
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            letterSpacing = 0.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                        ),
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 3,
+                        softWrap = true,
+                        textAlign = TextAlign.Center
+                    )
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 4.dp)
+                            .width(20.dp)
+                            .height(3.dp)
+                            .clip(MaterialTheme.shapes.extraSmall)
+                            .background(
+                                if (selected) MaterialTheme.colorScheme.primary
+                                else Color.Transparent
+                            )
+                    )
+                }
+            }
+        }
+    }
 }
 
 /**
