@@ -72,7 +72,12 @@ object CellSplitter {
      * printed twice.
      */
     fun subjectOf(part: String): String? {
-        val tokens = part.split(Regex("\\s+")).filter { it.isNotBlank() }
+        val all = part.split(Regex("\\s+")).filter { it.isNotBlank() }
+        // The subject ends where the place begins. A room, a section or a period token is where the
+        // class is held, and everything after it - a room number, a teacher's initials - is not the
+        // subject. Without this cut, one class printed twice with two teachers ("... R-1 VN" and
+        // "... R-1 AS") read as two different subjects and was split into two rows.
+        val tokens = all.takeWhile { placeOf(it) == null }
         val subjects = tokens.filter { looksLikeSubjectToken(it) }
             .map { it.trim().trim(',', '.', '(', ')', '/').lowercase(Locale.US) }
             .filterNot { it in COURSE_WORDS }
