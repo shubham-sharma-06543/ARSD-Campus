@@ -967,16 +967,20 @@ object AppUpdater {
         try {
             if (conn.responseCode !in 200..299) return@runCatching null
             val text = conn.inputStream.use { BufferedReader(InputStreamReader(it, Charsets.UTF_8)).readText() }
-            text.lineSequence().mapNotNull { line ->
+            val published = text.lineSequence().mapNotNull { line ->
                 val parts = line.trim().split(Regex("\\s+"))
-                if (parts.size >= 2) {
-                    val hash = parts[0].trim().lowercase(Locale.US)
-                    val file = parts[1].trim().removePrefix("*")
-                    if (hash.matches(Regex("[0-9a-f]{64}")) &&
-                        (file.equals(apkFileName, ignoreCase = true) || file.endsWith(".apk", ignoreCase = true))
-                    ) hash else null
-                } else null
-            }.firstOrNull()
+                if (parts.size < 2) return@mapNotNull null
+                val hash = parts[0].trim().lowercase(Locale.US)
+                val file = parts[1].trim().removePrefix("*")
+                if (hash.matches(Regex("[0-9a-f]{64}"))) hash to file else null
+            }.toList()
+            // The line for this release's own file wins. A list with a single update in it is also
+            // unambiguous. Anything else is left alone: a hash taken from a different file would
+            // fail the check and tell the student the download had been changed on the way.
+            published.firstOrNull { it.second.equals(apkFileName, ignoreCase = true) }?.first
+                ?: published.filter { it.second.endsWith(".apk", ignoreCase = true) }
+                    .singleOrNull()
+                    ?.first
         } finally {
             conn.disconnect()
         }
