@@ -2,6 +2,15 @@ package com.arsdportal.ui.navigation
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -738,42 +747,110 @@ internal fun BottomTabBar(
     unreadCount: Int,
     onSelect: (PrimaryTab) -> Unit
 ) {
+    val labels = PrimaryTab.entries.map { tab ->
+        stringResource(
+            when (tab) {
+                PrimaryTab.HOME -> R.string.tab_home
+                PrimaryTab.ATTENDANCE -> R.string.tab_attendance
+                PrimaryTab.ACADEMICS -> R.string.tab_academics
+                PrimaryTab.NOTICES -> R.string.tab_notices
+                PrimaryTab.PROFILE -> R.string.tab_profile
+            }
+        )
+    }
     Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
-        Row(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 // The gesture bar and the three-button bar sit under the app on a modern phone, so
                 // the tabs are padded clear of them rather than drawn behind them.
                 .windowInsetsPadding(WindowInsets.navigationBars)
-                .selectableGroup()
-                .padding(horizontal = 2.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically
         ) {
-            PrimaryTab.entries.forEach { tab ->
-                val labelRes = when (tab) {
-                    PrimaryTab.HOME -> R.string.tab_home
-                    PrimaryTab.ATTENDANCE -> R.string.tab_attendance
-                    PrimaryTab.ACADEMICS -> R.string.tab_academics
-                    PrimaryTab.NOTICES -> R.string.tab_notices
-                    PrimaryTab.PROFILE -> R.string.tab_profile
+            val density = LocalDensity.current
+            val measurer = rememberTextMeasurer()
+            val baseStyle = MaterialTheme.typography.labelSmall.copy(
+                fontSize = BASE_LABEL_SP.sp,
+                letterSpacing = 0.sp
+            )
+            // What one tab gets: the row's own padding and the four gaps come off the width first.
+            val slot = (maxWidth - ROW_PADDING * 2 - GAP * 4) / 5
+            val usable = slot - ITEM_PADDING * 2
+            // Whether the five names fit on one line each, measured rather than assumed: the text
+            // setting is the student's, so "does it fit" is a question about their phone and their
+            // setting, not a constant.
+            val widest = labels.maxOf { measurer.measure(it, style = baseStyle, maxLines = 1).size.width }
+            val allFiveFit = with(density) { widest.toDp() } <= usable
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup()
+                    .padding(horizontal = ROW_PADDING, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(GAP),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PrimaryTab.entries.forEachIndexed { index, tab ->
+                    val selected = activeTab == tab
+                    // Above the point where five names stop fitting, only the open tab is named.
+                    // Five words at a large text setting cannot share a phone's width, and a word
+                    // broken in half ("Atten / dance") is worse than a name the student can find
+                    // again from the mark and the spoken label.
+                    val showLabel = allFiveFit || selected
+                    TabBarItem(
+                        label = labels[index],
+                        icon = when (tab) {
+                            PrimaryTab.HOME -> Icons.Filled.Home
+                            PrimaryTab.ATTENDANCE -> Icons.Filled.CheckCircle
+                            PrimaryTab.ACADEMICS -> Icons.AutoMirrored.Filled.MenuBook
+                            PrimaryTab.NOTICES -> Icons.Filled.Notifications
+                            PrimaryTab.PROFILE -> Icons.Filled.Person
+                        },
+                        selected = selected,
+                        unreadCount = if (tab == PrimaryTab.NOTICES) unreadCount else 0,
+                        showLabel = showLabel,
+                        labelFontSize = if (showLabel) {
+                            labelSizeFor(labels[index], baseStyle, measurer, usable, density)
+                        } else {
+                            BASE_LABEL_SP.sp
+                        },
+                        onClick = { onSelect(tab) }
+                    )
                 }
-                TabBarItem(
-                    label = stringResource(labelRes),
-                    icon = when (tab) {
-                        PrimaryTab.HOME -> Icons.Filled.Home
-                        PrimaryTab.ATTENDANCE -> Icons.Filled.CheckCircle
-                        PrimaryTab.ACADEMICS -> Icons.AutoMirrored.Filled.MenuBook
-                        PrimaryTab.NOTICES -> Icons.Filled.Notifications
-                        PrimaryTab.PROFILE -> Icons.Filled.Person
-                    },
-                    selected = activeTab == tab,
-                    unreadCount = if (tab == PrimaryTab.NOTICES) unreadCount else 0,
-                    onClick = { onSelect(tab) }
-                )
             }
         }
     }
+}
+
+/** The name's size at a normal text setting, before the phone and the setting are taken into account. */
+private const val BASE_LABEL_SP = 10f
+
+/**
+ * The smallest a selected name may be drawn. It is the normal-size label, so a student who raised
+ * their text setting never ends up reading a name smaller than the one at 1x.
+ */
+private const val MIN_LABEL_SP = 10f
+
+private val ROW_PADDING = 2.dp
+private val GAP = 2.dp
+private val ITEM_PADDING = 2.dp
+
+/**
+ * The size the name is drawn at: the base size when it fits, and a smaller one when it does not.
+ *
+ * Only the open tab's name is ever shrunk, and only as far as [MIN_LABEL_SP]. The name is never
+ * wrapped and never ellipsised: a truncated name is not a name, and the tab is the one place a
+ * student looks to know where they are.
+ */
+private fun labelSizeFor(
+    label: String,
+    style: TextStyle,
+    measurer: TextMeasurer,
+    available: Dp,
+    density: Density
+): TextUnit {
+    val width = with(density) { measurer.measure(label, style = style, maxLines = 1).size.width.toDp() }
+    if (width <= available || width.value == 0f) return style.fontSize
+    val scaled = style.fontSize.value * (available.value / width.value)
+    return scaled.coerceAtLeast(MIN_LABEL_SP).sp
 }
 
 /**
@@ -840,8 +917,20 @@ private fun RowScope.TabBarItem(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     selected: Boolean,
     onClick: () -> Unit,
-    unreadCount: Int = 0
+    unreadCount: Int = 0,
+    showLabel: Boolean = true,
+    labelFontSize: TextUnit = BASE_LABEL_SP.sp
 ) {
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(
+        fontSize = labelFontSize,
+        letterSpacing = 0.sp,
+        // Colour is not the only signal: the selected name is bold as well.
+        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+    )
+    // One line of the name, reserved by every tab whether it draws a name or not. That is what
+    // keeps the five marks on one line: a tab with a name and a tab without it must not push each
+    // other up or down.
+    val lineHeight: Dp = with(LocalDensity.current) { (labelStyle.fontSize * 1.3f).toDp() }
     Column(
         modifier = Modifier
             .weight(1f)
@@ -851,7 +940,10 @@ private fun RowScope.TabBarItem(
                 role = Role.Tab,
                 onClick = onClick
             )
-            .padding(horizontal = 2.dp, vertical = 6.dp),
+            // A tab drawn without its name still has to be read out as that tab, so the name goes
+            // on the item's own semantics when it is not on the screen.
+            .then(if (showLabel) Modifier else Modifier.semantics { contentDescription = label })
+            .padding(horizontal = ITEM_PADDING, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -877,28 +969,28 @@ private fun RowScope.TabBarItem(
             }
         }
         Spacer(Modifier.height(4.dp))
-        Text(
-            text = label,
-            // Ten sp with no letter spacing, down from the 11 sp the shipped bar drew: five names do
-            // not fit on the narrowest phone at 11 sp. It scales with the text setting like every
-            // other size in the app, so a student at 1.5x reads it at 15 sp.
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 10.sp,
-                letterSpacing = 0.sp,
-                // Colour is not the only signal: the selected name is bold as well.
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-            ),
-            color = if (selected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            // The name is never cut. It wraps, and the bar grows with it, which is the only way five
-            // names and a large text setting can both be true.
-            maxLines = 3,
-            softWrap = true,
-            textAlign = TextAlign.Center
-        )
+        Box(
+            modifier = Modifier.height(lineHeight),
+            contentAlignment = Alignment.Center
+        ) {
+            if (showLabel) {
+                Text(
+                    text = label,
+                    style = labelStyle,
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    // One line, whole. It is measured before it is drawn (labelSizeFor), so the
+                    // size it is drawn at is a size it fits at; there is nothing left to wrap or
+                    // to cut.
+                    maxLines = 1,
+                    softWrap = false,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
         // A second signal beside the tint and the weight: a bar under the selected tab, so colour is
         // never the only thing that says which tab is open.
         Box(
