@@ -1283,7 +1283,13 @@ object ExamsRepository {
                 }
                 if (subjectPrinted.length >= 2 && subjectPrinted != blockSubject) {
                     blockSubject = subjectPrinted
-                    blockSemester = printedSemester
+                    // Only when the row prints one. This used to be an unconditional assignment,
+                    // so the first row that named a subject in a block wiped the semester the
+                    // block's date line had printed ("04th Dec.,2026      III"), and every row
+                    // under it was then dropped for having no semester at all. That is how a
+                    // student on those sheets came to see no exam dates: the date was read, the
+                    // semester was read, and the block then threw the semester away.
+                    if (printedSemester.isNotBlank()) blockSemester = printedSemester
                 }
                 // Carried only when the block's semester is known; a row in a block that never
                 // prints one stays dropped, because there is nothing to carry.
