@@ -190,7 +190,15 @@ internal fun TimetableTab(
             // semester and section, when the college posted it, and that a wrong guess can be
             // corrected here. Seeing the source before the week is what lets a student catch a
             // sheet from the wrong section before they trust a single row of it.
-            item { TimetableSourceCard(sheet = state.autoTimetable, loading = state.autoTimetableLoading) }
+            item {
+                TimetableSourceCard(
+                    sheet = state.autoTimetable,
+                    loading = state.autoTimetableLoading,
+                    // A build that failed used to read as "not been read yet": the recorded reason
+                    // was written to the state and shown nowhere. The card now says which it is.
+                    error = state.autoTimetableError ?: state.autoTimetable?.problem
+                )
+            }
             // One line, a count and nothing else. Everything on this screen is a class that matched
             // one of his papers; what did not match is not shown, only counted.
             val unmatched = state.autoTimetable?.unmatchedCells ?: 0
@@ -683,14 +691,14 @@ private fun WeekClassRow(
  * claimed before the sheet has been read: the card says that instead.
  */
 @Composable
-private fun TimetableSourceCard(sheet: AutoTimetableResult?, loading: Boolean) {
+private fun TimetableSourceCard(sheet: AutoTimetableResult?, loading: Boolean, error: String? = null) {
     CleanSurfaceCard {
         if (sheet == null || sheet.courseLabel.isBlank()) {
             Text(
-                text = if (loading) {
-                    "Reading the college's timetable sheet..."
-                } else {
-                    "The college's timetable sheet has not been read yet. Pull to refresh."
+                text = when {
+                    loading -> "Reading the college's timetable sheet..."
+                    !error.isNullOrBlank() -> error
+                    else -> "The college's timetable sheet has not been read yet. Pull to refresh."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant

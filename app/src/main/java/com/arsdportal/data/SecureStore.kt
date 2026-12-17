@@ -135,13 +135,6 @@ class SecureStore(context: Context) {
         set(v) = prefs.edit().putLong("pyqCacheAt", v).apply()
 
     /** The change list of the version installed through the app, so Settings can show it. */
-    var notesForVersion: String
-        get() = prefs.getString("notesForVersion", "") ?: ""
-        set(v) = prefs.edit().putString("notesForVersion", v).apply()
-
-    var notesForVersionText: String
-        get() = prefs.getString("notesForVersionText", "") ?: ""
-        set(v) = prefs.edit().putString("notesForVersionText", v).apply()
 
     var dismissedUpdateTag: String
         get() = prefs.getString("dismissedUpdateTag", "") ?: ""

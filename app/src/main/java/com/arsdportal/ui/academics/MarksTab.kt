@@ -85,13 +85,18 @@ internal fun MarksTab(
         val usedCtIndices = HashSet<Int>()
         val combined = ArrayList<MarksRow>(snap.marks.size + snap.classTest.size)
         snap.marks.forEach { m ->
-            val ctIdx = snap.classTest.indexOfFirst { ctRow ->
-                if (m.paperCode.isNotBlank() && ctRow.paperCode.isNotBlank()) {
-                    ctRow.paperCode.equals(m.paperCode, ignoreCase = true)
-                } else {
-                    ctRow.paperName.equals(m.paperName, ignoreCase = true)
-                }
-            }
+            // A class-test row is claimed once. indexOfFirst alone handed the same row to every
+            // marks row that matched it, so two papers sharing a code or a name were both shown
+            // that one row's class test and assignment.
+            val ctIdx = snap.classTest.withIndex().firstOrNull { (idx, ctRow) ->
+                idx !in usedCtIndices && (
+                    if (m.paperCode.isNotBlank() && ctRow.paperCode.isNotBlank()) {
+                        ctRow.paperCode.equals(m.paperCode, ignoreCase = true)
+                    } else {
+                        ctRow.paperName.equals(m.paperName, ignoreCase = true)
+                    }
+                    )
+            }?.index ?: -1
             if (ctIdx >= 0) {
                 usedCtIndices.add(ctIdx)
                 val ct = snap.classTest[ctIdx]
