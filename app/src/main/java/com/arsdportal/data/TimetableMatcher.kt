@@ -64,6 +64,21 @@ object TimetableMatcher {
     fun resolve(cellText: String, teacherText: String, registered: List<RegisteredPaper>): TimetableMatch {
         if (registered.isEmpty()) return TimetableMatch.Unresolved
 
+        // A cell that is nothing but a registered paper's code, or nothing but its full name, is a
+        // class even though it carries no place: some sheets print the code alone in its own cell.
+        // Exact only, normalised for case and spacing, so a header ("PAPER CODE", "Subject") is
+        // still refused and nothing fuzzy gets through the gate.
+        val wholeKey = nameKey(cellText)
+        if (wholeKey.length >= 4) {
+            registered.filter { nameKey(it.name) == wholeKey }
+                .singleOrNull()?.let { return TimetableMatch.Resolved(it, MatchKind.NAME) }
+        }
+        val wholeCode = CourseTimetableEngine.normalizePaperCode(cellText.trim())
+        if (wholeCode.isNotEmpty()) {
+            registered.filter { CourseTimetableEngine.normalizePaperCode(it.code) == wholeCode }
+                .singleOrNull()?.let { return TimetableMatch.Resolved(it, MatchKind.CODE) }
+        }
+
         // A cell must look like a class before any name, code or short form can be read from it:
         // a subject token plus a place. A header, a department label or a teacher row has neither,
         // and those are exactly the cells that were being claimed. The teacher rule below is the

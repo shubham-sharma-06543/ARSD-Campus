@@ -50,6 +50,23 @@ class TimetableMatcherTest {
     }
 
     @Test
+    fun aHeaderOrAPeriodRowIsStillRefused() {
+        // The class gate exists to stop headers being claimed as classes. A cell that is exactly a
+        // paper's code or name now gets through it; these shapes must not.
+        val headers = listOf(
+            "PAPER CODE", "Subject", "Teacher Name", "Room", "DAY", "TIME", "I 8:30-9:30",
+            "II 9:30-10:30", "GE", "DSC-1"
+        )
+        for (header in headers) {
+            assertEquals(
+                header,
+                null,
+                (TimetableMatcher.resolve(header, "", papers) as? TimetableMatch.Resolved)?.paper?.name
+            )
+        }
+    }
+
+    @Test
     fun aTeacherWhoTeachesTwoPapersOnlyDecidesWhenSomethingElseAgrees() {
         // The teacher rung is weak evidence on its own: picking between two papers a teacher
         // teaches would put the wrong class on a student's timetable.
