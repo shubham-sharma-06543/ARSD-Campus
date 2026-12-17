@@ -270,7 +270,7 @@ class ReleaseFixesVerificationTest {
         assertNotNull(none)
         assertEquals(PublicLoadState.NothingFound, none!!.state)
         assertEquals(
-            "arsdcollege.ac.in answered, but the app could not read a list of societies from it just now.",
+            "The college's website answered, but the app could not read a list of societies from it just now.",
             none.message
         )
         assertEquals("Check again", none.actionLabel)
@@ -279,21 +279,24 @@ class ReleaseFixesVerificationTest {
         val down = publicLoadNotice(PublicSource.Societies, 0, PublicFetchOutcome.Failed)
         assertNotNull(down)
         assertEquals(PublicLoadState.CouldNotLoad, down!!.state)
-        assertEquals("Could not load societies from arsdcollege.ac.in.", down.message)
+        assertEquals(
+            "Oops. The societies could not be loaded from the college's website. Try again in a moment.",
+            down.message
+        )
         assertEquals("Try again", down.actionLabel)
 
         // A saved list is showing, so the screen has to say it is old.
         val staleAfterFailure = publicLoadNotice(PublicSource.Societies, 4, PublicFetchOutcome.Failed)
         assertEquals(PublicLoadState.ShowingSaved, staleAfterFailure!!.state)
         assertEquals(
-            "Showing saved societies. They could not be refreshed from arsdcollege.ac.in.",
+            "Showing the saved societies. The college's website did not answer, so they could not be refreshed.",
             staleAfterFailure.message
         )
         assertEquals("Try again", staleAfterFailure.actionLabel)
 
         val staleAfterEmpty = publicLoadNotice(PublicSource.Societies, 4, PublicFetchOutcome.EmptyFromSite)
         assertEquals(PublicLoadState.ShowingSaved, staleAfterEmpty!!.state)
-        assertTrue(staleAfterEmpty.message.contains("Showing saved societies"))
+        assertTrue(staleAfterEmpty.message.contains("Showing the saved societies"))
         assertFalse(staleAfterEmpty.message.contains("listed none"))
         // Both are "showing saved", but the action follows the fact: the site being unreachable
         // is a retry, the site answering with nothing is a re-check.

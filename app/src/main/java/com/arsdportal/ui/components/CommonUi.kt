@@ -1064,8 +1064,8 @@ fun SavedListNotice(notice: PublicLoadNotice, onRetry: () -> Unit) {
  * A site that answered with nothing and a site that could not be reached are not the same news.
  */
 fun publicEmptyTitle(notice: PublicLoadNotice?, fallback: String): String = when (notice?.state) {
-    com.arsdportal.data.PublicLoadState.NothingFound -> "Nothing listed"
-    com.arsdportal.data.PublicLoadState.CouldNotLoad -> "Could not load"
+    com.arsdportal.data.PublicLoadState.NothingFound -> "Nothing listed yet"
+    com.arsdportal.data.PublicLoadState.CouldNotLoad -> "That did not load"
     else -> fallback
 }
 

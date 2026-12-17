@@ -853,7 +853,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 is FeedRead.Unreadable -> _state.update { it.copy(feedProblem = read.reason) }
-                null -> _state.update { it.copy(feedProblem = "The channel could not be read just now.") }
+                null -> _state.update { it.copy(feedProblem = com.arsdportal.core.PlainLanguage.COULD_NOT_READ_CHANNEL) }
             }
             _state.update { it.copy(feedLoading = false) }
         }
@@ -1001,7 +1001,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (items == null) {
                     _state.update {
                         it.copy(
-                            studyNotesError = "Study notes could not be loaded. Check your connection and try again."
+                            studyNotesError = com.arsdportal.core.PlainLanguage.COULD_NOT_LOAD_NOTES
                         )
                     }
                 } else {
@@ -1019,7 +1019,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * is shown immediately and never replaced by an empty screen when a fetch fails.
      */
     fun loadPyq(force: Boolean = false) {
-        if (_state.value.pyqLoading && !force) return
+        // A second tap while the first search is still out does nothing: the retry the screen
+        // offers must not send the same request twice.
+        if (pyqJob?.isActive == true) return
         val snap = _state.value.snapshot ?: return
         val cached = PyqSource.decodeCache(store.pyqCache)
         val cacheAge = System.currentTimeMillis() - store.pyqCacheAt
@@ -1315,7 +1317,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     it.copy(
                         loginBusy = false,
                         loginStage = null,
-                        loginError = "No internet connection. Check Wi-Fi or mobile data and try again.",
+                        loginError = com.arsdportal.core.PlainLanguage.NO_CONNECTION,
                         loginErrorKind = LoginErrorKind.UNREACHABLE
                     )
                 }
@@ -1339,7 +1341,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     it.copy(
                         loginBusy = false,
                         loginStage = null,
-                        loginError = "Could not sign in right now. Please try again shortly.",
+                        // Not a rejected password: something the app did not expect went wrong,
+                        // and telling him to check his details would blame him for it.
+                        loginError = com.arsdportal.core.PlainLanguage.SOMETHING_WENT_WRONG,
                         loginErrorKind = LoginErrorKind.OTHER
                     )
                 }
@@ -1634,7 +1638,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         syncStage = null,
                         sessionExpired = true,
                         freshness = if (cur.snapshot != null) DataFreshness.CACHED else DataFreshness.FAILED,
-                        syncError = "The college signed you out. Sign in again to refresh your records."
+                        syncError = com.arsdportal.core.PlainLanguage.SESSION_ENDED
                     )
                 }
             } catch (e: LoginFailedException) {
@@ -1676,7 +1680,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         syncing = false,
                         syncStage = null,
                         freshness = if (cur.snapshot != null) DataFreshness.CACHED else DataFreshness.FAILED,
-                        syncError = if (userInitiated) "Could not refresh from the portal right now." else null
+                        syncError = if (userInitiated) com.arsdportal.core.PlainLanguage.COULD_NOT_REFRESH else null
                     )
                 }
             }
@@ -1828,14 +1832,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     it.copy(
                         deptTimetables = links,
                         deptTimetablesLoading = false,
-                        deptTimetablesError = if (links.isEmpty()) "Could not load department timetables right now." else null
+                        deptTimetablesError = if (links.isEmpty()) com.arsdportal.core.PlainLanguage.COULD_NOT_LOAD_TIMETABLES else null
                     )
                 }
             }.onFailure {
                 _state.update {
                     it.copy(
                         deptTimetablesLoading = false,
-                        deptTimetablesError = "Could not load department timetables. Check internet connection."
+                        deptTimetablesError = com.arsdportal.core.PlainLanguage.COULD_NOT_LOAD_TIMETABLES
                     )
                 }
             }

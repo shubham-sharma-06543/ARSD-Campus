@@ -85,13 +85,13 @@ class PortalClient(private val http: NetworkClient = NetworkClient()) {
         val url = finalUrl.lowercase(Locale.US)
         return when {
             url.contains("generate_std_password") ->
-                "The college did not accept your roll number, name or password. Check them, or create your password on the portal."
+                "The college did not accept that roll number, name and password. Check them, or generate your password on the portal and try again."
             html.contains("invalid", ignoreCase = true) || html.contains("incorrect", ignoreCase = true) ->
-                "The college did not accept your roll number, name or password."
+                "The college did not accept that roll number, name and password. Check them, then try again."
             html.contains("txtpassword", ignoreCase = true) ->
-                "The college did not accept your roll number, name or password."
+                "The college did not accept that roll number, name and password. Check them, then try again."
             else ->
-                "The college did not accept your sign-in. Check your details and try again."
+                "The college did not accept that sign-in. Check your details, then try again."
         }
     }
 

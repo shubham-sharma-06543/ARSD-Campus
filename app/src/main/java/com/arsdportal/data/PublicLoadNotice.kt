@@ -73,26 +73,26 @@ fun publicLoadNotice(
         PublicLoadNotice(
             PublicLoadState.ShowingSaved,
             PublicFetchOutcome.EmptyFromSite,
-            "Showing saved ${source.plural}. arsdcollege.ac.in answered, but the app could not read a list from it just now."
+            "Showing the saved ${source.plural}. The college's website answered, but the app could not read a list from it just now."
         )
     } else {
         PublicLoadNotice(
             PublicLoadState.NothingFound,
             PublicFetchOutcome.EmptyFromSite,
-            "arsdcollege.ac.in answered, but the app could not read a list of ${source.plural} from it just now."
+            "The college's website answered, but the app could not read a list of ${source.plural} from it just now."
         )
     }
     PublicFetchOutcome.Failed -> if (itemCount > 0) {
         PublicLoadNotice(
             PublicLoadState.ShowingSaved,
             PublicFetchOutcome.Failed,
-            "Showing saved ${source.plural}. They could not be refreshed from arsdcollege.ac.in."
+            "Showing the saved ${source.plural}. The college's website did not answer, so they could not be refreshed."
         )
     } else {
         PublicLoadNotice(
             PublicLoadState.CouldNotLoad,
             PublicFetchOutcome.Failed,
-            "Could not load ${source.plural} from arsdcollege.ac.in."
+            "Oops. The ${source.plural} could not be loaded from the college's website. Try again in a moment."
         )
     }
 }

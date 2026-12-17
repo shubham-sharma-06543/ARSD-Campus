@@ -374,17 +374,29 @@ fun CampusLinksScreen(
 
         val nothingVisible = filteredForms.isEmpty() && filteredLib.isEmpty() &&
             filteredSupport.isEmpty() && filteredDepts.isEmpty() && filteredPortal.isEmpty()
-        if (q.isNotEmpty() && nothingVisible) {
+        // Something is always said here. With a search, the words are about the search; with no
+        // search, they are about the section, because a category with nothing in it used to leave
+        // the screen completely empty.
+        if (nothingVisible) {
             item {
-                EmptyOrErrorState(
-                    title = "No matching campus services",
-                    body = "Try clearing your search or switching Category.",
-                    actionLabel = "Reset filter",
-                    onAction = {
-                        serviceQuery = ""
-                        selectedSection = "ALL"
-                    }
-                )
+                if (q.isNotEmpty()) {
+                    EmptyOrErrorState(
+                        title = "No matching campus services",
+                        body = "Nothing here matches \"$q\". Try a shorter search, or switch Category.",
+                        actionLabel = "Clear search",
+                        onAction = {
+                            serviceQuery = ""
+                            selectedSection = "ALL"
+                        }
+                    )
+                } else {
+                    EmptyOrErrorState(
+                        title = "Nothing in this section yet",
+                        body = "This category has no links right now. The other categories still do.",
+                        actionLabel = "Show all",
+                        onAction = { selectedSection = "ALL" }
+                    )
+                }
             }
         }
     }
