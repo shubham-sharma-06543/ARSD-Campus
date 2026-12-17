@@ -1238,6 +1238,50 @@ object ExamsRepository {
                 }
             }
             for ((rawCode, code) in codesOnLine) {
+                // The block's subject and semester are read from every row that prints them,
+                // including rows for papers that are not his: the sheet states the semester once
+                // per subject block, and the row that states it often belongs to another paper.
+                // Reading it only from his own rows is why a row with no semester of its own was
+                // dropped even though the block above it had printed one.
+                // The same paper code is printed for several semesters on these sheets, so the
+                // number printed just before the code on the row decides whether it is his
+                // sitting at all.
+                val beforeCode = line.substring(0, line.indexOf(rawCode).coerceAtLeast(0))
+                // The CBCS sheets print the semester as a roman numeral ("III") where the NEP sheets
+                // print a number, so both are read and turned into the same digit. Without this,
+                // every row of the December 2026 CBCS sheet was dropped: 0 of its 539 code rows
+                // print a digit semester and 464 print a roman one.
+                val semPrinted = Regex("(?:^|\\s)(\\d{1,2})\\s*$").find(beforeCode)?.groupValues?.get(1)
+                    ?: Regex("(?:^|\\s)(I{1,3}|IV|V|VI{0,3})\\s*$").find(beforeCode)?.groupValues?.get(1)
+                val printedSemester = semPrinted?.let { SemesterText.arabic(it) }.orEmpty()
+                // The subject column, which is what a block is grouped by: everything before the
+                // semester column when the row prints one, and the whole left column when it does
+                // not. A row that names no subject of its own continues the block above it.
+                val subjectPrinted = if (semPrinted != null) {
+                    beforeCode.substring(0, beforeCode.lastIndexOf(semPrinted)).trim()
+                } else {
+                    beforeCode.trim()
+                }
+                // What marks a new block is a semester appearing, not a change of subject name:
+                // the sheet prints the semester once, on whichever paper opens the block, and that
+                // row is usually not the student's own. A row that prints a semester starts a block
+                // with that semester. A row that names a new subject and prints no semester starts
+                // a block whose semester is unknown, so the rows under it are dropped rather than
+                // borrowing the semester above them. A row that prints neither continues the block.
+                // A weekday in the left column is the date's own line ("Friday   61013921  IT
+                // Tools"), not a subject: it must not end the block the date opened.
+                val weekdayOnly = Regex(
+                    "^(mon|tue|wed|thu|fri|sat|sun)[a-z]*\\.?$",
+                    RegexOption.IGNORE_CASE
+                ).matches(subjectPrinted)
+                val newSubject = subjectPrinted.length >= 2 && subjectPrinted != blockSubject && !weekdayOnly
+                if (printedSemester.isNotBlank()) {
+                    blockSubject = subjectPrinted
+                    blockSemester = printedSemester
+                } else if (newSubject) {
+                    blockSubject = subjectPrinted
+                    blockSemester = ""
+                }
                 if (code !in targetSet) continue
                 // The row's own words, plus the wrapped lines that belong to it: a description in
                 // this sheet runs onto the lines below and carries the limiting phrase with it.
@@ -1262,35 +1306,6 @@ object ExamsRepository {
                 // when it is the same paper on the same date.
                 val date = rowDate ?: announcedDate ?: headerDate ?: continue
                 if (out.any { it.code == code && it.dateText == date }) continue
-                // The same paper code is printed for several semesters on these sheets, so the
-                // number printed just before the code on the row decides whether it is his
-                // sitting at all.
-                val beforeCode = line.substring(0, line.indexOf(rawCode).coerceAtLeast(0))
-                // The CBCS sheets print the semester as a roman numeral ("III") where the NEP sheets
-                // print a number, so both are read and turned into the same digit. Without this,
-                // every row of the December 2026 CBCS sheet was dropped: 0 of its 539 code rows
-                // print a digit semester and 464 print a roman one.
-                val semPrinted = Regex("(?:^|\\s)(\\d{1,2})\\s*$").find(beforeCode)?.groupValues?.get(1)
-                    ?: Regex("(?:^|\\s)(I{1,3}|IV|V|VI{0,3})\\s*$").find(beforeCode)?.groupValues?.get(1)
-                val printedSemester = semPrinted?.let { SemesterText.arabic(it) }.orEmpty()
-                // The subject column, which is what a block is grouped by: everything before the
-                // semester column when the row prints one, and the whole left column when it does
-                // not. A row that names no subject of its own continues the block above it.
-                val subjectPrinted = if (semPrinted != null) {
-                    beforeCode.substring(0, beforeCode.lastIndexOf(semPrinted)).trim()
-                } else {
-                    beforeCode.trim()
-                }
-                if (subjectPrinted.length >= 2 && subjectPrinted != blockSubject) {
-                    blockSubject = subjectPrinted
-                    // Only when the row prints one. This used to be an unconditional assignment,
-                    // so the first row that named a subject in a block wiped the semester the
-                    // block's date line had printed ("04th Dec.,2026      III"), and every row
-                    // under it was then dropped for having no semester at all. That is how a
-                    // student on those sheets came to see no exam dates: the date was read, the
-                    // semester was read, and the block then threw the semester away.
-                    if (printedSemester.isNotBlank()) blockSemester = printedSemester
-                }
                 // Carried only when the block's semester is known; a row in a block that never
                 // prints one stays dropped, because there is nothing to carry.
                 val semesterCarried = printedSemester.isBlank() && blockSemester.isNotBlank()
