@@ -74,6 +74,7 @@ import com.arsdportal.data.PublicLoadState
 import com.arsdportal.data.PublicSource
 import com.arsdportal.data.TimetableCodec
 import com.arsdportal.ui.components.CleanSurfaceCard
+import com.arsdportal.ui.components.EmptyStateRow
 import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.LoadingLine
 import com.arsdportal.ui.components.PortalStatusBanners
@@ -576,7 +577,11 @@ fun HomeScreen(
                     // sentence uses. It replaces the ring, it is not the ring back: no circle, no
                     // animation, and the card's own sentence already says the percentage and the
                     // target, so nothing is left to be read from the line alone.
-                    Spacer(Modifier.height(Spacing.tight))
+                    //
+                    // A bar is a control-sized thing, so it gets more air above it than a line of
+                    // text does: at 4dp, and at the largest text size, it read as an underline of
+                    // the sentence above it rather than as a separate fact.
+                    Spacer(Modifier.height(Spacing.medium))
                     val fraction = (snap.overallPercentExact / 100.0).toFloat().coerceIn(0f, 1f)
                     Box(
                         modifier = Modifier
@@ -640,11 +645,16 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (exam == null) {
+                    // On the line, not in the middle: "No exams scheduled right now" wraps to
+                    // two lines at the largest text size, and a centred mark landed between them.
                     Icon(
                         imageVector = Icons.Filled.DateRange,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .size(20.dp)
+                            .align(Alignment.Top)
                     )
                     Spacer(Modifier.width(8.dp))
                 }
@@ -738,20 +748,9 @@ fun HomeScreen(
                             Text(stringResource(R.string.home_try_again))
                         }
                     }
-                    latest == null -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Filled.Campaign,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.home_no_circulars),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    latest == null -> EmptyStateRow(
+                        text = stringResource(R.string.home_no_circulars)
+                    )
                     else -> {
                         Text(
                             text = latest.title,
@@ -987,23 +986,35 @@ private fun QuickTile(
         modifier = modifier.heightIn(min = Spacing.tile),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        // The same 1.5dp edge every card uses. At 1dp the tiles were the one family in the app
+        // drawn with a lighter pen than the cards beside them.
+        border = androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp)
-                )
-            } else if (painter != null) {
-                Icon(
-                    painter = painter,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp)
-                )
+            // The mark sits on a tinted chip of its own instead of floating as a bare glyph, so a
+            // tile reads as one object rather than as an icon that happens to be in a box.
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                } else if (painter != null) {
+                    Icon(
+                        painter = painter,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
             Spacer(Modifier.height(6.dp))
             Text(

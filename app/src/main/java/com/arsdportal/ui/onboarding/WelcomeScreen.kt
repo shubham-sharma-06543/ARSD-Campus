@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.arsdportal.R
+import com.arsdportal.ui.components.AppMarkHeader
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.EntryLegalPage
 import com.arsdportal.ui.components.EntryLegalReader
@@ -68,16 +69,28 @@ fun WelcomeScreen(onSignIn: () -> Unit) {
     var legalPage by rememberSaveable { mutableStateOf<EntryLegalPage?>(null) }
 
     Scaffold { innerPadding ->
-        Column(
+        // The words sit in the middle of the screen rather than at the top of it. The screen
+        // carries about half a phone's height of writing, and pinned to the top the rest was a
+        // blank half: on the first screen a student ever sees, that reads as a page that stopped
+        // loading. When the writing needs the whole screen it scrolls exactly as it did.
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(innerPadding),
+            contentAlignment = Alignment.Center
+        ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Spacing.screen, vertical = Spacing.screen)
                 .semantics { paneTitle = "Welcome to ARSD Campus" },
             verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards)
         ) {
-            BrandHeader()
+            AppMarkHeader(
+                title = stringResource(R.string.app_name),
+                subtitle = stringResource(R.string.welcome_independent)
+            )
 
             Text(
                 text = stringResource(R.string.welcome_title),
@@ -141,6 +154,7 @@ fun WelcomeScreen(onSignIn: () -> Unit) {
                 }
             }
         }
+        }
     }
 
     legalPage?.let { page ->
@@ -148,63 +162,6 @@ fun WelcomeScreen(onSignIn: () -> Unit) {
     }
 }
 
-/**
- * The badge and the app's name, with the one line that says whose app this is.
- *
- * At a large text size the badge moves above the name rather than squeezing it, the way the
- * sign-in screen's header already does: "ARSD Campus" was breaking in half beside a square.
- */
-@Composable
-private fun BrandHeader() {
-    val badge: @Composable () -> Unit = {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(MaterialTheme.shapes.medium)
-                .background(MaterialTheme.colorScheme.primary)
-                .clearAndSetSemantics { },
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "AR",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimary
-            )
-        }
-    }
-    val titles: @Composable () -> Unit = {
-        Column {
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.semantics { heading() }
-            )
-            Text(
-                text = stringResource(R.string.welcome_independent),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-    }
-    if (LocalDensity.current.fontScale >= 1.5f) {
-        Column(Modifier.padding(top = Spacing.insideCard)) {
-            badge()
-            Spacer(Modifier.height(Spacing.medium))
-            titles()
-        }
-    } else {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(top = Spacing.insideCard)
-        ) {
-            badge()
-            Spacer(Modifier.width(Spacing.betweenCards))
-            titles()
-        }
-    }
-}
 
 /**
  * One thing the app does, as a mark and a line of words.
@@ -218,7 +175,9 @@ private fun PointRow(icon: ImageVector, text: String) {
         modifier = Modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) { },
-        verticalAlignment = Alignment.CenterVertically
+        // The mark holds the first line of the sentence. Centred in the row it sat level with the
+        // second line of a wrapped point at the largest text size.
+        verticalAlignment = Alignment.Top
     ) {
         Box(
             modifier = Modifier
@@ -239,7 +198,8 @@ private fun PointRow(icon: ImageVector, text: String) {
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
         )
     }
 }

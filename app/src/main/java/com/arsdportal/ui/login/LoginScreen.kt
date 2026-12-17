@@ -66,9 +66,10 @@ import com.arsdportal.data.LegalContent
 import com.arsdportal.data.PortalClient
 import com.arsdportal.data.ThemeMode
 import com.arsdportal.ui.components.AccessibleSwitchRow
+import com.arsdportal.ui.components.AppMarkHeader
+import com.arsdportal.ui.components.LabeledDropdownRow
 import com.arsdportal.ui.components.AutofillKind
 import com.arsdportal.ui.components.CleanSurfaceCard
-import com.arsdportal.ui.components.CompactDropdownSelector
 import com.arsdportal.ui.components.EntryLegalPage
 import com.arsdportal.ui.components.EntryLegalReader
 import com.arsdportal.ui.components.SettingRow
@@ -184,7 +185,10 @@ fun LoginScreen(
                 .semantics { paneTitle = "Sign in to ARSD Campus" },
             verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards)
         ) {
-            LoginHeader()
+            AppMarkHeader(
+                title = stringResource(R.string.app_name),
+                subtitle = stringResource(R.string.login_subtitle)
+            )
 
             // Said before the password is asked for, not in small print at the bottom: this is a
             // student's own app and the college has nothing to do with it.
@@ -386,21 +390,17 @@ fun LoginScreen(
                     // out, or whose session ended, cannot reach Settings at all.
                     Spacer(Modifier.height(Spacing.tight))
                     SubtleDivider()
-                    SettingRow(
+                    LabeledDropdownRow(
                         title = stringResource(R.string.login_theme),
-                        subtitle = stringResource(R.string.login_theme_hint)
-                    ) {
-                        CompactDropdownSelector(
-                            activeLabel = themeMode.label,
-                            options = ThemeMode.entries.map { it to it.label },
-                            selectedKey = themeMode,
-                            onSelect = onSetThemeMode,
-                            accessibilityLabel = "Theme",
-                            expanded = themeMenuOpen,
-                            onExpandedChange = { themeMenuOpen = it },
-                            modifier = Modifier.width(136.dp)
-                        )
-                    }
+                        subtitle = stringResource(R.string.login_theme_hint),
+                        activeLabel = themeMode.label,
+                        options = ThemeMode.entries.map { it to it.label },
+                        selectedKey = themeMode,
+                        onSelect = onSetThemeMode,
+                        accessibilityLabel = "Theme",
+                        expanded = themeMenuOpen,
+                        onExpandedChange = { themeMenuOpen = it }
+                    )
                     AccessibleSwitchRow(
                         title = stringResource(R.string.login_high_contrast),
                         subtitle = stringResource(R.string.login_high_contrast_hint),
@@ -511,61 +511,3 @@ fun LoginScreen(
     }
 }
 
-/**
- * The badge and the app's name. At a large text size the two cannot share a line: the name was
- * breaking in half around the badge ("ARSD / Campus" beside a square that stayed in the middle).
- * The badge moves above the name instead, so the name keeps the full width and stays whole.
- */
-@Composable
-private fun LoginHeader() {
-    val badge: @Composable () -> Unit = {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                // The theme's own corner, not a number written here: the badge was the only
-                // rounded thing in the app with a radius of its own.
-                .clip(MaterialTheme.shapes.medium)
-                .background(MaterialTheme.colorScheme.primary)
-                .clearAndSetSemantics { },
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "AR",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimary
-            )
-        }
-    }
-    val titles: @Composable () -> Unit = {
-        Column {
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.semantics { heading() }
-            )
-            Text(
-                text = stringResource(R.string.login_subtitle),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-    }
-    if (LocalDensity.current.fontScale >= 1.5f) {
-        Column(Modifier.padding(top = Spacing.insideCard)) {
-            badge()
-            Spacer(Modifier.height(Spacing.medium))
-            titles()
-        }
-    } else {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(top = Spacing.insideCard)
-        ) {
-            badge()
-            Spacer(Modifier.width(Spacing.betweenCards))
-            titles()
-        }
-    }
-}

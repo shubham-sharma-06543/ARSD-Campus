@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
@@ -76,6 +77,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -273,18 +275,26 @@ fun SectionHeader(
             modifier = modifier.padding(top = spaceAbove, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // The mark sits on the heading's own line, not in the middle of the block. At the
+            // largest text size a two-line heading left it floating beside the second line, in
+            // the gap between the two.
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier
+                    .padding(top = 3.dp)
+                    .size(18.dp)
+                    .align(Alignment.Top)
             )
             Spacer(Modifier.width(Spacing.insideCard))
             Text(
                 text = title,
                 style = style,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.semantics { heading() }
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() }
             )
         }
         return
@@ -388,12 +398,17 @@ fun CompactActionRow(
             },
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // The mark holds the row's first line. Centred in the row it drifted to the middle of a
+        // three-line subtitle at the largest text size, level with a line it does not belong to.
         if (icon != null) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .size(20.dp)
+                    .align(Alignment.Top)
             )
             Spacer(Modifier.width(Spacing.betweenCards))
         } else if (painter != null) {
@@ -401,7 +416,10 @@ fun CompactActionRow(
                 painter = painter,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .size(20.dp)
+                    .align(Alignment.Top)
             )
             Spacer(Modifier.width(Spacing.betweenCards))
         }
@@ -460,7 +478,6 @@ fun AccessibleSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            // The same floor as every other row and button in the app, from the one token.
             .heightIn(min = Spacing.touchTarget)
             .toggleable(
                 value = checked,
@@ -468,7 +485,11 @@ fun AccessibleSwitchRow(
                 role = Role.Switch,
                 onValueChange = onCheckedChange
             )
-            .padding(horizontal = Spacing.screen, vertical = Spacing.betweenCards),
+            // No inset of its own. Every call site puts this row inside a card that already
+            // pads 16dp, so the row was 32dp from the card's edge while the row above it, a
+            // Theme or a Text size, was 16dp: two left edges in one card, from two numbers
+            // nobody chose together.
+            .padding(vertical = Spacing.insideCard),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f).padding(end = Spacing.betweenCards)) {
@@ -566,6 +587,10 @@ fun EmptyOrErrorState(
         horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.spacedBy(Spacing.insideCard)
     ) {
+        // Something to look at. A bare sentence reads as a screen that failed; the app's own
+        // mark says the screen is empty on purpose, and it is the same mark every empty state
+        // in the app now uses.
+        StateMark()
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
@@ -877,6 +902,81 @@ private fun SwatchDot(color: Color) {
     )
 }
 
+/**
+ * A labelled choice: the words on the left, the chosen value in a dropdown on the right.
+ *
+ * Settings and the sign-in screen each wrote this row themselves, and both gave the dropdown a
+ * fixed 136dp. At the largest text size the app offers, "System" no longer fits in 136dp, so the
+ * value the student picked was the thing that got cut off. At a large text size the dropdown takes
+ * a line of its own at full width instead, where nothing has to be cut.
+ *
+ * The title is drawn in the same style as the switch rows beside it, so one card no longer shows a
+ * smaller heading on its first two rows than on its next two.
+ */
+@Composable
+fun <K> LabeledDropdownRow(
+    title: String,
+    subtitle: String,
+    activeLabel: String,
+    options: List<Pair<K, String>>,
+    selectedKey: K,
+    onSelect: (K) -> Unit,
+    accessibilityLabel: String,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val label: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth()) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+    val dropdown: @Composable (Modifier) -> Unit = { place ->
+        CompactDropdownSelector(
+            activeLabel = activeLabel,
+            options = options,
+            selectedKey = selectedKey,
+            onSelect = onSelect,
+            accessibilityLabel = accessibilityLabel,
+            expanded = expanded,
+            onExpandedChange = onExpandedChange,
+            modifier = place
+        )
+    }
+    if (LocalDensity.current.fontScale >= 1.5f) {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) {}
+        ) {
+            label()
+            Spacer(Modifier.height(Spacing.insideCard))
+            dropdown(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) {},
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.weight(1f).padding(end = Spacing.medium)) { label() }
+            dropdown(Modifier.width(136.dp))
+        }
+    }
+}
+
 @Composable
 fun PortalStatusBanners(
     sessionExpired: Boolean,
@@ -1143,5 +1243,90 @@ fun SettingRow(
             }
         }
         trailing()
+    }
+}
+
+/**
+ * The same switch as [SectionSwitchRow], stood on its end for a screen with width to spare.
+ *
+ * On a tablet the four Academics sub-tabs were a row of chips across the top of a wide pane, which
+ * left the width below them unused and pushed the content down the screen. Down the side they read
+ * as what they are, a list of destinations, and the pane beside them keeps the full height.
+ *
+ * It is the same control with the same words, the same tab role, the same selectable group and the
+ * same selected state, so a reader hears exactly what it heard in the row. The selected tab also
+ * carries a tick, because a column of chips is read one at a time rather than compared across a
+ * row, and colour alone should not be the only thing that says which one is open.
+ */
+@Composable
+fun SectionSwitchColumn(
+    labels: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    testTag: String? = null
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+            .selectableGroup()
+            .padding(Spacing.betweenCards),
+        verticalArrangement = Arrangement.spacedBy(Spacing.insideCard)
+    ) {
+        labels.forEachIndexed { index, label ->
+            val isSelected = index == selectedIndex
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectable(
+                        selected = isSelected,
+                        role = Role.Tab,
+                        onClick = { onSelect(index) }
+                    ),
+                shape = MaterialTheme.shapes.small,
+                color = if (isSelected) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surface
+                },
+                border = BorderStroke(
+                    1.dp,
+                    if (isSelected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant
+                    }
+                )
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                        ),
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (isSelected) {
+                        Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier
+                                .padding(start = Spacing.insideCard)
+                                .size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
     }
 }

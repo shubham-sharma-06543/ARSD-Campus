@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,6 +30,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -35,6 +40,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -48,7 +55,7 @@ import com.arsdportal.data.portalStatusFacts
 import com.arsdportal.ui.components.AccessibleSwitchRow
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.CompactActionRow
-import com.arsdportal.ui.components.CompactDropdownSelector
+import com.arsdportal.ui.components.LabeledDropdownRow
 import com.arsdportal.ui.components.PortalStatusBanners
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.SettingRow
@@ -56,10 +63,14 @@ import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.formatRelativeSyncTime
 import com.arsdportal.ui.theme.BrandColours
 import com.arsdportal.ui.theme.LocalEffectiveDark
+import com.arsdportal.ui.theme.LocalSemanticColors
+import com.arsdportal.ui.theme.LocalSemanticColors
 import com.arsdportal.ui.theme.Spacing
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.roundToInt
 
 /**
  * Settings, and the only way in: one row on the You tab.
@@ -94,7 +105,18 @@ fun SettingsScreen(
     onReadDocumentCache: suspend () -> Long = { 0L },
     onRefreshNow: () -> Unit,
     onClearPublicCache: () -> Unit,
-    onSignInAgain: () -> Unit = {}
+    onSignInAgain: () -> Unit = {},
+    /**
+     * True on a screen wide enough for two panes: the six groups stand down the side as a way in,
+     * and the rows themselves keep the one column they have always had, scrolled to the group
+     * that was chosen.
+     *
+     * The rows are not split into six separate screens. Each group holds its own state - an open
+     * dropdown, a permission launcher, a switch mid-request - and composing them one at a time
+     * would either duplicate that state or lose it every time a group was left. One column that
+     * scrolls keeps one copy of every row, and keeps the reading order a reader already walks.
+     */
+    wide: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -157,15 +179,33 @@ fun SettingsScreen(
         }
     }
 
+    val columnScroll = rememberScrollState()
+    // Where each group starts in the column, measured rather than guessed: the rows above a group
+    // grow with the text size, so a fixed offset would land in the wrong place at a large one.
+    val groupOffsets = remember { mutableStateMapOf<Int, Int>() }
+    val groupTitles = listOf(
+        "Appearance",
+        "Notifications",
+        "Attendance target",
+        "Background check",
+        "Privacy & security",
+        "Data & storage"
+    )
+    val settingsColumn: @Composable () -> Unit = {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(columnScroll)
             .padding(Spacing.screen),
         verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards)
     ) {
         // ---- 1. How the app looks --------------------------------------------------------
-        SectionHeader("Appearance")
+        SectionHeader(
+            "Appearance",
+            modifier = Modifier.onGloballyPositioned {
+                groupOffsets[0] = it.positionInParent().y.roundToInt()
+            }
+        )
         CleanSurfaceCard {
             // "Follow the phone" is a question only the phone can answer. The theme answers it once
             // for the whole app, so these rows read that answer instead of working it out again.
@@ -175,24 +215,17 @@ fun SettingsScreen(
             val canUseWallpaper = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
             val wallpaperActive = canUseWallpaper && state.dynamicColour
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics(mergeDescendants = true) {},
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                CompactDropdownSelector(
-                    activeLabel = state.themeMode.label,
-                    options = ThemeMode.entries.map { it to it.label },
-                    selectedKey = state.themeMode,
-                    onSelect = onSetThemeMode,
-                    accessibilityLabel = "Theme",
-                    expanded = themeMenuOpen,
-                    onExpandedChange = { themeMenuOpen = it },
-                    modifier = Modifier.width(136.dp)
-                )
-            }
+            LabeledDropdownRow(
+                title = "Theme",
+                subtitle = "Light, dark, or follow the phone",
+                activeLabel = state.themeMode.label,
+                options = ThemeMode.entries.map { it to it.label },
+                selectedKey = state.themeMode,
+                onSelect = onSetThemeMode,
+                accessibilityLabel = "Theme",
+                expanded = themeMenuOpen,
+                onExpandedChange = { themeMenuOpen = it }
+            )
             Spacer(Modifier.height(Spacing.small))
             SubtleDivider()
             // Hidden while the wallpaper is painting the app: an accent that changes nothing on
@@ -258,24 +291,17 @@ fun SettingsScreen(
                 )
                 SubtleDivider()
             }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics(mergeDescendants = true) {},
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                CompactDropdownSelector(
-                    activeLabel = textScaleLabel(state.textScale),
-                    options = TEXT_SCALES.map { it to textScaleLabel(it) },
-                    selectedKey = nearestTextScale(state.textScale),
-                    onSelect = onSetTextScale,
-                    accessibilityLabel = "Text size",
-                    expanded = textSizeMenuOpen,
-                    onExpandedChange = { textSizeMenuOpen = it },
-                    modifier = Modifier.width(136.dp)
-                )
-            }
+            LabeledDropdownRow(
+                title = stringResource(R.string.settings_text_size),
+                subtitle = stringResource(R.string.settings_text_size_hint),
+                activeLabel = textScaleLabel(state.textScale),
+                options = TEXT_SCALES.map { it to textScaleLabel(it) },
+                selectedKey = nearestTextScale(state.textScale),
+                onSelect = onSetTextScale,
+                accessibilityLabel = "Text size",
+                expanded = textSizeMenuOpen,
+                onExpandedChange = { textSizeMenuOpen = it }
+            )
             Spacer(Modifier.height(Spacing.small))
             SubtleDivider()
             AccessibleSwitchRow(
@@ -312,7 +338,12 @@ fun SettingsScreen(
         }
 
         // ---- 2. What the app tells him ---------------------------------------------------
-        SectionHeader("Notifications")
+        SectionHeader(
+            "Notifications",
+            modifier = Modifier.onGloballyPositioned {
+                groupOffsets[1] = it.positionInParent().y.roundToInt()
+            }
+        )
         CleanSurfaceCard {
             AccessibleSwitchRow(
                 title = stringResource(R.string.settings_shortage_alerts),
@@ -437,43 +468,45 @@ fun SettingsScreen(
         }
 
         // ---- 3. The number the app measures against --------------------------------------
-        SectionHeader("Attendance target")
-        CleanSurfaceCard {
-            SettingRow(
-                title = "Minimum attendance target",
-                subtitle = "Used for shortage warnings and the What if estimate"
-            ) {
-                CompactDropdownSelector(
-                    activeLabel = "${state.targetAttendancePercent}%",
-                    options = listOf(67, 75, 85).map { it to "$it%" },
-                    selectedKey = state.targetAttendancePercent,
-                    onSelect = onSetTargetPercent,
-                    accessibilityLabel = "Minimum attendance target",
-                    expanded = targetMenuOpen,
-                    onExpandedChange = { targetMenuOpen = it },
-                    modifier = Modifier.width(112.dp)
-                )
+        SectionHeader(
+            "Attendance target",
+            modifier = Modifier.onGloballyPositioned {
+                groupOffsets[2] = it.positionInParent().y.roundToInt()
             }
+        )
+        CleanSurfaceCard {
+            LabeledDropdownRow(
+                title = "Minimum attendance target",
+                subtitle = "Used for shortage warnings and the what-if planner",
+                activeLabel = "${state.targetAttendancePercent}%",
+                options = listOf(67, 75, 85).map { it to "$it%" },
+                selectedKey = state.targetAttendancePercent,
+                onSelect = onSetTargetPercent,
+                accessibilityLabel = "Minimum attendance target",
+                expanded = targetMenuOpen,
+                onExpandedChange = { targetMenuOpen = it }
+            )
         }
 
         // ---- 4. When it looks in the background ------------------------------------------
-        SectionHeader("Background check")
-        CleanSurfaceCard {
-            SettingRow(
-                title = "Check my record",
-                subtitle = "While the app is closed, how often the phone signs in to the portal to look for a change in your attendance, marks or exams. Every check is a sign-in."
-            ) {
-                CompactDropdownSelector(
-                    activeLabel = syncIntervalLabel(state.recordSyncMinutes),
-                    options = listOf(0, 30, 60, 120, 240).map { it to syncIntervalLabel(it) },
-                    selectedKey = state.recordSyncMinutes,
-                    onSelect = onSetRecordSyncMinutes,
-                    accessibilityLabel = "How often my record is checked in the background",
-                    expanded = syncMenuOpen,
-                    onExpandedChange = { syncMenuOpen = it },
-                    modifier = Modifier.width(112.dp)
-                )
+        SectionHeader(
+            "Background check",
+            modifier = Modifier.onGloballyPositioned {
+                groupOffsets[3] = it.positionInParent().y.roundToInt()
             }
+        )
+        CleanSurfaceCard {
+            LabeledDropdownRow(
+                title = "Check my record",
+                subtitle = "While the app is closed, how often the phone signs in to the portal to look for a change in your attendance, marks or exams. Every check is a sign-in.",
+                activeLabel = syncIntervalLabel(state.recordSyncMinutes),
+                options = listOf(0, 30, 60, 120, 240).map { it to syncIntervalLabel(it) },
+                selectedKey = state.recordSyncMinutes,
+                onSelect = onSetRecordSyncMinutes,
+                accessibilityLabel = "How often my record is checked in the background",
+                expanded = syncMenuOpen,
+                onExpandedChange = { syncMenuOpen = it }
+            )
             // Off here does not mean the phone never checks: a notification switch that is on still
             // needs a check to fire, and it runs twice a day. Saying so here is what keeps "Off"
             // from reading as a promise the app does not keep.
@@ -496,7 +529,12 @@ fun SettingsScreen(
         }
 
         // ---- 5. What protects it ---------------------------------------------------------
-        SectionHeader("Privacy & security")
+        SectionHeader(
+            "Privacy & security",
+            modifier = Modifier.onGloballyPositioned {
+                groupOffsets[4] = it.positionInParent().y.roundToInt()
+            }
+        )
         CleanSurfaceCard {
             AccessibleSwitchRow(
                 title = stringResource(R.string.settings_device_lock),
@@ -521,7 +559,12 @@ fun SettingsScreen(
         }
 
         // ---- 6. What it keeps on the phone, and the one way to empty it -------------------
-        SectionHeader("Data & storage")
+        SectionHeader(
+            "Data & storage",
+            modifier = Modifier.onGloballyPositioned {
+                groupOffsets[5] = it.positionInParent().y.roundToInt()
+            }
+        )
         CleanSurfaceCard {
             val syncTime = state.snapshot?.fetchedAt ?: 0L
             Text(
@@ -587,6 +630,49 @@ fun SettingsScreen(
             )
         }
     }
+    }
+    // Two panes: the six groups as a way in on the left, the rows on the right. The rows are the
+    // same composable either way - one column, composed once - so nothing is on screen twice and
+    // the reading order is the order the groups are written in.
+    if (wide) {
+        Row(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .width(248.dp)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
+            ) {
+                groupTitles.forEachIndexed { index, title ->
+                    CompactActionRow(
+                        title = title,
+                        showsChevron = false,
+                        onClick = {
+                            // The group is scrolled to rather than swapped in, so the rows it
+                            // holds are the same rows, still in the same column.
+                            val target = groupOffsets[index] ?: 0
+                            scope.launch { columnScroll.animateScrollTo(target) }
+                        }
+                    )
+                }
+            }
+            Box(
+                Modifier
+                    .fillMaxHeight()
+                    .width(1.dp)
+                    .background(LocalSemanticColors.current.hairline)
+            )
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            ) {
+                settingsColumn()
+            }
+        }
+    } else {
+        settingsColumn()
+    }
+
 
     if (confirmClear) {
         AlertDialog(
