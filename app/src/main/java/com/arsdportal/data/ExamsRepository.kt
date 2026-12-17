@@ -927,7 +927,11 @@ object ExamsRepository {
             tokens++
             if (word.length >= 4 && word.any { !isWordChar(it) }) junk++
         }
-        return tokens >= 40 && junk * 10 > tokens
+        // The share is the evidence, measured over the five real files: 0.029 to 0.051 for the
+        // four clean ones and 0.147 for the broken one. The floor only stops a handful of words
+        // from being judged at all; at forty it also stopped a real file's own headings from being
+        // judged, because the excerpt of them is short. Twelve is enough to have a share.
+        return tokens >= 12 && junk * 10 > tokens
     }
 
     private fun isWordChar(c: Char): Boolean =
