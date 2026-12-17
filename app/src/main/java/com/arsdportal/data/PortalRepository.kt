@@ -588,11 +588,17 @@ class PortalRepository(
             attempt.exceptionOrNull()?.let { if (it is CancellationException) throw it }
             val latest = attempt.getOrNull().orEmpty()
             val decision = publicFetchDecision(latest, cached, attempt.isFailure)
-            if (decision.outcome == PublicFetchOutcome.Refreshed) {
-                store.saveSyllabi(decision.items)
-                store.markPublicCacheFetched("syllabi")
+            if (decision.outcome != PublicFetchOutcome.Refreshed) {
+                return@withContext decision
             }
-            decision
+            // The three pages are fetched together, so one of them failing is invisible in the
+            // combined answer: the other two come back, the read looks successful, and saving it
+            // would drop the failed page's papers out of Study until it answered again. Each page
+            // replaces only its own items.
+            val merged = mergeSyllabi(latest, cached)
+            store.saveSyllabi(merged)
+            store.markPublicCacheFetched("syllabi")
+            PublicFetch(merged, PublicFetchOutcome.Refreshed)
         }
 
     suspend fun fetchSocieties(force: Boolean = false): PublicFetch<CollegeSocietyItem> =
@@ -719,6 +725,34 @@ class PortalRepository(
  * is already on the phone: a page the app could not understand and a page with nothing on it
  * look identical from here, and only one of them means the college posted nothing.
  */
+/**
+ * The syllabi cache, with each of its three pages replaced only by its own answer.
+ *
+ * The undergraduate, postgraduate and UGCF pages are fetched together and share one cache. A
+ * failure in one of them was invisible in the combined answer: the other two came back, the read
+ * counted as successful, and the combined list replaced the whole cache - so the page that did not
+ * answer lost its papers until it answered again. Each page's items now replace only that page's.
+ */
+internal fun mergeSyllabi(
+    fresh: List<SyllabusItem>,
+    cached: List<SyllabusItem>
+): List<SyllabusItem> {
+    fun pageOf(s: SyllabusItem): String = s.course.trim().uppercase(Locale.US)
+    val freshGroups = fresh.groupBy(::pageOf)
+    val cachedGroups = cached.groupBy(::pageOf)
+    // The pages keep the order the cache already had, and a page seen for the first time is added
+    // after them, so a refresh does not reshuffle the list a student is reading.
+    val pages = LinkedHashSet<String>()
+    pages.addAll(cachedGroups.keys)
+    pages.addAll(freshGroups.keys)
+    val merged = ArrayList<SyllabusItem>(fresh.size + cached.size)
+    for (page in pages) {
+        val answered = freshGroups[page].orEmpty()
+        merged.addAll(if (answered.isNotEmpty()) answered else cachedGroups[page].orEmpty())
+    }
+    return merged.distinctBy { it.url }
+}
+
 internal fun mergeNotices(
     fresh: List<CollegeNotice>,
     cached: List<CollegeNotice>
