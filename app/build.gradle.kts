@@ -127,6 +127,16 @@ android {
                 if (name != "renderScreens") {
                     test.filter { excludeTestsMatching("com.arsdportal.screenshots.*") }
                 }
+                // The audit harness is the same kind of thing and it is what actually killed the
+                // test executor: it renders whole screens at 320x2400dp, which is a 960x7200 bitmap
+                // per picture, and it writes a dozen of them in a row. On the runner the log's last
+                // lines are RENDER-OK|login-large|960x7200|459257 and then the executor exits 10,
+                // with no failing test named because nothing failed - the process died holding
+                // bitmaps. A picture must never be the reason a test run goes red, so the audit
+                // renders belong to the render task like the screen renders do.
+                if (name != "renderScreens") {
+                    test.filter { excludeTestsMatching("com.arsdportal.audit.*") }
+                }
             }
         }
     }
