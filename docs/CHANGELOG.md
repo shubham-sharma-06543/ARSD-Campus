@@ -12,6 +12,7 @@
 - **The PDF export now also saves a copy** to Downloads/ARSD Campus, where you can find it.
 
 ### Fixed
+- **If the app stops unexpectedly, it says so instead of disappearing.** The screen shows the line it recorded, says that nothing was sent anywhere, and offers to open the app again. A background check that fails is written down without a window appearing.
 - **Counts read properly**: one notice, one class, one paper.
 - **One word for one thing**: classes everywhere, not lectures on one screen and classes on the next.
 - **The status lines say what they mean**: "Date sheet checked 5 min ago", "Last checked 16 Dec, 4:30 PM", "Mark all 3 as read".
