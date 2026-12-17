@@ -1,5 +1,29 @@
 # Changelog
 
+## [3.0.0] - 2026-12-17 (A New Look, and Classes That Stop Disappearing)
+
+### New
+- **Five accent colours, true black, and colours from your wallpaper.** The accent changes buttons, highlights and links; cards, spacing and the red and green for errors and warnings stay exactly as they were. True black is for OLED screens, and the wallpaper option takes the app's colours from your own wallpaper.
+- **Every line is in Hindi.** Not a translated menu with English screens behind it: the whole app, including the messages that only appear when something goes wrong.
+- **A proper opening screen.** The app opens on its own mark instead of a white flash, and the screen motion can be turned off in Settings for anyone who finds movement distracting.
+- **Bigger text, up to twice the size, without the layout breaking.** Marks stay on the first line of a row, cards keep one left edge, and nothing is squeezed to nothing.
+- **A legal section that is a list of pages, not two long pages.** Privacy, terms, disclaimer, permissions, data deletion and grievance each have their own page, rewritten in plain words. The app is now AGPL-3.0, and About says what that means for you.
+- **Back always goes where you came from.** A tab's own screen goes back to Home; Home goes back out of the app. Before, back could take you to a page you had never opened.
+- **A picture in a post's notification**, when the post has one.
+- **An attendance-alert consent screen**, so the alerts are something you chose rather than something that started on its own.
+
+### Changed
+- **166 sentences rewritten in easier English.** Words that leaked out of the code - sync, fetch, session, cache, certificate - are gone from every screen, and a test keeps them out.
+- **Every failure says the same three things, in one voice:** what happened, whether your saved copy is still on screen, and what you can do. "Try again" now retries the one list that failed instead of reloading the whole app.
+- **Updates opens on the app's own posts**, with five on Home, and College events sit below the updates rather than above them.
+- **The privacy page describes what the app does**, not which file inside it does it.
+
+### Fixed
+- **Classes that were disappearing from the timetable.** A cell the app could not read was dropped without a word, which is the worst kind of bug this app can have. Sixteen real college workbooks were measured, and these are fixed: a room number read as a paper code, a teacher's name printed without a space after the title, a paper printed by its short form alone, a paper named in brackets beside its short form, and a workbook that stacks eight timetables in one sheet (Chemistry) giving a student nothing at all.
+- **Exam dates printed over two lines.** The college wraps a date as "20-12-" and "2026" on the next line, with a paper in between; every paper under it lost its date. The row now waits for its year, and is dropped rather than given the wrong one if the year never comes.
+- **Attendance the college revised down.** When a month arrived twice, the older, higher figure was kept. The corrected figure is what counts now.
+- **A hyphen in a calendar export** is no longer escaped, so the file opens cleanly in other calendar apps.
+
 ## [2.6.0] - 2026-12-16 (The Big One)
 
 ### Changed
