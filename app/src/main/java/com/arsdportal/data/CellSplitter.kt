@@ -97,6 +97,10 @@ object CellSplitter {
             if (room != null) return "ROOM:$room"
         }
         ROOM_NO.find(flat)?.let { return "ROOM-NO:${it.groupValues[1]}" }
+        // A lab whose name and the word are one token ("biolab") keeps its whole name. The
+        // separated rule below captures the word before "lab", which on a fused token captured
+        // "bio" and showed the student a place called BIO.
+        FUSED_LAB.find(flat)?.let { return "LAB:${it.groupValues[1].uppercase(Locale.US)}" }
         NAMED_LAB.find(flat)?.let { return "LAB:${it.groupValues[1].uppercase(Locale.US)}" }
         SectionMarker.fromText(flat)?.let { return "SEC:$it" }
         // "I-A": a semester and section written as one token, which is how the core sheets mark a
@@ -109,6 +113,7 @@ object CellSplitter {
 
     private val ROOM_NO = Regex("\\bROOM\\s*NO\\.?\\s*[- ]?\\s*(\\d{1,3})", RegexOption.IGNORE_CASE)
     private val NAMED_LAB = Regex("\\b([A-Za-z]{3,})\\s*lab\\b", RegexOption.IGNORE_CASE)
+    private val FUSED_LAB = Regex("\\b([A-Za-z]{3,}lab)\\b", RegexOption.IGNORE_CASE)
     private val SEMESTER = Regex(
         "\\b(?:SEM|SEMESTER)\\.?\\s*[- ]?\\s*(?:[IVX]{1,4}|\\d{1,2})\\b|" +
             "\\b(?:[IVX]{1,4}|\\d{1,2}(?:ST|ND|RD|TH))\\s*SEM\\b",
