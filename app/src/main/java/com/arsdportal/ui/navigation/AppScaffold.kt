@@ -856,9 +856,12 @@ internal fun YouTabBar(
     activeHalf: Int,
     onSelect: (Int) -> Unit
 ) {
+    // The half's name comes from the string file, so the bar and any other place that names it
+    // cannot drift apart. It used to be typed here while an unread string said "Papers & faculty".
+    val papersLabel = stringResource(R.string.you_papers_title)
     val halves = listOf(
         Triple("Student Profile", Icons.Filled.Person, 0),
-        Triple("Papers & teachers", Icons.AutoMirrored.Filled.MenuBook, 1)
+        Triple(papersLabel, Icons.AutoMirrored.Filled.MenuBook, 1)
     )
     Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
         Column(
