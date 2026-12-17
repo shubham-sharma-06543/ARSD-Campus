@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -85,7 +86,12 @@ fun FeedSection(
                     .semantics { heading() }
             )
             if (feed != null) {
-                TextButton(onClick = onViewAll) { Text("View all") }
+                TextButton(
+                    onClick = onViewAll,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("View all")
+                }
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -97,7 +103,12 @@ fun FeedSection(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (onRetry != null) {
-                    TextButton(onClick = onRetry) { Text("Try again") }
+                    TextButton(
+                        onClick = onRetry,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text("Try again")
+                    }
                 }
             }
             feed == null -> {
@@ -119,7 +130,7 @@ fun FeedSection(
                 if (fetchedAt > 0L) {
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "From ${feed?.channel?.title ?: "the channel"}, read ${clockOf(fetchedAt)}",
+                        text = "Checked ${clockOf(fetchedAt)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

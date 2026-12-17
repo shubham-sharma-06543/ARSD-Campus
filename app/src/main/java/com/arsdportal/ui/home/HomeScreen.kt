@@ -3,18 +3,18 @@ package com.arsdportal.ui.home
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -22,18 +22,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -43,49 +47,55 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.arsdportal.AcademicsTab
-import com.arsdportal.BuildConfig
 import com.arsdportal.AppUiState
 import com.arsdportal.PrimaryTab
-import com.arsdportal.R
 import com.arsdportal.data.AttendancePlanner
-import com.arsdportal.data.portalStatusFacts
+import com.arsdportal.data.CampusEventItem
 import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.CollegeWebsiteClient
-import com.arsdportal.data.DataFreshness
 import com.arsdportal.data.DocumentKind
 import com.arsdportal.data.ExamsRepository
 import com.arsdportal.data.InAppDocument
-import com.arsdportal.data.QBankMatcher
 import com.arsdportal.data.TimetableCodec
+import com.arsdportal.data.nothingUpcomingSentence
+import com.arsdportal.data.portalStatusFacts
+import com.arsdportal.data.splitUpcomingEvents
 import com.arsdportal.ui.components.CleanSurfaceCard
-import com.arsdportal.ui.feed.FeedSection
 import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.PortalStatusBanners
 import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.RemoteThumbnailImage
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.SubtleDivider
+import com.arsdportal.ui.components.TappableIconButton
 import com.arsdportal.ui.components.UpdateBannerCard
 import com.arsdportal.ui.components.formatPercent
 import com.arsdportal.ui.components.formatRelativeSyncTime
+import com.arsdportal.ui.feed.FeedSection
 import com.arsdportal.ui.theme.LocalSemanticColors
 import com.arsdportal.ui.theme.Spacing
 import kotlinx.coroutines.delay
@@ -94,7 +104,6 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
-import com.arsdportal.ui.components.TappableIconButton
 
 @Composable
 fun HomeScreen(
@@ -116,6 +125,8 @@ fun HomeScreen(
     val sem = LocalSemanticColors.current
     val context = LocalContext.current
     val is24Hour = android.text.format.DateFormat.is24HourFormat(context)
+    var showAllEventsDialog by rememberSaveable { mutableStateOf(false) }
+
     var nowMinutes by remember {
         val c = Calendar.getInstance()
         mutableIntStateOf(c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE))
@@ -129,41 +140,53 @@ fun HomeScreen(
             todayIdx = TimetableCodec.todayIndex(c)
         }
     }
+
     val todayClasses = remember(state.classes, todayIdx) { TimetableCodec.forDay(state.classes, todayIdx) }
     val examDateFormatter = remember {
         SimpleDateFormat("EEE, d MMM yyyy", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("Asia/Kolkata")
         }
     }
+    val examBadgeDayFormatter = remember {
+        SimpleDateFormat("d", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("Asia/Kolkata")
+        }
+    }
+    val examBadgeMonthFormatter = remember {
+        SimpleDateFormat("MMM", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("Asia/Kolkata")
+        }
+    }
+
     val target = state.targetAttendancePercent.toDouble()
     val shortPapers = remember(snap, target) {
         if (snap != null) AttendancePlanner.shortPapers(snap, target) else emptyList()
     }
+    val overallPlan = remember(snap, target) {
+        if (snap != null) AttendancePlanner.overallPlan(snap, target) else null
+    }
     val nextExams = remember(state.exams) {
         state.exams?.entries?.let { ExamsRepository.upcomingExams(it).take(2) }.orEmpty()
     }
-    // What the Exams tile says, from the same list the Exams tab shows. It answers "when is the
-    // next exam" in one line, and says plainly when no date has been published.
     val examTileSubtitle = remember(state.exams) {
         val next = state.exams?.entries?.let { ExamsRepository.upcomingExams(it).firstOrNull() }
         if (next == null) {
-            "No dates yet"
+            "Date sheets"
         } else {
             val days = if (next.whenMillis > 0L) ExamsRepository.istDaysUntil(next.whenMillis) else null
-            val date = if (next.whenMillis > 0L) examDateFormatter.format(Date(next.whenMillis)) else next.dateText
+            val shortDate = if (next.whenMillis > 0L) {
+                SimpleDateFormat("d MMM", Locale.US).apply {
+                    timeZone = TimeZone.getTimeZone("Asia/Kolkata")
+                }.format(Date(next.whenMillis))
+            } else next.dateText
             when {
-                days == null -> date
-                days <= 0 -> "$date · Today"
-                days == 1 -> "$date · Tomorrow"
-                else -> "$date · In $days days"
+                days == null -> shortDate
+                days <= 0 -> "$shortDate · Today"
+                days == 1 -> "$shortDate · Tomorrow"
+                else -> "$shortDate · ${days}d"
             }
         }
     }
-    val upcomingExam = remember(state.exams) {
-        state.exams?.entries?.let { ExamsRepository.upcomingExams(it).firstOrNull() }
-    }
-    // The same list the past papers section shows, so the number on Home cannot disagree with
-    // what he finds when he opens it.
     val myPyqCount = state.pyqPapers.size
     val mySyllabusCount = remember(state.syllabi, snap) {
         if (snap == null || state.syllabi.isEmpty()) 0 else {
@@ -174,7 +197,6 @@ fun HomeScreen(
         }
     }
 
-    val partialWarnings = snap?.partialWarnings.orEmpty()
     if (snap == null) {
         PullRefreshHost(
             isRefreshing = state.syncing,
@@ -190,8 +212,8 @@ fun HomeScreen(
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
                 EmptyOrErrorState(
-                    title = if (state.syncing) (state.syncStage ?: "Syncing your records") else "No portal records loaded",
-                    body = state.syncError ?: "Pull down or tap Refresh to fetch your attendance, marks, and papers.",
+                    title = if (state.syncing) (state.syncStage ?: "Updating your records") else "No records loaded yet",
+                    body = state.syncError ?: "Pull down or tap Refresh to load your attendance, marks, and papers.",
                     actionLabel = if (!state.syncing) "Refresh now" else null,
                     onAction = onRefresh
                 )
@@ -200,34 +222,69 @@ fun HomeScreen(
         return
     }
 
-    val firstName = snap.profile.name.trim()
-        .split(Regex("\\s+"))
-        .firstOrNull()
-        ?.lowercase(Locale.US)
-        ?.replaceFirstChar { it.uppercase(Locale.US) }
-        .orEmpty()
-        .ifBlank { "Student" }
+    val firstName = remember(snap.profile.name) {
+        snap.profile.name.trim()
+            .split(Regex("\\s+"))
+            .firstOrNull()
+            ?.lowercase(Locale.US)
+            ?.replaceFirstChar { it.uppercase(Locale.US) }
+            .orEmpty()
+            .ifBlank { "Student" }
+    }
+    val greetingLine = remember(nowMinutes, firstName) {
+        val salutation = when {
+            nowMinutes < 12 * 60 -> "Good morning"
+            nowMinutes < 17 * 60 -> "Good afternoon"
+            else -> "Good evening"
+        }
+        "$salutation, $firstName"
+    }
+    val academicContextLine = remember(snap.profile.courseName, snap.profile.semester) {
+        val cleanCourse = snap.profile.courseName
+            .replace(Regex("^\\([^)]*\\)\\s*"), "")
+            .trim()
+        val semText = snap.profile.semester.trim().takeIf { it.isNotBlank() }?.let { "Sem $it" }
+        listOfNotNull(
+            cleanCourse.takeIf { it.isNotBlank() },
+            semText
+        ).joinToString(" · ").ifBlank { "Atma Ram Sanatan Dharma College" }
+    }
 
-    val nextDayPreview = rememberNextClassPreview(state.classes, todayClasses, nowMinutes, is24Hour)
-    // The one thing Home answers first: what is happening now, or what is next today.
-    val focusClass = todayClasses.firstOrNull {
-        nowMinutes >= TimetableCodec.minutes(it.start) && nowMinutes < TimetableCodec.minutes(it.end)
-    } ?: todayClasses
-        .filter { TimetableCodec.minutes(it.start) > nowMinutes }
-        .minByOrNull { TimetableCodec.minutes(it.start) }
+    val nextDayPreview = remember(state.classes, todayClasses, nowMinutes, is24Hour, todayIdx) {
+        rememberNextClassPreview(state.classes, todayClasses, nowMinutes, is24Hour, todayIdx)
+    }
+    val focusClass = remember(todayClasses, nowMinutes) {
+        todayClasses.firstOrNull {
+            nowMinutes >= TimetableCodec.minutes(it.start) && nowMinutes < TimetableCodec.minutes(it.end)
+        } ?: todayClasses
+            .filter { TimetableCodec.minutes(it.start) > nowMinutes }
+            .minByOrNull { TimetableCodec.minutes(it.start) }
+    }
+
+    val eventsSplit = remember(state.events, todayIdx) {
+        splitUpcomingEvents(state.events, System.currentTimeMillis())
+    }
+    val nothingUpcoming = remember(eventsSplit) { nothingUpcomingSentence(eventsSplit) }
+    val banners = remember(state.feed) { bannersOf(state.feed) }
+    val ownChannelTitle = state.feed?.own?.channel?.title ?: "Updates"
+    val partialWarnings = snap.partialWarnings
+
+    val statusFacts = portalStatusFacts(
+        sessionExpired = state.sessionExpired,
+        isOffline = state.isOffline,
+        freshness = state.freshness,
+        syncError = state.syncError,
+        partialWarnings = partialWarnings
+    )
 
     PullRefreshHost(
         isRefreshing = state.syncing,
         onRefresh = onRefresh,
         modifier = Modifier.fillMaxSize()
     ) {
-        // The pictures that close Home, worked out once per feed rather than on every frame.
-        val banners = remember(state.feed) { bannersOf(state.feed) }
-        val ownChannelTitle = state.feed?.own?.channel?.title ?: "Updates"
-
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier.fillMaxSize()
         ) {
             if (state.syncing) {
@@ -245,66 +302,88 @@ fun HomeScreen(
                 }
             }
 
-        // The header greets, and says how fresh everything below it is. Roll number, course and
-        // semester belong to the You tab, so they are not repeated here.
-        item {
-            val meta = formatRelativeSyncTime(snap.fetchedAt)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.large)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                MaterialTheme.colorScheme.primary,
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.82f)
+            // 1. Editorial Institutional Hero Header
+            item {
+                val syncPill = when {
+                    state.isOffline -> "Offline · Saved copy"
+                    snap.fetchedAt > 0L -> formatRelativeSyncTime(snap.fetchedAt)
+                    else -> "Saved copy"
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.large)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    MaterialTheme.colorScheme.primary,
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.86f)
+                                )
                             )
                         )
-                    )
-            ) {
-                Column(Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = "Atma Ram Sanatan Dharma College",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(Modifier.height(Spacing.tight))
-                            Text(
-                                text = "Hi, $firstName",
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.semantics { heading() }
+                        .semantics {
+                            customActions = listOf(
+                                CustomAccessibilityAction("Refresh college records") {
+                                    onRefresh()
+                                    true
+                                },
+                                CustomAccessibilityAction("Open Attendance") {
+                                    onSelectTab(PrimaryTab.ATTENDANCE)
+                                    true
+                                },
+                                CustomAccessibilityAction("Open Timetable") {
+                                    onOpenAcademicsTab(AcademicsTab.TIMETABLE)
+                                    true
+                                },
+                                CustomAccessibilityAction("Open Updates") {
+                                    onSelectTab(PrimaryTab.NOTICES)
+                                    true
+                                }
                             )
                         }
-                        Spacer(Modifier.width(Spacing.insideCard))
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f)
-                        ) {
-                            TappableIconButton(onClick = onRefresh, enabled = !state.syncing) {
-                                Icon(
-                                    imageVector = Icons.Filled.Refresh,
-                                    contentDescription = "Refresh college records",
-                                    tint = MaterialTheme.colorScheme.onPrimary
+                ) {
+                    Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = greetingLine,
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.semantics { heading() }
+                                )
+                                Spacer(Modifier.height(Spacing.tight))
+                                Text(
+                                    text = academicContextLine,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
+                            Spacer(Modifier.width(Spacing.insideCard))
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f)
+                            ) {
+                                TappableIconButton(onClick = onRefresh, enabled = !state.syncing) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Refresh,
+                                        contentDescription = "Refresh college records",
+                                        tint = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                }
+                            }
                         }
-                    }
-                    if (meta.isNotBlank()) {
-                        Spacer(Modifier.height(Spacing.insideCard))
+                        Spacer(Modifier.height(10.dp))
                         Surface(
                             shape = MaterialTheme.shapes.extraSmall,
                             color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.14f)
                         ) {
                             Text(
-                                text = meta,
+                                text = syncPill,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -313,430 +392,635 @@ fun HomeScreen(
                     }
                 }
             }
-        }
 
-        // One decision, taken in one place, so Settings cannot say something different about the
-        // same fault.
-        val statusFacts = portalStatusFacts(
-            sessionExpired = state.sessionExpired,
-            isOffline = state.isOffline,
-            freshness = state.freshness,
-            syncError = state.syncError,
-            partialWarnings = partialWarnings
-        )
-        if (statusFacts != null) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PortalStatusBanners(
-                        sessionExpired = statusFacts.sessionExpired,
-                        isOffline = statusFacts.isOffline,
-                        syncError = statusFacts.syncError,
-                        partialWarnings = statusFacts.partialWarnings,
-                        onRefresh = onRefresh,
-                        onSignInAgain = onSignInAgain
+            // 2. Status / Update Banners
+            if (statusFacts != null) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PortalStatusBanners(
+                            sessionExpired = statusFacts.sessionExpired,
+                            isOffline = statusFacts.isOffline,
+                            syncError = statusFacts.syncError,
+                            partialWarnings = statusFacts.partialWarnings,
+                            onRefresh = onRefresh,
+                            onSignInAgain = onSignInAgain
+                        )
+                    }
+                }
+            }
+
+            val updAvail = state.updateState.available
+            if (updAvail != null && updAvail.tagName != state.updateState.dismissedBannerTag) {
+                item {
+                    UpdateBannerCard(
+                        updateState = state.updateState,
+                        onOpenDialog = onOpenUpdateDialog,
+                        onDismiss = onDismissUpdateBanner
                     )
                 }
             }
-        }
 
-        val updAvail = state.updateState.available
-        if (updAvail != null && updAvail.tagName != state.updateState.dismissedBannerTag) {
+            // 3. Today's Schedule / Live Class Card
             item {
-                UpdateBannerCard(
-                    updateState = state.updateState,
-                    onOpenDialog = onOpenUpdateDialog,
-                    onDismiss = onDismissUpdateBanner
-                )
+                val focus = focusClass
+                if (focus != null) {
+                    val sMin = TimetableCodec.minutes(focus.start)
+                    val eMin = TimetableCodec.minutes(focus.end)
+                    val running = nowMinutes in sMin until eMin
+                    val moreToday = todayClasses.count { TimetableCodec.minutes(it.start) > sMin }
+                    NextUpCard(
+                        label = if (running) "Happening now" else "Next class",
+                        title = focus.subject,
+                        detail = listOfNotNull(
+                            TimetableCodec.formatRange(focus, is24Hour),
+                            focus.room.takeIf { it.isNotBlank() }?.let { "Room $it" },
+                            focus.teacher.takeIf { it.isNotBlank() },
+                            if (moreToday > 0) "$moreToday more today" else null
+                        ).joinToString(" · "),
+                        trailing = when {
+                            running -> "${eMin - nowMinutes} min left"
+                            sMin - nowMinutes <= 60 -> "In ${sMin - nowMinutes} min"
+                            else -> TimetableCodec.formatDisplay(focus.start, is24Hour)
+                        },
+                        running = running,
+                        actionLabel = "Open timetable",
+                        onClick = { onOpenAcademicsTab(AcademicsTab.TIMETABLE) }
+                    )
+                } else {
+                    NextUpCard(
+                        label = if (state.classes.isEmpty()) "Timetable" else "Today",
+                        title = if (state.classes.isEmpty()) "Set up your timetable" else "Nothing left today",
+                        detail = if (state.classes.isEmpty()) {
+                            "Add classes manually or load your department sheet."
+                        } else {
+                            nextDayPreview ?: "No classes scheduled for today."
+                        },
+                        trailing = null,
+                        running = false,
+                        actionLabel = if (state.classes.isEmpty()) "Add classes" else "View week",
+                        onClick = { onOpenAcademicsTab(AcademicsTab.TIMETABLE) }
+                    )
+                }
             }
-        }
 
-        // What is happening now or next. One card, because that is the question a student opens
-        // the app to answer; the rest of the day and the week live in the Timetable tab.
-        item {
-            val focus = focusClass
-            if (focus != null) {
-                val sMin = TimetableCodec.minutes(focus.start)
-                val eMin = TimetableCodec.minutes(focus.end)
-                val running = nowMinutes in sMin until eMin
-                val moreToday = todayClasses.count { TimetableCodec.minutes(it.start) > sMin }
-                NextUpCard(
-                    label = if (running) "Happening now" else "Next class",
-                    title = focus.subject,
-                    detail = listOfNotNull(
-                        TimetableCodec.formatRange(focus, is24Hour),
-                        focus.room.takeIf { it.isNotBlank() }?.let { "Room $it" },
-                        if (moreToday > 0) "$moreToday more today" else null
-                    ).joinToString(" · "),
-                    trailing = when {
-                        running -> "${eMin - nowMinutes} min left"
-                        sMin - nowMinutes <= 60 -> "In ${sMin - nowMinutes} min"
-                        else -> TimetableCodec.formatDisplay(focus.start, is24Hour)
-                    },
-                    running = running,
-                    actionLabel = "Open timetable",
-                    onClick = { onOpenAcademicsTab(AcademicsTab.TIMETABLE) }
+            // 4. Overall Attendance Summary Card with actionable projection
+            item {
+                val hasClasses = snap.overallHeld > 0
+                val isShortOverall = hasClasses && snap.overallPercentExact < target
+                val targetProgress = if (hasClasses) {
+                    (snap.overallPercentExact / 100.0).toFloat().coerceIn(0f, 1f)
+                } else 0f
+                val animatedProgress by animateFloatAsState(
+                    targetValue = targetProgress,
+                    animationSpec = tween(durationMillis = 650),
+                    label = "home_attendance_ring"
                 )
-            } else {
-                NextUpCard(
-                    label = "Today",
-                    title = if (state.classes.isEmpty()) "No timetable yet" else "Nothing left today",
-                    detail = if (state.classes.isEmpty()) {
-                        "Add your classes once and Home shows what is next."
+                val short = hasClasses && (isShortOverall || shortPapers.isNotEmpty())
+                val planHint = when {
+                    !hasClasses || overallPlan == null -> null
+                    !overallPlan.safe -> "Attend next ${overallPlan.mustAttend} in a row to reach ${state.targetAttendancePercent}%"
+                    overallPlan.canMiss > 0 -> "Safe to miss ${overallPlan.canMiss} class${if (overallPlan.canMiss == 1) "" else "es"} above ${state.targetAttendancePercent}%"
+                    else -> "Right at your ${state.targetAttendancePercent}% target"
+                }
+
+                CleanSurfaceCard(
+                    onClick = { onSelectTab(PrimaryTab.ATTENDANCE) },
+                    containerColor = if (isShortOverall) {
+                        sem.warningContainer.copy(alpha = 0.35f)
                     } else {
-                        nextDayPreview ?: "No classes scheduled for today."
+                        MaterialTheme.colorScheme.surface
                     },
-                    trailing = null,
-                    running = false,
-                    actionLabel = if (state.classes.isEmpty()) "Set up timetable" else "View week",
-                    onClick = { onOpenAcademicsTab(AcademicsTab.TIMETABLE) }
-                )
+                    borderColor = if (isShortOverall) {
+                        sem.warning
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant
+                    },
+                    shadowElevation = 1.dp,
+                    modifier = Modifier
+                        .animateContentSize()
+                        .semantics {
+                            customActions = listOf(
+                                CustomAccessibilityAction("Open Attendance details") {
+                                    onSelectTab(PrimaryTab.ATTENDANCE)
+                                    true
+                                }
+                            )
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(68.dp)
+                                .clearAndSetSemantics { },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                progress = { animatedProgress },
+                                color = if (isShortOverall) sem.warning else MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                strokeWidth = 7.dp,
+                                strokeCap = StrokeCap.Round,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        Spacer(Modifier.width(16.dp))
+                        Column(Modifier.weight(1f)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Overall attendance",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(Modifier.width(Spacing.insideCard))
+                                if (hasClasses) {
+                                    Surface(
+                                        shape = MaterialTheme.shapes.extraSmall,
+                                        color = if (short) sem.warningContainer else sem.successContainer
+                                    ) {
+                                        Text(
+                                            text = if (short) "Shortage" else "On track",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (short) sem.warning else sem.success,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = if (hasClasses) formatPercent(snap.overallPercentExact) else "No classes yet",
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isShortOverall) sem.warning else MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (hasClasses) {
+                                    "${snap.overallAttended} of ${snap.overallHeld} lectures · Target ${state.targetAttendancePercent}%"
+                                } else {
+                                    "Attendance appears once classes are recorded"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (!planHint.isNullOrBlank()) {
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    text = planHint,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (isShortOverall) sem.warning else MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+                    if (shortPapers.isNotEmpty()) {
+                        Spacer(Modifier.height(10.dp))
+                        SubtleDivider()
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "${shortPapers.size} paper${if (shortPapers.size == 1) "" else "s"} below ${state.targetAttendancePercent}%: ${shortPapers.first().paperName} (${formatPercent(shortPapers.first().percent)})",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = sem.warning
+                        )
+                    }
+                }
             }
-        }
 
-        // Attendance summary hero card with animated progress ring & tonal status pill
-        item {
-            val hasClasses = snap.overallHeld > 0
-            val isShortOverall = hasClasses && snap.overallPercentExact < target
-            val targetProgress = if (hasClasses) (snap.overallPercentExact / 100.0).toFloat().coerceIn(0f, 1f) else 0f
-            val animatedProgress by animateFloatAsState(
-                targetValue = targetProgress,
-                animationSpec = tween(durationMillis = 700),
-                label = "home_attendance_ring"
-            )
-            CleanSurfaceCard(
-                onClick = { onSelectTab(PrimaryTab.ATTENDANCE) },
-                containerColor = if (isShortOverall) sem.warningContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f),
-                borderColor = if (isShortOverall) sem.warning else MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
-                modifier = Modifier.animateContentSize()
-            ) {
+            // 5. Balanced 2x2 Quick-Access Strip
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        QuickTile(
+                            title = "Marks",
+                            subtitle = if (snap.marks.isNotEmpty()) "${snap.marks.size} subjects" else "Internal marks",
+                            icon = Icons.Filled.CheckCircle,
+                            iconTint = MaterialTheme.colorScheme.primary,
+                            iconBg = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        ) {
+                            onOpenAcademicsTab(AcademicsTab.MARKS)
+                        }
+                        QuickTile(
+                            title = "Exams",
+                            subtitle = examTileSubtitle,
+                            icon = Icons.Filled.DateRange,
+                            iconTint = MaterialTheme.colorScheme.tertiary,
+                            iconBg = MaterialTheme.colorScheme.tertiaryContainer,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        ) {
+                            onOpenAcademicsTab(AcademicsTab.EXAMS)
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        QuickTile(
+                            title = "Syllabus",
+                            subtitle = if (mySyllabusCount > 0) "$mySyllabusCount matched" else "Course syllabus",
+                            icon = Icons.Filled.School,
+                            iconTint = MaterialTheme.colorScheme.secondary,
+                            iconBg = MaterialTheme.colorScheme.secondaryContainer,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        ) {
+                            onOpenAcademicsTab(AcademicsTab.SYLLABI)
+                        }
+                        QuickTile(
+                            title = "Notes & PYQs",
+                            subtitle = if (myPyqCount > 0) "$myPyqCount past papers" else "Notes & past papers",
+                            icon = Icons.AutoMirrored.Filled.MenuBook,
+                            iconTint = MaterialTheme.colorScheme.primary,
+                            iconBg = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        ) {
+                            onOpenAcademicsTab(AcademicsTab.STUDY)
+                        }
+                    }
+                }
+            }
+
+            // 6. Consolidated Upcoming Exams Card (no duplicates)
+            if (nextExams.isNotEmpty()) {
+                item {
+                    val sheetCheckedAt = state.exams?.fetchedAt ?: 0L
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            SectionHeader("Upcoming exams")
+                            if (sheetCheckedAt > 0L) {
+                                Text(
+                                    text = "Date sheet ${formatRelativeSyncTime(sheetCheckedAt).replaceFirstChar { it.lowercase(Locale.US) }}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        TextButton(
+                            onClick = { onOpenAcademicsTab(AcademicsTab.EXAMS) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text("All exams")
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    CleanSurfaceCard(
+                        onClick = { onOpenAcademicsTab(AcademicsTab.EXAMS) },
+                        modifier = Modifier.semantics {
+                            customActions = listOf(
+                                CustomAccessibilityAction("Open all exam dates") {
+                                    onOpenAcademicsTab(AcademicsTab.EXAMS)
+                                    true
+                                }
+                            )
+                        }
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            nextExams.forEachIndexed { idx, exam ->
+                                if (idx > 0) SubtleDivider()
+                                val days = if (exam.whenMillis > 0L) ExamsRepository.istDaysUntil(exam.whenMillis) else null
+                                val date = if (exam.whenMillis > 0L) examDateFormatter.format(Date(exam.whenMillis)) else exam.dateText
+                                val countdown = when {
+                                    days == null -> ""
+                                    days <= 0 -> "Today"
+                                    days == 1 -> "Tomorrow"
+                                    else -> "In $days days"
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (exam.whenMillis > 0L) {
+                                        Surface(
+                                            shape = MaterialTheme.shapes.small,
+                                            color = MaterialTheme.colorScheme.tertiaryContainer,
+                                            modifier = Modifier
+                                                .width(46.dp)
+                                                .clearAndSetSemantics { }
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(vertical = 6.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally
+                                            ) {
+                                                Text(
+                                                    text = examBadgeDayFormatter.format(Date(exam.whenMillis)),
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                                                )
+                                                Text(
+                                                    text = examBadgeMonthFormatter.format(Date(exam.whenMillis)).uppercase(Locale.US),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                                                )
+                                            }
+                                        }
+                                        Spacer(Modifier.width(12.dp))
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            text = exam.paperName.ifBlank { "Paper ${exam.code}" },
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = listOfNotNull(
+                                                date,
+                                                exam.timeText.takeIf { it.isNotBlank() }
+                                            ).joinToString(" · "),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (countdown.isNotBlank()) {
+                                        Spacer(Modifier.width(8.dp))
+                                        Surface(
+                                            shape = MaterialTheme.shapes.extraSmall,
+                                            color = if (days != null && days <= 1) {
+                                                sem.warningContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.primaryContainer
+                                            }
+                                        ) {
+                                            Text(
+                                                text = countdown,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (days != null && days <= 1) {
+                                                    sem.warning
+                                                } else {
+                                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                                },
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 7. Official Notices (top 2 directly tappable + See all button)
+            item {
+                val topNotices = remember(state.notices, state.newNoticeIds) {
+                    val unread = state.notices.filter { it.id in state.newNoticeIds }
+                    val rest = state.notices.filterNot { it.id in state.newNoticeIds }
+                    (unread + rest).take(2)
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(66.dp)
-                            .clearAndSetSemantics { },
-                        contentAlignment = Alignment.Center
+                    SectionHeader("Official notices", Modifier.weight(1f))
+                    TextButton(
+                        onClick = { onOpenUpdates("WEBSITE") },
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
-                        CircularProgressIndicator(
-                            progress = { animatedProgress },
-                            color = if (isShortOverall) sem.warning else MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.surface,
-                            strokeWidth = 6.dp,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                        // The ring is a shape, not a second reading: the percentage is stated
-                        // once, in the card's own text beside it.
+                        Text(if (state.notices.size > 2) "See all (${state.notices.size})" else "See all")
                     }
-                    Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f)) {
+                }
+                if (topNotices.isEmpty()) {
+                    CleanSurfaceCard {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Overall attendance",
-                                style = MaterialTheme.typography.labelSmall,
+                                text = if (state.noticesLoading) {
+                                    "Loading official college notices..."
+                                } else {
+                                    "No notices saved on this phone yet."
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
                                 modifier = Modifier.weight(1f)
                             )
-                            Spacer(Modifier.width(Spacing.insideCard))
-                            if (hasClasses) {
-                                // The pill and the line under the card have to agree: a paper
-                                // below the target is a shortage even when the total is not.
-                                val short = isShortOverall || shortPapers.isNotEmpty()
+                            TextButton(
+                                onClick = { onOpenUpdates("WEBSITE") },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text("Open")
+                            }
+                        }
+                    }
+                } else {
+                    CleanSurfaceCard {
+                        topNotices.forEachIndexed { index, notice ->
+                            if (index > 0) SubtleDivider()
+                            val isNew = notice.id in state.newNoticeIds
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 56.dp)
+                                    .clickable(role = Role.Button) {
+                                        if (onOpenNotice != null) {
+                                            onOpenNotice(notice)
+                                        } else {
+                                            onOpenUpdates("WEBSITE")
+                                        }
+                                    }
+                                    .semantics {
+                                        customActions = listOf(
+                                            CustomAccessibilityAction("See all official notices") {
+                                                onOpenUpdates("WEBSITE")
+                                                true
+                                            }
+                                        )
+                                    }
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Surface(
-                                    shape = MaterialTheme.shapes.extraSmall,
-                                    color = if (short) sem.warningContainer else sem.successContainer
+                                    shape = MaterialTheme.shapes.small,
+                                    color = if (isNew) {
+                                        MaterialTheme.colorScheme.tertiaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    },
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clearAndSetSemantics { }
                                 ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = if (isNew) {
+                                                Icons.Filled.Notifications
+                                            } else {
+                                                Icons.Outlined.Description
+                                            },
+                                            contentDescription = null,
+                                            tint = if (isNew) {
+                                                MaterialTheme.colorScheme.onTertiaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onPrimaryContainer
+                                            },
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
                                     Text(
-                                        text = if (short) "Shortage" else "On track",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (short) sem.warning else sem.success,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        text = notice.title,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    val sub = listOf(notice.dateText, notice.attachmentType, notice.source)
+                                        .filter { it.isNotBlank() }
+                                        .joinToString(" · ")
+                                    if (sub.isNotBlank()) {
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            text = sub,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                if (isNew) {
+                                    Spacer(Modifier.width(8.dp))
+                                    Surface(
+                                        shape = MaterialTheme.shapes.extraSmall,
+                                        color = MaterialTheme.colorScheme.tertiaryContainer
+                                    ) {
+                                        Text(
+                                            text = "NEW",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                } else {
+                                    Spacer(Modifier.width(4.dp))
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 }
                             }
                         }
-                        Spacer(Modifier.height(2.dp))
+                    }
+                }
+            }
+
+            // 8. Campus News & Events (live from arsdcollege.ac.in)
+            val eventsNotice = state.publicNotices[com.arsdportal.data.PublicSource.Events]
+            if (eventsNotice != null) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
-                            text = if (hasClasses) formatPercent(snap.overallPercentExact) else "No classes yet",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = if (isShortOverall) sem.warning else MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = if (hasClasses) {
-                                "${snap.overallAttended} of ${snap.overallHeld} lectures · Target ${state.targetAttendancePercent}%"
-                            } else {
-                                "Attendance will appear once classes are recorded"
-                            },
+                            text = eventsNotice.message,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
                         )
+                        TextButton(
+                            onClick = onRefreshEvents,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text(eventsNotice.actionLabel)
+                        }
                     }
                 }
-                if (shortPapers.isNotEmpty()) {
-                    Spacer(Modifier.height(10.dp))
-                    SubtleDivider()
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "${shortPapers.size} paper${if (shortPapers.size == 1) "" else "s"} below ${state.targetAttendancePercent}%: ${shortPapers.first().paperName} (${formatPercent(shortPapers.first().percent)})",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = sem.warning
-                    )
-                }
             }
-        }
 
-        // What is new, in the order he asked for and each in its own block: his own channel first,
-        // then his exams, then the college's first-year channel. A post from one channel is never
-        // shown inside the other's block.
-        // The app's own channel, or the reason it could not be read. A failed read is never drawn
-        // as an empty channel: the recorded problem is what the student sees, with the way back.
-        if (state.feed?.own != null || state.feedProblem != null) {
-            item {
-                FeedSection(
-                    feed = state.feed?.own,
-                    problem = state.feedProblem,
-                    fetchedAt = state.feedFetchedAt,
-                    loading = state.feedLoading,
-                    onViewAll = { onOpenUpdates("OWN") },
-                    onDownloadBytes = onDownloadBytes,
-                    onRetry = onRefresh
-                )
-            }
-        }
-
-        // His next two exams, in one row that reads as a sentence. The Today card is about
-        // today, so the exam dates live here and are not stated twice.
-        if (nextExams.isNotEmpty()) {
-            item {
-                SectionHeader("Exam")
-                // The date sheet is read every few days, not on every refresh, so the card says
-                // when it was last checked: an old sheet is never mistaken for a fresh one.
-                val sheetCheckedAt = state.exams?.fetchedAt ?: 0L
-                if (sheetCheckedAt > 0L) {
-                    Text(
-                        text = "Date sheet checked ${formatRelativeSyncTime(sheetCheckedAt)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                CleanSurfaceCard(onClick = { onOpenAcademicsTab(AcademicsTab.EXAMS) }) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (nothingUpcoming != null && eventsNotice == null) {
+                item {
+                    SectionHeader("Campus news & events")
+                    CleanSurfaceCard {
                         Text(
-                            text = if (nextExams.size == 1) "Upcoming exam" else "Upcoming exams",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = nothingUpcoming,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        nextExams.forEach { exam ->
-                            val days = if (exam.whenMillis > 0L) ExamsRepository.istDaysUntil(exam.whenMillis) else null
-                            val date = if (exam.whenMillis > 0L) examDateFormatter.format(Date(exam.whenMillis)) else exam.dateText
-                            val countdown = when {
-                                days == null -> ""
-                                days <= 0 -> "Today"
-                                days == 1 -> "Tomorrow"
-                                else -> "In $days days"
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(
+                                onClick = onRefreshEvents,
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text("Check again")
                             }
-                            Text(
-                                text = listOf(
-                                    exam.paperName.ifBlank { "Paper ${exam.code}" },
-                                    listOfNotNull(date, exam.timeText.takeIf { it.isNotBlank() }, countdown.ifBlank { null }).joinToString(", ")
-                                ).joinToString(" · "),
-                                style = MaterialTheme.typography.bodyMedium
-                            )
+                            if (state.events.isNotEmpty()) {
+                                TextButton(
+                                    onClick = { showAllEventsDialog = true },
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Text("View past (${state.events.size})")
+                                }
+                            }
                         }
                     }
                 }
             }
-        }
 
-        // The college's channel is not shown for now. One line says so in its place, rather than
-        // the section quietly disappearing and leaving a student to wonder where it went.
-        item {
-            CleanSurfaceCard {
-                Text(
-                    text = "Some features are currently restricted. They will come back once the college approves the app.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        }
-
-        // Balanced 2x2 quick-access strip (never truncates on compact phones)
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Each pair shares one height, so a tile whose label wraps does not leave its
-                // neighbour short and the strip stays even at a large text setting.
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    // The Timetable tile is gone: the Today card above already answers that
-                    // question, and showing both was the duplicate he saw twice on one screen.
-                    QuickTile(
-                        title = "Exams",
-                        subtitle = examTileSubtitle,
-                        icon = Icons.Filled.DateRange,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
+            if (eventsSplit.hasUpcoming) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        onOpenAcademicsTab(AcademicsTab.EXAMS)
-                    }
-                    QuickTile(
-                        title = "Syllabus",
-                        subtitle = if (mySyllabusCount > 0) "$mySyllabusCount for course" else "Course & subjects",
-                        icon = Icons.Filled.School,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                    ) {
-                        onOpenAcademicsTab(AcademicsTab.SYLLABI)
-                    }
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    QuickTile(
-                        title = "Marks",
-                        subtitle = "Internal assessment",
-                        icon = Icons.Filled.CheckCircle,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                    ) {
-                        onOpenAcademicsTab(AcademicsTab.MARKS)
-                    }
-                    QuickTile(
-                        title = "Notes & PYQs",
-                        subtitle = if (myPyqCount > 0) "$myPyqCount papers from past exams" else "Notes and past papers",
-                        icon = Icons.AutoMirrored.Filled.MenuBook,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                    ) {
-                        onOpenAcademicsTab(AcademicsTab.STUDY)
-                    }
-                }
-            }
-        }
-
-        // The exam countdown keeps its own card only when the next-up card is already answering
-        // with a class, so one date is never stated twice on the same screen.
-        if (upcomingExam != null && focusClass != null) {
-            item {
-                val dateStr = if (upcomingExam.whenMillis > 0L) examDateFormatter.format(Date(upcomingExam.whenMillis)) else upcomingExam.dateText
-                val days = if (upcomingExam.whenMillis > 0L) ExamsRepository.istDaysUntil(upcomingExam.whenMillis) else null
-                val countdown = when {
-                    days == null -> ""
-                    days <= 0 -> "Today"
-                    days == 1 -> "Tomorrow"
-                    else -> "In $days days"
-                }
-                CleanSurfaceCard(onClick = { onOpenAcademicsTab(AcademicsTab.EXAMS) }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Filled.DateRange,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = "Next exam",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(Modifier.height(Spacing.tight))
-                            Text(
-                                text = upcomingExam.paperName.ifBlank { "Paper ${upcomingExam.code}" },
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = listOf(dateStr, upcomingExam.timeText, countdown).filter { it.isNotBlank() }.joinToString(" · "),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        SectionHeader("Campus news & events", Modifier.weight(1f))
+                        TextButton(
+                            onClick = { showAllEventsDialog = true },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text("View all")
                         }
                     }
-                }
-            }
-        }
-
-        // A failed events fetch is said once, in the section's own place, with a retry.
-        // Shown whether or not there are events: a saved list needs the same warning as an empty one.
-        val eventsNotice = state.publicNotices[com.arsdportal.data.PublicSource.Events]
-        // What is still ahead is decided here, at display time, from the whole fetched list. The
-        // list itself is stored untouched, so a refresh that returns only past events is still a
-        // successful refresh with a real answer rather than an empty one.
-        val eventsSplit = com.arsdportal.data.splitUpcomingEvents(
-            state.events,
-            System.currentTimeMillis()
-        )
-        val nothingUpcoming = com.arsdportal.data.nothingUpcomingSentence(eventsSplit)
-        if (eventsNotice != null) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = eventsNotice.message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(onClick = onRefreshEvents) { Text(eventsNotice.actionLabel) }
-                }
-            }
-        }
-
-        // Campus news & events (live from arsdcollege.ac.in with photos)
-        if (nothingUpcoming != null && eventsNotice == null) {
-            item {
-                SectionHeader("Campus news & events")
-                CleanSurfaceCard {
-                    Text(
-                        text = nothingUpcoming,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    TextButton(onClick = onRefreshEvents) { Text("Check again") }
-                }
-            }
-        }
-        if (eventsSplit.hasUpcoming) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SectionHeader("Campus news & events", Modifier.weight(1f))
-                    TextButton(onClick = { onOpenUpdates("EVENTS") }) { Text("View all") }
-                }
-                CleanSurfaceCard {
-                    eventsSplit.upcoming.take(3).forEachIndexed { idx, ev ->
-                        if (idx > 0) SubtleDivider()
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 52.dp)
-                                .clickable {
+                    CleanSurfaceCard {
+                        eventsSplit.upcoming.take(3).forEachIndexed { idx, ev ->
+                            if (idx > 0) SubtleDivider()
+                            EventRow(
+                                event = ev,
+                                onDownloadBytes = onDownloadBytes,
+                                onClick = {
                                     onOpenDocument(
                                         InAppDocument(
                                             title = ev.title,
@@ -746,166 +1030,187 @@ fun HomeScreen(
                                         )
                                     )
                                 }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (ev.bannerUrl.isNotBlank() && onDownloadBytes != null) {
-                                RemoteThumbnailImage(
-                                    url = ev.bannerUrl,
-                                    contentDescription = null,
-                                    onDownloadBytes = onDownloadBytes,
-                                    modifier = Modifier
-                                        .size(56.dp)
-                                        .clip(MaterialTheme.shapes.small)
-                                )
-                                Spacer(Modifier.width(12.dp))
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Filled.DateRange,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(Modifier.width(12.dp))
-                            }
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    text = ev.title,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                val sub = listOf(ev.dateText, ev.venue).filter { it.isNotBlank() }.joinToString(" · ")
-                                if (sub.isNotBlank()) {
-                                    Text(
-                                        text = sub,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // The newest circular, with a count of the rest. The full list lives in Updates.
-        item {
-            SectionHeader("Official notices")
-            val latest = state.notices.firstOrNull { it.id in state.newNoticeIds } ?: state.notices.firstOrNull()
-            if (latest == null) {
-                CleanSurfaceCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (state.noticesLoading) "Fetching the latest circulars..." else "No circulars saved on this phone yet.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TextButton(onClick = { onOpenUpdates("WEBSITE") }) { Text("Open") }
-                    }
-                }
-            } else {
-                CleanSurfaceCard(onClick = { onOpenUpdates("WEBSITE") }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Filled.Notifications,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = latest.title,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 3,
-                                overflow = TextOverflow.Ellipsis
                             )
-                            val sub = listOf(latest.dateText, latest.source)
-                                .filter { it.isNotBlank() }
-                                .joinToString(" · ")
-                            if (sub.isNotBlank()) {
-                                Spacer(Modifier.height(Spacing.tight))
-                                Text(
-                                    text = sub,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
                         }
-                        if (latest.id in state.newNoticeIds) {
-                            Spacer(Modifier.width(Spacing.insideCard))
-                            Surface(
-                                shape = MaterialTheme.shapes.extraSmall,
-                                color = MaterialTheme.colorScheme.tertiaryContainer
-                            ) {
-                                Text(
-                                    text = "NEW",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                    }
-                    val others = state.notices.size - 1
-                    if (others > 0) {
-                        Spacer(Modifier.height(Spacing.insideCard))
-                        Text(
-                            text = "$others more in Notices",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary
-                        )
                     }
                 }
             }
-        }
 
-        // The end of Home says what this is and which version he is running, so the screen closes
-        // on something deliberate rather than on empty space.
-        item {
-            Column(
+            // 9. App Updates Feed (below core student record & notices)
+            if (state.feed?.own != null || state.feedProblem != null) {
+                item {
+                    FeedSection(
+                        feed = state.feed?.own,
+                        problem = state.feedProblem,
+                        fetchedAt = state.feedFetchedAt,
+                        loading = state.feedLoading,
+                        onViewAll = { onOpenUpdates("OWN") },
+                        onDownloadBytes = onDownloadBytes,
+                        onRetry = onRefresh
+                    )
+                }
+            }
+
+            // 10. Campus in Pictures (closes Home cleanly)
+            if (banners.isNotEmpty()) {
+                item {
+                    HomePhotoStrip(
+                        banners = banners,
+                        channelTitle = ownChannelTitle,
+                        onDownloadBytes = onDownloadBytes
+                    )
+                }
+            }
+        }
+    }
+
+    if (showAllEventsDialog) {
+        AllEventsDialog(
+            events = state.events,
+            onDownloadBytes = onDownloadBytes,
+            onOpenEvent = { ev ->
+                showAllEventsDialog = false
+                onOpenDocument(
+                    InAppDocument(
+                        title = ev.title,
+                        url = ev.url,
+                        sourceLabel = "ARSD Events",
+                        kind = DocumentKind.ARTICLE
+                    )
+                )
+            },
+            onClose = { showAllEventsDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun EventRow(
+    event: CampusEventItem,
+    onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)?,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (event.bannerUrl.isNotBlank() && onDownloadBytes != null) {
+            RemoteThumbnailImage(
+                url = event.bannerUrl,
+                contentDescription = null,
+                onDownloadBytes = onDownloadBytes,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .size(56.dp)
+                    .clip(MaterialTheme.shapes.small)
+            )
+            Spacer(Modifier.width(12.dp))
+        } else {
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier
+                    .size(40.dp)
+                    .clearAndSetSemantics { }
             ) {
-                // The version and the plain statement that this is an independent project live
-                // on About, so Home closes on something About does not already say.
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Filled.DateRange,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = event.title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            val sub = listOf(event.dateText, event.venue).filter { it.isNotBlank() }.joinToString(" · ")
+            if (sub.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "Everything above is saved on this phone",
-                    style = MaterialTheme.typography.labelSmall,
+                    text = sub,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
+    }
+}
 
-        // The pictures, at the very end of Home and nowhere else: a short strip, with "See all"
-        // for the whole set as a list of rows. Everything above this stays as it was.
-        if (banners.isNotEmpty()) {
-            item {
-                HomePhotoStrip(
-                    banners = banners,
-                    channelTitle = ownChannelTitle,
-                    onDownloadBytes = onDownloadBytes
-                )
+@Composable
+private fun AllEventsDialog(
+    events: List<CampusEventItem>,
+    onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)?,
+    onOpenEvent: (CampusEventItem) -> Unit,
+    onClose: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Column(Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Campus news & events",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics { heading() }
+                    )
+                    TextButton(
+                        onClick = onClose,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text("Close")
+                    }
+                }
+                SubtleDivider()
+                if (events.isEmpty()) {
+                    EmptyOrErrorState(
+                        title = "No campus events yet",
+                        body = "Events and college news from arsdcollege.ac.in will appear here once loaded."
+                    )
+                } else {
+                    LazyColumn(
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(events, key = { it.id.ifBlank { it.url } }) { ev ->
+                            CleanSurfaceCard(onClick = { onOpenEvent(ev) }) {
+                                EventRow(
+                                    event = ev,
+                                    onDownloadBytes = onDownloadBytes,
+                                    onClick = { onOpenEvent(ev) }
+                                )
+                            }
+                        }
+                    }
+                }
             }
-        }
         }
     }
 }
@@ -914,13 +1219,13 @@ private fun rememberNextClassPreview(
     allSlots: List<com.arsdportal.data.ClassSlot>,
     todaySlots: List<com.arsdportal.data.ClassSlot>,
     nowMinutes: Int,
-    is24Hour: Boolean
+    is24Hour: Boolean,
+    todayIdx: Int
 ): String? {
     if (allSlots.isEmpty()) return null
     val allTodayDone = todaySlots.isNotEmpty() && todaySlots.all { TimetableCodec.minutes(it.end) <= nowMinutes }
     if (!allTodayDone && todaySlots.isNotEmpty()) return null
 
-    val todayIdx = TimetableCodec.todayIndex()
     for (offset in 1..7) {
         val checkIdx = ((todayIdx - 1 + offset) % 7) + 1
         val slots = TimetableCodec.forDay(allSlots, checkIdx)
@@ -934,13 +1239,6 @@ private fun rememberNextClassPreview(
     return null
 }
 
-/**
- * The one card that answers "what is happening now, or what is next".
- *
- * A label says which question it is answering, the title is the thing itself, one line carries the
- * time, the room and what else is left today, and the trailing text says how soon. The whole card
- * opens the screen that has the rest.
- */
 @Composable
 private fun NextUpCard(
     label: String,
@@ -962,6 +1260,15 @@ private fun NextUpCard(
             MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
         } else {
             MaterialTheme.colorScheme.outlineVariant
+        },
+        shadowElevation = if (running) 2.dp else 1.dp,
+        modifier = Modifier.semantics {
+            customActions = listOf(
+                CustomAccessibilityAction(actionLabel) {
+                    onClick()
+                    true
+                }
+            )
         }
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -969,12 +1276,23 @@ private fun NextUpCard(
                 shape = MaterialTheme.shapes.extraSmall,
                 color = if (running) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer
             ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (running) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Schedule,
+                        contentDescription = null,
+                        tint = if (running) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (running) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
             }
             Spacer(Modifier.weight(1f))
             if (!trailing.isNullOrBlank()) {
@@ -988,8 +1306,8 @@ private fun NextUpCard(
         Spacer(Modifier.height(Spacing.insideCard))
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -1004,11 +1322,20 @@ private fun NextUpCard(
             )
         }
         Spacer(Modifier.height(Spacing.insideCard))
-        Text(
-            text = actionLabel,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = actionLabel,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp)
+            )
+        }
     }
 }
 
@@ -1016,40 +1343,42 @@ private fun NextUpCard(
 private fun QuickTile(
     title: String,
     subtitle: String,
-    painter: Painter? = null,
-    icon: ImageVector? = null,
+    icon: ImageVector,
+    iconTint: Color,
+    iconBg: Color,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Surface(
         onClick = onClick,
-        // A tile keeps the same height whether its label is one line or two, so the strip of
-        // shortcuts stays level at any text size.
-        modifier = modifier.heightIn(min = 76.dp),
+        modifier = modifier.heightIn(min = 84.dp),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-            } else if (painter != null) {
-                Icon(
-                    painter = painter,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = iconBg,
+                modifier = Modifier
+                    .size(34.dp)
+                    .clearAndSetSemantics { }
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
