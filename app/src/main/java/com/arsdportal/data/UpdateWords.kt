@@ -3,10 +3,15 @@ package com.arsdportal.data
 /**
  * Every sentence the update flow says to a student, in one place.
  *
- * The rule this file exists for: nothing here names a file type, a permission, a hash, a package
- * or a version number. A student reading the update card is told what happened and what to do
- * next, and nothing else. `UpdateWordingTest` reads this list and fails if one of those words
- * comes back, so the promise survives the next change to the updater.
+ * The rule this file exists for: nothing here names a file type, a permission, a hash or a
+ * package. A student reading the update card is told what happened and what to do next, and
+ * nothing else. `UpdateWordingTest` reads this list and fails if one of those words comes back, so
+ * the promise survives the next change to the updater.
+ *
+ * Version numbers are the one exception, and they are deliberate: the card's summary line, the
+ * notification and the "Update ready (version 2.6.0)" line in You all name the version, because a
+ * student compares it with the one on the app they are running. Those come from the release rather
+ * than from this file, so no sentence here has to carry a number itself.
  *
  * The sentences for a step that is going right live here too, because the card, the row on Home
  * and the notification have to agree with each other.
@@ -28,8 +33,6 @@ object UpdateWords {
         "Your phone needs your OK once, so this app can install its own updates. " +
             "Nothing else on your phone changes."
     const val OPEN_SETTING = "Open the setting"
-
-    const val CHECKING = "Checking for a new version."
 
     /**
      * The app has spent the requests one address gets in an hour. Nothing is wrong with the phone,
@@ -60,7 +63,12 @@ object UpdateWords {
 
     const val WAITING_FOR_PHONE = "Waiting for your OK on the phone's install screen."
 
-    const val READY_TO_INSTALL = "Downloaded and checked. Tap Install to finish."
+    // True wherever it appears: in the normal flow the download goes straight on to the phone's
+    // own install screen, and after a restart the Install button under this line starts the same
+    // hand-over. Either way the confirmation is the phone's, not the app's.
+    const val READY_TO_INSTALL =
+        "Downloaded and checked. The install carries on in the phone's own screen, where you " +
+            "confirm it."
 
     /** Announced in whole steps, so a screen reader hears a few lines and not a hundred. */
     fun progress(percent: Int): String = "Downloading, $percent percent done."
@@ -71,8 +79,17 @@ object UpdateWords {
         "There is not enough space on this phone for this update. It needs about $needed and " +
             "$free is free. Free some space, then tap Try again."
 
+    /** Nothing arrived at all, so there is no size to quote and no place to carry on from. */
+    const val STOPPED_BEFORE_ANYTHING = "The download stopped before anything arrived. Tap Try again."
+
     fun stoppedPartWay(done: String, total: String): String =
-        "The download stopped at $done of $total. Tap Try again to carry on from there."
+        if (done.isBlank()) {
+            // A size of zero formats as an empty string, and "stopped at  of 12.3 MB" is not a
+            // sentence a student should read. The zero case has its own words.
+            STOPPED_BEFORE_ANYTHING
+        } else {
+            "The download stopped at $done of $total. Tap Try again to carry on from there."
+        }
 
     const val DOWNLOAD_FAILED = "The download did not finish. Tap Try again."
 

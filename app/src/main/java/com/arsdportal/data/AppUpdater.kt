@@ -536,10 +536,16 @@ object AppUpdater {
 
                 if (expectedTotal > 0L && totalRead != expectedTotal) {
                     throw UpdateStoppedException(
-                        UpdateWords.stoppedPartWay(
-                            formatSize(totalRead),
-                            formatSize(expectedTotal)
-                        ),
+                        // A read of zero formats as an empty size, so the zero case is its own
+                        // sentence rather than "stopped at  of 12.3 MB".
+                        if (totalRead <= 0L) {
+                            UpdateWords.STOPPED_BEFORE_ANYTHING
+                        } else {
+                            UpdateWords.stoppedPartWay(
+                                formatSize(totalRead),
+                                formatSize(expectedTotal)
+                            )
+                        },
                         step = UpdateStage.Downloading,
                         retryable = true
                     )
@@ -560,6 +566,20 @@ object AppUpdater {
     private fun writeResumeMeta(metaFile: File, etag: String) {
         runCatching { metaFile.writeText(etag) }
     }
+
+    /**
+     * Checks a file that is already on this phone before it goes to the installer.
+     *
+     * A download restored from a previous run is a file like any other: it can have been replaced,
+     * truncated or emptied while the app was not running. The checks the download path runs are run
+     * here too, so no file reaches the installer unverified, restored or not.
+     *
+     * Returns null when the file is good, or the sentence to show when it is not.
+     */
+    fun verifyReadyApk(context: Context, apkFile: File, info: AppUpdateInfo): String? =
+        runCatching { verifyApkFile(context, apkFile, info) }.exceptionOrNull()?.let { failure ->
+            (failure as? UpdateStoppedException)?.message ?: UpdateWords.INSTALL_STOPPED
+        }
 
     private fun verifyApkFile(context: Context, apkFile: File, info: AppUpdateInfo) {
         if (!apkFile.exists() || apkFile.length() < 4L) {
