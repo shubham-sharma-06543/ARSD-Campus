@@ -82,6 +82,7 @@ import com.arsdportal.notifications.PushRegistration
 import com.arsdportal.notifications.ArsdSyncWorker
 import com.arsdportal.notifications.UpdateCheckWorker
 import com.arsdportal.ui.login.LoginErrorKind
+import com.arsdportal.ui.navigation.NavGraph
 import com.arsdportal.widget.AttendanceWidget
 import com.arsdportal.widget.NextClassWidget
 import kotlinx.coroutines.CancellationException
@@ -98,148 +99,6 @@ import java.io.File
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
-enum class PrimaryTab(val label: String) {
-    HOME("Home"),
-    ATTENDANCE("Attendance"),
-    ACADEMICS("Academics"),
-    NOTICES("Updates"),
-    PROFILE("Profile")
-}
-
-/**
- * The four destinations of the Academics tab, in the order they are shown.
- *
- * Auto and Papers & Faculty are gone as destinations: the timetable sheet now feeds Timetable
- * directly, a paper's teacher sits under that paper on Marks, and the mentor is no longer in this
- * tab. Syllabus, Notes and PYQs are one destination, Study.
- */
-enum class AcademicsTab(val label: String) {
-    TIMETABLE("Timetable"),
-    MARKS("Marks"),
-    EXAMS("Exams"),
-    STUDY("Study")
-}
-
-sealed interface AppRoute {
-    val parentTab: PrimaryTab
-    val title: String
-
-    data object Home : AppRoute {
-        override val parentTab = PrimaryTab.HOME
-        override val title = "Home"
-    }
-    data object Attendance : AppRoute {
-        override val parentTab = PrimaryTab.ATTENDANCE
-        override val title = "Attendance"
-    }
-    data class SubjectDetail(val paperId: String) : AppRoute {
-        override val parentTab = PrimaryTab.ATTENDANCE
-        override val title = "Subject attendance"
-    }
-    data class Academics(val tab: AcademicsTab = AcademicsTab.TIMETABLE) : AppRoute {
-        override val parentTab = PrimaryTab.ACADEMICS
-        override val title = "Academics"
-    }
-    data object Notices : AppRoute {
-        override val parentTab = PrimaryTab.NOTICES
-        override val title = "Updates"
-    }
-    data object Profile : AppRoute {
-        override val parentTab = PrimaryTab.PROFILE
-        // Short and true: a combined "Profile and papers" title truncates, and a truncated title is
-        // worse than a short one. The two halves name themselves in the bar.
-        override val title = "My Profile"
-    }
-    data object Settings : AppRoute {
-        override val parentTab = PrimaryTab.PROFILE
-        override val title = "Settings"
-    }
-    /** His whole record, full screen: the four groups of fields and the facts about his papers. */
-    data object RecordDetails : AppRoute {
-        override val parentTab = PrimaryTab.PROFILE
-        override val title = "My details"
-    }
-    /** His own links, all on one screen. */
-    data object Connect : AppRoute {
-        override val parentTab = PrimaryTab.PROFILE
-        override val title = "Connect"
-    }
-    /** The two college portal pages that are his to fill in. */
-    data object YourActions : AppRoute {
-        override val parentTab = PrimaryTab.PROFILE
-        override val title = "Your actions"
-    }
-    /** The college's pages: one row on the You tab, one screen here. */
-    data object CampusHub : AppRoute {
-        override val parentTab = PrimaryTab.PROFILE
-        override val title = "Campus"
-    }
-    /** The college's pictures, reachable from the You tab. */
-    data object CampusPictures : AppRoute {
-        override val parentTab = PrimaryTab.PROFILE
-        override val title = "Campus in pictures"
-    }
-    data object CampusLinks : AppRoute {
-        override val parentTab = PrimaryTab.PROFILE
-        override val title = "Campus services"
-    }
-    data object HelpDesk : AppRoute {
-        override val parentTab = PrimaryTab.PROFILE
-        override val title = "College help desk"
-    }
-    data object Scholarships : AppRoute {
-        override val parentTab = PrimaryTab.PROFILE
-        override val title = "Scholarships & awards"
-    }
-    data object AcademicCalendar : AppRoute {
-        override val parentTab = PrimaryTab.PROFILE
-        override val title = "Academic calendar"
-    }
-    data object Societies : AppRoute {
-        override val parentTab = PrimaryTab.PROFILE
-        override val title = "Societies & clubs"
-    }
-    data object Terms : AppRoute {
-        override val parentTab = PrimaryTab.PROFILE
-        override val title = "Terms and Conditions"
-    }
-    data object Privacy : AppRoute {
-        override val parentTab = PrimaryTab.PROFILE
-        override val title = "Privacy Policy"
-    }
-    data object Disclaimer : AppRoute {
-        override val parentTab = PrimaryTab.PROFILE
-        override val title = "Disclaimer"
-    }
-    data object AboutUs : AppRoute {
-        override val parentTab = PrimaryTab.PROFILE
-        override val title = "About the developer"
-    }
-    data object Permissions : AppRoute {
-        override val parentTab = PrimaryTab.PROFILE
-        override val title = "Data and permissions"
-    }
-    data object About : AppRoute {
-        override val parentTab = PrimaryTab.PROFILE
-        override val title = "About ARSD Campus"
-    }
-    data object Credits : AppRoute {
-        override val parentTab = PrimaryTab.PROFILE
-        override val title = "Credits and testers"
-    }
-    data class DocumentViewer(
-        val document: InAppDocument,
-        override val parentTab: PrimaryTab = PrimaryTab.NOTICES
-    ) : AppRoute {
-        override val title = document.title.ifBlank { "Document viewer" }
-    }
-    data class WebPortal(
-        override val title: String,
-        val url: String,
-        val authenticatedPortal: Boolean = false,
-        override val parentTab: PrimaryTab = PrimaryTab.PROFILE
-    ) : AppRoute
-}
 
 /**
  * How far the update download has got.
@@ -702,30 +561,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---- Navigation ----
+    //
+    // Every stack below is moved by NavGraph and by nothing else. The rules - which screen sits
+    // under which, when the bar is drawn, what back does - live there, so this class only asks
+    // for the next stack and stores it.
 
     fun selectPrimaryTab(tab: PrimaryTab) {
-        val root: AppRoute = when (tab) {
-            PrimaryTab.HOME -> AppRoute.Home
-            PrimaryTab.ATTENDANCE -> AppRoute.Attendance
-            PrimaryTab.ACADEMICS -> AppRoute.Academics(_state.value.academicsTab)
-            PrimaryTab.NOTICES -> AppRoute.Notices
-            PrimaryTab.PROFILE -> AppRoute.Profile
-        }
-        _state.update { it.copy(backStack = listOf(root)) }
-        if (tab == PrimaryTab.NOTICES && _state.value.notices.isEmpty()) {
+        val root = NavGraph.tabRoot(tab, _state.value.academicsTab)
+        _state.update { it.copy(backStack = NavGraph.selectTab(tab, it.academicsTab)) }
+        loadFor(root)
+        if (root is AppRoute.Notices && _state.value.notices.isEmpty()) {
             loadNotices(force = false)
-        }
-        if (tab == PrimaryTab.ACADEMICS) {
-            onEnterAcademics(_state.value.academicsTab)
         }
     }
 
     fun selectAcademicsTab(tab: AcademicsTab) {
-        // Switching tabs drops anything the previous tab had opened, so back from the new
+        // Switching sub-tabs drops anything the previous one had opened, so back from the new
         // tab cannot walk into a sub-screen of the tab the student just left.
-        val prefix = _state.value.backStack.takeWhile { it !is AppRoute.Academics }
-        val currentStack = prefix + AppRoute.Academics(tab)
-        _state.update { it.copy(academicsTab = tab, backStack = currentStack) }
+        _state.update {
+            it.copy(academicsTab = tab, backStack = NavGraph.withAcademicsTab(it.backStack, tab))
+        }
         onEnterAcademics(tab)
     }
 
@@ -751,10 +606,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun navigateTo(route: AppRoute) {
         _state.update { cur ->
-            if (cur.backStack.lastOrNull() == route) return@update cur
-            val nextTab = (route as? AppRoute.Academics)?.tab ?: cur.academicsTab
-            cur.copy(backStack = cur.backStack + route, academicsTab = nextTab)
+            cur.copy(
+                backStack = NavGraph.open(cur.backStack, route),
+                academicsTab = (route as? AppRoute.Academics)?.tab ?: cur.academicsTab
+            )
         }
+        loadFor(route)
+    }
+
+    /**
+     * Opens a screen from outside the app: a notification, a widget, a deep link.
+     *
+     * The pages above it are put underneath it, so a tap that opens an inner screen still has a
+     * way back that walks out through the pages a student would have walked in through. A tap that
+     * opens a tab is just that tab. Today every notification and deep link in the app names a tab;
+     * this is what makes the next one that names a screen safe to add.
+     */
+    fun openFromIntent(route: AppRoute) {
+        _state.update { cur ->
+            cur.copy(
+                backStack = NavGraph.chainTo(route),
+                academicsTab = (route as? AppRoute.Academics)?.tab ?: cur.academicsTab
+            )
+        }
+        loadFor(route)
+        if (route is AppRoute.Notices && _state.value.notices.isEmpty()) loadNotices(force = false)
+    }
+
+    /** What a screen needs fetched before it can show anything. */
+    private fun loadFor(route: AppRoute) {
         if (route is AppRoute.Academics) onEnterAcademics(route.tab)
         if (route == AppRoute.Scholarships && _state.value.scholarships.isEmpty()) loadScholarships()
         if (route == AppRoute.AcademicCalendar && _state.value.calendarItems.isEmpty()) loadCalendar()
@@ -791,9 +671,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             .replace(Regex("\\s+"), " ")
             .trim()
         _state.update { cur ->
-            val stack = cur.backStack.filterNot { it is AppRoute.SubjectDetail }
-                .dropLastWhile { it is AppRoute.Academics } + AppRoute.Academics(AcademicsTab.STUDY)
-            cur.copy(academicsTab = AcademicsTab.STUDY, backStack = stack)
+            cur.copy(
+                academicsTab = AcademicsTab.STUDY,
+                backStack = NavGraph.openTabFromHere(
+                    cur.backStack,
+                    PrimaryTab.ACADEMICS,
+                    AcademicsTab.STUDY
+                )
+            )
         }
         if (_state.value.pyqPapers.isEmpty()) loadPyq()
         if (cleaned.isNotBlank()) {
@@ -1285,19 +1170,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         repo.downloadBytes(url, bypassCache = bypassCache)
 
     fun navigateBack(): Boolean {
-        var popped = false
+        var moved = false
         _state.update { cur ->
-            val stack = cur.backStack
-            if (stack.size <= 1) return@update cur
-            popped = true
-            val nextStack = stack.dropLast(1)
-            val revealed = nextStack.lastOrNull() as? AppRoute.Academics
+            // NavGraph answers both cases: a page under this one is popped, and a tab root goes
+            // Home. Home itself has nothing above it, and back there leaves the app.
+            val next = NavGraph.back(cur.backStack) ?: return@update cur
+            moved = true
+            val revealed = next.lastOrNull() as? AppRoute.Academics
             cur.copy(
-                backStack = nextStack,
+                backStack = next,
                 academicsTab = revealed?.tab ?: cur.academicsTab
             )
         }
-        return popped
+        return moved
     }
 
     // ---- Authentication ----

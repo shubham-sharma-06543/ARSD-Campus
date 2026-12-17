@@ -84,9 +84,8 @@ fun ProfileScreen(
     onOpenConnect: () -> Unit = {},
     onOpenActions: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
-    onOpenPrivacy: () -> Unit = {},
-    onOpenTerms: () -> Unit = {},
-    onOpenDisclaimer: () -> Unit = {},
+    /** One row opening the four legal pages, the way Connect opens its screen. */
+    onOpenLegal: () -> Unit = {},
     onOpenCalendar: () -> Unit,
     onExportPdf: suspend () -> PdfExportOutcome,
     onSignOut: () -> Unit,
@@ -295,8 +294,18 @@ fun ProfileScreen(
                             if (availableUpdate != null) onOpenUpdateDialog() else onCheckForUpdates()
                         }
                     )
-                    // Four legal pages as four rows, not four pages behind one row. His words:
-                    // they are separate items, and they sit under Check for updates.
+                    // One row for the legal pages, opening a list of them, the way Campus and
+                    // Connect each open a screen of their own. His words (Dec 17, 10:25): "you tab
+                    // me dekh legal links hai uskay liye ek section hee bana de jaisay connect ka
+                    // hai". They were four rows here before this, which is what he asked for
+                    // earlier and has now replaced.
+                    SubtleDivider()
+                    CompactActionRow(
+                        title = stringResource(R.string.you_legal_title),
+                        subtitle = stringResource(R.string.you_legal_subtitle),
+                        icon = Icons.Filled.PrivacyTip,
+                        onClick = onOpenLegal
+                    )
                     SubtleDivider()
                     CompactActionRow(
                         title = stringResource(R.string.you_about_title),
@@ -310,27 +319,6 @@ fun ProfileScreen(
                         subtitle = stringResource(R.string.you_connect_subtitle),
                         icon = Icons.Filled.Email,
                         onClick = onOpenConnect
-                    )
-                    SubtleDivider()
-                    CompactActionRow(
-                        title = stringResource(R.string.you_privacy_title),
-                        subtitle = stringResource(R.string.you_privacy_subtitle),
-                        icon = Icons.Filled.PrivacyTip,
-                        onClick = onOpenPrivacy
-                    )
-                    SubtleDivider()
-                    CompactActionRow(
-                        title = stringResource(R.string.you_terms_title),
-                        subtitle = stringResource(R.string.you_terms_subtitle),
-                        icon = Icons.Filled.Rule,
-                        onClick = onOpenTerms
-                    )
-                    SubtleDivider()
-                    CompactActionRow(
-                        title = stringResource(R.string.you_disclaimer_title),
-                        subtitle = stringResource(R.string.you_disclaimer_subtitle),
-                        icon = Icons.Filled.Description,
-                        onClick = onOpenDisclaimer
                     )
                     SubtleDivider()
                     CompactActionRow(

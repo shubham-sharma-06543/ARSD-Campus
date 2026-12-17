@@ -52,6 +52,7 @@ import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.UpdateDialog
 import com.arsdportal.ui.login.LoginScreen
 import com.arsdportal.ui.navigation.MainAppScaffold
+import com.arsdportal.ui.navigation.NavGraph
 import com.arsdportal.ui.onboarding.WelcomeScreen
 import com.arsdportal.ui.theme.ArsdCampusTheme
 import com.arsdportal.ui.theme.Spacing
@@ -330,6 +331,7 @@ class MainActivity : FragmentActivity() {
                                 onClearMessage = vm::clearTransientMessage,
                                 onRefreshSyllabi = vm::refreshEverything,
                                 onSearchNotes = { vm.searchStudyNotes(it) },
+                                onOpenStudyForSubject = vm::openStudyForSubject,
                                 onRefreshQBank = vm::loadDuQBank,
                                 onOpenStudyNote = vm::openStudyNote,
                                 onOpenQBankPaper = vm::openQBankPaper,
@@ -445,26 +447,30 @@ class MainActivity : FragmentActivity() {
             return
         }
         if (intent.getStringExtra(EXTRA_OPEN_TAB).equals("attendance", ignoreCase = true)) {
-            vm.selectPrimaryTab(PrimaryTab.ATTENDANCE)
+            vm.openFromIntent(AppRoute.Attendance)
             return
         }
         val tabName = intent.getStringExtra(ArsdAlerts.EXTRA_OPEN_TAB)
         if (!tabName.isNullOrBlank()) {
             val targetTab = runCatching { PrimaryTab.valueOf(tabName) }.getOrNull()
             if (targetTab != null) {
-                vm.selectPrimaryTab(targetTab)
+                // Academics can be asked for with one of its four halves named; everything else
+                // opens its tab. openFromIntent puts the pages above the screen underneath it, so
+                // a tap that ever names an inner screen still has a way back.
                 val subName = intent.getStringExtra(ArsdAlerts.EXTRA_ACADEMICS_SUBTAB)
-                if (targetTab == PrimaryTab.ACADEMICS && !subName.isNullOrBlank()) {
-                    runCatching { AcademicsTab.valueOf(subName) }.getOrNull()?.let { vm.selectAcademicsTab(it) }
+                val academicsTab = if (targetTab == PrimaryTab.ACADEMICS && !subName.isNullOrBlank()) {
+                    runCatching { AcademicsTab.valueOf(subName) }.getOrNull()
+                } else {
+                    null
                 }
+                vm.openFromIntent(NavGraph.tabRoot(targetTab, academicsTab ?: vm.state.value.academicsTab))
             }
         }
         val data: Uri = intent.data ?: return
         if (data.scheme == "arsdcampus" && data.host == "timetable") {
             val encoded = data.toString()
             if (vm.importTimetable(encoded)) {
-                vm.selectPrimaryTab(PrimaryTab.ACADEMICS)
-                vm.selectAcademicsTab(AcademicsTab.TIMETABLE)
+                vm.openFromIntent(AppRoute.Academics(AcademicsTab.TIMETABLE))
             }
         }
     }

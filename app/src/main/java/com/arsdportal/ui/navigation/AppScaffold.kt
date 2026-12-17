@@ -162,6 +162,8 @@ fun MainAppScaffold(
     // The Study tab: the notes and past papers the view model already fetches, wired to the screen
     // that was written for them and never composed.
     onSearchNotes: (String) -> Unit = {},
+    /** Study, opened on a named paper: the one action that jumps from You to a half of Academics. */
+    onOpenStudyForSubject: (String) -> Unit = {},
     onRefreshQBank: () -> Unit = {},
     onOpenStudyNote: (com.arsdportal.data.StudyNoteItem) -> Unit = {},
     onOpenQBankPaper: (com.arsdportal.data.QuestionPaperItem) -> Unit = {},
@@ -241,12 +243,14 @@ fun MainAppScaffold(
     }
     // A paper's own action: Study, on the notes half, with the paper in the search field the tab
     // already has. The search field takes a query, so this needs nothing new.
+    //
+    // The tab change is one call, and it keeps the page he came from under the tab, so back from
+    // Study returns him to You. Before this it was a tab select followed by a sub-tab select, and
+    // the tab select threw the return path away: back from a paper's Study went Home.
     val openStudyForPaper: (String) -> Unit = { paperName ->
         if (activation.allow(key = "study:" + paperName)) {
-            if (paperName.isNotBlank()) onSearchNotes(paperName)
             studySection = "notes"
-            onSelectPrimaryTab(PrimaryTab.ACADEMICS)
-            onSelectAcademicsTab(AcademicsTab.STUDY)
+            onOpenStudyForSubject(paperName)
         }
     }
     val navigateOnce: (AppRoute) -> Unit = { target ->
@@ -268,49 +272,39 @@ fun MainAppScaffold(
     }
 
     val route = state.currentRoute
-    // Back, in one place, so the system gesture and the toolbar arrow cannot drift apart:
-    // a detail screen returns to whatever opened it, a tab other than Home returns to
-    // Home, and Home is the only screen where back leaves the app. Before this, back on
-    // any tab closed the app, because the handler was only enabled with a stack to pop.
-    val canPop = state.backStack.size > 1
-    val backFromTabRoot = !canPop && route != AppRoute.Home
+    // Back, in one place, so the system gesture and the toolbar arrow cannot drift apart: a detail
+    // screen returns to whatever opened it, a tab other than Home returns to Home, and Home is the
+    // only screen where back leaves the app.
+    //
+    // The two rules below - what the screen offers, and what back does - are the only two questions
+    // a screen has to answer about navigation, and NavGraph answers both for every route. This
+    // screen no longer decides either: it draws what it is told and calls the one back function.
+    //
     // While You is open the bottom bar draws You's two halves instead of the five primary tabs:
     // the same bar with different contents, not a second navigation. The halves are not back-stack
     // entries, so switching between them never pushes a screen and back never lands on the other
-    // half. One back rule, used by the gesture and by the top bar's Back button, so the two cannot
-    // disagree: back from You goes Home, the same rule the other four tabs follow.
+    // half.
     val inYou = route == AppRoute.Profile
+    val backAffordance = NavGraph.backAffordance(route)
     // One back function, called by the gesture and by the top bar's arrow, so the two cannot
     // disagree. A page inside the web portal is stepped back first; when there is no page left, the
-    // route is popped.
+    // route is popped, and a tab root goes Home. The arrow drawn wherever the bar is not can never
+    // be a tap that does nothing.
     val goBackOnce: () -> Unit = {
-        if (webBackStep.value?.invoke() != true) {
-            // A route under this one is popped. A screen with nothing under it goes Home, so the
-            // arrow drawn wherever the bar is not can never be a tap that does nothing.
-            if (canPop) onNavigateBack() else onSelectPrimaryTab(PrimaryTab.HOME)
-        }
+        if (webBackStep.value?.invoke() != true) onNavigateBack()
     }
-    BackHandler(enabled = canPop || backFromTabRoot) {
-        if (canPop) goBackOnce() else onSelectPrimaryTab(PrimaryTab.HOME)
-    }
+    BackHandler(enabled = NavGraph.canGoBack(state.backStack)) { goBackOnce() }
     val activeTab = route.parentTab
     // A tab root is one of the five tabs, and the five tabs are drawn at a root and nowhere else.
     // Everything else - a paper, a record group, a document, a web page, the settings - is content:
     // the bar is not there, because a bar under content offers tabs that leave it. This is the rule
-    // he stated, and it is decided here once rather than by each screen.
-    val atTabRoot = when (route) {
-        AppRoute.Home, AppRoute.Attendance, is AppRoute.Academics, AppRoute.Notices, AppRoute.Profile -> true
-        else -> false
-    }
-    // The way back exists wherever the bar does not, and it is the same way back: the top bar's
-    // Back and the system gesture call one function.
-    val showBack = !atTabRoot
+    // he stated, and NavGraph decides it once for every screen rather than by each screen.
+    val showsBottomBar = NavGraph.showsBottomBar(route)
     // A subject is a full-screen detail: no bottom bar under it, its own name in the bar, and a
     // way back that says "Back" instead of an arrow that only a sighted reader can follow.
     val subjectPaper = (route as? AppRoute.SubjectDetail)?.let { detail ->
         state.snapshot?.attendanceById?.get(detail.paperId)
     }
-    val isSubjectDetail = route is AppRoute.SubjectDetail
     val barTitle = subjectPaper?.paperName ?: route.title
 
     Scaffold(
@@ -333,17 +327,17 @@ fun MainAppScaffold(
                         // A Back that does nothing is worse than no Back, so the arrow is drawn
                         // wherever the five tabs are not, and it always has a destination: the
                         // route under this one, or Home.
-                        if (showBack && isSubjectDetail) {
-                            TextButton(onClick = goBackOnce) {
+                        when (backAffordance) {
+                            BackAffordance.LABELLED_BACK -> TextButton(onClick = goBackOnce) {
                                 Text("Back")
                             }
-                        } else if (showBack) {
-                            TappableIconButton(onClick = goBackOnce) {
+                            BackAffordance.ARROW -> TappableIconButton(onClick = goBackOnce) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                     contentDescription = "Navigate back"
                                 )
                             }
+                            BackAffordance.NONE -> Unit
                         }
                     },
                 )
@@ -376,9 +370,9 @@ fun MainAppScaffold(
             }
         },
         bottomBar = {
-            // Hidden while a subject is open: the subject is the whole screen, and a bar under it
-            // would offer tabs that leave it.
-            if (!isSubjectDetail && atTabRoot) {
+            // The bar is on the five tabs and nowhere else: on an inner screen it would offer tabs
+            // that leave the screen the student is on, and he asked for it not to be there.
+            if (showsBottomBar) {
                 if (inYou) {
                     YouTabBar(
                         activeHalf = youHalf,
@@ -543,9 +537,7 @@ fun MainAppScaffold(
                                 openStudyForPaper(paper.paperName.ifBlank { paper.paperCode })
                             },
                             onOpenAbout = { navigateOnce(AppRoute.About) },
-                            onOpenPrivacy = { navigateOnce(AppRoute.Privacy) },
-                            onOpenTerms = { navigateOnce(AppRoute.Terms) },
-                            onOpenDisclaimer = { navigateOnce(AppRoute.Disclaimer) },
+                            onOpenLegal = { navigateOnce(AppRoute.Legal) },
                             onOpenCalendar = { navigateOnce(AppRoute.AcademicCalendar) },
                             onExportPdf = onExportPdf,
                             onSignOut = onSignOut,
@@ -643,31 +635,21 @@ fun MainAppScaffold(
                             onOpenCredits = { navigateOnce(AppRoute.Credits) },
                             onOpenPermissions = { navigateOnce(AppRoute.Permissions) }
                         )
+                        AppRoute.Legal -> com.arsdportal.ui.profile.LegalIndexScreen(
+                            onOpen = { policy -> navigateOnce(policy) }
+                        )
                         AppRoute.Credits -> LegalScreen(
                             title = "Credits and testers",
                             body = com.arsdportal.data.LegalContent.credits
                         )
-                        AppRoute.Terms -> LegalScreen(
-                            title = "Terms and Conditions",
-                            body = com.arsdportal.data.LegalContent.termsOfUse
-                        )
-                        AppRoute.Privacy -> LegalScreen(
-                            title = "Privacy Policy",
-                            body = com.arsdportal.data.LegalContent.privacyPolicy
-                        )
-                        AppRoute.Disclaimer -> LegalScreen(
-                            title = "Disclaimer",
-                            body = com.arsdportal.data.LegalContent.disclaimerAndPurpose
-                        )
+                        // One branch for every page on the Legal and policies list, drawn from
+                        // its entry there. A page added to that list needs nothing here.
+                        is AppRoute.LegalPage -> com.arsdportal.ui.profile.LegalPageScreen(route)
                         AppRoute.AboutUs -> LegalScreen(
                             title = "About the developer",
                             body = com.arsdportal.data.LegalContent.aboutUs +
                                 "\nVersion " + com.arsdportal.BuildConfig.VERSION_NAME +
                                 ", build " + com.arsdportal.BuildConfig.VERSION_CODE + ".\n"
-                        )
-                        AppRoute.Permissions -> LegalScreen(
-                            title = "Data and permissions",
-                            body = com.arsdportal.data.LegalContent.permissionsAndDeletion
                         )
                         is AppRoute.DocumentViewer -> DocumentViewerScreen(
                             document = route.document,
@@ -867,7 +849,7 @@ private fun labelSizeFor(
  * While You is open the bar changes contents rather than a second navigation appearing: same height,
  * same item treatment, same selected state, so it reads as the same bar with different contents.
  * The halves are not back-stack entries - switching between them pushes nothing, and back from You
- * leaves You for the tab he came from - which is the one back rule this app has.
+ * goes Home, the same rule the other four tabs follow.
  */
 @Composable
 internal fun YouTabBar(
