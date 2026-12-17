@@ -83,7 +83,12 @@ data class CollegeFeed(
  * empty channel: an empty channel would read as "the college posted nothing".
  */
 sealed class FeedRead {
-    data class Read(val feed: CollegeFeed) : FeedRead()
+    /**
+     * [fromCache] is true when the host could not be read and this is the copy already on the
+     * phone. The screen needs it: without it a failed refresh drew the saved posts under
+     * "Checked just now", which is the one thing a saved copy must never say.
+     */
+    data class Read(val feed: CollegeFeed, val fromCache: Boolean = false) : FeedRead()
     data class Unreadable(val reason: String) : FeedRead()
 }
 
@@ -285,16 +290,30 @@ object CollegeFeedRepository {
         if (fresh.isNullOrBlank()) {
             val cached = readCached(ctx)
             return@withContext if (cached != null) {
-                FeedRead.Read(cached)
+                FeedRead.Read(cached, fromCache = true)
             } else {
-                FeedRead.Unreadable("The channel could not be read. Check your internet connection.")
+                // The phone may well be online: this also covers a host that answered with
+                // something other than the feed. Saying "check your internet connection" here
+                // sent a student to their settings for a fault that was not theirs.
+                FeedRead.Unreadable("The channel could not be read from the internet just now.")
             }
         }
         val read = CollegeFeedParser.parse(fresh)
         if (read is FeedRead.Read) {
             runCatching {
                 cacheFile(ctx).parentFile?.mkdirs()
-                cacheFile(ctx).writeText(fresh)
+                // Written to a temporary file and moved into place: a phone that lost power
+                // halfway through a write used to keep half a feed, and half a feed is not a
+                // document this app can read - so the last good copy was gone with it. The move
+                // happens first, and the old file is only removed when the move could not replace
+                // it, so the last good copy is never deleted for a write that then fails.
+                val target = cacheFile(ctx)
+                val staged = java.io.File(target.parentFile, target.name + ".new")
+                staged.writeText(fresh)
+                if (!staged.renameTo(target)) {
+                    if (target.exists()) target.delete()
+                    staged.renameTo(target)
+                }
                 stampFile(ctx).writeText(System.currentTimeMillis().toString())
             }
         }

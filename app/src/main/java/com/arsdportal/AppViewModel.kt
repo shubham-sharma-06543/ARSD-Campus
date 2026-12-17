@@ -888,7 +888,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }.getOrNull()
             when (read) {
                 is FeedRead.Read -> _state.update {
-                    it.copy(feed = read.feed, feedProblem = null, feedFetchedAt = System.currentTimeMillis())
+                    // A saved copy that was shown because the host could not be read keeps the time
+                    // it was saved at. Stamping it with the current time said "Checked just now"
+                    // over posts that could be a day old.
+                    it.copy(
+                        feed = read.feed,
+                        feedProblem = null,
+                        feedFetchedAt = if (read.fromCache) {
+                            CollegeFeedRepository.cachedAtMillis(getApplication())
+                        } else {
+                            System.currentTimeMillis()
+                        }
+                    )
                 }
                 is FeedRead.Unreadable -> _state.update { it.copy(feedProblem = read.reason) }
                 null -> _state.update { it.copy(feedProblem = "The channel could not be read just now.") }
