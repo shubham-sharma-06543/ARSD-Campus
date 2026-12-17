@@ -20,3 +20,10 @@
 -dontwarn com.google.errorprone.annotations.RestrictedApi
 -dontwarn javax.annotation.Nullable
 -dontwarn javax.annotation.concurrent.GuardedBy
+
+# WorkManager stores a worker's class name in its database and builds the worker from that name,
+# so R8 renaming either of these would stop the background record check and the update check with
+# nothing on screen and nothing in a log a student ever reads. They are kept by name, with the
+# constructor WorkManager calls.
+-keep class com.arsdportal.notifications.ArsdSyncWorker { <init>(...); }
+-keep class com.arsdportal.notifications.UpdateCheckWorker { <init>(...); }
