@@ -84,7 +84,7 @@ class AttendancePlannerMathTest {
         assertEquals("30", snapshot.marksFor("2322101101")?.maxIa)
         assertEquals("25", snapshot.marksFor("2322101102")?.maxIa)
         assertNull(snapshot.marksFor(""))
-        assertNull(snapshot.marksFor("9999999999"))
+        assertNull(snapshot.marksFor("2425109999"))
     }
 
     @Test

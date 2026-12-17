@@ -241,11 +241,11 @@ class PortalParserTest {
         // faculty page lists the paper twice because it covers two groups. The papers page is his
         // own record, so that name is kept instead of being replaced by an ambiguity note.
         val papers = listOf(
-            PaperDetail("6967000027", "DIGITAL EMPOWERMENT", faculty = "MS. SARUCHI TANDON", facultyCode = "ELST")
+            PaperDetail("2425100027", "DIGITAL EMPOWERMENT", faculty = "MS. SARUCHI TANDON", facultyCode = "ELST")
         )
         val faculty = listOf(
-            PaperDetail("6967000027", "DIGITAL EMPOWERMENT", faculty = "Mrs. Anju Rustogi", facultyCode = "ELAR"),
-            PaperDetail("6967000027", "DIGITAL EMPOWERMENT", faculty = "Ms. Saruchi Tandon", facultyCode = "ELST")
+            PaperDetail("2425100027", "DIGITAL EMPOWERMENT", faculty = "Mrs. Anju Rustogi", facultyCode = "ELAR"),
+            PaperDetail("2425100027", "DIGITAL EMPOWERMENT", faculty = "Ms. Saruchi Tandon", facultyCode = "ELST")
         )
         val merged = PortalParser.mergePapersAndFaculty(papers, faculty)
         assertEquals(
@@ -260,10 +260,10 @@ class PortalParserTest {
     fun twoTeachersWithNothingToTellThemApartAreNamedAsSuch() {
         // Nothing names a teacher on the papers page, and the faculty page lists two codes for the
         // paper, so the app says so rather than choosing one.
-        val papers = listOf(PaperDetail("6967000027", "DIGITAL EMPOWERMENT"))
+        val papers = listOf(PaperDetail("2425100027", "DIGITAL EMPOWERMENT"))
         val faculty = listOf(
-            PaperDetail("6967000027", "DIGITAL EMPOWERMENT", faculty = "Mrs. Anju Rustogi", facultyCode = "ELAR"),
-            PaperDetail("6967000027", "DIGITAL EMPOWERMENT", faculty = "Ms. Saruchi Tandon", facultyCode = "ELST")
+            PaperDetail("2425100027", "DIGITAL EMPOWERMENT", faculty = "Mrs. Anju Rustogi", facultyCode = "ELAR"),
+            PaperDetail("2425100027", "DIGITAL EMPOWERMENT", faculty = "Ms. Saruchi Tandon", facultyCode = "ELST")
         )
         val merged = PortalParser.mergePapersAndFaculty(papers, faculty)
         assertEquals(
@@ -331,13 +331,13 @@ class PortalParserTest {
                 collegeRoll = "24/10001",
                 name = "AARAV SHARMA",
                 dateOfBirth = "15-08-2005",
-                collegeEmail = "24.10001@arsd.du.ac.in"
+                collegeEmail = "24.10001@example.com"
             ),
             fetchedAt = 1_700_000_000_000L
         )
         val restored = SnapshotJson.decode(SnapshotJson.encode(original))
         assertEquals("15-08-2005", restored.profile.dateOfBirth)
-        assertEquals("24.10001@arsd.du.ac.in", restored.profile.collegeEmail)
+        assertEquals("24.10001@example.com", restored.profile.collegeEmail)
     }
 
     @Test

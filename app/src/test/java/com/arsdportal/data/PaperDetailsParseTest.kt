@@ -77,7 +77,7 @@ class PaperDetailsParseTest {
     fun `a paper with two teachers keeps both inside one card`() {
         val papersDoc = Jsoup.parse(
             page(
-                "<tr>$programme<td>6967000027</td><td>Digital Empowerment</td><td></td><td></td>" +
+                "<tr>$programme<td>2425100027</td><td>Digital Empowerment</td><td></td><td></td>" +
                     "<td>80</td><td>A</td><td>A</td><td></td><td>Ms. Saruchi Tandon (A)</td></tr>"
             )
         )
@@ -85,8 +85,8 @@ class PaperDetailsParseTest {
             """
             <html><body><table id="gvshow">
               <tr><th>Paper Code</th><th>PAPER_NAME</th><th>FAC_NAME</th><th>PAPER SECTION</th></tr>
-              <tr><td>6967000027</td><td>Digital Empowerment</td><td>Mrs. Anju Rustogi</td><td>A</td></tr>
-              <tr><td>6967000027</td><td>Digital Empowerment</td><td>Ms. Saruchi Tandon</td><td>A</td></tr>
+              <tr><td>2425100027</td><td>Digital Empowerment</td><td>Mrs. Anju Rustogi</td><td>A</td></tr>
+              <tr><td>2425100027</td><td>Digital Empowerment</td><td>Ms. Saruchi Tandon</td><td>A</td></tr>
             </table></body></html>
             """.trimIndent()
         )

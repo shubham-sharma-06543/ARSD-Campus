@@ -306,7 +306,7 @@ open class AuditTapTargets {
         gender = "Male",
         homeState = "Delhi",
         studentMobile = "0000000000",
-        collegeEmail = "60001@ARSD.DU.AC.IN",
+        collegeEmail = "60001@EXAMPLE.COM",
         dateOfBirth = "12 Mar 2006"
     )
 
