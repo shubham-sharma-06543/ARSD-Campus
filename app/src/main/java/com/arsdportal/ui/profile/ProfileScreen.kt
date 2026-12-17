@@ -124,106 +124,10 @@ fun ProfileScreen(
             it.paperCode.isNotBlank() || it.paperName.isNotBlank()
         }
         val papersFailed = state.syncError != null || state.sessionExpired
-    PullRefreshHost(
-        isRefreshing = state.syncing,
-        onRefresh = onRefresh,
-        modifier = Modifier.fillMaxSize()
-    ) {
-        if (wide) {
-            // Two panes, and the same two halves the phone switches between: the record on the
-            // left, the papers on the right, each with its own list so neither one's scroll
-            // moves the other. Nothing is drawn twice: the header is in the left pane, the app
-            // section at the end of the right one, and the same state drives both.
-            Row(modifier = Modifier.fillMaxSize()) {
-                LazyColumn(
-                    contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards),
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                ) {
-                    item {
-                        ProfileHeader(
-                            name = p?.name.orEmpty(),
-                            roll = p?.collegeRoll.orEmpty(),
-                            course = p?.courseName.orEmpty(),
-                            hasPhoto = state.hasPhoto
-                        )
-                    }
-                    studentProfileItems(
-                        state = state,
-                        onOpenDetails = onOpenRecordSection,
-                        onOpenActions = onOpenActions,
-                        failed = papersFailed
-                    )
-                }
-                Box(
-                    Modifier
-                        .fillMaxHeight()
-                        .width(1.dp)
-                        .background(LocalSemanticColors.current.hairline)
-                )
-                LazyColumn(
-                    contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards),
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                ) {
-                    youPapersItems(
-                        papers = papers,
-                        byFaculty = byFaculty,
-                        onSelectPapersView = onSelectPapersView,
-                        failed = papersFailed,
-                        onOpenStudyForPaper = onOpenStudyForPaper,
-                        onRefresh = onRefresh
-                    )
-                }
-            }
-        } else {
-        LazyColumn(
-            // A little more room at the bottom than at the sides, so the last row of a long list
-            // ends above the tab bar instead of flush against it.
-            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            item {
-                ProfileHeader(
-                    name = p?.name.orEmpty(),
-                    roll = p?.collegeRoll.orEmpty(),
-                    course = p?.courseName.orEmpty(),
-                    hasPhoto = state.hasPhoto
-                )
-            }
-
-            // The same app section under both halves: the college's own pages, then the student's
-            // tools, then the app's own settings and the way out. Connect sits beside About, where
-            // the developer's other addresses belong: it is a way to reach him, not one of the
-            // student's own tools, and it used to sit above Settings as a section of its own.
-            // On a phone the bar picks one half and this column draws it.
-            if (half == 1) {
-                youPapersItems(
-                    papers = papers,
-                    byFaculty = byFaculty,
-                    onSelectPapersView = onSelectPapersView,
-                    failed = papersFailed,
-                    onOpenStudyForPaper = onOpenStudyForPaper,
-                    onRefresh = onRefresh
-                )
-            } else {
-                studentProfileItems(
-                    state = state,
-                    onOpenDetails = onOpenRecordSection,
-                    onOpenActions = onOpenActions,
-                    failed = papersFailed
-                )
-            }
-
-            // The same app section under both halves: the college's own pages, then the student's
-            // tools, then the app's own settings and the way out. Connect sits beside About, where
-            // the developer's other addresses belong: it is a way to reach him, not one of the
-            // student's own tools, and it used to sit above Settings as a section of its own.
+        // The app section, drawn by both layouts: the phone column at its foot and the wide
+        // right pane under the papers. It is one lambda over the screen's own state, so the
+        // two layouts cannot drift apart and nothing is drawn twice on one of them.
+        val moreItems: LazyListScope.() -> Unit = {
             item {
                 SectionHeader(stringResource(R.string.you_section_more))
                 CleanSurfaceCard {
@@ -386,6 +290,109 @@ fun ProfileScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
+
+    PullRefreshHost(
+        isRefreshing = state.syncing,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize()
+    ) {
+        if (wide) {
+            // Two panes, and the same two halves the phone switches between: the record on the
+            // left, the papers on the right, each with its own list so neither one's scroll
+            // moves the other. Nothing is drawn twice: the header is in the left pane, the app
+            // section at the end of the right one, and the same state drives both.
+            Row(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(
+                    contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                ) {
+                    item {
+                        ProfileHeader(
+                            name = p?.name.orEmpty(),
+                            roll = p?.collegeRoll.orEmpty(),
+                            course = p?.courseName.orEmpty(),
+                            hasPhoto = state.hasPhoto
+                        )
+                    }
+                    studentProfileItems(
+                        state = state,
+                        onOpenDetails = onOpenRecordSection,
+                        onOpenActions = onOpenActions,
+                        failed = papersFailed
+                    )
+                }
+                Box(
+                    Modifier
+                        .fillMaxHeight()
+                        .width(1.dp)
+                        .background(LocalSemanticColors.current.hairline)
+                )
+                LazyColumn(
+                    contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards),
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                ) {
+                    youPapersItems(
+                        papers = papers,
+                        byFaculty = byFaculty,
+                        onSelectPapersView = onSelectPapersView,
+                        failed = papersFailed,
+                        onOpenStudyForPaper = onOpenStudyForPaper,
+                        onRefresh = onRefresh
+                    )
+                }
+            }
+        } else {
+        LazyColumn(
+            // A little more room at the bottom than at the sides, so the last row of a long list
+            // ends above the tab bar instead of flush against it.
+            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            item {
+                ProfileHeader(
+                    name = p?.name.orEmpty(),
+                    roll = p?.collegeRoll.orEmpty(),
+                    course = p?.courseName.orEmpty(),
+                    hasPhoto = state.hasPhoto
+                )
+            }
+
+            // The same app section under both halves: the college's own pages, then the student's
+            // tools, then the app's own settings and the way out. Connect sits beside About, where
+            // the developer's other addresses belong: it is a way to reach him, not one of the
+            // student's own tools, and it used to sit above Settings as a section of its own.
+            // On a phone the bar picks one half and this column draws it.
+            if (half == 1) {
+                youPapersItems(
+                    papers = papers,
+                    byFaculty = byFaculty,
+                    onSelectPapersView = onSelectPapersView,
+                    failed = papersFailed,
+                    onOpenStudyForPaper = onOpenStudyForPaper,
+                    onRefresh = onRefresh
+                )
+            } else {
+                studentProfileItems(
+                    state = state,
+                    onOpenDetails = onOpenRecordSection,
+                    onOpenActions = onOpenActions,
+                    failed = papersFailed
+                )
+            }
+
+            // The same app section under both halves: the college's own pages, then the student's
+            // tools, then the app's own settings and the way out. Connect sits beside About, where
+            // the developer's other addresses belong: it is a way to reach him, not one of the
+            // student's own tools, and it used to sit above Settings as a section of its own.
+            moreItems()
         }
     }
 }
