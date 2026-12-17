@@ -25,15 +25,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.arsdportal.AppUiState
@@ -49,12 +52,21 @@ import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.formatRelativeSyncTime
 import com.arsdportal.ui.theme.Spacing
+import kotlinx.coroutines.launch
+import java.util.Locale
+import kotlin.math.abs
 
 /**
  * Settings, and the only way in: one row on the You tab.
  *
- * Five sections, each with a job. A setting lives in exactly one of them, and the same control
- * never appears a second time on another screen.
+ * Six groups, each with one job, in the order a student reaches for them: how the app looks, what
+ * it tells him, the target it measures against, when it looks in the background, what protects it,
+ * and what it keeps on the phone. A setting with more than two choices is a dropdown, an on/off
+ * setting is a switch, and the one row here that deletes anything sits alone in the last group.
+ *
+ * Every row is one stop for a reader of the screen: the label, the hint and the current value are
+ * read together, and the control inside the row is the action. No row is decoration. Each one
+ * either changes what the app does or states a fact the student cannot get anywhere else.
  */
 @Composable
 fun SettingsScreen(
@@ -69,17 +81,27 @@ fun SettingsScreen(
     onSetUpdateAlerts: (Boolean) -> Unit = {},
     onSetRecordSyncMinutes: (Int) -> Unit = {},
     onSetRecordNotifications: (Boolean) -> Unit = {},
+    onSetTextScale: (Float) -> Unit = {},
+    onSetReduceMotion: (Boolean) -> Unit = {},
+    onReadDocumentCache: suspend () -> Long = { 0L },
     onRefreshNow: () -> Unit,
     onClearPublicCache: () -> Unit,
     onSignInAgain: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var themeMenuOpen by rememberSaveable { mutableStateOf(false) }
+    var textSizeMenuOpen by rememberSaveable { mutableStateOf(false) }
     var targetMenuOpen by rememberSaveable { mutableStateOf(false) }
     var syncMenuOpen by rememberSaveable { mutableStateOf(false) }
     // One line for a refused notification permission, whichever switch asked for it.
     var permissionDenied by rememberSaveable { mutableStateOf(false) }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
+    // What the offline documents take. Read from the disk when the screen opens, and again after
+    // a clear, so the row never quotes a size that has already changed.
+    var documentBytes by remember { mutableStateOf<Long?>(null) }
+
+    LaunchedEffect(Unit) { documentBytes = onReadDocumentCache() }
 
     val notificationsGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
         ContextCompat.checkSelfPermission(
@@ -100,14 +122,12 @@ fun SettingsScreen(
         onSetUpdateAlerts(granted)
         permissionDenied = !granted
     }
-    // Its own request, so granting from the exam row cannot flip the attendance switch.
     val recordNotificationLauncher = rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+        ActivityResultContracts.RequestPermission()
     ) { granted ->
         permissionDenied = !granted
         if (granted) onSetRecordNotifications(true)
     }
-
     val examNotificationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -133,13 +153,12 @@ fun SettingsScreen(
             .padding(Spacing.screen),
         verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards)
     ) {
+        // ---- 1. How the app looks --------------------------------------------------------
         SectionHeader("Appearance")
         CleanSurfaceCard {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    // One stop for one setting: the label, the hint and the value belong together,
-                    // and the control inside stays the action.
                     .semantics(mergeDescendants = true) {},
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -169,14 +188,54 @@ fun SettingsScreen(
             }
             Spacer(Modifier.height(Spacing.small))
             SubtleDivider()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics(mergeDescendants = true) {},
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f).padding(end = Spacing.medium)) {
+                    Text(
+                        text = stringResource(R.string.settings_text_size),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_text_size_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                CompactDropdownSelector(
+                    activeLabel = textScaleLabel(state.textScale),
+                    options = TEXT_SCALES.map { it to textScaleLabel(it) },
+                    selectedKey = nearestTextScale(state.textScale),
+                    onSelect = onSetTextScale,
+                    accessibilityLabel = "Text size",
+                    expanded = textSizeMenuOpen,
+                    onExpandedChange = { textSizeMenuOpen = it },
+                    modifier = Modifier.width(136.dp)
+                )
+            }
+            Spacer(Modifier.height(Spacing.small))
+            SubtleDivider()
             AccessibleSwitchRow(
                 title = stringResource(R.string.settings_high_contrast),
                 subtitle = stringResource(R.string.settings_high_contrast_hint),
                 checked = state.highContrast,
                 onCheckedChange = onSetHighContrast
             )
+            SubtleDivider()
+            AccessibleSwitchRow(
+                title = stringResource(R.string.settings_reduce_motion),
+                subtitle = stringResource(R.string.settings_reduce_motion_hint),
+                checked = state.reduceMotion,
+                onCheckedChange = onSetReduceMotion
+            )
         }
 
+        // ---- 2. What the app tells him ---------------------------------------------------
         SectionHeader("Notifications")
         CleanSurfaceCard {
             AccessibleSwitchRow(
@@ -213,29 +272,6 @@ fun SettingsScreen(
                 }
             )
             SubtleDivider()
-            // The notification state belongs with the other settings, not on the You tab. What it
-            // shows is the phone's own permission, because that is what actually decides.
-            val ctx = LocalContext.current
-            val notificationsOn = com.arsdportal.notifications.PushRegistration.notificationsGranted(ctx) &&
-                androidx.core.app.NotificationManagerCompat.from(ctx).areNotificationsEnabled()
-            CompactActionRow(
-                title = stringResource(R.string.settings_notifications),
-                subtitle = if (notificationsOn) {
-                    "On. Tap to change this in the phone's settings."
-                } else {
-                    "Off. Tap to turn them on in the phone's settings."
-                },
-                onClick = {
-                    val intent = android.content.Intent(
-                        android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS
-                    ).apply {
-                        putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)
-                        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    runCatching { ctx.startActivity(intent) }
-                }
-            )
-            SubtleDivider()
             AccessibleSwitchRow(
                 title = stringResource(R.string.settings_record_changes),
                 subtitle = stringResource(R.string.settings_record_changes_hint),
@@ -252,8 +288,8 @@ fun SettingsScreen(
                     }
                 }
             )
-            // Offered only once a sync has worked, so a permission is never asked for before
-            // the app has anything to talk about.
+            // Offered only once a sync has worked, so a permission is never asked for before the
+            // app has anything to talk about.
             if (state.snapshot != null) {
                 SubtleDivider()
                 AccessibleSwitchRow(
@@ -273,14 +309,37 @@ fun SettingsScreen(
                     }
                 )
             }
+            // The phone's own switch is the one that decides, so the row that says whether
+            // notifications can arrive at all sits under the four that depend on it.
+            val notificationsOn =
+                com.arsdportal.notifications.PushRegistration.notificationsGranted(context) &&
+                    androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+            SubtleDivider()
+            CompactActionRow(
+                title = stringResource(R.string.settings_notifications),
+                subtitle = if (notificationsOn) {
+                    "On. Tap to change this in the phone's settings."
+                } else {
+                    "Off. Tap to turn them on in the phone's settings."
+                },
+                onClick = {
+                    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    runCatching { context.startActivity(intent) }
+                }
+            )
             // Android can take the permission back at any time, not only when a switch is flipped.
             // While it is missing and any of these switches is on, the card says so, because
-            // otherwise three switches read on and nothing can ever arrive.
-            val anyNotificationOn = state.alertsEnabled || state.examRemindersEnabled || state.updateAlertsEnabled
+            // otherwise four switches read on and nothing can ever arrive.
+            val anyNotificationOn =
+                state.alertsEnabled || state.examRemindersEnabled || state.updateAlertsEnabled ||
+                    state.recordNotifications
             if (!notificationsGranted && anyNotificationOn) {
                 Column(modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.small)) {
                     Text(
-                        text = "Android did not allow notifications, so these switches cannot send anything. You can allow them in the phone's app settings.",
+                        text = stringResource(R.string.settings_notifications_blocked),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -289,8 +348,6 @@ fun SettingsScreen(
                     }
                 }
             }
-            // The sentence a reviewer left in the middle of this one ("| "both" names two switches;
-            // there are four now") was shipping to students. It says the fact now, and only that.
             // It used to end "and no widget on your home screen", which was not true of the code:
             // a widget neither schedules a check nor keeps one running (ArsdSyncWorker.intervalMinutes
             // never looks at widgets), so the sentence promised a condition that does nothing.
@@ -303,6 +360,42 @@ fun SettingsScreen(
             )
         }
 
+        // ---- 3. The number the app measures against --------------------------------------
+        SectionHeader("Attendance target")
+        CleanSurfaceCard {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics(mergeDescendants = true) {},
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f).padding(end = Spacing.medium)) {
+                    Text(
+                        text = "Minimum attendance target",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Used for shortage warnings and the what-if planner",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                CompactDropdownSelector(
+                    activeLabel = "${state.targetAttendancePercent}%",
+                    options = listOf(67, 75, 85).map { it to "$it%" },
+                    selectedKey = state.targetAttendancePercent,
+                    onSelect = onSetTargetPercent,
+                    accessibilityLabel = "Minimum attendance target",
+                    expanded = targetMenuOpen,
+                    onExpandedChange = { targetMenuOpen = it },
+                    modifier = Modifier.width(112.dp)
+                )
+            }
+        }
+
+        // ---- 4. When it looks in the background ------------------------------------------
         SectionHeader("Background check")
         CleanSurfaceCard {
             Row(
@@ -356,40 +449,7 @@ fun SettingsScreen(
             )
         }
 
-        SectionHeader("Attendance target")
-        CleanSurfaceCard {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics(mergeDescendants = true) {},
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(Modifier.weight(1f).padding(end = Spacing.medium)) {
-                    Text(
-                        text = "Minimum attendance target",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Used for shortage warnings and the what-if planner",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                CompactDropdownSelector(
-                    activeLabel = "${state.targetAttendancePercent}%",
-                    options = listOf(67, 75, 85).map { it to "$it%" },
-                    selectedKey = state.targetAttendancePercent,
-                    onSelect = onSetTargetPercent,
-                    accessibilityLabel = "Minimum attendance target",
-                    expanded = targetMenuOpen,
-                    onExpandedChange = { targetMenuOpen = it },
-                    modifier = Modifier.width(112.dp)
-                )
-            }
-        }
-
+        // ---- 5. What protects it ---------------------------------------------------------
         SectionHeader("Privacy & security")
         CleanSurfaceCard {
             AccessibleSwitchRow(
@@ -414,7 +474,8 @@ fun SettingsScreen(
             )
         }
 
-        SectionHeader("Sync & storage")
+        // ---- 6. What it keeps on the phone, and the one way to empty it -------------------
+        SectionHeader("Data & storage")
         CleanSurfaceCard {
             val syncTime = state.snapshot?.fetchedAt ?: 0L
             Text(
@@ -463,12 +524,19 @@ fun SettingsScreen(
             }
             Spacer(Modifier.height(Spacing.medium))
             SubtleDivider()
+            // The size is the one fact that turns "clear the cache" from a guess into a decision,
+            // so the row that clears it carries the figure rather than a separate row saying it.
             CompactActionRow(
                 title = stringResource(R.string.settings_clear_pages),
-                // The long list was clipped at four lines on a 360 dp phone, and the part cut
-                // off is the part that reassures him: what stays. The row says the short truth
-                // and the confirm dialog, which has room, carries the whole list.
-                subtitle = stringResource(R.string.settings_clear_pages_hint),
+                subtitle = documentBytes?.let { bytes ->
+                    if (bytes > 0L) {
+                        "Frees ${formatBytes(bytes)}. Removes the saved college pages and the documents kept for offline reading."
+                    } else {
+                        "Removes the saved college pages. No documents are stored right now."
+                    }
+                } ?: stringResource(R.string.settings_clear_pages_hint),
+                showsChevron = false,
+                titleColor = MaterialTheme.colorScheme.error,
                 onClick = { confirmClear = true }
             )
         }
@@ -489,13 +557,32 @@ fun SettingsScreen(
                 TextButton(onClick = {
                     confirmClear = false
                     onClearPublicCache()
+                    // The figure on the row is now wrong, so it is read again rather than left
+                    // saying what used to be there.
+                    scope.launch { documentBytes = onReadDocumentCache() }
                 }) { Text(stringResource(R.string.settings_clear)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.settings_cancel)) }
+                TextButton(onClick = { confirmClear = false }) {
+                    Text(stringResource(R.string.settings_cancel))
+                }
             }
         )
     }
+}
+
+/** The three sizes the app's own text setting offers, smallest first. */
+private val TEXT_SCALES = listOf(1f, 1.15f, 1.3f)
+
+/** The nearest offered size, so a stored value that is a hair off still shows its own name. */
+private fun nearestTextScale(scale: Float): Float =
+    TEXT_SCALES.minByOrNull { abs(it - scale) } ?: 1f
+
+/** How a text size reads in the settings row. */
+private fun textScaleLabel(scale: Float): String = when (nearestTextScale(scale)) {
+    1.3f -> "Largest"
+    1.15f -> "Large"
+    else -> "Default"
 }
 
 /** How a background interval reads in the settings row. */
@@ -506,4 +593,11 @@ private fun syncIntervalLabel(minutes: Int): String = when (minutes) {
     120 -> "2 hours"
     240 -> "4 hours"
     else -> if (minutes < 60) "$minutes min" else "${minutes / 60} hr"
+}
+
+/** A size a person can act on: megabytes with one decimal, or kilobytes when it is small. */
+private fun formatBytes(bytes: Long): String = when {
+    bytes >= 1024L * 1024L -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
+    bytes >= 1024L -> "${(bytes / 1024L).coerceAtLeast(1L)} KB"
+    else -> "$bytes bytes"
 }

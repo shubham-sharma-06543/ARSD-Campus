@@ -149,6 +149,11 @@
 
 
     <!-- Settings -->
+    <string name="settings_text_size">Text size</string>
+    <string name="settings_text_size_hint">How large text is in this app. This is on top of the size your phone already uses.</string>
+    <string name="settings_reduce_motion">Reduce motion</string>
+    <string name="settings_reduce_motion_hint">Stops the app animating. Bars and cards still show the same values, they just arrive at them instead of travelling.</string>
+    <string name="settings_notifications_blocked">Android did not allow notifications, so these switches cannot send anything. You can allow them in the phone's app settings.</string>
     <string name="settings_high_contrast">High contrast</string>
     <string name="settings_high_contrast_hint">Stronger text contrast and border outlines.</string>
     <string name="settings_shortage_alerts">Attendance alerts and the weekly summary</string>

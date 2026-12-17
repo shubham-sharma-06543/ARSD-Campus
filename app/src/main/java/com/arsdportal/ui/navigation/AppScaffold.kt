@@ -134,6 +134,10 @@ fun MainAppScaffold(
     onSetUpdateAlerts: (Boolean) -> Unit = {},
     onSetRecordSyncMinutes: (Int) -> Unit = {},
     onSetRecordNotifications: (Boolean) -> Unit = {},
+    onSetTextScale: (Float) -> Unit = {},
+    onSetReduceMotion: (Boolean) -> Unit = {},
+    /** How much the offline documents take, for the row that offers to clear them. */
+    onReadDocumentCache: suspend () -> Long = { 0L },
     onSetAlerts: (Boolean) -> Unit,
     onSetExamReminders: (Boolean) -> Unit,
     onSetTargetPercent: (Int) -> Unit,
@@ -567,6 +571,9 @@ fun MainAppScaffold(
                             onSetUpdateAlerts = onSetUpdateAlerts,
                             onSetRecordSyncMinutes = onSetRecordSyncMinutes,
                             onSetRecordNotifications = onSetRecordNotifications,
+                            onSetTextScale = onSetTextScale,
+                            onSetReduceMotion = onSetReduceMotion,
+                            onReadDocumentCache = onReadDocumentCache,
                             onRefreshNow = onRefreshPortal,
                             onClearPublicCache = onClearPublicCache,
                             onSignInAgain = onSignInAgain

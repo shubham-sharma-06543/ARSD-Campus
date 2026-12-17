@@ -208,7 +208,9 @@ class MainActivity : FragmentActivity() {
             }
             ArsdCampusTheme(
                 themeMode = state.themeMode,
-                highContrast = state.highContrast
+                highContrast = state.highContrast,
+                textScale = state.textScale,
+                reduceMotion = state.reduceMotion
             ) {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     when {
@@ -305,6 +307,9 @@ class MainActivity : FragmentActivity() {
                                 onSetUpdateAlerts = vm::setUpdateAlertsEnabled,
                                 onSetRecordSyncMinutes = vm::setRecordSyncMinutes,
                                 onSetRecordNotifications = vm::setRecordNotifications,
+                                onSetTextScale = vm::setTextScale,
+                                onSetReduceMotion = vm::setReduceMotion,
+                                onReadDocumentCache = vm::documentCacheBytes,
                                 onSetRememberIdentity = vm::setRememberIdentity,
                                 onSetAlerts = vm::setAlertsEnabled,
                                 onSetExamReminders = vm::setExamRemindersEnabled,

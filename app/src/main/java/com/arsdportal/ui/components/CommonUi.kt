@@ -86,6 +86,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.arsdportal.ui.theme.LocalSemanticColors
+import com.arsdportal.ui.theme.motionMillis
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -593,7 +594,8 @@ fun DecorativeProgressBar(
     val sem = LocalSemanticColors.current
     val animatedFraction by animateFloatAsState(
         targetValue = fraction.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 650),
+        // Reduced motion: the bar still shows the right value, it just does not travel to it.
+        animationSpec = tween(durationMillis = motionMillis(650)),
         label = "progress_bar"
     )
     Box(
@@ -730,7 +732,7 @@ fun RemoteThumbnailImage(
     LaunchedEffect(bmp) { visible = true }
     val fade by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(durationMillis = 320),
+        animationSpec = tween(durationMillis = motionMillis(320)),
         label = "thumb_fade"
     )
     Image(

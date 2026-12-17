@@ -341,6 +341,10 @@ data class AppUiState(
     val noticeCategory: NoticeCategory = NoticeCategory.ALL,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val highContrast: Boolean = false,
+    /** The app's own text size, a multiplier on the phone's font scale. 1 is the phone's own. */
+    val textScale: Float = 1f,
+    /** True when the student asked the app to stop animating things. */
+    val reduceMotion: Boolean = false,
     val alertsEnabled: Boolean = true,
     val examRemindersEnabled: Boolean = true,
     val updateAlertsEnabled: Boolean = false,
@@ -431,6 +435,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             noticesFetchedAt = initialNotices.second,
             themeMode = store.themeMode,
             highContrast = store.highContrast,
+            textScale = store.textScale,
+            reduceMotion = store.reduceMotion,
             alertsEnabled = store.shortageAlerts,
             examRemindersEnabled = store.examReminders,
             updateAlertsEnabled = store.updateAlerts,
@@ -1407,6 +1413,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     calendarItems = prev.calendarItems,
                     themeMode = store.themeMode,
                     highContrast = store.highContrast,
+                    textScale = store.textScale,
+                    reduceMotion = store.reduceMotion,
                     alertsEnabled = store.shortageAlerts,
                     examRemindersEnabled = store.examReminders,
                     updateAlertsEnabled = store.updateAlerts,
@@ -2037,6 +2045,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
+     * The app's own text size.
+     *
+     * It is a multiplier on the phone's font scale and is applied by the theme, so every screen
+     * grows at once. The bottom bar does not hide its labels at a large scale any more - it wraps
+     * them and grows - and it reads the same density, so it grows with this setting too.
+     */
+    fun setTextScale(scale: Float) {
+        val clamped = scale.coerceIn(SecureStore.MIN_TEXT_SCALE, SecureStore.MAX_TEXT_SCALE)
+        store.textScale = clamped
+        _state.update { it.copy(textScale = clamped) }
+    }
+
+    /** Turns the app's animations off without changing what any screen shows. */
+    fun setReduceMotion(enabled: Boolean) {
+        store.reduceMotion = enabled
+        _state.update { it.copy(reduceMotion = enabled) }
+    }
+
+    /**
      * Recomputes whether this phone can lock the app, so a screen lock the student has just set up
      * in Android Settings shows up here instead of staying greyed until the process restarts.
      */
@@ -2111,6 +2138,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         store.targetAttendancePercent = clamped
         _state.update { it.copy(targetAttendancePercent = clamped) }
     }
+
+    /**
+     * How much the documents kept for offline reading take on this phone, so the row that offers
+     * to clear them can say what it will free. Read off the disk, not estimated.
+     */
+    suspend fun documentCacheBytes(): Long = withContext(Dispatchers.IO) { store.docCacheBytes() }
 
     fun clearPublicCaches() {
         store.clearPublicCaches()

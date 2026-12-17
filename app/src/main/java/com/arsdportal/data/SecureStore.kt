@@ -203,6 +203,20 @@ class SecureStore(context: Context) {
         get() = prefs.getBoolean("highContrast", false)
         set(v) = prefs.edit().putBoolean("highContrast", v).apply()
 
+    /**
+     * How much larger this app's text is than the phone asks for, 1.0 meaning exactly as asked.
+     * It multiplies the phone's own font scale rather than replacing it, so a student who has
+     * already made every app bigger is not quietly made smaller by turning this on.
+     */
+    var textScale: Float
+        get() = prefs.getFloat("textScale", 1f).coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE)
+        set(v) = prefs.edit().putFloat("textScale", v.coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE)).apply()
+
+    /** True when the student asked the app to stop animating things. */
+    var reduceMotion: Boolean
+        get() = prefs.getBoolean("reduceMotion", false)
+        set(v) = prefs.edit().putBoolean("reduceMotion", v).apply()
+
     var biometricLock: Boolean
         get() = prefs.getBoolean("biometricLock", false)
         set(v) = prefs.edit().putBoolean("biometricLock", v).apply()
@@ -454,6 +468,17 @@ class SecureStore(context: Context) {
                 pruneDocCache()
             }
         }
+    }
+
+    /**
+     * How many bytes the documents kept for offline reading take on this phone.
+     *
+     * The row in Settings that offers to clear them says how much it will free, so the number is
+     * read from the files themselves rather than estimated. A cache that cannot be read reports
+     * nothing rather than a made-up figure.
+     */
+    fun docCacheBytes(): Long = synchronized(docCacheLock) {
+        runCatching { docCacheDir.listFiles()?.sumOf { it.length() } ?: 0L }.getOrDefault(0L)
     }
 
     fun clearDocCache() {
@@ -809,6 +834,10 @@ class SecureStore(context: Context) {
 
     companion object {
         private const val DOC_CACHE_KEY_ALIAS = "arsd_doc_cache_v1"
+
+        /** The two ends of the app's own text-size setting. */
+        const val MIN_TEXT_SCALE = 0.85f
+        const val MAX_TEXT_SCALE = 1.5f
         private const val MAX_CACHED_DOCS = 25
         private const val MAX_CACHED_DOC_BYTES = 10_000_000
         private const val MAX_DOC_CACHE_TOTAL_BYTES = 40_000_000L

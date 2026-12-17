@@ -9,13 +9,32 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.arsdportal.data.ThemeMode
+
+/**
+ * True when the student asked the app to stop animating things.
+ *
+ * Anything that moves reads this through [motionMillis] rather than deciding for itself, so the
+ * setting has one meaning everywhere instead of one meaning per screen.
+ */
+val LocalReduceMotion = staticCompositionLocalOf { false }
+
+/**
+ * How long an animation may take here: the length the screen asked for, or none at all.
+ *
+ * A duration of zero is not a skipped animation. Compose still applies the end state on the first
+ * frame, so a bar or a card lands where it belongs and simply does not travel there.
+ */
+@Composable
+fun motionMillis(millis: Int): Int = if (LocalReduceMotion.current) 0 else millis
 
 data class ArsdSemanticColors(
     val success: Color,
@@ -134,6 +153,13 @@ private val ArsdShapes = Shapes(
 fun ArsdCampusTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     highContrast: Boolean = false,
+    /**
+     * The app's own text-size setting, a multiplier on the phone's font scale. 1 means exactly
+     * what the phone asks for, which is what every call site that does not pass this gets.
+     */
+    textScale: Float = 1f,
+    /** True when the student asked for no animation. */
+    reduceMotion: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val isDark = when (themeMode) {
@@ -191,11 +217,36 @@ fun ArsdCampusTheme(
     }
 
     CompositionLocalProvider(LocalSemanticColors provides semantic) {
-        MaterialTheme(
-            colorScheme = scheme,
-            typography = ArsdTypography,
-            shapes = ArsdShapes,
-            content = content
-        )
+        // The phone's own font scale stays in charge of how big text is. This setting multiplies
+        // it, so turning it up on a phone that is already large adds rather than replaces, and
+        // turning it down can never make the app smaller than the student asked the whole phone
+        // to be. The cap keeps a doubled system scale plus this setting from reaching sizes the
+        // layouts were never checked at.
+        val baseDensity = LocalDensity.current
+        val scaledDensity = remember(baseDensity, textScale) {
+            val system = baseDensity.fontScale
+            val wanted = (system * textScale).coerceAtMost(MAX_EFFECTIVE_FONT_SCALE)
+            baseDensity.copy(fontScale = maxOf(system, wanted))
+        }
+        CompositionLocalProvider(
+            LocalReduceMotion provides reduceMotion,
+            LocalDensity provides scaledDensity
+        ) {
+            MaterialTheme(
+                colorScheme = scheme,
+                typography = ArsdTypography,
+                shapes = ArsdShapes,
+                content = content
+            )
+        }
     }
 }
+
+/**
+ * The largest the app will draw text, as a multiple of the phone's own font scale.
+ *
+ * The screens are checked at twice the system size (the render tests draw at fontScale 2), and
+ * the app's own setting can add to that. Beyond this the bottom bar, the cards and the long
+ * setting sentences start to break rather than grow.
+ */
+private const val MAX_EFFECTIVE_FONT_SCALE = 2.4f

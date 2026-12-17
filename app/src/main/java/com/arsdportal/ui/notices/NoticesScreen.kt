@@ -56,6 +56,7 @@ import com.arsdportal.ui.components.SearchBarField
 import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.TappableIconButton
 import com.arsdportal.ui.components.formatRelativeAge
+import com.arsdportal.ui.theme.LocalReduceMotion
 import com.arsdportal.ui.theme.Spacing
 
 @Composable
@@ -303,7 +304,12 @@ fun NoticesScreen(
                             // One stop per notice: without this the title, the date and the badges
                             // were three fragments a reader had to walk through for one notice.
                             modifier = Modifier
-                                .animateContentSize()
+                                // Reduced motion: the card takes its new size at once instead of
+                                // growing into it, which is the same information without travel.
+                                .then(
+                                    if (LocalReduceMotion.current) Modifier
+                                    else Modifier.animateContentSize()
+                                )
                                 .semantics(mergeDescendants = true) {}
                         ) {
                             Row(
