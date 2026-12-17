@@ -178,7 +178,6 @@ fun ProfileScreen(
                         onOpenStudyForPaper = onOpenStudyForPaper,
                         onRefresh = onRefresh
                     )
-                    item { youMore() }
                 }
             }
         } else {
@@ -197,9 +196,6 @@ fun ProfileScreen(
                     hasPhoto = state.hasPhoto
                 )
             }
-        }
-
-
 
             // The same app section under both halves: the college's own pages, then the student's
             // tools, then the app's own settings and the way out. Connect sits beside About, where
@@ -390,9 +386,9 @@ fun ProfileScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            item { youMore() }
         }
     }
+}
 
     if (confirmLogout) {
         AlertDialog(
@@ -569,9 +565,6 @@ private fun LazyListScope.youPapersItems(
                 testTag = "you_papers_sections"
             )
         }
-        val papers = snap?.papers.orEmpty().filter {
-            it.paperCode.isNotBlank() || it.paperName.isNotBlank()
-        }
         if (papers.isNotEmpty()) {
             // The one fact the two views share, said once at the top: how much there is.
             // The count of teachers leaves out the card that holds papers the portal
@@ -597,7 +590,7 @@ private fun LazyListScope.youPapersItems(
         papersAndFacultyItems(
             papers = papers,
             byFaculty = byFaculty,
-            failed = state.syncError != null || state.sessionExpired,
+            failed = failed,
             onOpenStudyForPaper = onOpenStudyForPaper,
             onRefresh = onRefresh
         )

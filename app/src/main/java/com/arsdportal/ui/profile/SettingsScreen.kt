@@ -1,5 +1,7 @@
 package com.arsdportal.ui.profile
 
+import com.arsdportal.ui.components.CompactDropdownSelector
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager

@@ -40,31 +40,31 @@ data class BrandRoles(
 object BrandColours {
 
     private val light = mapOf(
-        AccentPalette.BLUE -> BrandRoles(
+        AccentPalette.BLUE to BrandRoles(
             primary = 0xFF163A70, onPrimary = 0xFFFFFFFF,
             primaryContainer = 0xFFE2EAF8, onPrimaryContainer = 0xFF0C234B,
             tertiary = 0xFF8E1B3A, onTertiary = 0xFFFFFFFF,
             tertiaryContainer = 0xFFFFE4EA, onTertiaryContainer = 0xFF5C0C23
         ),
-        AccentPalette.INDIGO -> BrandRoles(
+        AccentPalette.INDIGO to BrandRoles(
             primary = 0xFF3B2E7E, onPrimary = 0xFFFFFFFF,
             primaryContainer = 0xFFE7E6F0, onPrimaryContainer = 0xFF261E52,
             tertiary = 0xFF8A1F5C, onTertiary = 0xFFFFFFFF,
             tertiaryContainer = 0xFFF1E4EB, onTertiaryContainer = 0xFF5A143C
         ),
-        AccentPalette.TEAL -> BrandRoles(
+        AccentPalette.TEAL to BrandRoles(
             primary = 0xFF0B5560, onPrimary = 0xFFFFFFFF,
             primaryContainer = 0xFFE2EBEC, onPrimaryContainer = 0xFF07373E,
             tertiary = 0xFF7A3E12, onTertiary = 0xFFFFFFFF,
             tertiaryContainer = 0xFFEFE8E3, onTertiaryContainer = 0xFF4F280C
         ),
-        AccentPalette.PLUM -> BrandRoles(
+        AccentPalette.PLUM to BrandRoles(
             primary = 0xFF6A2456, onPrimary = 0xFFFFFFFF,
             primaryContainer = 0xFFEDE5EB, onPrimaryContainer = 0xFF451738,
             tertiary = 0xFF245C6A, onTertiary = 0xFFFFFFFF,
             tertiaryContainer = 0xFFE5EBED, onTertiaryContainer = 0xFF173C45
         ),
-        AccentPalette.GRAPHITE -> BrandRoles(
+        AccentPalette.GRAPHITE to BrandRoles(
             primary = 0xFF3B4553, onPrimary = 0xFFFFFFFF,
             primaryContainer = 0xFFE7E9EA, onPrimaryContainer = 0xFF262D36,
             tertiary = 0xFF6E4B22, onTertiary = 0xFFFFFFFF,
@@ -73,31 +73,31 @@ object BrandColours {
     )
 
     private val dark = mapOf(
-        AccentPalette.BLUE -> BrandRoles(
+        AccentPalette.BLUE to BrandRoles(
             primary = 0xFF9AC2FF, onPrimary = 0xFF091D3E,
             primaryContainer = 0xFF17305A, onPrimaryContainer = 0xFFDBEAFE,
             tertiary = 0xFFFDA4AF, onTertiary = 0xFF4C0519,
             tertiaryContainer = 0xFF6B142C, onTertiaryContainer = 0xFFFFE4E6
         ),
-        AccentPalette.INDIGO -> BrandRoles(
+        AccentPalette.INDIGO to BrandRoles(
             primary = 0xFFC0B8FF, onPrimary = 0xFF23212E,
             primaryContainer = 0xFF353A53, onPrimaryContainer = 0xFFECEAFF,
             tertiary = 0xFFF0A6D0, onTertiary = 0xFF30212A,
             tertiaryContainer = 0xFF3E374A, onTertiaryContainer = 0xFFFAE4F1
         ),
-        AccentPalette.TEAL -> BrandRoles(
+        AccentPalette.TEAL to BrandRoles(
             primary = 0xFF8AD6D6, onPrimary = 0xFF192727,
             primaryContainer = 0xFF2A404B, onPrimaryContainer = 0xFFDCF3F3,
             tertiary = 0xFFF3C08A, onTertiary = 0xFF31261C,
             tertiaryContainer = 0xFF3F3C3C, onTertiaryContainer = 0xFFFBECDC
         ),
-        AccentPalette.PLUM -> BrandRoles(
+        AccentPalette.PLUM to BrandRoles(
             primary = 0xFFE7B4DC, onPrimary = 0xFF2A2028,
             primaryContainer = 0xFF3D3A4C, onPrimaryContainer = 0xFFF8E8F4,
             tertiary = 0xFF8FD4DE, onTertiary = 0xFF1D2A2C,
             tertiaryContainer = 0xFF2B404C, onTertiaryContainer = 0xFFDDF2F5
         ),
-        AccentPalette.GRAPHITE -> BrandRoles(
+        AccentPalette.GRAPHITE to BrandRoles(
             primary = 0xFFC6D0DE, onPrimary = 0xFF242528,
             primaryContainer = 0xFF363F4C, onPrimaryContainer = 0xFFEEF1F5,
             tertiary = 0xFFE8C79A, onTertiary = 0xFF2E281F,

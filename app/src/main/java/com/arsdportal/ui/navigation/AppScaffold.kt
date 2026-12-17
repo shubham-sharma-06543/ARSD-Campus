@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -414,7 +415,7 @@ fun MainAppScaffold(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            if (wide && atTabRoot) {
+            if (wide && NavGraph.isTabRoot(route)) {
                 SideTabRail(
                     activeTab = activeTab,
                     unreadCount = if (activeTab == PrimaryTab.NOTICES) 0 else state.newNoticeIds.size,
