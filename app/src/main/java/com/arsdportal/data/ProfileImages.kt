@@ -6,6 +6,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 
 /**
  * The student's photograph and signature, as the portal prints them on the mandatory details
@@ -64,8 +65,11 @@ object ProfileImages {
     }.getOrDefault(false)
 
     /**
-     * Fetches both pictures for the signed-in student. A picture that is not there is removed
-     * from the phone, so a student who has never uploaded one keeps the quiet empty treatment.
+     * Fetches both pictures for the signed-in student. A picture the portal says is not there is
+     * removed from the phone, so a student who has never uploaded one keeps the quiet empty
+     * treatment. A fetch that could not tell leaves the saved picture alone: a phone that was
+     * offline for one refresh used to delete a face that was already on it, and nothing brought it
+     * back until a later refresh happened to succeed.
      */
     suspend fun refresh(ctx: Context, roll: String) = withContext(Dispatchers.IO) {
         if (roll.isBlank()) return@withContext
@@ -77,9 +81,29 @@ object ProfileImages {
             // TLS only: a picture is a student's face, and there is no plain-HTTP fallback left
             // anywhere in the app. A certificate the phone will not accept means no picture, said
             // plainly, rather than a picture fetched in the open.
-            val ok = fetch(urlFor(roll, signature), ctx, signature)
-            if (!ok && target.exists()) target.delete()
+            val outcome = fetch(urlFor(roll, signature), ctx, signature)
+            if (shouldDropSavedPicture(outcome) && target.exists()) target.delete()
         }
+    }
+
+    /** What one picture fetch found. "Could not tell" is its own answer, not a "no picture". */
+    internal enum class PictureFetch { Stored, NotUploaded, Unknown }
+
+    /** Only a definite "the portal has no picture" may remove a picture already on the phone. */
+    internal fun shouldDropSavedPicture(outcome: PictureFetch): Boolean =
+        outcome == PictureFetch.NotUploaded
+
+    /**
+     * The outcome of a response, decided from the code and the type so it can be tested without a
+     * network. A 404 is the portal saying this student uploaded nothing. A page where a picture
+     * should be is the same answer: the server prints its own page instead of an image. Anything
+     * else - a 500, a 403, a timeout - is the app not knowing, and that must not delete a face.
+     */
+    internal fun pictureOutcomeFor(code: Int, contentType: String?): PictureFetch = when {
+        code == HttpURLConnection.HTTP_NOT_FOUND -> PictureFetch.NotUploaded
+        code != HttpURLConnection.HTTP_OK -> PictureFetch.Unknown
+        contentType.orEmpty().lowercase(Locale.US).startsWith("image/") -> PictureFetch.Stored
+        else -> PictureFetch.NotUploaded
     }
 
     /** Removes both pictures from the phone, for a sign-out. */
@@ -93,7 +117,7 @@ object ProfileImages {
         it.exists() && it.length() >= SealedBytes.MIN_SEALED_BYTES
     }
 
-    private fun fetch(url: String, ctx: Context, signature: Boolean): Boolean {
+    private fun fetch(url: String, ctx: Context, signature: Boolean): PictureFetch {
         var conn: HttpURLConnection? = null
         return try {
             conn = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -102,14 +126,14 @@ object ProfileImages {
                 instanceFollowRedirects = true
                 setRequestProperty("User-Agent", "ARSD-Campus")
             }
-            if (conn.responseCode != HttpURLConnection.HTTP_OK) return false
             // A missing picture comes back as a page, so the type is checked and not only the code.
-            if (!conn.contentType.orEmpty().lowercase().startsWith("image/")) return false
+            val outcome = pictureOutcomeFor(conn.responseCode, conn.contentType)
+            if (outcome != PictureFetch.Stored) return outcome
             val bytes = conn.inputStream.use { it.readBytes() }
-            if (bytes.isEmpty()) return false
-            store(ctx, signature, bytes)
+            if (bytes.isEmpty()) return PictureFetch.Unknown
+            if (store(ctx, signature, bytes)) PictureFetch.Stored else PictureFetch.Unknown
         } catch (_: Exception) {
-            false
+            PictureFetch.Unknown
         } finally {
             conn?.disconnect()
         }
