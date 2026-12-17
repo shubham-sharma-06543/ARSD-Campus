@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -146,12 +147,6 @@ fun AboutScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.align(androidx.compose.ui.Alignment.CenterHorizontally)
             )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = "Version ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
             Spacer(Modifier.height(8.dp))
             Text(
                 text = "An app for students of Atma Ram Sanatan Dharma College, University of Delhi. Your attendance, timetable, marks, date sheets, syllabus and college notices sit in one place, and what it reads is kept on your phone so it opens without waiting.",
@@ -236,6 +231,20 @@ fun AboutScreen(
                 onClick = { runCatching { uriHandler.openUri(SOURCE_URL) } }
             )
         }
+
+        // The build this phone is running, under the licence it is running under and in the same
+        // quiet style: a student who is asked "which version are you on" reads it from here. It is
+        // its own line with its own description, so a screen reader says the version rather than
+        // reading it out of the middle of a sentence.
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "Version ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.semantics {
+                contentDescription = "App version ${BuildConfig.VERSION_NAME}, build ${BuildConfig.VERSION_CODE}"
+            }
+        )
 
         CollapsibleCard(
             title = "Why this app was created",
