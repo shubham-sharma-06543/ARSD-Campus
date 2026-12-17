@@ -105,7 +105,7 @@ class UpcomingEventsTest {
         // item count would collapse these two into one, so the difference is asserted.
         val saved = publicLoadNotice(PublicSource.Events, 3, PublicFetchOutcome.EmptyFromSite)
         assertEquals(PublicLoadState.ShowingSaved, saved?.state)
-        assertTrue(saved?.message.orEmpty().startsWith("Showing saved campus events"))
+        assertTrue(saved?.message.orEmpty().startsWith("Showing the saved campus events"))
         assertFalse(saved?.message == none?.message)
     }
 }

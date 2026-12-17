@@ -47,7 +47,7 @@ class LoginFailureTest {
     @Test
     fun aWrongPasswordSaysSoPlainly() {
         assertEquals(
-            "Invalid roll number, name, or password.",
+            "The college did not accept that roll number, name and password. Check them, then try again.",
             client.loginFailureReason(
                 "https://arsdcollege.in/Internet/Student/Login.aspx",
                 "<span>Invalid password</span><input id=\"txtpassword\" />"
@@ -58,7 +58,7 @@ class LoginFailureTest {
     @Test
     fun thePasswordResetPageIsNamedInTheMessage() {
         assertEquals(
-            "Invalid roll number, name, or password. Check your details or generate your password on the portal.",
+            "The college did not accept that roll number, name and password. Check them, or generate your password on the portal and try again.",
             client.loginFailureReason(
                 "https://arsdcollege.in/Internet/Student/Generate_Std_Password.aspx",
                 "<form></form>"
@@ -69,7 +69,7 @@ class LoginFailureTest {
     @Test
     fun anUnrecognisedPageDoesNotBlameTheStudent() {
         assertEquals(
-            "The college portal did not accept your login. Please verify your details and try again.",
+            "The college did not accept that sign-in. Check your details, then try again.",
             client.loginFailureReason(
                 "https://arsdcollege.in/Internet/Student/Home.aspx",
                 "<html><body>Server busy</body></html>"

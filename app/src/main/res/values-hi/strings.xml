@@ -176,6 +176,12 @@
 
 
     <!-- Settings -->
+    <string name="settings_accent">बटन और लिंक का रंग</string>
+    <string name="settings_accent_hint">बटन, हाइलाइट और लिंक का रंग. कार्ड, जगह और लाल-हरे रंग वैसे ही रहते हैं.</string>
+    <string name="settings_wallpaper_colours">वॉलपेपर के रंग</string>
+    <string name="settings_wallpaper_colours_hint">ऐप के रंग चुने हुए रंग की जगह आपके वॉलपेपर से लेता है.</string>
+    <string name="settings_true_black">पूरा काला</string>
+    <string name="settings_true_black_hint">OLED स्क्रीन पर बैकग्राउंड को पूरा काला करता है. टेक्स्ट और किनारे उतने ही साफ़ रहते हैं.</string>
     <string name="settings_text_size">टेक्स्ट का साइज़</string>
     <string name="settings_text_size_hint">इस ऐप में टेक्स्ट कितना बड़ा दिखे. यह फोन के अपने साइज़ के ऊपर है.</string>
     <string name="settings_reduce_motion">एनिमेशन बंद</string>
