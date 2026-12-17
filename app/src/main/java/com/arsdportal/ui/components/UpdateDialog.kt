@@ -432,8 +432,11 @@ fun UpdateDialog(
                     }
                 }
                 UpdatePrimaryAction.Update -> {
-                    // Download is the step this starts. Install is the step after it, and the two
-                    // are said differently because they are two different taps.
+                    // Download is the step this starts, and in the normal flow it is the only tap
+                    // the app asks for: when the file is finished the same action hands it to the
+                    // phone, whose own screen asks for the confirmation. An Install button appears
+                    // only when that hand-over did not happen, such as after a restart or after the
+                    // phone's permission was given.
                     Button(onClick = startDownload) { Text("Download") }
                 }
             }
