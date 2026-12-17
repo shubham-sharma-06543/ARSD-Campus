@@ -205,9 +205,13 @@ class AttendanceCaptureTest {
         // Nothing is merged away: the rows are already distinct.
         assertEquals(8, twice.size)
         val papers = PortalParser.groupAttendance(twice)
+        // The assertion is about this paper, not the whole page: the page also carries a tutorial
+        // row for Hindi, which is its own category and has nothing to do with the merge this test
+        // is about.
+        val theory = papers.filter { it.paperCode == "2322101101" }
         assertEquals(
             setOf(PaperCategory.THEORY, PaperCategory.PRACTICAL),
-            papers.map { it.category }.toSet()
+            theory.map { it.category }.toSet()
         )
         val practical = papers.first { it.category == PaperCategory.PRACTICAL }
         assertEquals(4, practical.effectiveHeld)
