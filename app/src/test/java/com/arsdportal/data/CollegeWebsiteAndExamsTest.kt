@@ -215,11 +215,9 @@ class CollegeWebsiteAndExamsTest {
         val baos = ByteArrayOutputStream()
         ZipOutputStream(baos).use { zos ->
             zos.putNextEntry(ZipEntry("xl/workbook.xml"))
-            zos.write(
-                """<!DOCTYPE workbook [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>""" +
-                    """<workbook><sheets><sheet name="Sem A" r:id="rId1"/></sheets></workbook>"""
-                        .toByteArray(Charsets.UTF_8)
-            )
+            val xml = """<!DOCTYPE workbook [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>""" +
+                """<workbook><sheets><sheet name="Sem A" r:id="rId1"/></sheets></workbook>"""
+            zos.write(xml.toByteArray(Charsets.UTF_8))
             zos.closeEntry()
         }
         assertTrue(XlsxWorkbookParser.parse(baos.toByteArray()).sheets.isEmpty())
