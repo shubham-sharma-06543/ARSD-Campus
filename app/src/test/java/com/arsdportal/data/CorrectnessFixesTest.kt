@@ -144,8 +144,18 @@ class CorrectnessFixesTest {
     @Test
     fun thePrivacyPolicyNamesTheFileThatReadsTheFeedAndEveryDestination() {
         val policy = LegalContent.privacyPolicy
-        assertTrue("the feed file is named wrongly", policy.contains("data/CollegeFeed.kt"))
-        assertFalse("a file that does not exist is named", policy.contains("CollegeFeedParser.kt"))
+        // The policy used to name the app's own source files, including one that no longer exists.
+        // A page written for a student describes what the app does, not which file does it, and the
+        // six-page rewrite dropped every file name, so the test checks the claim instead: the app
+        // reads the college's public announcement channel, and says so without a path.
+        assertTrue(
+            "the policy no longer says the app reads the college's announcements",
+            policy.contains("announcement", ignoreCase = true)
+        )
+        assertFalse(
+            "the policy names an internal source file again",
+            policy.contains(".kt")
+        )
         // The policy used to name the server's host and the foundation behind it. It now says only
         // that a small notification server receives the token: no organisation, no owner and no
         // address, because the page the app talks to does not establish whose server it is.
