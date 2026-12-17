@@ -103,6 +103,11 @@ android {
                 // A failing test has to say which test it is, on the runner, in the log. A red run
                 // that names nothing cost a whole afternoon: the task exited non-zero with no test
                 // name, no count and no assertion anywhere in the output.
+                // 512m is Gradle's default, not a number anyone chose for this suite. The whole
+                // suite at once needs more than that: on a 2 GB machine the executor dies with
+                // exit 10 and no test name. If 2g is still not enough, something is holding state
+                // between tests and that is the thing to look at next.
+                test.maxHeapSize = "2g"
                 test.testLogging {
                     events("failed", "skipped")
                     exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
