@@ -127,11 +127,11 @@ sealed interface AppRoute {
         override val title = "Societies & clubs"
     }
     /**
-     * The four legal pages, on one list.
+     * Every legal page, on one list.
      *
      * His words (Dec 17, 10:25): "you tab me dekh legal links hai uskay liye ek section hee bana
      * de jaisay connect ka hai" - one row on You, like Connect, opening the list of them. The four
-     * pages used to be four rows on You; they are one row and one list now, and back from a page
+     * pages used to be rows on You; they are one row and one list now, and back from a page
      * returns to the list, then to You.
      */
     data object Legal : AppRoute {
@@ -150,19 +150,45 @@ sealed interface AppRoute {
         override val parentTab = PrimaryTab.PROFILE
         override val title = "Disclaimer"
     }
-    data object AboutUs : AppRoute {
+    data object AboutUs : LegalPage {
         override val parentTab = PrimaryTab.PROFILE
         override val title = "About the developer"
     }
+    /** The permission list, one line each. It used to be half of "Data and permissions". */
     data object Permissions : LegalPage {
         override val parentTab = PrimaryTab.PROFILE
-        override val title = "Data and permissions"
+        override val title = "Permissions"
+    }
+    /** How a student deletes what the app holds, and what the college keeps. */
+    data object DataDeletion : LegalPage {
+        override val parentTab = PrimaryTab.PROFILE
+        override val title = "Data deletion"
+    }
+    /** What is collected and why, how long it is kept, consent, the rights, and who to write to. */
+    data object Grievance : LegalPage {
+        override val parentTab = PrimaryTab.PROFILE
+        override val title = "Grievance and contact"
+    }
+    /** Every outside service the app talks to, and what each one receives. */
+    data object ThirdParties : LegalPage {
+        override val parentTab = PrimaryTab.PROFILE
+        override val title = "Third-party services"
+    }
+    /** What works with a screen reader and a large font, and what does not yet. */
+    data object Accessibility : LegalPage {
+        override val parentTab = PrimaryTab.PROFILE
+        override val title = "Accessibility statement"
+    }
+    /** The college's name and crest, the app being unofficial, and the licence on its code. */
+    data object Copyright : LegalPage {
+        override val parentTab = PrimaryTab.PROFILE
+        override val title = "Copyright and trademark"
     }
     data object About : AppRoute {
         override val parentTab = PrimaryTab.PROFILE
         override val title = "About ARSD Campus"
     }
-    data object Credits : AppRoute {
+    data object Credits : LegalPage {
         override val parentTab = PrimaryTab.PROFILE
         override val title = "Credits and testers"
     }

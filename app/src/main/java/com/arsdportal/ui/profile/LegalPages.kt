@@ -1,70 +1,100 @@
 package com.arsdportal.ui.profile
 
-import androidx.annotation.StringRes
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.PrivacyTip
-import androidx.compose.material.icons.filled.Rule
-import androidx.compose.ui.graphics.vector.ImageVector
 import com.arsdportal.AppRoute
-import com.arsdportal.R
+import com.arsdportal.BuildConfig
 import com.arsdportal.data.LegalContent
 
 /**
- * The pages on the Legal and policies list, in the order it shows them.
+ * Every legal page the app ships, in the order they are listed, in one place.
  *
- * One entry per page, holding everything that page needs: where it goes, the two lines the list
- * shows, and the words on the page itself. The list is a loop over this enum and the page itself
- * is drawn from the entry, so a page added later appears on the list and opens correctly with no
- * second edit anywhere. That is the whole reason this is an enum and not a list written out in
- * the screen: the screen used to know all four pages by name.
+ * Two things read this list and nothing else: the screen that draws a page, and the "Legal and
+ * policies" group that lists them. A page added here is reachable from both without a second edit,
+ * which is why the text, the title a student sees and the route live in one entry instead of three
+ * places that can drift apart.
  *
- * A page also marks its route as [AppRoute.LegalPage], which is what gives it the list as its
- * parent in NavGraph, and therefore the right back behaviour: back to the list, then back to You,
- * no bottom bar on either.
+ * The titles and the subtitles are the words the app already uses for these pages, so the row in
+ * the list and the heading on the page cannot disagree.
  */
 enum class LegalPage(
-    /** The route this entry is the screen for. */
-    val route: AppRoute,
-    @StringRes val titleRes: Int,
-    @StringRes val subtitleRes: Int,
-    /** The mark on the row, so the list is read at a glance and not only by its words. */
-    val icon: ImageVector,
-    /** The page's text, from the one place the app keeps it. */
-    val body: String
+    val title: String,
+    val subtitle: String,
+    val route: AppRoute
 ) {
-    PRIVACY(
-        route = AppRoute.Privacy,
-        titleRes = R.string.you_privacy_title,
-        subtitleRes = R.string.you_privacy_subtitle,
-        icon = Icons.Filled.PrivacyTip,
-        body = LegalContent.privacyPolicy
+    DATA_DELETION(
+        title = "Data deletion",
+        subtitle = "How to remove what the app holds, step by step",
+        route = AppRoute.DataDeletion
     ),
-    TERMS(
-        route = AppRoute.Terms,
-        titleRes = R.string.you_terms_title,
-        subtitleRes = R.string.you_terms_subtitle,
-        icon = Icons.Filled.Rule,
-        body = LegalContent.termsOfUse
-    ),
-    DISCLAIMER(
-        route = AppRoute.Disclaimer,
-        titleRes = R.string.you_disclaimer_title,
-        subtitleRes = R.string.you_disclaimer_subtitle,
-        icon = Icons.Filled.Description,
-        body = LegalContent.disclaimerAndPurpose
+    GRIEVANCE(
+        title = "Grievance and contact",
+        subtitle = "What is collected, how long it is kept, your rights, and who to write to",
+        route = AppRoute.Grievance
     ),
     PERMISSIONS(
-        route = AppRoute.Permissions,
-        titleRes = R.string.you_permissions_title,
-        subtitleRes = R.string.you_permissions_subtitle,
-        icon = Icons.Filled.Lock,
-        body = LegalContent.permissionsAndDeletion
+        title = "Permissions",
+        subtitle = "Every permission this app asks for, why, and what a refusal costs",
+        route = AppRoute.Permissions
+    ),
+    THIRD_PARTIES(
+        title = "Third-party services",
+        subtitle = "Every outside service the app talks to, and what each one receives",
+        route = AppRoute.ThirdParties
+    ),
+    ACCESSIBILITY(
+        title = "Accessibility statement",
+        subtitle = "What works, what does not yet, and how to report a problem",
+        route = AppRoute.Accessibility
+    ),
+    COPYRIGHT(
+        title = "Copyright and trademark",
+        subtitle = "The college's name and crest, and what belongs to this app",
+        route = AppRoute.Copyright
+    ),
+    PRIVACY(
+        title = "Privacy Policy",
+        subtitle = "What stays on your phone, what leaves it, and how to delete it",
+        route = AppRoute.Privacy
+    ),
+    TERMS(
+        title = "Terms and Conditions",
+        subtitle = "What this app is, what it does not promise, and your account",
+        route = AppRoute.Terms
+    ),
+    DISCLAIMER(
+        title = "Disclaimer",
+        subtitle = "Not an official college app, and where the official record is",
+        route = AppRoute.Disclaimer
+    ),
+    ABOUT_US(
+        title = "About the developer",
+        subtitle = "Who made it, why, and how to reach him",
+        route = AppRoute.AboutUs
+    ),
+    CREDITS(
+        title = "Credits and testers",
+        subtitle = "Who helped, and what each of them did",
+        route = AppRoute.Credits
     );
 
+    /** The page's text, from the one place the app keeps it. */
+    fun body(): String = when (this) {
+        DATA_DELETION -> LegalContent.dataDeletion
+        GRIEVANCE -> LegalContent.grievanceAndContact
+        PERMISSIONS -> LegalContent.permissions
+        THIRD_PARTIES -> LegalContent.thirdPartyServices
+        ACCESSIBILITY -> LegalContent.accessibilityStatement
+        COPYRIGHT -> LegalContent.copyrightAndTrademark
+        PRIVACY -> LegalContent.privacyPolicy
+        TERMS -> LegalContent.termsOfUse
+        DISCLAIMER -> LegalContent.disclaimerAndPurpose
+        // The build line belongs to this page and nowhere else: it answers "which copy is this".
+        ABOUT_US -> LegalContent.aboutUs + "\nVersion " + BuildConfig.VERSION_NAME +
+            ", build " + BuildConfig.VERSION_CODE + ".\n"
+        CREDITS -> LegalContent.credits
+    }
+
     companion object {
-        /** The entry for a route, or null if that route is not on the list. */
+        /** The page this route draws, or null when the route is not a legal page. */
         fun of(route: AppRoute): LegalPage? = entries.firstOrNull { it.route == route }
     }
 }

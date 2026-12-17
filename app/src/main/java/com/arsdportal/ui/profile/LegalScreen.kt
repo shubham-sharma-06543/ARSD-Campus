@@ -10,18 +10,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.PrivacyTip
-import androidx.compose.material.icons.filled.Rule
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -118,9 +111,8 @@ fun LegalIndexScreen(onOpen: (AppRoute) -> Unit) {
                 LegalPage.entries.forEachIndexed { index, page ->
                     if (index > 0) SubtleDivider()
                     CompactActionRow(
-                        title = stringResource(page.titleRes),
-                        subtitle = stringResource(page.subtitleRes),
-                        icon = page.icon,
+                        title = page.title,
+                        subtitle = page.subtitle,
                         onClick = { onOpen(page.route) }
                     )
                 }
@@ -140,7 +132,7 @@ fun LegalIndexScreen(onOpen: (AppRoute) -> Unit) {
 fun LegalPageScreen(route: AppRoute) {
     val page = LegalPage.of(route)
     LegalScreen(
-        title = page?.let { stringResource(it.titleRes) } ?: route.title,
-        body = page?.body ?: "This page has not been written yet."
+        title = page?.title ?: route.title,
+        body = page?.body() ?: "This page has not been written yet."
     )
 }

@@ -103,6 +103,7 @@ import com.arsdportal.ui.profile.AboutScreen
 import com.arsdportal.ui.profile.AcademicCalendarScreen
 import com.arsdportal.ui.profile.CampusLinksScreen
 import com.arsdportal.ui.profile.HelpDeskScreen
+import com.arsdportal.ui.profile.LegalPage
 import com.arsdportal.ui.profile.LegalScreen
 import com.arsdportal.ui.profile.ProfileScreen
 import com.arsdportal.ui.profile.ScholarshipsScreen
@@ -671,6 +672,15 @@ fun MainAppScaffold(
                             onMessage = onMessage,
                             onBackStep = { step -> webBackStep.value = step }
                         )
+                        // Every legal page is drawn from the one list in LegalPage, so a page
+                        // added to that list is reachable here with no second edit, and the
+                        // "Legal and policies" group that lists them reads the same list.
+                        else -> {
+                            val legalPage = LegalPage.of(route)
+                            if (legalPage != null) {
+                                LegalScreen(title = legalPage.title, body = legalPage.body())
+                            }
+                        }
                     }
                 }
             }

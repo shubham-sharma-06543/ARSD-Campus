@@ -27,7 +27,7 @@ object LegalContent {
      * The version of the legal text a student has accepted. It is bumped whenever a sentence in the
      * privacy policy, the terms or the disclaimer changes in a way a student should read again.
      */
-    const val CURRENT_LEGAL_VERSION = 3
+    const val CURRENT_LEGAL_VERSION = 4
 
     const val TAGLINE = "Built by a student at ARSD · The college does not run this app"
     const val DEVELOPER_ADDRESS = "shubham.ss06543@gmail.com"
@@ -156,6 +156,8 @@ object LegalContent {
         ARSD Campus can check your academic records for changes while you are not using the app.
 
         This check is on from the start. By default, the app signs in to your own student portal account twice a day and looks for a change in your attendance, marks or exams, so that an attendance alert or an exam reminder can reach you. Every check is a sign-in to the portal, using the login details you saved in the app.
+
+        The first time you sign in, the app asks you in one screen whether you want attendance alerts and exam reminders, and says what each one does.
 
         You can change this whenever you want:
 
@@ -511,6 +513,8 @@ object LegalContent {
         You don't always have to open the student portal manually to check whether something has changed.
 
         ARSD Campus checks your academic records in the background. This check is on from the start: by default the application signs in to your own student portal account twice a day and looks for a change in your attendance, marks or exams, so that attendance alerts and exam reminders can reach you.
+
+        The first time you sign in, the app asks you in one screen whether you want attendance alerts and exam reminders, and says what each one does.
 
         You stay in control of it:
 
@@ -941,26 +945,283 @@ object LegalContent {
         Built by Shubham Sharma, a student of Atma Ram Sanatan Dharma College, University of Delhi. Contact him at shubham.ss06543@gmail.com for a bug, a question, or anything the college would like changed.
     """.trimIndent()
 
-    /** Every permission the app asks for, why, and what a refusal costs. */
-    val permissionsAndDeletion: String = """
+    /**
+     * Deleting what the app holds, step by step: the way out through Log out, the way out through
+     * the phone's own storage screen, what stays behind, and the one thing the app cannot delete
+     * because it is the college's. Checked against SecureStore.clearAccountData, the sign-out in
+     * AppViewModel and the Downloads write, not written from what a deletion page usually says.
+     */
+    val dataDeletion: String = """
+        ## Deleting what the app keeps
+
+        Everything the app knows about you is on your phone. Nobody else holds a copy, so deleting it is something you do, not something you ask for.
+
+        ### The short answer
+
+        Log out to remove your record from the phone. Clear the app's storage, or uninstall the app, to remove everything else.
+
+        ### Step by step: log out
+
+        Open You, tap Log out, then tap Log out again in the box that appears.
+
+        At that moment the app deletes your saved password, the portal session in the app and in its built-in browser, your attendance, marks, exam dates and timetable, the timetable it worked out for you, your profile photograph, the documents it saved for reading offline, the copy of the report it built for export, the note about the last time the app closed by itself, and the notification token on your phone. It also asks the notification server to forget the token, and removes the notifications already sitting in your phone's notification shade.
+
+        It also stops the background check, so nothing more arrives about the record that was just deleted.
+
+        ### What stays after you log out
+
+        Your roll number and name, if Settings and then Remember roll number and name is on, which it is by default. That is what fills the sign-in form next time. Turn that switch off before you log out and they go with everything else.
+
+        Your preferences: theme, text size, high contrast, reduced motion, your minimum attendance target, and how often the background check runs.
+
+        The college's own public pages, saved so they open without waiting: notices, events, the academic calendar, syllabi, societies, departments, the help desk and scholarships. These are public college pages with nothing of yours in them.
+
+        A short log of the background checks that failed, which holds a time and the kind of failure, and a list of the notice ids you have already seen.
+
+        ### Step by step: remove everything
+
+        Open your phone's Settings, go to Apps, choose ARSD Campus, open Storage, and tap Clear storage. Uninstalling the app does the same thing.
+
+        This removes every file the app made, including everything in the list above and its preferences.
+
+        ### The one thing the app cannot delete
+
+        A report you exported as a PDF is an ordinary file in your phone's Downloads folder, inside a folder called ARSD Campus. It is yours, the app no longer controls it, and logging out does not touch it. Delete it from your phone's file manager whenever you like.
+
+        On Android 9 and older, if you did not give the app the storage permission, that saved report goes into the app's own folder instead, and clearing the app's storage removes it with everything else.
+
+        ### What the college keeps
+
+        Your attendance, marks, photograph and papers in your portal belong to the college's system. The app has never held its own copy of your official record, and it cannot delete anything there. Logging out asks the portal to end your session and changes nothing else.
+
+        If something in the portal is wrong, or you want the college to remove something it holds, that request goes to the college. The app's Campus Links screen carries the college's own Grievance Redressal page, and its Help Desk page for anything smaller.
+
+        ### How long it takes
+
+        Deleting from your phone happens the moment you confirm. There is no waiting and no request to send.
+
+        The notification token is the only part that travels. The app asks the notification server to delete it when you log out, so it stops being used from that moment. The app also sends the token to that server again every day, so the copy there stays current, and when Firebase issues a new token the app sends the new one at once and the old one is no use. If you uninstall the app, nothing can receive the notification any more, so the token stops working.
+    """.trimIndent()
+
+    /**
+     * The page the Digital Personal Data Protection Act asks for: the data and its purpose in one
+     * list, where it goes, how long it is kept, consent and how to take it back, the rights, and a
+     * named person to write to. The consent it describes is the consent the app actually takes.
+     */
+    val grievanceAndContact: String = """
+        ## Who answers for this app
+
+        This app is run by one person, Shubham Sharma, a student of the college. Not a company, and not the college. Under India's Digital Personal Data Protection Act, 2023, that makes him the person who answers for the personal data the app handles. This page says what that means for you.
+
+        ### What the app holds, and why
+
+        Your roll number and name: to sign in as you, and to show whose record this is.
+
+        Your portal password: to sign in to the portal for you, so your record can be refreshed without asking you every time. It is stored encrypted, on your phone.
+
+        Your portal session: to keep you signed in while you use the app.
+
+        Your attendance, marks, exam dates, papers, teachers and timetable: to show them to you, and to work out what Home, the planner and a reminder say.
+
+        Your profile photograph: to show it on your profile.
+
+        The documents you open from the portal: to read them again without downloading them again.
+
+        Your notification token: to send a notification to this phone.
+
+        A note about the last crash and a short log of background checks that failed: to fix what went wrong.
+
+        Your app preferences: to remember how you like the app.
+
+        Nothing else. No advertising identifier, no contact list, no location, no analytics.
+
+        ### Where it goes
+
+        Nothing about your record leaves your phone. Your attendance, marks, photograph, documents and password stay on it.
+
+        The only things that leave are the requests needed to fetch a page, and the notification token described on the third-party services page. The token carries no name, no roll number and no record.
+
+        ### How long it is kept
+
+        Your record stays until you log out or clear the app's storage.
+
+        Saved documents are capped at 25 documents or 40 MB, and the oldest go first.
+
+        The crash note keeps the last crash and a five line history. The background check log keeps the last 200 lines. Both go when you clear the app's storage, and the crash note also goes when you log out.
+
+        The notification token is removed from the notification server when you log out. The app also sends the token again every day, so the copy there stays current, and a token that Firebase replaces is no use to anyone. If you uninstall the app, nothing can receive the notification any more.
+
+        ### Your consent, and taking it back
+
+        You give your consent by signing in, after the welcome screen, with these pages one tap away. On that first sign-in the app also asks, in one screen, whether you want attendance alerts and exam reminders, and says what each one does.
+
+        You can take your consent back at any time, and it takes the same effort as giving it.
+
+        Log out. Everything above is deleted from your phone, and the app stops working for you.
+
+        Turn off Attendance alerts and the weekly summary, and Exam reminders, in Settings, and set Check my record to Off. The app then stops signing in to the portal in the background.
+
+        Refuse the notification permission, or turn notifications off in your phone's settings. The app then does not ask for a notification token, and does not contact the notification server at all.
+
+        Clear the app's storage. Nothing remains.
+
+        Taking consent back means the app can no longer show you your record. That is the only consequence, and your portal account is untouched.
+
+        ### Your rights
+
+        To see what the app holds: it is all on your phone, and the app's own screens show it.
+
+        To correct it: correct it in the portal. The app reads the portal, so the correction appears here at the next refresh.
+
+        To have it erased: log out, or clear the app's storage.
+
+        To nominate someone to act for you: write to the contact below.
+
+        To complain: write to the contact below first. If that does not settle it, you can complain to the Data Protection Board of India.
+
+        ### Who to write to
+
+        Shubham Sharma, who builds the app and answers questions about this data: ${DEVELOPER_ADDRESS}.
+
+        He answers within 7 days, and never later than 90 days, which is the longest the DPDP Rules allow.
+
+        Say which screen you were on and what you want done. Do not send a password. Because the app keeps your record on your phone, he cannot see it, so most answers are steps for you to take in the app.
+    """.trimIndent()
+
+    /** Every permission the app asks for, in one line each: what it is, what for, what breaks without it. */
+    val permissions: String = """
         ## Permissions this app asks for
 
-        Internet. To reach the college, the university and the update check. Without it there is nothing to show.
+        Each line says what the permission is for and what you lose by refusing it. None of them is needed to read the pages the app already saved.
 
-        Network state. To tell you when you are offline instead of blaming the college.
+        Internet. To reach the college portal, the college website, the university's exam pages and the update check. Without it, only what is already on your phone opens.
 
-        Notifications, on Android 13 and newer. For a change in your record, an exam reminder, a post from the channel, a finished download and a new version. This is also the permission that lets your phone register for notifications. Without it the app keeps working and simply stays quiet.
+        Network state. To tell you when you are offline instead of blaming the college for a page that did not load. Without it, a failed refresh is just described as a failed refresh.
 
-        Battery optimisation exemption. Offered to any signed-in student, so a background check or a reminder is not held back by power saving. You can refuse it, and a check may then run late.
+        Notifications, on Android 13 and newer. For a change in your record, an exam reminder, a post from the channel, a finished download and a new version. Without it the app works and stays quiet, and it does not ask for a notification token or contact the notification server at all.
 
-        Biometric unlock. Only if you turn the app lock on.
+        Battery optimisation exemption. So a background check or an exam reminder is not held back by power saving. Without it, a check may run late.
 
-        Install unknown apps. Offered to any signed-in student, so an update you downloaded can be installed. You can refuse it and install the update yourself from Downloads.
+        Biometric unlock. Only if you turn the app lock on, and only to unlock the app. Your phone does the check and the app never sees your fingerprint or face. Without it, the app lock stays off and the app opens normally.
 
-        Storage, on Android 9 and older only. To write an exported report into your Downloads folder.
+        Install unknown apps. So the app can install a version you downloaded from it. Without it, you download the file and install it yourself from Downloads.
 
-        ## Deleting your data
+        Storage, on Android 9 and older only. To write an exported report into your phone's Downloads folder. Without it, the report is saved inside the app instead.
 
-        Signing out deletes your record, your photograph, your saved documents, the crash note and the notification token from your phone, and tells the notification server to forget the token. Clearing the app's storage in Settings, or uninstalling the app, removes everything else. An exported report is a file you made, in Downloads, and stays until you delete it.
+        ### Permissions this app never asks for
+
+        Camera, microphone, contacts, location, phone calls, text messages, your calendar, your photos, or anything that lists the other apps on your phone.
+    """.trimIndent()
+
+    /**
+     * Every host the app really contacts, taken from the code rather than from memory: the portal
+     * and the college site, the university's exam hosts, the Ramanujan College library, eGyanKosh,
+     * GitHub, Firebase, and the developer's own notification server, which is described by what it
+     * receives and never by its address.
+     */
+    val thirdPartyServices: String = """
+        ## Every outside service the app talks to
+
+        Each line says what the service receives and what it does with it. If a service is not listed here, the app does not talk to it.
+
+        The college student portal, arsdcollege.in. It receives your roll number, your name and your password when you sign in, and the session that follows. It answers with your own record. It is the college's system, and the college's own rules apply to it.
+
+        The college website, arsdcollege.ac.in. It receives a request for the public page or document you asked for. Nothing about you is sent.
+
+        Delhi University's exam and result sites, exam.du.ac.in, misc.exam.du.ac.in and durslt.du.ac.in. They receive a request for the date sheet or result page you opened. Nothing about you is sent.
+
+        The Ramanujan College library, library.ramanujancollege.ac.in. It receives the course and semester pages you asked for while looking for previous year papers, which shows which papers you were looking for. Nothing that names you is sent.
+
+        eGyanKosh, egyankosh.ac.in. It receives the search words the app sends, which are built from the paper you were reading. Nothing that names you is sent.
+
+        GitHub, api.github.com and raw.githubusercontent.com. It receives the app's version number with an update check, and a request for the app's public channel feed. Nothing about your record is sent.
+
+        Google's Firebase Cloud Messaging. It receives an installation identifier for this app and your notification token, and delivers the notification to your phone. It is Google's service, and Google's own privacy terms apply to it.
+
+        The developer's own notification server. It receives your notification token and nothing else. It keeps the token so it can send a post or an update through Firebase, and it removes the token when you log out. Questions about it go to the address on the grievance page.
+
+        Your phone's own browser. Every other link the app offers, such as the national scholarship portal, the Delhi government's e-district site, the college's placement cell site, LinkedIn, Instagram or GitHub, opens there. Those sites see what any website sees, including your IP address and the browser you use. The app itself sends them nothing.
+
+        ### What the app does not use
+
+        No advertising network. No analytics or usage tracking. No crash reporting service. No social sign-in. Nothing that profiles you or sells anything about you.
+    """.trimIndent()
+
+    /**
+     * What the app does with a screen reader and a large font, and what it does not do yet.
+     *
+     * No standard is claimed: there has been no audit against one, and live screen reader testing
+     * is still marked pending for several screens in docs/ACCESSIBILITY_TEST_CHECKLIST.md. The
+     * claims here are the ones the code and the tests support, and no more.
+     */
+    val accessibilityStatement: String = """
+        ## What this statement covers
+
+        This is a plain account of how the app works with a screen reader, a larger font and other aids. It is written by the person who builds the app, not by an auditor.
+
+        ### What works today
+
+        Every screen has a heading, and every button says what it does.
+
+        A row that turns something on or off is one stop for a screen reader, and it reads its name and its current state together.
+
+        Your attendance reads as a sentence: the subject, how many classes you attended out of how many, and the percentage, with the word shortage only when there is one.
+
+        The five tabs at the bottom always show their names. At large text the names wrap onto a second line instead of being cut off, and the bar grows to hold them. A screen reader reads the tab name, its position, and whether it is selected.
+
+        The app follows your phone's font size, and adds its own text size setting on top of it, up to 1.3 times larger.
+
+        There is a high contrast theme, a switch to reduce motion, and no part of the app relies on colour alone to say something.
+
+        Tap target sizes, and text that must not be clipped, are checked by an automated test, so a change that breaks them fails before a release.
+
+        Errors and results are announced politely instead of interrupting.
+
+        Screens that show your record refuse screenshots and stay out of the recent apps picture.
+
+        The phone's back button and the arrow at the top left do the same thing, and no screen is a dead end.
+
+        ### What is not good enough yet
+
+        There has been no formal audit against WCAG or any other accessibility standard, so this app does not claim to meet one. Saying it met a standard would be a claim nothing here has tested.
+
+        Testing with a screen reader on a physical phone is not finished for every screen. The timetable, marks, notices and profile screens are built for it and checked by automated tests, but they have not all been walked through by hand.
+
+        The app's own words are in English, and a part of them is also in Hindi. The rest is English only for now.
+
+        Some documents the app opens are PDFs published by the college. They read as well as the college made them, which is sometimes not well.
+
+        ### If something does not work
+
+        Open You, then Help and feedback, then Report a problem. Write what you were doing and what happened. It opens your email app with your words and the app's version, and nothing is sent until you send it. You do not need an account anywhere.
+
+        You can also write to ${DEVELOPER_ADDRESS}.
+
+        ### What happens next
+
+        Every report is read. What gets fixed is listed in the app's change list for that version, in the plainest words available. What is still not fixed stays listed on this page instead of being dropped quietly.
+
+        If you use a screen reader, a switch, a keyboard, or a very large font, your report is the most useful one the app can get.
+    """.trimIndent()
+
+    /** The college's name, crest and material; the app's own; and the licence the code is under. */
+    val copyrightAndTrademark: String = """
+        ## The college's name and mark
+
+        Atma Ram Sanatan Dharma College, its name, its crest and the material it publishes belong to the college. The University of Delhi's name and material belong to the university.
+
+        The crest appears once, on the About screen, to say which college this app is for. It is not a claim that the college approves of the app, runs it, or has anything to do with it.
+
+        ### The app is unofficial
+
+        ARSD Campus is not an official app of the college or of the University of Delhi. It is not run, approved or endorsed by either of them. It is one student's project.
+
+        Exam date sheets, syllabi, notices, question papers and photographs of the campus belong to whoever published them. The app shows them as published and links to the source.
+
+        ### The app itself
+
+        The app's code, its name, its icon and its design belong to Shubham Sharma, copyright 2026. The code is published under the MIT licence, so anyone may read it, reuse it or change it, as long as the copyright notice stays with it.
+
+        If the college asks for something to be changed, credited differently or removed, it will be.
     """.trimIndent()
 }

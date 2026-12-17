@@ -93,10 +93,6 @@ object NavGraph {
         // that marks itself a LegalPage cannot be given a different parent by mistake.
         is AppRoute.LegalPage -> AppRoute.Legal
 
-        // The two pages that only About offers.
-        AppRoute.AboutUs,
-        AppRoute.Credits -> AppRoute.About
-
         // A document or a web page belongs to the tab that opened it: a notice's document to
         // Updates, the college portal to You. The route carries that tab already.
         is AppRoute.DocumentViewer -> tabRoot(route.parentTab)

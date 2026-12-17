@@ -105,8 +105,7 @@ fun AboutScreen(
     onOpenPrivacy: () -> Unit = {},
     onOpenDisclaimer: () -> Unit = {},
     onOpenAboutUs: () -> Unit = {},
-    onOpenCredits: () -> Unit = {},
-    onOpenPermissions: () -> Unit = {}
+    onOpenCredits: () -> Unit = {}
 ) {
     val uriHandler = LocalUriHandler.current
     var showWhatsNew by rememberSaveable { mutableStateOf(false) }
@@ -256,12 +255,6 @@ fun AboutScreen(
                 title = "Credits and testers",
                 subtitle = "Who helped, and what each of them did",
                 onClick = onOpenCredits
-            )
-            SubtleDivider()
-            CompactActionRow(
-                title = "Data and permissions",
-                subtitle = "Every permission this app asks for, why, and what a refusal costs",
-                onClick = onOpenPermissions
             )
             Spacer(Modifier.height(6.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
