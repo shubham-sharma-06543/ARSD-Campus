@@ -142,7 +142,7 @@ object ProfileImages {
         return try {
             var target = url
             var hops = 0
-            while (true) {
+            while (hops <= MAX_REDIRECTS) {
                 // Checked on every hop, including the first. The built-in follow had no limit on
                 // either the number of hops or the host, so one redirect was enough to read the
                 // answer from another site and store it on the phone as the student's face.
@@ -173,6 +173,9 @@ object ProfileImages {
                 if (bytes.isEmpty()) return PictureFetch.Unknown
                 return if (store(ctx, signature, bytes)) PictureFetch.Stored else PictureFetch.Unknown
             }
+            // Out of hops: the app could not tell what the portal has, which is not the same as the
+            // portal saying there is no picture.
+            PictureFetch.Unknown
         } catch (_: Exception) {
             PictureFetch.Unknown
         } finally {
