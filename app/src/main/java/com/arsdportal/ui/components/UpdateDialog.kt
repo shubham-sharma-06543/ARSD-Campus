@@ -432,7 +432,9 @@ fun UpdateDialog(
                     }
                 }
                 UpdatePrimaryAction.Update -> {
-                    Button(onClick = startDownload) { Text("Update") }
+                    // Download is the step this starts. Install is the step after it, and the two
+                    // are said differently because they are two different taps.
+                    Button(onClick = startDownload) { Text("Download") }
                 }
             }
         },
