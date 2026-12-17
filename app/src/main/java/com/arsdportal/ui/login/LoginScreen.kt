@@ -268,7 +268,7 @@ fun LoginScreen(
                         modifier = Modifier.semantics { heading() }
                     )
                     Text(
-                        text = "ARSD College, DU · Portal 003",
+                        text = "ARSD College · Student Portal",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Medium
@@ -304,7 +304,7 @@ fun LoginScreen(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
                 ) {
                     Text(
-                        text = "Display & Accessibility",
+                        text = "Look & Contrast",
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.semantics { heading() }
@@ -355,14 +355,14 @@ fun LoginScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
                         Text(
-                            text = "Student Portal Sign-In",
+                            text = "Sign in to your portal",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.semantics { heading() }
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "Enter your ARSD semester portal credentials. Everything syncs directly over HTTPS.",
+                            text = "Use the roll number, name and password from your college portal.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -617,15 +617,15 @@ fun LoginScreen(
                 )
                 Spacer(Modifier.height(6.dp))
                 CompactActionRow(
-                    title = "Generate / reset portal password",
-                    subtitle = "First-time user? Set up your password using Roll No., Name & Date of Birth on the college portal.",
+                    title = "Create or reset portal password",
+                    subtitle = "First time here? Set your password using your Roll No., Name & Date of Birth.",
                     icon = Icons.Outlined.Key,
                     onClick = { openExternal(PortalClient.GENERATE_PASSWORD_URL) }
                 )
                 SubtleDivider()
                 CompactActionRow(
-                    title = if (showHelp) "Hide login help" else "Login help & troubleshooting",
-                    subtitle = "Tips for roll number format, name matching & college help desk contacts.",
+                    title = if (showHelp) "Hide login help" else "How sign-in works",
+                    subtitle = "Tips for roll number, name format & college office contacts.",
                     icon = Icons.AutoMirrored.Outlined.HelpOutline,
                     showsChevron = false,
                     trailingText = if (showHelp) "Hide" else "Show",
@@ -640,15 +640,15 @@ fun LoginScreen(
                     ) {
                         SubtleDivider()
                         Text(
-                            text = "How ARSD portal sign-in works",
+                            text = "Simple steps to sign in",
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "1. Enter your College Roll No. (e.g. 24/12345) and full Student Name exactly as recorded on your college ID card.\n" +
-                                "2. First-time students must tap 'Generate / reset portal password' above (requires Roll No., Name, and Date of Birth).\n" +
-                                "3. Change your default password after first login from the official portal for security.\n" +
-                                "4. Still stuck? Reach ARSD College office (principal@example.com or +91 11 24113436).",
+                            text = "1. Type your College Roll No. (e.g. 24/12345) and full Name just as printed on your college ID card.\n" +
+                                "2. First-time students should tap 'Create or reset portal password' above (you will need your Roll No., Name, and Date of Birth).\n" +
+                                "3. After signing in the first time, change your starter password on the official portal to keep your account safe.\n" +
+                                "4. Still having trouble? Contact the ARSD College office (principal@example.com or +91 11 24113436).",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -699,7 +699,7 @@ fun LoginScreen(
             }
 
             Text(
-                text = "Independent student project by Shubham Sharma, not run by ARSD College or DU. Your password goes over HTTPS only to arsdcollege.in, never to the developer.",
+                text = "Built by a student (Shubham Sharma) — not run by ARSD College or DU. Your password goes straight to the college site (arsdcollege.in), never to the developer.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

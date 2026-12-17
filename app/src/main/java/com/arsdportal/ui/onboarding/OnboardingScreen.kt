@@ -161,7 +161,7 @@ fun FirstLaunchOnboardingScreen(
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "Student Companion",
+                            text = "For ARSD Students",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -188,18 +188,18 @@ fun FirstLaunchOnboardingScreen(
                         Spacer(Modifier.height(14.dp))
                         PageHeading(
                             eyebrow = "ATMA RAM SANATAN DHARMA COLLEGE",
-                            title = "Your college day, without the portal maze"
+                            title = "Your college day, in one simple app"
                         )
                         Spacer(Modifier.height(8.dp))
                         PageBody(
-                            "Attendance planner, internal marks, NEP/UGCF timetable, exam date sheets, and official notices — all in one fast app, saved offline on your phone."
+                            "Check attendance, marks, class timetable, exam dates, and college notices in one place — and read your saved copy even without internet."
                         )
                     }
 
                     1 -> OnboardingPageContainer {
                         PageHeading(
-                            eyebrow = "PRIVACY & SECURITY",
-                            title = "Encrypted on your phone. Sent nowhere else."
+                            eyebrow = "YOUR PRIVACY",
+                            title = "Safe on your phone. Never shared."
                         )
                         Spacer(Modifier.height(14.dp))
                         SecurityLedgerCard()
@@ -207,14 +207,14 @@ fun FirstLaunchOnboardingScreen(
 
                     else -> OnboardingPageContainer {
                         PageHeading(
-                            eyebrow = "ACCESSIBILITY & OPEN SOURCE",
+                            eyebrow = "MADE FOR EVERYONE",
                             title = "Built by a student. Made for everyone."
                         )
                         Spacer(Modifier.height(10.dp))
                         DualAudienceCard()
                         Spacer(Modifier.height(10.dp))
                         PageBody(
-                            "Independent student project — not affiliated with ARSD College or DU. Every line of code is public on GitHub."
+                            "A student project — not run by ARSD College or DU. Anyone can check how this app works by reading its code on GitHub."
                         )
                         Spacer(Modifier.height(10.dp))
                         @OptIn(ExperimentalLayoutApi::class)
@@ -233,7 +233,7 @@ fun FirstLaunchOnboardingScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(Modifier.width(6.dp))
-                                Text("Source on GitHub")
+                                Text("Read code on GitHub")
                             }
                             TextButton(
                                 onClick = onOpenOfficialSite,
@@ -413,12 +413,12 @@ private fun DayPreviewCard() {
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = "Sample Student Day",
+                    text = "Example Day",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Portal 003 · Offline Snapshot",
+                    text = "Today's classes · Works offline",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -491,22 +491,22 @@ private fun SecurityLedgerCard() {
             Triple(
                 Icons.Outlined.Badge,
                 "Roll number & name",
-                "Used only to identify your own ARSD portal session."
+                "Used only to open your own college portal account."
             ),
             Triple(
                 Icons.Outlined.Lock,
                 "Portal password",
-                "Encrypted with Android Keystore AES-256 and sent over HTTPS only to arsdcollege.in."
+                "Locked safely on this phone and sent only to the college's website (arsdcollege.in)."
             ),
             Triple(
                 Icons.Outlined.CloudDone,
-                "Offline record & photo",
-                "Attendance, marks, timetable and photo stay sealed on this phone for offline viewing."
+                "Saved record & photo",
+                "Your attendance, marks, timetable and photo stay safely on your phone for offline viewing."
             ),
             Triple(
                 Icons.Outlined.NotificationsNone,
-                "Notifications (optional)",
-                "Only used if you grant permission; no ads, trackers or analytics."
+                "Alerts (your choice)",
+                "Only turned on if you allow them — no ads and no tracking."
             )
         )
         items.forEachIndexed { index, (icon, title, detail) ->
@@ -569,16 +569,16 @@ private fun DualAudienceCard() {
     ) {
         LedgerItemRow(
             icon = Icons.Outlined.Visibility,
-            title = "Clear visual layout",
-            detail = "Fast typography, Light & Dark modes, and an optional High Contrast mode."
+            title = "Easy to read and use",
+            detail = "Clean text, Light & Dark themes, and an optional High Contrast mode."
         )
         Spacer(Modifier.height(10.dp))
         SubtleDivider()
         Spacer(Modifier.height(10.dp))
         LedgerItemRow(
             icon = Icons.Outlined.AccessibilityNew,
-            title = "Full TalkBack & Actions support",
-            detail = "Clean headings, polite live announcements, 48dp+ touch targets, and custom TalkBack actions across screens."
+            title = "Built for TalkBack too",
+            detail = "Clear headings, spoken status updates, easy-to-tap buttons, and custom TalkBack actions."
         )
     }
 }

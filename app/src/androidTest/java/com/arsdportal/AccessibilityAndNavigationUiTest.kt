@@ -327,7 +327,7 @@ class AccessibilityAndNavigationUiTest {
         }
 
         rule.onNodeWithText("Next").assertIsEnabled().performClick()
-        rule.onNodeWithText("Encrypted on your phone. Sent nowhere else.").assertIsDisplayed()
+        rule.onNodeWithText("Safe on your phone. Never shared.").assertIsDisplayed()
         rule.onNodeWithText("Back").assertIsDisplayed()
         rule.onNodeWithText("Next").performClick()
         rule.onNodeWithText("Built by a student. Made for everyone.").assertIsDisplayed()
