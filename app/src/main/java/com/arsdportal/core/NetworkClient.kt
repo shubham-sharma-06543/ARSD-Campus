@@ -189,9 +189,14 @@ class NetworkClient(
         url: String,
         params: List<Pair<String, String>>,
         referer: String,
-        retries: Int = 1
+        retries: Int = 1,
+        hostGuard: ((String) -> Boolean)? = null
     ): HttpResponse {
         requireHttps(url)
+        // The same allowlist get() takes, applied to the address and to every redirect hop: a
+        // form post is where the student's details are, so a hop off the college's hosts has to
+        // be stopped here and not only where the address was built.
+        requireAllowed(url, hostGuard)
         // The body holds the student's password. It is only ever written to the college's own
         // hosts, whatever address the form on the page happened to name.
         if (!RequestPolicy.maySendCredentialsTo(url)) {
@@ -203,7 +208,10 @@ class NetworkClient(
         var lastErr: IOException? = null
         for (attempt in 0..retries) {
             try {
-                return executeRequest("POST", url, encoded, referer, forceClose = attempt > 0)
+                return executeRequest(
+                    "POST", url, encoded, referer,
+                    forceClose = attempt > 0, hostGuard = hostGuard
+                )
             } catch (e: javax.net.ssl.SSLException) {
                 throw CertificateProblemException("The college site's certificate has a problem.", e)
             } catch (e: TransientGatewayException) {

@@ -96,8 +96,8 @@ class PortalClient(private val http: NetworkClient = NetworkClient()) {
     }
 
     fun studentGet(path: String): Document {
-        val target = URL_STUDENT + path
-        val res = http.get(target, URL_STUDENT + "Home.aspx")
+        val target = studentAddress(path)
+        val res = http.get(target, URL_STUDENT + "Home.aspx", hostGuard = ExamHosts::allows)
         if (isLoginPage(res.body, res.finalUrl)) throw SessionExpiredException()
         return Jsoup.parse(res.body, res.finalUrl)
     }
@@ -109,12 +109,20 @@ class PortalClient(private val http: NetworkClient = NetworkClient()) {
         buttonValue: String,
         initialDoc: Document? = null
     ): Document {
-        val url = URL_STUDENT + path
+        val url = studentAddress(path)
         val doc = initialDoc ?: studentGet(path)
         val form = doc.selectFirst("form")
         val action = if (form != null && form.attr("action").isNotBlank()) {
             resolve(form.attr("action"), url)
         } else url
+        // The action is the page's own word for where to post, and an absolute address there used
+        // to be posted to as written. The date sheet path already refuses an address off the
+        // college's hosts before it reads; this is the same rule, applied before the post.
+        if (!ExamHosts.allows(action)) {
+            throw PortalUnavailableException(
+                "The page tried to send your details to another site, so it was stopped."
+            )
+        }
 
         val params = collectFields(form ?: doc).toMutableList()
         values.forEach { (k, v) ->
@@ -123,7 +131,7 @@ class PortalClient(private val http: NetworkClient = NetworkClient()) {
         }
         params.add(buttonName to buttonValue)
 
-        val res = http.postForm(action, params, url)
+        val res = http.postForm(action, params, url, hostGuard = ExamHosts::allows)
         if (isLoginPage(res.body, res.finalUrl)) throw SessionExpiredException()
         return Jsoup.parse(res.body, res.finalUrl)
     }
@@ -173,6 +181,25 @@ class PortalClient(private val http: NetworkClient = NetworkClient()) {
             }
         }
         return out
+    }
+
+    /**
+     * The address of a student page, resolved against the portal rather than glued onto it.
+     *
+     * A caller-supplied path used to be concatenated, so what the address meant depended on how
+     * the path was written, and a path that is an absolute URL was resolved by [URL] onto whatever
+     * host it named. Every address this client asks for goes through here, and an address off the
+     * college's hosts is refused before the request is built.
+     */
+    private fun studentAddress(path: String): String {
+        val resolved = runCatching { URL(URL(URL_STUDENT), path).toString() }.getOrNull()
+            ?: throw PortalUnavailableException("The app could not build the address of that page.")
+        if (!ExamHosts.allows(resolved)) {
+            throw PortalUnavailableException(
+                "The app stopped a request to a site it does not read from. Try again, and if it keeps happening, sign in again."
+            )
+        }
+        return resolved
     }
 
     private fun resolve(action: String, base: String): String {
