@@ -291,9 +291,12 @@ fun SettingsScreen(
             }
             // The sentence a reviewer left in the middle of this one ("| "both" names two switches;
             // there are four now") was shipping to students. It says the fact now, and only that.
+            // It used to end "and no widget on your home screen", which was not true of the code:
+            // a widget neither schedules a check nor keeps one running (ArsdSyncWorker.intervalMinutes
+            // never looks at widgets), so the sentence promised a condition that does nothing.
             Text(
-                text = "With every alert off, the background check set to Off, and no widget on your " +
-                    "home screen, the app never signs in to the portal in the background.",
+                text = "With both alerts off and the background check set to Off, the app never signs " +
+                    "in to the portal in the background.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.small)
