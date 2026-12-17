@@ -352,7 +352,7 @@ class NavGraphTest {
         val routes = LegalPage.entries.map { it.route }
         assertEquals("a policy is listed twice", routes.distinct().size, routes.size)
         for (page in LegalPage.entries) {
-            assertTrue("${page.name} has no text", page.body.isNotBlank())
+            assertTrue("${page.name} has no text", page.body().isNotBlank())
             assertTrue("${page.name} does not mark itself a legal page", page.route is AppRoute.LegalPage)
         }
         // The four pages the app had before the list existed are still the four on it.
