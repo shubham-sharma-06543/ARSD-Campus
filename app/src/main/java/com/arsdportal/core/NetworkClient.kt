@@ -33,7 +33,37 @@ class NetworkUnavailableException(message: String, cause: Throwable? = null) : E
  * wrong password, and it is the one failure that must never be worked around with a plain request
  * for anything that carries a secret.
  */
-class CertificateProblemException(message: String, cause: Throwable? = null) : Exception(message, cause)
+class CertificateProblemException(
+    message: String,
+    cause: Throwable? = null,
+    val transparency: Boolean = false
+) : Exception(message, cause)
+
+/**
+ * True when [failure] is a certificate transparency verdict rather than any other TLS failure.
+ *
+ * The phone's own TLS stack reports a CT failure as a certificate exception whose message begins
+ * "Certificate chain does not conform to required transparency policy", and the handshake wraps
+ * that in an SSL handshake exception. So the two can be told apart, but only by walking the cause
+ * chain and reading that message: CT has no exception type of its own, and a TLS stack other than
+ * the phone's own may word it differently. When nothing in the chain says so, this answers false
+ * and the failure is reported as a general certificate problem, which is the safe way round.
+ */
+fun isCertificateTransparencyFailure(failure: Throwable?): Boolean {
+    var current = failure
+    var depth = 0
+    while (current != null && depth < 8) {
+        val message = current.message.orEmpty()
+        if (message.contains("transparency", ignoreCase = true) &&
+            (message.contains("policy", ignoreCase = true) || message.contains("conform", ignoreCase = true))
+        ) {
+            return true
+        }
+        current = current.cause
+        depth++
+    }
+    return false
+}
 
 /**
  * The student pressed Cancel. A blocking HttpURLConnection cannot be interrupted by
@@ -86,6 +116,14 @@ class NetworkClient(
     private fun ensureNotCancelled() {
         if (cancelRequested) throw RequestCancelledException()
     }
+
+    /** One TLS verdict, said the same way whichever request met it. */
+    private fun certificateProblem(failure: Throwable): CertificateProblemException =
+        CertificateProblemException(
+            "The college site's certificate has a problem.",
+            failure,
+            isCertificateTransparencyFailure(failure)
+        )
 
     @Synchronized
     fun clearCookies() {
@@ -167,9 +205,9 @@ class NetworkClient(
                 if (countsForBreaker) PortalBreaker.recordSuccess()
                 return response
             } catch (e: javax.net.ssl.SSLException) {
-                throw CertificateProblemException("The college site's certificate has a problem.", e)
+                throw certificateProblem(e)
             } catch (e: java.security.cert.CertificateException) {
-                throw CertificateProblemException("The college site's certificate has a problem.", e)
+                throw certificateProblem(e)
             } catch (e: IOException) {
                 lastErr = e
                 if (attempt < retries) {
@@ -213,7 +251,7 @@ class NetworkClient(
                     forceClose = attempt > 0, hostGuard = hostGuard
                 )
             } catch (e: javax.net.ssl.SSLException) {
-                throw CertificateProblemException("The college site's certificate has a problem.", e)
+                throw certificateProblem(e)
             } catch (e: TransientGatewayException) {
                 lastErr = e
                 if (attempt < retries) {
@@ -265,6 +303,12 @@ class NetworkClient(
             }
             val err = result.exceptionOrNull()
             if (err is RequestCancelledException || err is DocumentTooLargeException) throw err
+            // A certificate the phone will not accept will not improve on a second try, and the
+            // student has to be told which failure it was. It is raised here rather than turned
+            // into the null that every caller reads as "there is no such file".
+            val tlsFailure = err as? javax.net.ssl.SSLException
+                ?: err as? java.security.cert.CertificateException
+            if (tlsFailure != null) throw certificateProblem(tlsFailure)
             // Don't waste retries on permanent 404/403 HTTP client errors.
             if (err is PortalUnavailableException && err.httpCode in 400..499 && err.httpCode != 429) {
                 return null

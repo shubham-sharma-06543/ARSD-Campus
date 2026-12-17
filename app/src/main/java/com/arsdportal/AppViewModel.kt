@@ -1587,6 +1587,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             syncStage = null,
                             sessionExpired = false,
                             snapshot = snap,
+                            // A fetch that worked clears the certificate line: the site is reachable
+                            // securely again, and a line that stayed up would say otherwise.
+                            certificateProblem = false,
                             freshness = if (force || repo.isSyncNeeded(snap.fetchedAt)) DataFreshness.FRESH else DataFreshness.CACHED,
                             syncError = null,
                             exams = if (academicCycleChanged) null else cur.exams,
@@ -1668,6 +1671,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     cur.copy(
                         syncing = false,
                         syncStage = null,
+                        freshness = if (cur.snapshot != null) DataFreshness.CACHED else DataFreshness.FAILED,
+                        syncError = if (userInitiated) com.arsdportal.core.PlainLanguage.forFailure(e) else null
+                    )
+                }
+            } catch (e: CertificateProblemException) {
+                // The phone would not accept the college's certificate. That is its own state, not
+                // the generic "could not refresh": it is the line that says the site could not be
+                // reached securely, and it is set whether or not the student asked for this refresh.
+                _state.update { cur ->
+                    cur.copy(
+                        syncing = false,
+                        syncStage = null,
+                        certificateProblem = true,
                         freshness = if (cur.snapshot != null) DataFreshness.CACHED else DataFreshness.FAILED,
                         syncError = if (userInitiated) com.arsdportal.core.PlainLanguage.forFailure(e) else null
                     )

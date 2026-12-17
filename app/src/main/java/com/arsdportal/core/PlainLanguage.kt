@@ -104,8 +104,18 @@ object PlainLanguage {
                 "Oops. The app stopped something it could not send safely. Try again, and sign in again if it keeps happening."
             }
         is NetworkUnavailableException -> NO_CONNECTION
-        is CertificateProblemException -> CERTIFICATE_PROBLEM
-        is SessionExpiredException -> SESSION_ENDED
+        is CertificateProblemException ->
+            // Said as the one fact a student can act on: the site was not reached securely, and
+            // trying again is what to do. A transparency failure is named as its own case because
+            // it is not a broken server and not a wrong password: the certificate itself is missing
+            // a check this version of the phone requires, so waiting a few minutes may not be enough.
+            if (failure.transparency) {
+                "The college's site could not be reached securely: the proof of identity it carries is missing a check this version of Android now requires, so the app stopped there. Try again in a few minutes, or open the page in your browser."
+            } else {
+                "The college's site could not be reached securely, so the app stopped there. Try again in a few minutes."
+            }
+        is SessionExpiredException ->
+            "The college ended your sign-in. Sign in again to refresh."
         is LoginFailedException ->
             failure.message?.takeIf { it.isNotBlank() } ?: SIGN_IN_REJECTED
         is DocumentTooLargeException ->

@@ -10,4 +10,26 @@
             <certificates src="system" />
         </trust-anchors>
     </base-config>
+
+    <!-- Certificate transparency is switched off for the sites the app reads its data from: the
+         college's two domains and the university's, with their subdomains. Android 17 turns CT on
+         by default for apps that target it, and a certificate the phone will not accept stops
+         every read - the portal, the notices, the date sheets, the photograph - on a site whose
+         certificates the app cannot fix.
+
+         This is a safeguard for those hosts, not a general switch. Every other host keeps the
+         platform default, including the update channel (github.com, api.github.com,
+         raw.githubusercontent.com), where CT is exactly the protection worth having because that
+         is where an APK comes from. The system trust anchors above are untouched, so a certificate
+         still has to chain to a CA the phone knows.
+
+         It can go once the college's and the university's certificates are confirmed to pass:
+         delete the four domain entries and the platform default applies again. -->
+    <domain-config>
+        <domain includeSubdomains="true">arsdcollege.in</domain>
+        <domain includeSubdomains="true">arsdcollege.ac.in</domain>
+        <domain includeSubdomains="true">du.ac.in</domain>
+        <domain includeSubdomains="true">uod.ac.in</domain>
+        <certificateTransparency enabled="false" />
+    </domain-config>
 </network-security-config>

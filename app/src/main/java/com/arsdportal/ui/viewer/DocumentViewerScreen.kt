@@ -89,7 +89,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.arsdportal.R
+import com.arsdportal.core.CertificateProblemException
 import com.arsdportal.core.DocumentTooLargeException
+import com.arsdportal.core.PlainLanguage
 import com.arsdportal.data.ArticleDetail
 import com.arsdportal.data.CourseTimetableEngine
 import com.arsdportal.data.DocumentKind
@@ -217,15 +219,21 @@ fun DocumentViewerScreen(
     LaunchedEffect(document.url, reloadKey) {
         payload = ViewerPayload.Loading
         val bypassCache = reloadKey > 0
-        payload = when (resolvedKind) {
-            DocumentKind.PDF -> loadPdfPayload(context, document.url) { u -> onDownloadBytes(u, bypassCache) }
-            DocumentKind.IMAGE -> loadImagePayload(context, document.url) { u -> onDownloadBytes(u, bypassCache) }
-            DocumentKind.XLSX -> loadXlsxPayload(document.url) { u -> onDownloadBytes(u, bypassCache) }
-            DocumentKind.ARTICLE, DocumentKind.AUTO -> loadArticleOrFallback(
-                document.url,
-                { u -> onDownloadBytes(u, bypassCache) },
-                onLoadArticle
-            )
+        payload = try {
+            when (resolvedKind) {
+                DocumentKind.PDF -> loadPdfPayload(context, document.url) { u -> onDownloadBytes(u, bypassCache) }
+                DocumentKind.IMAGE -> loadImagePayload(context, document.url) { u -> onDownloadBytes(u, bypassCache) }
+                DocumentKind.XLSX -> loadXlsxPayload(document.url) { u -> onDownloadBytes(u, bypassCache) }
+                DocumentKind.ARTICLE, DocumentKind.AUTO -> loadArticleOrFallback(
+                    document.url,
+                    { u -> onDownloadBytes(u, bypassCache) },
+                    onLoadArticle
+                )
+            }
+        } catch (e: CertificateProblemException) {
+            // The phone would not accept the college's certificate. That is not "check your
+            // internet connection" and it is not this file's fault, so it is said as itself.
+            ViewerPayload.Failed(PlainLanguage.forFailure(e))
         }
     }
 
