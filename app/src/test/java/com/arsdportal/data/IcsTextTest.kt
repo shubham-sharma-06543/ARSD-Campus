@@ -21,7 +21,11 @@ class IcsTextTest {
 
     @Test
     fun theFormatsOwnCharactersAreEscaped() {
-        assertEquals("HINDI OPCHARIK LEKHAN - HINDI\\-B", IcsText.escape("HINDI OPCHARIK LEKHAN - HINDI-B"))
+        // A hyphen is not one of the format's own characters. RFC 5545 section 3.3.11 escapes the
+        // backslash, the semicolon, the comma and the line break, and nothing else, so "HINDI-B"
+        // stays "HINDI-B". Escaping it here put a backslash in front of a paper name in the file a
+        // student sends to someone else, and some clients show it.
+        assertEquals("HINDI OPCHARIK LEKHAN - HINDI-B", IcsText.escape("HINDI OPCHARIK LEKHAN - HINDI-B"))
         assertEquals("IDEAS AND INSTITUTIONS\\, PART II", IcsText.escape("IDEAS AND INSTITUTIONS, PART II"))
         assertEquals("A\\; B", IcsText.escape("A; B"))
         assertEquals("back\\\\slash", IcsText.escape("back\\slash"))
