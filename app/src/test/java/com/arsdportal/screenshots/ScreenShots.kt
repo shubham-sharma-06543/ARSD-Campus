@@ -25,6 +25,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.arsdportal.AppUiState
@@ -263,7 +265,10 @@ class ScreenShots {
     // it cannot be taken from the screen's own root; the content is what has to be looked at.
     @Test
     fun record() = render("record") {
-        Surface(color = MaterialTheme.colorScheme.surface) {
+        // Inside the app's own frame, because that is what a student sees: this used to draw the
+        // content on its own, so the picture had no title and no way back and read as a screen
+        // with neither.
+        AppFrame("Your record", PrimaryTab.PROFILE) {
             Column(Modifier.padding(20.dp)) {
                 com.arsdportal.ui.profile.RecordContent(
                     sections = com.arsdportal.ui.profile.recordSections(sampleProfile())
@@ -274,7 +279,7 @@ class ScreenShots {
 
     @Test
     fun recordLargeText() = render("record-large-text", fontScale = 2f) {
-        Surface(color = MaterialTheme.colorScheme.surface) {
+        AppFrame("Your record", PrimaryTab.PROFILE) {
             Column(Modifier.padding(20.dp)) {
                 com.arsdportal.ui.profile.RecordContent(
                     sections = com.arsdportal.ui.profile.recordSections(sampleProfile())
@@ -424,4 +429,157 @@ class ScreenShots {
             onCancel = {}
         )
     }
+
+    // ---- The end of a list, where the bottom bar is ------------------------------------
+    //
+    // The top of a list always looks finished. These two scroll to the last row before the
+    // picture is taken, so "does the last row clear the bar" can be answered by looking.
+
+    private fun renderAtEnd(name: String, content: @Composable () -> Unit) {
+        Assume.assumeTrue(
+            "Screenshot renders run only when ARSD_RENDER_SCREENS=1 is set.",
+            System.getProperty("arsd.render.screens") == "1"
+        )
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(density = 2.75f, fontScale = 1f)) {
+                ArsdCampusTheme { content() }
+            }
+        }
+        repeat(14) {
+            compose.onRoot().performTouchInput { swipeUp() }
+            compose.mainClock.advanceTimeBy(120)
+            compose.waitForIdle()
+        }
+        compose.onRoot().captureRoboImage("build/screenshots/$name.png")
+    }
+
+    @Test
+    fun youScrolledToTheEnd() = renderAtEnd("you-end") {
+        AppFrame("You", PrimaryTab.PROFILE) {
+            ProfileScreen(
+                state = state(),
+                onOpenSettings = {},
+                onOpenCalendar = {},
+                onExportPdf = { PdfExportOutcome.NoRecord },
+                onSignOut = {},
+                onMessage = {}
+            )
+        }
+    }
+
+    @Test
+    fun settingsScrolledToTheEnd() = renderAtEnd("settings-end") {
+        AppFrame("Settings", PrimaryTab.PROFILE) {
+            SettingsScreen(
+                state = state(),
+                onSetThemeMode = {},
+                onSetHighContrast = {},
+                onSetBiometricLock = {},
+                onSetAlerts = {},
+                onSetExamReminders = {},
+                onSetTargetPercent = {},
+                onSetRememberIdentity = {},
+                onRefreshNow = {},
+                onClearPublicCache = {}
+            )
+        }
+    }
+
+    // ---- Sizes that break layouts -------------------------------------------------------
+    //
+    // Chosen for what actually fails: the narrowest phone the app supports, a tablet width where
+    // a single column stretches a line across the screen, landscape where height is the scarce
+    // dimension, and the largest text the app offers on the narrow phone. The default size is
+    // covered by every other case in this file.
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w320dp-h640dp-xxhdpi")
+    fun welcomeSmallPhone() = render("welcome-small") {
+        com.arsdportal.ui.onboarding.WelcomeScreen(onSignIn = {})
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w320dp-h640dp-xxhdpi")
+    fun homeSmallPhone() = render("home-small") {
+        AppFrame("Home", PrimaryTab.HOME) {
+            HomeScreen(state = state(), onRefresh = {}, onSelectTab = {}, onOpenAcademicsTab = {}, onOpenDocument = {})
+        }
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w320dp-h640dp-xxhdpi")
+    fun attendanceSmallPhone() = render("attendance-small") {
+        AppFrame("Attendance", PrimaryTab.ATTENDANCE) {
+            AttendanceListScreen(state = state(), onRefresh = {}, onSelectPaper = {})
+        }
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w320dp-h640dp-xxhdpi")
+    fun settingsSmallPhone() = render("settings-small") {
+        AppFrame("Settings", PrimaryTab.PROFILE) {
+            SettingsScreen(
+                state = state(),
+                onSetThemeMode = {},
+                onSetHighContrast = {},
+                onSetBiometricLock = {},
+                onSetAlerts = {},
+                onSetExamReminders = {},
+                onSetTargetPercent = {},
+                onSetRememberIdentity = {},
+                onRefreshNow = {},
+                onClearPublicCache = {}
+            )
+        }
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w800dp-h1280dp-xxhdpi")
+    fun homeTablet() = render("home-tablet") {
+        AppFrame("Home", PrimaryTab.HOME) {
+            HomeScreen(state = state(), onRefresh = {}, onSelectTab = {}, onOpenAcademicsTab = {}, onOpenDocument = {})
+        }
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w800dp-h1280dp-xxhdpi")
+    fun settingsTablet() = render("settings-tablet") {
+        AppFrame("Settings", PrimaryTab.PROFILE) {
+            SettingsScreen(
+                state = state(),
+                onSetThemeMode = {},
+                onSetHighContrast = {},
+                onSetBiometricLock = {},
+                onSetAlerts = {},
+                onSetExamReminders = {},
+                onSetTargetPercent = {},
+                onSetRememberIdentity = {},
+                onRefreshNow = {},
+                onClearPublicCache = {}
+            )
+        }
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w891dp-h411dp-xxhdpi")
+    fun homeLandscape() = render("home-landscape") {
+        AppFrame("Home", PrimaryTab.HOME) {
+            HomeScreen(state = state(), onRefresh = {}, onSelectTab = {}, onOpenAcademicsTab = {}, onOpenDocument = {})
+        }
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w320dp-h640dp-xxhdpi")
+    fun welcomeSmallPhoneLargeText() = render("welcome-small-large-text", fontScale = 2f) {
+        com.arsdportal.ui.onboarding.WelcomeScreen(onSignIn = {})
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w320dp-h640dp-xxhdpi")
+    fun homeSmallPhoneLargeText() = render("home-small-large-text", fontScale = 2f) {
+        AppFrame("Home", PrimaryTab.HOME) {
+            HomeScreen(state = state(), onRefresh = {}, onSelectTab = {}, onOpenAcademicsTab = {}, onOpenDocument = {})
+        }
+    }
+
 }
