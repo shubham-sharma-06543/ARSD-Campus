@@ -78,6 +78,16 @@ object TimetableMatcher {
             registered.filter { CourseTimetableEngine.normalizePaperCode(it.code) == wholeCode }
                 .singleOrNull()?.let { return TimetableMatch.Resolved(it, MatchKind.CODE) }
         }
+        // The same for a piece of the cell: "UPT (Political Theory)" and "Hindi / Dr. Sushma Rani"
+        // carry a place-less short form and the paper's own name in brackets or after a slash, and
+        // the gate refused them before rule 3 could read the piece.
+        chunksOf(cellText).forEach { chunk ->
+            val key = nameKey(chunk)
+            if (key.length >= 4) {
+                registered.filter { nameKey(it.name) == key }
+                    .singleOrNull()?.let { return TimetableMatch.Resolved(it, MatchKind.NORMALISED_NAME) }
+            }
+        }
 
         // A cell must look like a class before any name, code or short form can be read from it:
         // a subject token plus a place. A header, a department label or a teacher row has neither,
@@ -85,7 +95,10 @@ object TimetableMatcher {
         // one exception, because a cell that names only a teacher is how some sheets write a class.
         if (!CellSplitter.looksLikeClass(cellText, teacherTokens(registered))) {
             val wanted = teacherKey(teacherText)
-            if (wanted.length >= 3) {
+            // The key is a first initial plus the surname's consonants, so a four-letter surname
+            // ("Iyer") produces a two-letter key and was refused here: the teacher rung never ran
+            // for that teacher at all. What decides usability is the surname's own length.
+            if (wanted.isNotEmpty() && teacherSurnameLength(teacherText) >= 4) {
                 registered.filter { paper -> paper.teachers.any { teacherKey(it) == wanted } }
                     .singleOrNull()?.let { return TimetableMatch.Resolved(it, MatchKind.TEACHER) }
             }
@@ -136,7 +149,8 @@ object TimetableMatcher {
         val byTeacher = registered.filter { paper ->
             paper.teachers.any { t ->
                 val k = teacherKey(t)
-                k.length >= 3 && (k == wanted || cellNamesTeacher(cellText, t))
+                k.isNotEmpty() && teacherSurnameLength(t) >= 4 &&
+                    (k == wanted || cellNamesTeacher(cellText, t))
             }
         }
         if (byTeacher.size == 1) return TimetableMatch.Resolved(byTeacher.single(), MatchKind.TEACHER)
@@ -158,6 +172,12 @@ object TimetableMatcher {
      * the college's own spelling drift (PRASAR for Prasher) still matches, and only on a surname of
      * four letters or more, so a short word in a paper name cannot stand in for a person.
      */
+    /** The surname's own length, which is what makes a teacher key usable evidence. */
+    private fun teacherSurnameLength(teacher: String): Int =
+        teacher.lowercase(Locale.US).replace(Regex("[^a-z ]+"), " ")
+            .trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+            .lastOrNull()?.length ?: 0
+
     private fun cellNamesTeacher(cellText: String, teacher: String): Boolean {
         val words = teacher.lowercase(Locale.US).replace(Regex("[^a-z ]+"), " ")
             .trim().split(Regex("\\s+")).filter { it.isNotBlank() }
