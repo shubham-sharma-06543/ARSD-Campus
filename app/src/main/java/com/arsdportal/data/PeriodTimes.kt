@@ -78,7 +78,8 @@ object PeriodTimes {
                 // start before 7 is afternoon, and an end that would fall before its start is
                 // afternoon too.
                 val candidate = after?.let { minutes(it) } ?: -1
-                if (after != null && hour < 12 && minutes("${hour.toString().padStart(2, '0')}:$minuteRaw")!! <= candidate) {
+                val printed = minutes("${hour.toString().padStart(2, '0')}:$minuteRaw") ?: return null
+                if (after != null && hour < 12 && printed <= candidate) {
                     hour += 12
                 } else if (after == null && hour in 1..6) {
                     hour += 12

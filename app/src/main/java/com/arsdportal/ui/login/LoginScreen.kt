@@ -396,9 +396,11 @@ fun LoginScreen(
         }
     }
 
-    if (legalTitle != null && legalBody != null) {
-        val title = legalTitle!!
-        val body = legalBody!!
+    val dialogTitle = legalTitle
+    val dialogBody = legalBody
+    if (dialogTitle != null && dialogBody != null) {
+        val title = dialogTitle
+        val body = dialogBody
         AlertDialog(
             onDismissRequest = { legalTitle = null; legalBody = null },
             title = { Text(title) },

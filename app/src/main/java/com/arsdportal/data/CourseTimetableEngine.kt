@@ -367,17 +367,17 @@ object CourseTimetableEngine {
                 geDef.await()?.let { (items, warn) ->
                     electives.addAll(items)
                     if (warn != null) warnings.add(warn)
-                    if (items.isNotEmpty()) sourceSheets.add(geLink!!.title)
+                    if (items.isNotEmpty()) geLink?.title?.let { sourceSheets.add(it) }
                 }
                 secDef.await()?.let { (items, warn) ->
                     electives.addAll(items)
                     if (warn != null) warnings.add(warn)
-                    if (items.isNotEmpty()) sourceSheets.add(secVacLink!!.title)
+                    if (items.isNotEmpty()) secVacLink?.title?.let { sourceSheets.add(it) }
                 }
                 val aecFound = aecDef.await()
                 if (aecFound.isNotEmpty()) {
                     extraAecClasses.addAll(aecFound)
-                    sourceSheets.add(aecLink!!.title)
+                    aecLink?.title?.let { sourceSheets.add(it) }
                 }
             }
         }

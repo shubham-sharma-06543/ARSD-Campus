@@ -372,15 +372,11 @@ class PortalRepository(
         val papersDocResult = runCatching {
             PortalParser.papers(portal.studentGet("PaperDetails.aspx"))
         }
-        if (papersDocResult.exceptionOrNull() is SessionExpiredException) {
-            throw papersDocResult.exceptionOrNull()!!
-        }
+        papersDocResult.exceptionOrNull()?.let { if (it is SessionExpiredException) throw it }
         val facultyDocResult = runCatching {
             PortalParser.facultyDetails(portal.studentGet("Check_Student_Faculty_Details.aspx"))
         }
-        if (facultyDocResult.exceptionOrNull() is SessionExpiredException) {
-            throw facultyDocResult.exceptionOrNull()!!
-        }
+        facultyDocResult.exceptionOrNull()?.let { if (it is SessionExpiredException) throw it }
         var papers = if (papersDocResult.isSuccess || facultyDocResult.isSuccess) {
             PortalParser.mergePapersAndFaculty(
                 papersDocResult.getOrElse { emptyList() },

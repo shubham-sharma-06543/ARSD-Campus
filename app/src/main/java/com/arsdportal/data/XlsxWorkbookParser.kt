@@ -59,8 +59,11 @@ object XlsxWorkbookParser {
                         if (read <= 0) break
                         entryTotal += read
                         totalXmlBytes += read
-                        require(entryTotal <= MAX_ZIP_ENTRY_BYTES && totalXmlBytes <= MAX_TOTAL_ZIP_XML_BYTES) {
-                            "XLSX XML exceeds safe size limit"
+                        // A workbook built to be slow, or a file that is not a timetable at all,
+                        // stops being read here. It is reported as a file that could not be read
+                        // rather than as an exception that closes the app.
+                        if (entryTotal > MAX_ZIP_ENTRY_BYTES || totalXmlBytes > MAX_TOTAL_ZIP_XML_BYTES) {
+                            return XlsxWorkbookData(sheets = emptyList())
                         }
                         baos.write(buf, 0, read)
                     }
