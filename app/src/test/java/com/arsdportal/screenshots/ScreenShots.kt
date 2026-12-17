@@ -3,6 +3,8 @@ package com.arsdportal.screenshots
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -24,7 +26,12 @@ import com.arsdportal.PrimaryTab
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import com.arsdportal.ui.navigation.BottomTabBar
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
@@ -119,45 +126,36 @@ class ScreenShots {
      */
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun AppFrame(title: String, selected: PrimaryTab, content: @Composable () -> Unit) {
+    private fun AppFrame(
+        title: String,
+        selected: PrimaryTab,
+        back: Boolean = false,
+        content: @Composable () -> Unit
+    ) {
         Scaffold(
-            topBar = { TopAppBar(title = { Text(title) }) },
-            bottomBar = {
-                NavigationBar {
-                    PrimaryTab.entries.forEach { tab ->
-                        val iconOnly = LocalDensity.current.fontScale >= 1.3f
-                        NavigationBarItem(
-                            selected = tab == selected,
-                            onClick = {},
-                            icon = {
-                                // At a large font scale the bar shows icons only, exactly as the
-                                // app's own bar does, and each icon then carries its tab name.
-                                Icon(
-                                    contentDescription = if (iconOnly) tab.label else null,
-                                    imageVector = when (tab) {
-                                        PrimaryTab.HOME -> Icons.Filled.Home
-                                        PrimaryTab.ATTENDANCE -> Icons.Filled.CheckCircle
-                                        PrimaryTab.ACADEMICS -> Icons.AutoMirrored.Filled.MenuBook
-                                        PrimaryTab.NOTICES -> Icons.Filled.Notifications
-                                        PrimaryTab.PROFILE -> Icons.Filled.Person
-                                    }
-                                )
-                            },
-                            label = if (iconOnly) {
-                                null
-                            } else {
-                                {
-                                    Text(
-                                        text = tab.label,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
-                        )
+            topBar = {
+                TopAppBar(
+                    title = { Text(title) },
+                    navigationIcon = {
+                        // A detail route has a way back on a real phone, so the picture of one has
+                        // it too: the record is a detail route, and a picture without the arrow
+                        // said the screen had no way out.
+                        if (back) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Navigate back"
+                            )
+                        }
                     }
-                }
+                )
+            },
+            // The app's own bar, not a stand-in. The stand-in that used to be here drew a
+            // Material NavigationBar with one-line labels that could not wrap, so on a narrow
+            // phone it cut "Attendance" and "Academics" down to eight letters. The app never did
+            // that: its bar shrinks the names to 10 sp and lets them wrap onto three lines. A
+            // picture of a bar the student never sees is worse than no picture at all.
+            bottomBar = {
+                BottomTabBar(activeTab = selected, unreadCount = 0, onSelect = {})
             }
         ) { innerPadding ->
             Box(Modifier.padding(innerPadding)) { content() }
@@ -174,7 +172,7 @@ class ScreenShots {
         )
         compose.setContent {
             CompositionLocalProvider(
-                LocalDensity provides Density(density = 2.75f, fontScale = fontScale)
+                LocalDensity provides Density(density = 3.0f, fontScale = fontScale)
             ) {
                 ArsdCampusTheme { content() }
             }
@@ -268,7 +266,7 @@ class ScreenShots {
         // Inside the app's own frame, because that is what a student sees: this used to draw the
         // content on its own, so the picture had no title and no way back and read as a screen
         // with neither.
-        AppFrame("Your record", PrimaryTab.PROFILE) {
+        AppFrame("Your record", PrimaryTab.PROFILE, back = true) {
             Column(Modifier.padding(20.dp)) {
                 com.arsdportal.ui.profile.RecordContent(
                     sections = com.arsdportal.ui.profile.recordSections(sampleProfile())
@@ -279,7 +277,7 @@ class ScreenShots {
 
     @Test
     fun recordLargeText() = render("record-large-text", fontScale = 2f) {
-        AppFrame("Your record", PrimaryTab.PROFILE) {
+        AppFrame("Your record", PrimaryTab.PROFILE, back = true) {
             Column(Modifier.padding(20.dp)) {
                 com.arsdportal.ui.profile.RecordContent(
                     sections = com.arsdportal.ui.profile.recordSections(sampleProfile())
@@ -441,15 +439,22 @@ class ScreenShots {
             System.getProperty("arsd.render.screens") == "1"
         )
         compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(density = 2.75f, fontScale = 1f)) {
+            CompositionLocalProvider(LocalDensity provides Density(density = 3.0f, fontScale = 1f)) {
                 ArsdCampusTheme { content() }
             }
         }
-        repeat(14) {
-            compose.onRoot().performTouchInput { swipeUp() }
-            compose.mainClock.advanceTimeBy(120)
-            compose.waitForIdle()
+        // A swipe does not move a list under Robolectric: the two "scrolled to the end" pictures
+        // came out byte-identical to the ones at the top. This asks the list to scroll the way the
+        // app does when it brings a row into view, and it clamps at the end like a finger would.
+        val scrollables = compose.onAllNodes(hasScrollAction())
+        scrollables.fetchSemanticsNodes().indices.forEach { index ->
+            runCatching {
+                scrollables[index].performSemanticsAction(SemanticsActions.ScrollBy) {
+                    it(0f, 100_000f)
+                }
+            }
         }
+        compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/screenshots/$name.png")
     }
 
@@ -579,6 +584,28 @@ class ScreenShots {
     fun homeSmallPhoneLargeText() = render("home-small-large-text", fontScale = 2f) {
         AppFrame("Home", PrimaryTab.HOME) {
             HomeScreen(state = state(), onRefresh = {}, onSelectTab = {}, onOpenAcademicsTab = {}, onOpenDocument = {})
+        }
+    }
+
+    /**
+     * The bottom bar on its own, at the narrowest phone width, so the five names can be read in
+     * full in one picture instead of squinted at from the foot of a screen. At 10 sp with a 3-line
+     * wrap this is the case that decides whether a name ever loses a letter.
+     */
+    @Test
+    @Config(sdk = [34], qualifiers = "w320dp-h640dp-xxhdpi")
+    fun barSmallPhone() = render("bar-small") {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Bottom) {
+            BottomTabBar(activeTab = PrimaryTab.ATTENDANCE, unreadCount = 3, onSelect = {})
+        }
+    }
+
+    /** The same bar at 320 dp with the text setting at 2x, the combination that breaks first. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w320dp-h640dp-xxhdpi")
+    fun barSmallPhoneLargeText() = render("bar-small-large-text", fontScale = 2f) {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Bottom) {
+            BottomTabBar(activeTab = PrimaryTab.ACADEMICS, unreadCount = 0, onSelect = {})
         }
     }
 
