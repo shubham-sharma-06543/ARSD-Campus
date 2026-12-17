@@ -521,16 +521,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * The release a background check found while the app was closed. It is shown without asking
      * GitHub again: the check that found it already spent this phone's share of the hour's requests.
      */
-    private fun restoreOfferedUpdate(base: AppUpdateUiState): AppUpdateUiState {
-        if (store.offeredUpdateJson.isBlank()) return base
+    private fun restoreOfferedUpdate(base: AppUpdateUiState): AppUpdateUiState =
+        storedOffer()?.let { base.copy(available = it) } ?: base
+
+    /** The release a background check wrote down, if it is still newer than this copy. */
+    private fun storedOffer(): AppUpdateInfo? {
+        if (store.offeredUpdateJson.isBlank()) return null
         val offered = AppUpdateInfo.fromJsonString(store.offeredUpdateJson)
         if (offered == null ||
             AppUpdater.compareVersions(offered.versionName, BuildConfig.VERSION_NAME) <= 0
         ) {
             store.offeredUpdateJson = ""
-            return base
+            return null
         }
-        return base.copy(available = offered)
+        return offered
     }
 
     private fun persistPendingUpdate(info: AppUpdateInfo?, apkPath: String?, needsPerm: Boolean) {
@@ -2434,9 +2438,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val current = _state.value.updateState
         if (current.available != null) {
             _state.update { it.copy(updateState = it.updateState.copy(showDialog = true, error = null)) }
-        } else {
-            checkForUpdates(manual = true)
+            return
         }
+        // A background check can find a release while the app is already open, and the tap on its
+        // notification arrives here with nothing in the screen yet. Its answer is used before
+        // another request is spent asking the same question, which the check budget would refuse.
+        val stored = storedOffer()
+        if (stored != null) {
+            _state.update {
+                it.copy(updateState = it.updateState.copy(available = stored, showDialog = true, error = null))
+            }
+            return
+        }
+        checkForUpdates(manual = true)
     }
 
     /**
