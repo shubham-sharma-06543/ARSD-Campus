@@ -127,7 +127,7 @@ object LegalContent {
 
         Whether you are travelling, sitting in a classroom or experiencing poor internet connectivity, your previously saved academic information remains available.
 
-        An internet connection is only needed when you want to retrieve new information or refresh existing records.
+        An internet connection is needed to bring in new information: when you refresh your records yourself, and for the background check described in section 5, which signs in to the portal twice a day by default.
 
         ## 3. Is My Information Protected?
 
@@ -153,23 +153,19 @@ object LegalContent {
 
         ## 5. What Happens When the App Checks for Updates?
 
-        ARSD Campus offers an optional feature that automatically checks your academic records for changes.
+        ARSD Campus can check your academic records for changes while you are not using the app.
 
-        For example, if you enable background updates, the application can check whether your attendance or marks have been updated without requiring you to manually open the student portal.
+        This check is on from the start. By default, the app signs in to your own student portal account twice a day and looks for a change in your attendance, marks or exams, so that an attendance alert or an exam reminder can reach you. Every check is a sign-in to the portal, using the login details you saved in the app.
 
-        This feature:
+        You can change this whenever you want:
 
-        • Is turned off by default.
+        • Turning off both notification switches, "Attendance alerts and the weekly summary" and "Exam reminders", stops the background check.
 
-        • Works only when you choose to enable it.
+        • The app's own setting, "Check my record", sets how often the check runs: every 30 minutes, every hour, every 2 hours, every 4 hours, or Off. If you set an interval, the check runs on that interval even with both switches off.
 
-        • Allows you to decide how frequently updates are checked.
+        • With both switches off and "Check my record" set to Off, the app does not sign in to the portal in the background.
 
-        • Can be turned off whenever you want.
-
-        The application uses your existing student portal account to perform these checks.
-
-        You decide how and when this feature works.
+        All of these are in Settings. The application uses your own student portal account for these checks, and for nothing else.
 
         ## 6. How Does the App Connect to the Internet?
 
@@ -510,27 +506,21 @@ object LegalContent {
 
         You will need an internet connection to retrieve the latest information from the college or university.
 
-        ## 5. Automatic Updates — Entirely Your Choice
+        ## 5. Automatic Updates
 
         You don't always have to open the student portal manually to check whether something has changed.
 
-        ARSD Campus offers an optional background update feature that can automatically check your academic records.
+        ARSD Campus checks your academic records in the background. This check is on from the start: by default the application signs in to your own student portal account twice a day and looks for a change in your attendance, marks or exams, so that attendance alerts and exam reminders can reach you.
 
-        When enabled, the application connects to your student portal account at the interval you select and checks for changes.
+        You stay in control of it:
 
-        This feature is:
+        • Turning off both notification switches, "Attendance alerts and the weekly summary" and "Exam reminders", stops the background check.
 
-        • Turned off by default.
+        • "Check my record" in Settings sets how often the check runs, from every 30 minutes to every 4 hours, or Off.
 
-        • Activated only when you enable it.
+        • If you set an interval, the check runs on that interval even with both switches off. With both switches off and "Check my record" set to Off, the application does not sign in to the portal in the background.
 
-        • Adjustable according to your preferences.
-
-        • Easy to disable whenever you want.
-
-        You can also choose to never perform automatic background checks.
-
-        It's your account, your phone and your choice.
+        You can change this or stop it at any time. It's your account, your phone and your choice.
 
         ## 6. Staying Updated With Notifications
 
