@@ -94,6 +94,11 @@ android {
         unitTests {
             // Robolectric needs the app's resources to draw a screen.
             isIncludeAndroidResources = true
+            // A stubbed android.jar method answers instead of throwing, which is what lets a
+            // Robolectric test call one. There used to be a second testOptions block saying this,
+            // and a second block does not override the first: it is read as well, so the setting
+            // appeared twice and read as if one of them was the real one.
+            isReturnDefaultValues = true
             all { test ->
                 // Write the PNGs rather than comparing them, so CI always has pictures to publish.
                 test.systemProperty("roborazzi.test.record", "true")
@@ -116,9 +121,6 @@ android {
         }
     }
 
-    testOptions {
-        unitTests.isReturnDefaultValues = true
-    }
 }
 
 // The design renders, for looking at screens while building them. Not part of CI, not part of
@@ -141,14 +143,11 @@ dependencies {
     // window. Nothing here waits: the splash leaves as soon as the app can draw.
     implementation("androidx.core:core-splashscreen:1.0.1")
     implementation("androidx.activity:activity-compose:1.9.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.2")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.2")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("androidx.compose.material:material-icons-extended")
     implementation(platform("androidx.compose:compose-bom:2024.06.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("org.jsoup:jsoup:1.17.2")
@@ -172,5 +171,4 @@ dependencies {
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.1")
-    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
