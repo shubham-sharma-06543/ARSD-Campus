@@ -44,7 +44,7 @@ class InstallResultReceiver : BroadcastReceiver() {
                     intent.getParcelableExtra(Intent.EXTRA_INTENT) as? Intent
                 }
                 if (confirm == null) {
-                    UpdateInstallState.reportFailure("The Android installer prompt was unavailable. Tap Install again.")
+                    UpdateInstallState.reportFailure(UpdateWords.INSTALLER_UNAVAILABLE)
                     return
                 }
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -69,38 +69,36 @@ class InstallResultReceiver : BroadcastReceiver() {
             }
 
             PackageInstaller.STATUS_FAILURE_ABORTED -> {
-                UpdateInstallState.reportFailure("Update installation was cancelled. Tap Install when ready.")
+                UpdateInstallState.reportFailure(UpdateWords.INSTALL_CANCELLED)
             }
 
             PackageInstaller.STATUS_FAILURE_CONFLICT -> {
                 UpdateInstallState.reportFailure(
-                    "This release cannot install over the app on this phone, because that copy " +
-                        "came from somewhere else. Uninstall the existing app first, or install " +
-                        "this release once from the release page in a browser.",
+                    UpdateWords.INSTALL_FROM_ELSEWHERE,
                     manualInstall = true
                 )
             }
 
             PackageInstaller.STATUS_FAILURE_STORAGE -> {
-                UpdateInstallState.reportFailure(
-                    "Not enough free storage space to install the update. Free some space, " +
-                        "then tap Install again. The downloaded file is still here."
-                )
+                UpdateInstallState.reportFailure(UpdateWords.NOT_ENOUGH_SPACE_TO_INSTALL)
             }
 
             PackageInstaller.STATUS_FAILURE_INVALID,
             PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> {
                 UpdateInstallState.reportFailure(
-                    "This update package is incompatible or corrupted. Try downloading it again.",
+                    UpdateWords.INSTALL_UNUSABLE,
                     discardApk = true
                 )
             }
 
             else -> {
                 val detail = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty().trim()
-                UpdateInstallState.reportFailure(
-                    detail.ifBlank { "The update could not be installed. Try again." }
-                )
+                // The phone's own words for a failed install name a status code. They belong in
+                // the log, where they help, and not on the card, where they do not.
+                if (detail.isNotBlank()) {
+                    android.util.Log.w("InstallResultReceiver", "the install said: $detail")
+                }
+                UpdateInstallState.reportFailure(UpdateWords.INSTALL_FAILED)
             }
         }
     }

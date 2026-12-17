@@ -155,14 +155,24 @@ class AppUpdaterTest {
     }
 
     @Test
-    fun theCheckingSentenceSaysWhatHappensAndNoTechnicalWord() {
-        val published = AppUpdater.checksumSentence(true)
-        val unpublished = AppUpdater.checksumSentence(false)
-        assertTrue(published.contains("checks the download"))
-        assertTrue(unpublished.contains("checks the download"))
-        listOf("SHA", "checksum", "certificate", "signature").forEach { word ->
-            assertTrue("published text mentions $word", !published.contains(word, ignoreCase = true))
-            assertTrue("unpublished text mentions $word", !unpublished.contains(word, ignoreCase = true))
-        }
+    fun aReleaseThatListsNoChangesSaysSoWithoutAPlaceholder() {
+        val json = """
+            {
+              "tag_name": "v2.6.0",
+              "name": "",
+              "body": "",
+              "html_url": "https://github.com/shubham-sharma-06543/ARSD-Campus/releases/tag/v2.6.0",
+              "assets": [
+                {"name": "arsd-campus-2.6.0-release.apk",
+                 "browser_download_url": "https://example.invalid/arsd-campus-2.6.0-release.apk",
+                 "size": 1024}
+              ]
+            }
+        """.trimIndent()
+        val info = AppUpdater.parseReleaseJson(json)
+        assertNotNull(info)
+        assertEquals(UpdateWords.NO_CHANGES_LISTED, info!!.changelog)
+        // The old fallback ended in a fragment ("changed in vX") that a student could see.
+        assertTrue(!info.changelog.contains("vX"))
     }
 }

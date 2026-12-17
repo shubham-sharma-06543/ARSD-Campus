@@ -88,6 +88,29 @@ sealed interface InstallLaunchResult {
     data class Failed(val message: String) : InstallLaunchResult
 }
 
+/**
+ * A download or an install that stopped, carrying the one sentence the student gets.
+ *
+ * The updater used to throw a plain [IllegalStateException] with a technical message. The screen
+ * then asked [com.arsdportal.core.PlainLanguage] for words and got "Something went wrong on this
+ * phone", so the sentence that said what to do next (free some space, carry on from here) never
+ * reached the student. A stop is therefore its own type: [message] is written for a student and is
+ * shown as it stands, while the exception itself still carries nothing but that sentence.
+ */
+class UpdateStoppedException(
+    override val message: String,
+    /** The step that stopped, so the card can say where as well as why. */
+    val step: UpdateStage = UpdateStage.Downloading,
+    /** False when the file itself is the problem, so a resume would repeat the same failure. */
+    val keepPartial: Boolean = true,
+    /**
+     * True for a stop that is worth another go by itself, such as a connection that dropped
+     * halfway. The download carries on from where it stopped, and the student is only told about
+     * it once the app has stopped trying.
+     */
+    val retryable: Boolean = false
+) : Exception(message)
+
 data class AppUpdateUiState(
     val checking: Boolean = false,
     val checkedAtMillis: Long = 0L,
@@ -115,9 +138,7 @@ data class AppUpdateUiState(
     /** Seconds left at the current speed, or -1 when it cannot be estimated. */
     val etaSeconds: Long = -1L,
     /** The step that stopped, so a failure says where it stopped as well as why. */
-    val failedStep: String? = null,
-    /** False when the offered release published no SHA-256 for its file. */
-    val checksumPublished: Boolean = true
+    val failedStep: String? = null
 )
 
 /** Every step an update goes through. The prompt names the step it is on. */
@@ -150,10 +171,7 @@ fun manualInstallNotice(manualInstallNeeded: Boolean, reason: String?): String? 
     if (!manualInstallNeeded) null
     else reason?.takeIf { it.isNotBlank() } ?: MANUAL_INSTALL_FALLBACK_NOTICE
 
-const val MANUAL_INSTALL_FALLBACK_NOTICE: String =
-    "This release cannot install over the app on this phone, because that copy came from " +
-        "somewhere else. Uninstall the existing app first, or install this release once from " +
-        "the release page in a browser."
+const val MANUAL_INSTALL_FALLBACK_NOTICE: String = UpdateWords.INSTALL_FROM_ELSEWHERE
 
 /**
  * Picks the main button for the update prompt. Kept separate from the screen so it can be tested
@@ -278,20 +296,24 @@ object AppUpdater {
         // act on, instead of failing halfway with a vague storage error.
         val neededBytes = if (info.apkSizeBytes > 0L) info.apkSizeBytes + 4L * 1024L * 1024L else 0L
         if (neededBytes > 0L && dir.usableSpace in 1 until neededBytes) {
-            throw IllegalStateException(
-                "Not enough free space to download this update. It needs about " +
-                    "${formatSize(neededBytes)} and this phone has ${formatSize(dir.usableSpace)} free. " +
-                    "Free some space, then tap Try again."
+            throw UpdateStoppedException(
+                UpdateWords.notEnoughSpace(formatSize(neededBytes), formatSize(dir.usableSpace)),
+                step = UpdateStage.Downloading
             )
         }
         onStage(UpdateStage.Downloading)
 
-        // Remove unrelated files from earlier releases while keeping this release's .part for resume.
+        // Remove unrelated files from earlier releases while keeping this release's half-download.
+        // The sidecar that records which file that half-download came from is kept with it: it was
+        // deleted here before, which left a resumed download unable to prove that the release had
+        // not changed underneath it.
+        val keep = setOf(
+            safeName.lowercase(Locale.US),
+            "$safeName.part".lowercase(Locale.US),
+            "$safeName.part.meta".lowercase(Locale.US)
+        )
         dir.listFiles()?.forEach { old ->
-            if (old.isFile &&
-                !old.name.equals(safeName, ignoreCase = true) &&
-                !old.name.equals("$safeName.part", ignoreCase = true)
-            ) {
+            if (old.isFile && old.name.lowercase(Locale.US) !in keep) {
                 old.delete()
             }
         }
@@ -331,10 +353,26 @@ object AppUpdater {
                 partFile.delete()
                 metaFile.delete()
                 throw e
+            } catch (e: UpdateStoppedException) {
+                // A stop the app can explain keeps its own sentence. The half-download stays
+                // unless the file itself is the problem, because carrying on is the useful step.
+                if (!e.keepPartial) {
+                    partFile.delete()
+                    metaFile.delete()
+                }
+                // A drop halfway is worth another go on its own, from where it stopped; the
+                // student hears about it only after the last try.
+                if (!e.retryable || attempt >= 2 || isCancelled()) throw e
+                lastError = e
+                delay(700L * (attempt + 1))
             } catch (e: SecurityException) {
                 partFile.delete()
                 metaFile.delete()
-                throw e
+                throw UpdateStoppedException(
+                    UpdateWords.DIFFERENT_SIGNATURE,
+                    step = UpdateStage.Verifying,
+                    keepPartial = false
+                )
             } catch (t: Throwable) {
                 lastError = t
                 if (attempt < 2 && !isCancelled()) {
@@ -342,7 +380,18 @@ object AppUpdater {
                 }
             }
         }
-        throw (lastError ?: IllegalStateException("Could not download update APK."))
+        // Nothing raw reaches the card: an exception's own words are for the log.
+        throw when (val failure = lastError) {
+            is UpdateStoppedException -> failure
+            is java.io.IOException -> UpdateStoppedException(
+                UpdateWords.SERVER_REFUSED,
+                step = UpdateStage.Downloading
+            )
+            else -> UpdateStoppedException(
+                UpdateWords.DOWNLOAD_FAILED,
+                step = UpdateStage.Downloading
+            )
+        }
     }
 
     /**
@@ -370,8 +419,12 @@ object AppUpdater {
         try {
             while (true) {
                 if (isCancelled()) throw InterruptedException("Download cancelled.")
-                require(currentUrl.startsWith("https://", ignoreCase = true)) {
-                    "Blocked insecure download redirect."
+                if (!currentUrl.startsWith("https://", ignoreCase = true)) {
+                    throw UpdateStoppedException(
+                        UpdateWords.SERVER_REFUSED,
+                        step = UpdateStage.Downloading,
+                        keepPartial = false
+                    )
                 }
                 conn?.disconnect()
                 conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
@@ -393,7 +446,11 @@ object AppUpdater {
                 if (code in 300..399) {
                     val location = conn.getHeaderField("Location")?.trim().orEmpty()
                     if (location.isBlank() || ++redirects > 5) {
-                        throw IllegalStateException("Too many redirects while downloading APK.")
+                        throw UpdateStoppedException(
+                            UpdateWords.SERVER_REFUSED,
+                            step = UpdateStage.Downloading,
+                            keepPartial = false
+                        )
                     }
                     currentUrl = URL(URL(currentUrl), location).toString()
                     continue
@@ -410,14 +467,19 @@ object AppUpdater {
                     continue
                 }
                 if (code == 429 || code == 503) {
-                    val waitSeconds = conn.getHeaderField("Retry-After")?.trim()?.toLongOrNull()
-                    throw IllegalStateException(
-                        "GitHub is limiting downloads right now. Try again in " +
-                            (waitSeconds?.let { "$it seconds" } ?: "a minute") + "."
+                    throw UpdateStoppedException(
+                        UpdateWords.SERVER_BUSY,
+                        step = UpdateStage.Downloading,
+                        retryable = true
                     )
                 }
                 if (code !in 200..299) {
-                    throw IllegalStateException(com.arsdportal.core.PlainLanguage.portalUnavailable(code))
+                    // The college's site has nothing to do with this download, so the sentence for
+                    // a page that would not load is the wrong one here.
+                    throw UpdateStoppedException(
+                        UpdateWords.SERVER_REFUSED,
+                        step = UpdateStage.Downloading
+                    )
                 }
 
                 // A 200 answer to a ranged request means the file changed on the server, so the
@@ -437,7 +499,11 @@ object AppUpdater {
                     else -> info.apkSizeBytes
                 }
                 if (expectedTotal > MAX_APK_BYTES) {
-                    throw IllegalStateException("Release APK size exceeds safe limit.")
+                    throw UpdateStoppedException(
+                        UpdateWords.TOO_LARGE,
+                        step = UpdateStage.Downloading,
+                        keepPartial = false
+                    )
                 }
                 val etag = conn.getHeaderField("ETag")?.trim()
                 if (!etag.isNullOrBlank()) writeResumeMeta(metaFile, etag)
@@ -456,7 +522,11 @@ object AppUpdater {
                             output.write(buffer, 0, read)
                             totalRead += read
                             if (totalRead > MAX_APK_BYTES) {
-                                throw IllegalStateException("Downloaded APK exceeds safe limit.")
+                                throw UpdateStoppedException(
+                                    UpdateWords.TOO_LARGE,
+                                    step = UpdateStage.Downloading,
+                                    keepPartial = false
+                                )
                             }
                             onProgress(totalRead, expectedTotal)
                         }
@@ -465,9 +535,13 @@ object AppUpdater {
                 }
 
                 if (expectedTotal > 0L && totalRead != expectedTotal) {
-                    throw IllegalStateException(
-                        "The download stopped at ${formatSize(totalRead)} of " +
-                            "${formatSize(expectedTotal)}. Tap Try again to carry on from there."
+                    throw UpdateStoppedException(
+                        UpdateWords.stoppedPartWay(
+                            formatSize(totalRead),
+                            formatSize(expectedTotal)
+                        ),
+                        step = UpdateStage.Downloading,
+                        retryable = true
                     )
                 }
                 return
@@ -489,7 +563,7 @@ object AppUpdater {
 
     private fun verifyApkFile(context: Context, apkFile: File, info: AppUpdateInfo) {
         if (!apkFile.exists() || apkFile.length() < 4L) {
-            throw IllegalStateException("Downloaded file is missing or empty.")
+            throw UpdateStoppedException(UpdateWords.NO_FILE, step = UpdateStage.Verifying)
         }
         val header = ByteArray(4)
         val headerRead = apkFile.inputStream().use { it.read(header) }
@@ -500,7 +574,11 @@ object AppUpdater {
             header[3] != 0x04.toByte()
         ) {
             apkFile.delete()
-            throw IllegalStateException("Downloaded file is not a valid Android APK archive.")
+            throw UpdateStoppedException(
+                UpdateWords.NOT_AN_UPDATE,
+                step = UpdateStage.Verifying,
+                keepPartial = false
+            )
         }
 
         val expectedSha = info.apkSha256?.trim()?.lowercase(Locale.US)
@@ -517,9 +595,10 @@ object AppUpdater {
             val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
             if (actualSha != expectedSha) {
                 apkFile.delete()
-                throw SecurityException(
-                    "The downloaded file does not match the SHA-256 published for this release, " +
-                        "so it was deleted and nothing was installed. Try the download again."
+                throw UpdateStoppedException(
+                    UpdateWords.CHANGED_ON_THE_WAY,
+                    step = UpdateStage.Verifying,
+                    keepPartial = false
                 )
             }
         }
@@ -527,11 +606,19 @@ object AppUpdater {
         // Verify Android package metadata & signing certificate compatibility when PackageManager parses the archive.
         val pm = context.packageManager
         val archiveInfo = readPackageArchiveInfo(pm, apkFile.absolutePath)
-            ?: throw IllegalStateException("Downloaded APK package metadata could not be read.")
+            ?: throw UpdateStoppedException(
+                UpdateWords.UNREADABLE,
+                step = UpdateStage.Verifying,
+                keepPartial = false
+            )
         val pkgName = archiveInfo.packageName
         if (pkgName != "com.arsdportal" && pkgName != context.packageName) {
             apkFile.delete()
-            throw SecurityException("Downloaded APK package ($pkgName) does not belong to ARSD Campus.")
+            throw UpdateStoppedException(
+                UpdateWords.NOT_OURS,
+                step = UpdateStage.Verifying,
+                keepPartial = false
+            )
         }
 
         val installedInfo = readInstalledPackageInfo(pm, context.packageName)
@@ -548,14 +635,22 @@ object AppUpdater {
                 @Suppress("DEPRECATION")
                 archiveInfo.versionCode.toLong()
             }
+            // Android refuses a rollback of an installed app, so this is caught here, in words a
+            // student can read, instead of being handed to the system and coming back as a code.
             if (archiveVer < installedVer) {
-                throw IllegalStateException("Downloaded APK is older than the installed version.")
+                throw UpdateStoppedException(
+                    UpdateWords.OLDER,
+                    step = UpdateStage.Verifying,
+                    keepPartial = false
+                )
             }
             val installedCerts = extractSignerDigests(installedInfo)
             val archiveCerts = extractSignerDigests(archiveInfo)
             if (installedCerts.isNotEmpty() && archiveCerts.isNotEmpty() && installedCerts != archiveCerts) {
-                throw SecurityException(
-                    "This update was signed with a different key from the app on your phone, so it was not installed. Install the new version from the app's releases page."
+                throw UpdateStoppedException(
+                    UpdateWords.DIFFERENT_SIGNATURE,
+                    step = UpdateStage.Verifying,
+                    keepPartial = false
                 )
             }
         }
@@ -616,16 +711,14 @@ object AppUpdater {
     suspend fun launchApkInstaller(context: Context, apkFile: File): InstallLaunchResult =
         withContext(Dispatchers.IO) {
             if (!apkFile.exists() || apkFile.length() <= 0L) {
-                return@withContext InstallLaunchResult.Failed("Downloaded APK is no longer available. Download again.")
+                return@withContext InstallLaunchResult.Failed(UpdateWords.NO_FILE)
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                 !context.packageManager.canRequestPackageInstalls()
             ) {
-                val settingsIntent = Intent(
-                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:${context.packageName}")
-                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(settingsIntent)
+                // The card shows this step with its own button and its own sentence. Opening the
+                // phone's page from here dropped the student on a settings screen with nothing
+                // saying what they were there to allow.
                 return@withContext InstallLaunchResult.NeedsUnknownSourcesPermission
             }
 
@@ -668,11 +761,34 @@ object AppUpdater {
             } catch (error: Exception) {
                 runCatching { session?.abandon() }
                 if (sessionId != -1) runCatching { installer.abandonSession(sessionId) }
-                val msg = error.message?.takeIf { it.isNotBlank() } ?: "The update could not be installed."
-                UpdateInstallState.reportFailure(msg)
-                InstallLaunchResult.Failed(msg)
+                // The system's own message for a failed session names a code, not a next step.
+                CrashLog.recordStep(context, "install-session", error.toString())
+                UpdateInstallState.reportFailure(UpdateWords.INSTALL_FAILED)
+                InstallLaunchResult.Failed(UpdateWords.INSTALL_FAILED)
             }
         }
+
+    /**
+     * The phone's own page for letting this app install its updates, opened only when the student
+     * taps the button that says so. The per-app page is where the switch lives on Android 8 and
+     * later; the security page is the older phones' way in, and the second try when a phone's
+     * settings app has no such page.
+     */
+    fun openInstallPermissionSetting(context: Context) {
+        val perApp = Intent(
+            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            Uri.parse("package:${context.packageName}")
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val opened = runCatching { context.startActivity(perApp) }.isSuccess
+        if (!opened) {
+            runCatching {
+                context.startActivity(
+                    Intent(Settings.ACTION_SECURITY_SETTINGS)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+        }
+    }
 
     /**
      * Ten lines is the most the update dialog shows. A long release cannot push the install button
@@ -815,7 +931,7 @@ object AppUpdater {
             tagName = tagName,
             versionName = normalizedVer,
             releaseTitle = title,
-            changelog = body.ifBlank { "This release did not list its changes. The download page has them. changed in vX" },
+            changelog = body.ifBlank { UpdateWords.NO_CHANGES_LISTED },
             publishedDate = published,
             htmlUrl = htmlUrl,
             apkDownloadUrl = bestUrl,
@@ -939,6 +1055,24 @@ object AppUpdater {
         else -> "$bytesPerSecond bytes a second"
     }
 
+    /**
+     * How far a download has got, in whole quarters.
+     *
+     * The card announces this and not the exact percentage. A download reports its progress
+     * several times a second, and a screen reader that said every one of those numbers would talk
+     * over everything else on the phone, including the sentence it was in the middle of.
+     */
+    fun progressQuarter(fraction: Float): Int {
+        val f = fraction.coerceIn(0f, 1f)
+        return when {
+            f >= 0.999f -> 100
+            f >= 0.75f -> 75
+            f >= 0.5f -> 50
+            f >= 0.25f -> 25
+            else -> 0
+        }
+    }
+
     /** How much longer a download needs, or nothing when it cannot be estimated. */
     fun formatEta(seconds: Long): String = when {
         seconds <= 0L -> ""
@@ -948,12 +1082,4 @@ object AppUpdater {
         else -> "about ${seconds / 3600L} hours left"
     }
 
-    /** What the prompt says it checks before installing, worded for what the release published. */
-    fun checksumSentence(published: Boolean): String = if (published) {
-        "This release published a SHA-256 for the file. The app checks the download against it " +
-            "before installing, so a file that arrived broken or was changed on the way will not install."
-    } else {
-        "This release did not publish a SHA-256, so the app can only check that the file is a " +
-            "valid ARSD Campus build signed with the same key. It cannot check it byte for byte."
-    }
 }

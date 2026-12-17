@@ -74,6 +74,8 @@ import com.arsdportal.data.UpdateCheckResult
 import com.arsdportal.data.UpdateStage
 import com.arsdportal.data.UpdateInstallState
 import com.arsdportal.data.UpdateInstallStatus
+import com.arsdportal.data.UpdateStoppedException
+import com.arsdportal.data.UpdateWords
 import com.arsdportal.notifications.ArsdAlerts
 import com.arsdportal.notifications.PushRegistration
 import com.arsdportal.notifications.ArsdSyncWorker
@@ -485,9 +487,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             checkedAtMillis = store.lastUpdateCheckAt,
             dismissedBannerTag = store.dismissedUpdateTag
         )
+        return restorePendingDownload(base) ?: base
+    }
+
+    /** A download that had already finished when the app last closed, still ready to install. */
+    private fun restorePendingDownload(base: AppUpdateUiState): AppUpdateUiState? {
         val raw = store.pendingUpdateJson
-        if (raw.isBlank()) return base
-        val parsed = runCatching {
+        if (raw.isBlank()) return null
+        return runCatching {
             val o = JSONObject(raw)
             val info = AppUpdateInfo.fromJsonString(o.optString("info")) ?: return@runCatching null
             val path = o.optString("apkPath").trim().takeIf { it.isNotBlank() }
@@ -503,10 +510,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 downloadedBytes = file.length(),
                 totalBytes = file.length(),
                 needsInstallPermission = needsPerm,
-                showDialog = needsPerm
+                // Nothing is opened over the app on its own. The row on Home says an update is
+                // ready, and the student opens it when they are ready for it.
+                showDialog = false
             )
         }.getOrNull()
-        return parsed ?: base
     }
 
     private fun persistPendingUpdate(info: AppUpdateInfo?, apkPath: String?, needsPerm: Boolean) {
@@ -2294,13 +2302,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             store.lastUpdateCheckAt = checkedAt
             when (result) {
                 is UpdateCheckResult.Available -> {
-                    val silenced = store.dismissedUpdateTag == result.info.tagName
+                    val skipped = store.dismissedUpdateTag == result.info.tagName
                     val offeredTag = result.info.tagName
                     _state.update { cur ->
                         val prevInfo = cur.updateState.available
                         val sameRelease = prevInfo?.tagName == result.info.tagName
-                        // One notification per release, not one per check.
-                        if (!sameRelease) {
+                        // One notification per release, not one per check, and none for a version
+                        // the student has already skipped.
+                        if (!sameRelease && !skipped) {
                             runCatching {
                                 ArsdAlerts.notifyUpdateAvailable(
                                     getApplication(),
@@ -2326,7 +2335,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                                 // the old one must not keep this prompt on the release page.
                                 manualInstallNeeded = if (sameRelease) cur.updateState.manualInstallNeeded else false,
                                 manualInstallReason = if (sameRelease) cur.updateState.manualInstallReason else null,
-                                showDialog = if (manual) true else !silenced,
+                                showDialog = manual,
                                 error = null
                             )
                         )
@@ -2410,24 +2419,44 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * The card closed with Later. Later means later: the row on Home keeps saying an update is
+     * ready, the next scheduled check offers it again, and the version is not silenced. Only Skip
+     * this version stops the offers, and Check for updates brings it back.
+     */
     fun dismissUpdateDialog() {
-        val tag = _state.value.updateState.available?.tagName
-        if (!tag.isNullOrBlank()) store.dismissedUpdateTag = tag
+        _state.update {
+            it.copy(updateState = it.updateState.copy(showDialog = false, error = null))
+        }
+    }
+
+    /** Never offer this version again, until a check is asked for by hand. */
+    fun skipUpdateVersion() {
+        val tag = _state.value.updateState.available?.tagName ?: return
+        store.dismissedUpdateTag = tag
         _state.update {
             it.copy(
                 updateState = it.updateState.copy(
                     showDialog = false,
                     error = null,
-                    dismissedBannerTag = tag ?: it.updateState.dismissedBannerTag
+                    dismissedBannerTag = tag
                 )
             )
         }
     }
 
+    /**
+     * The row on Home says "Hide until next time", so nothing is written down: the row is back the
+     * next time the app opens, and the update is still offered.
+     */
     fun dismissUpdateBanner() {
         val tag = _state.value.updateState.available?.tagName ?: return
-        store.dismissedUpdateTag = tag
         _state.update { it.copy(updateState = it.updateState.copy(dismissedBannerTag = tag)) }
+    }
+
+    /** The phone's own page for letting this app install its updates, opened on the student's tap. */
+    fun openInstallPermissionSetting() {
+        AppUpdater.openInstallPermissionSetting(getApplication<Application>())
     }
 
     fun downloadAndInstallUpdate() {
@@ -2455,8 +2484,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         stage = UpdateStage.Downloading,
                         failedStep = null,
                         speedBytesPerSecond = 0L,
-                        etaSeconds = -1L,
-                        checksumPublished = !info.apkSha256.isNullOrBlank()
+                        etaSeconds = -1L
                     )
                 )
             }
@@ -2531,6 +2559,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         )
                     )
                 }
+            } catch (e: UpdateStoppedException) {
+                // The sentence is the app's own, written for a student, so it goes to the card as
+                // it stands. Only the step name goes to the log beside it.
+                CrashLog.recordStep(app, "download-stopped", "${e.step} ${e.message}")
+                _state.update {
+                    it.copy(
+                        updateState = it.updateState.copy(
+                            downloading = false,
+                            installing = false,
+                            error = e.message,
+                            stage = UpdateStage.Failed,
+                            failedStep = e.step.name,
+                            speedBytesPerSecond = 0L,
+                            etaSeconds = -1L
+                        )
+                    )
+                }
             } catch (e: Exception) {
                 CrashLog.recordStep(app, "download-failed", e.toString())
                 _state.update {
@@ -2556,8 +2601,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         updateState = it.updateState.copy(
                             downloading = false,
                             installing = false,
-                            error = "The update stopped before it finished. Tap Try again. " +
-                                "What happened is on the Diagnostics row in Settings.",
+                            error = UpdateWords.STOPPED_UNEXPECTEDLY,
                             stage = UpdateStage.Failed,
                             failedStep = "Download"
                         )

@@ -364,6 +364,8 @@ class MainActivity : FragmentActivity() {
                                     onCancelDownload = vm::cancelUpdateDownload,
                                     onInstallReadyApk = vm::installReadyUpdateApk,
                                     onRequestNotificationPermission = { askForNotificationsOnce() },
+                                    onOpenInstallPermission = vm::openInstallPermissionSetting,
+                                    onSkipVersion = vm::skipUpdateVersion,
                                     onDismiss = vm::dismissUpdateDialog
                                 )
                             }

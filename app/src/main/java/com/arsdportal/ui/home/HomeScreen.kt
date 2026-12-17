@@ -981,6 +981,8 @@ private fun QuickTile(
             )
 
         // Block 8: an update, when there is one. One row, not merged, with its own dismiss.
+        // Hidden only for this run of the app: the row comes back next time, which is what its
+        // dismiss button says.
         val updAvail = state.updateState.available
         if (updAvail != null && updAvail.tagName != state.updateState.dismissedBannerTag) {
             item {
@@ -989,8 +991,14 @@ private fun QuickTile(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Update ${updAvail.tagName} · " +
-                            com.arsdportal.data.AppUpdater.formatSize(updAvail.apkSizeBytes),
+                        text = buildString {
+                            append("A new version is ready")
+                            val size = com.arsdportal.data.AppUpdater.formatSize(updAvail.apkSizeBytes)
+                            if (size.isNotBlank()) {
+                                append(", ")
+                                append(size)
+                            }
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f)

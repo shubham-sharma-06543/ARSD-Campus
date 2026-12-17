@@ -45,5 +45,5 @@ object InstallIntegrity {
 
     /** The line a student sees when the copy is not ours. It does not pretend to be technical. */
     const val MESSAGE = "This copy of ARSD Campus was not installed from the app's own release. " +
-        "Install the official APK from the app's updates page to keep using it."
+        "Install the official copy from the app's updates page to keep using it."
 }
