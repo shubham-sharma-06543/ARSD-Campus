@@ -67,8 +67,7 @@ object UpdateWords {
     // own install screen, and after a restart the Install button under this line starts the same
     // hand-over. Either way the confirmation is the phone's, not the app's.
     const val READY_TO_INSTALL =
-        "Downloaded and checked. The install carries on in the phone's own screen, where you " +
-            "confirm it."
+        "Downloaded and checked. Your phone will ask you to confirm the install."
 
     /** Announced in whole steps, so a screen reader hears a few lines and not a hundred. */
     fun progress(percent: Int): String = "Downloading, $percent percent done."
