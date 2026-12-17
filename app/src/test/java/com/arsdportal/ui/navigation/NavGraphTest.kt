@@ -197,6 +197,10 @@ class NavGraphTest {
     fun backFromATabRootGoesHomeAndBackFromHomeLeavesTheApp() {
         for (tab in PrimaryTab.entries) {
             val root = NavGraph.tabRoot(tab)
+            // Home is the app's own root, so back from it leaves the app rather than going home -
+            // which is what the two assertions under this loop say. Including it here asked the
+            // same route to do both things at once.
+            if (root == AppRoute.Home) continue
             assertEquals(listOf(AppRoute.Home), NavGraph.back(listOf(root)))
         }
         assertNull("back on Home should leave the app", NavGraph.back(listOf(AppRoute.Home)))
