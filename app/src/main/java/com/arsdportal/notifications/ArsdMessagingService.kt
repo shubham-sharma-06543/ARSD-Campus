@@ -40,7 +40,15 @@ class ArsdMessagingService : FirebaseMessagingService() {
             tapUrl = data["link"]?.trim()?.takeIf { it.startsWith("http") },
             postId = data["post_id"].orEmpty(),
             type = type,
-            pinned = data["pinned"] == "true"
+            pinned = data["pinned"] == "true",
+            // The pipeline sends the post's picture as its address. A push that names no picture,
+            // or names something that is not a web address, is posted without one.
+            imageUrl = listOf("image", "image_url", "picture")
+                .firstNotNullOfOrNull { key ->
+                    data[key]?.trim()?.takeIf {
+                        it.startsWith("https://") || it.startsWith("http://")
+                    }
+                }
         )
         ChannelPush.notify(this, note, data["channel_title"].orEmpty())
     }

@@ -20,7 +20,16 @@ data class ChannelNotification(
     val tapUrl: String?,
     val postId: String,
     val type: ChannelPostType,
-    val pinned: Boolean
+    val pinned: Boolean,
+    /**
+     * The post's own picture, when it has one, for the notification to show.
+     *
+     * A post without a picture keeps the plain style, which is the style a notification has always
+     * had here; a picture is an addition, never a requirement. It is only an ordinary web address:
+     * anything else is dropped, because a push from outside must not be able to ask this phone to
+     * open a local file.
+     */
+    val imageUrl: String? = null
 ) {
 
     enum class Channel { POSTS, URGENT }
@@ -48,7 +57,8 @@ data class ChannelNotification(
                     tapUrl = post.links.firstOrNull(),
                     postId = post.id,
                     type = ChannelPostType.NORMAL,
-                    pinned = false
+                    pinned = false,
+                    imageUrl = firstPicture(post)
                 )
             }
             val body = listOf(fields.preview, fields.description)
@@ -61,9 +71,19 @@ data class ChannelNotification(
                 tapUrl = fields.links.firstOrNull(),
                 postId = post.id,
                 type = fields.type,
-                pinned = fields.pinned
+                pinned = fields.pinned,
+                imageUrl = firstPicture(post)
             )
         }
+
+        /**
+         * The post's own photograph, in the order the feed lists them. A document or a video is not
+         * a picture; a file too big for the host to serve is not fetched either.
+         */
+        private fun firstPicture(post: FeedPost): String? = post.media
+            .firstOrNull { it.kind == FeedMediaKind.PHOTO && it.hosted }
+            ?.url
+            ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
 
         private fun cap(raw: String): String {
             val text = raw.trim()

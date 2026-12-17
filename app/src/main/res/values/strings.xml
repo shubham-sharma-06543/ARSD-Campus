@@ -255,4 +255,8 @@
     <string name="you_pictures_subtitle">Fifteen pictures of the college, each described in words</string>
 
     <string name="home_attendance_heading">Attendance</string>
+
+    <!-- The opening, between the launcher icon and the app. One line, because it is read while the
+         app is starting and a reader has no time for more. -->
+    <string name="opening_tagline">Attendance, marks, timetable and notices, from the college portal.</string>
 </resources>

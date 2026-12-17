@@ -30,6 +30,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -54,6 +57,8 @@ import com.arsdportal.ui.login.LoginScreen
 import com.arsdportal.ui.navigation.MainAppScaffold
 import com.arsdportal.ui.navigation.NavGraph
 import com.arsdportal.ui.onboarding.AttendanceAlertsAskScreen
+import com.arsdportal.ui.onboarding.AppOpening
+import com.arsdportal.ui.onboarding.AppOpeningScreen
 import com.arsdportal.ui.onboarding.WelcomeScreen
 import com.arsdportal.ui.theme.ArsdCampusTheme
 import com.arsdportal.ui.theme.Spacing
@@ -233,7 +238,21 @@ class MainActivity : FragmentActivity() {
                 reduceMotion = state.reduceMotion
             ) {
                 Surface(color = MaterialTheme.colorScheme.background) {
-                    when {
+                    // The opening belongs to a cold start only. On a warm app - coming back to it,
+                    // a turned phone, a rebuilt screen - this is false before the first frame, so
+                    // nobody sees it twice and nothing waits.
+                    val showOpening = remember { AppOpening.shouldShow(savedInstanceState != null) }
+                    var openingDone by remember { mutableStateOf(!showOpening) }
+                    if (!openingDone) {
+                        AppOpeningScreen(
+                            // Everything this screen could wait for is already in hand: the state
+                            // is built before the first frame. What is still loading after it -
+                            // notices, marks, events - is shown by the screen it belongs to, in
+                            // that screen's own words, rather than behind an opening.
+                            ready = true,
+                            onFinished = { openingDone = true }
+                        )
+                    } else when {
                         state.signedIn && state.biometricLock && !state.unlocked -> {
                             AppLockScreen(
                                 lockMessage = state.lockMessage,

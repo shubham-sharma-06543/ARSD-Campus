@@ -124,6 +124,26 @@ object ChannelPush {
         val said = withoutRawLinks(note.body).ifBlank { withoutRawLinks(note.title) }
         val word = categoryWord(note.type)
         val body = if (word != null && !said.startsWith(word, ignoreCase = true)) "$word: $said" else said
+        val id = ChannelTray.notificationId(note.postId)
+        // The notification goes out first, in the plain big-text style, so a picture that is slow,
+        // missing or broken can never be the reason a post does not arrive. When the picture does
+        // arrive, the same notification is replaced with the one that has it.
+        runCatching { manager.notify(id, build(context, note, body, count).build()) }
+            .onSuccess { rememberNotified(context, note.postId) }
+        if (NotificationPicture.isFetchable(note.imageUrl)) {
+            runCatching {
+                pictureLoader.execute { upgradeWithPicture(context.applicationContext, note, body, count, id) }
+            }
+        }
+    }
+
+    /** Every post notification is built here; only the style changes when there is a picture. */
+    private fun build(
+        context: Context,
+        note: ChannelNotification,
+        body: String,
+        count: Int
+    ): NotificationCompat.Builder {
         val builder = NotificationCompat.Builder(context, channelOf(note))
             // A post's title and body stay off the lock screen.
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
@@ -141,8 +161,7 @@ object ChannelPush {
         if (note.channel == ChannelNotification.Channel.URGENT) {
             builder.setPriority(NotificationCompat.PRIORITY_HIGH)
         }
-        runCatching { manager.notify(ChannelTray.notificationId(note.postId), builder.build()) }
-            .onSuccess { rememberNotified(context, note.postId) }
+        return builder
     }
 
     /**
@@ -182,6 +201,47 @@ object ChannelPush {
         }
         prefs.edit().putStringSet(KEY_NOTIFIED, LinkedHashSet(ChannelTray.kept(notified, withdrawn))).apply()
     }
+
+    /**
+     * Replaces the posted notification with the same one carrying the post's own picture.
+     *
+     * It runs off the main thread, because fetching a picture on the thread that received the push
+     * would hold up the app's message handling, and a slow picture must not become a hang. A picture
+     * that cannot be fetched, is too big, or does not decode leaves the notification exactly as it
+     * already is: the post has already been delivered without it.
+     */
+    private fun upgradeWithPicture(
+        context: Context,
+        note: ChannelNotification,
+        body: String,
+        count: Int,
+        id: Int
+    ) {
+        if (!ArsdAlerts.canPostNotifications(context)) return
+        val bitmap = NotificationPicture.load(note.imageUrl) ?: return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return
+        val withPicture = build(context, note, body, count)
+            .setStyle(
+                NotificationCompat.BigPictureStyle()
+                    .bigPicture(bitmap)
+                    // The type is already in the small icon and the colour, so the big slot is left
+                    // to the picture rather than repeating the app icon over it.
+                    .bigLargeIcon(null as android.graphics.Bitmap?)
+                    .setSummaryText(body)
+            )
+            .build()
+        runCatching { manager.notify(id, withPicture) }
+    }
+
+    /**
+     * One thread for pictures, so several posts arriving together are fetched in turn instead of
+     * starting a thread each. The work ends with the process; nothing waits on it.
+     */
+    private val pictureLoader: java.util.concurrent.ExecutorService =
+        java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "notification-picture").apply { isDaemon = true }
+        }
 
     private fun channelOf(note: ChannelNotification): String =
         if (note.channel == ChannelNotification.Channel.URGENT) CHANNEL_URGENT else CHANNEL_POSTS

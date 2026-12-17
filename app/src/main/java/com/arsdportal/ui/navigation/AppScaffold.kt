@@ -432,13 +432,22 @@ fun MainAppScaffold(
                     .widthIn(max = 600.dp)
                     .fillMaxWidth()
             ) {
-                // One screen is composed at a time: a fade would draw the outgoing and incoming screens
-                // together, so a tap or focus landing in that window would hit the screen
-                // on its way out, and both screens would read as one.
+                // One screen is composed at a time: a crossfade would draw the outgoing and incoming
+                // screens together, so a tap or focus landing in that window would hit the screen
+                // on its way out, and both screens would read as one. ScreenMotionHost keeps that
+                // promise and still moves: the new screen arrives from the side of the tab it is, or
+                // rises into place when it is a screen opened from one, and the old one is never
+                // drawn at all. With reduce motion on it is a plain swap on the first frame.
+                //
                 // A re-tap on the tab that is already open changes reselectTick, which rebuilds the
                 // screen the student is looking at. Those screens keep their list state inside
                 // themselves, so a rebuild is what puts the list back at the top; nothing outside
-                // the screen moves, because the route has not changed.
+                // the screen moves, because the route has not changed and the motion is keyed on it.
+                ScreenMotionHost(
+                    route = route,
+                    backStackDepth = state.backStack.size,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                 key(reselectTick) {
                     when (route) {
                         AppRoute.Home -> HomeScreen(
@@ -663,6 +672,7 @@ fun MainAppScaffold(
                             onBackStep = { step -> webBackStep.value = step }
                         )
                     }
+                }
                 }
             }
         }

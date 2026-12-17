@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  गिनती और उसके साथ का शब्द, Android के अपने plural तरीके से.
+
+  हिंदी में एक और बाकी के लिए अलग शब्द नहीं होता ("1 क्लास", "3 क्लास"), इसलिए दोनों
+  रूप एक जैसे दिख सकते हैं; वो गलती नहीं है. जो अलग होता है वो है वाक्य: "अगली क्लास में
+  आएं" और "अगली 3 क्लास में आएं". Placeholder (%1$d, %2$s) वही रहते हैं जो अंग्रेज़ी में हैं.
+-->
+<resources>
+    <plurals name="classes">
+        <item quantity="one">%1$d क्लास</item>
+        <item quantity="other">%1$d क्लास</item>
+    </plurals>
+    <plurals name="attend_next">
+        <item quantity="one">%2$s%% तक पहुँचने के लिए अगली क्लास में आएं</item>
+        <item quantity="other">%2$s%% तक पहुँचने के लिए अगली %1$d क्लास में आएं</item>
+    </plurals>
+    <plurals name="can_miss">
+        <item quantity="one">एक क्लास छोड़ सकते हैं और फिर भी %2$s%% या ऊपर रहेंगे</item>
+        <item quantity="other">%1$d क्लास छोड़ सकते हैं और फिर भी %2$s%% या ऊपर रहेंगे</item>
+    </plurals>
+    <plurals name="more_classes">
+        <item quantity="one">%1$d और क्लास</item>
+        <item quantity="other">%1$d और क्लास</item>
+    </plurals>
+    <plurals name="papers">
+        <item quantity="one">%1$d पेपर</item>
+        <item quantity="other">%1$d पेपर</item>
+    </plurals>
+    <plurals name="more_papers">
+        <item quantity="one">%1$d और पेपर</item>
+        <item quantity="other">%1$d और पेपर</item>
+    </plurals>
+    <plurals name="notices">
+        <item quantity="one">%1$d सूचना</item>
+        <item quantity="other">%1$d सूचनाएं</item>
+    </plurals>
+    <plurals name="unread_notices">
+        <item quantity="one">%1$d सूचना पढ़ी नहीं</item>
+        <item quantity="other">%1$d सूचनाएं पढ़ी नहीं</item>
+    </plurals>
+    <plurals name="more_posts">
+        <item quantity="one">%1$d और पोस्ट</item>
+        <item quantity="other">%1$d और पोस्ट</item>
+    </plurals>
+    <plurals name="more_circulars">
+        <item quantity="one">%1$d और सर्कुलर</item>
+        <item quantity="other">%1$d और सर्कुलर</item>
+    </plurals>
+    <plurals name="sheets">
+        <item quantity="one">%1$d शीट</item>
+        <item quantity="other">%1$d शीट</item>
+    </plurals>
+    <plurals name="nep_sheets">
+        <item quantity="one">%1$d NEP शीट</item>
+        <item quantity="other">%1$d NEP शीट</item>
+    </plurals>
+    <plurals name="pages">
+        <item quantity="one">%1$d पेज</item>
+        <item quantity="other">%1$d पेज</item>
+    </plurals>
+    <plurals name="sections">
+        <item quantity="one">%1$d सेक्शन</item>
+        <item quantity="other">%1$d सेक्शन</item>
+    </plurals>
+    <plurals name="subjects">
+        <item quantity="one">%1$d सब्जेक्ट</item>
+        <item quantity="other">%1$d सब्जेक्ट</item>
+    </plurals>
+    <plurals name="timetable_slots">
+        <item quantity="one">%1$d टाइमटेबल स्लॉट</item>
+        <item quantity="other">%1$d टाइमटेबल स्लॉट</item>
+    </plurals>
+</resources>
