@@ -229,7 +229,7 @@ object LegalContent {
 
         Google's Firebase notification service is also used to deliver notifications to your device.
 
-The application does not download information from the developer's notification server. Its connection to that server is used to register your notification token.
+        The application does not download information from the developer's notification server. Its connection to that server is used to register your notification token.
 
         Receiving notifications is your choice. You can manage or disable them at any time through your phone's settings.
 
