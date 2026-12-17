@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -773,7 +774,8 @@ internal fun BottomTabBar(
                 letterSpacing = 0.sp
             )
             // What one tab gets: the row's own padding and the four gaps come off the width first.
-            val slot = (maxWidth - ROW_PADDING * 2 - GAP * 4) / 5
+            val barWidth = maxWidth
+            val slot = (barWidth - ROW_PADDING * 2 - GAP * 4) / 5
             val usable = slot - ITEM_PADDING * 2
             // Whether the five names fit on one line each, measured rather than assumed: the text
             // setting is the student's, so "does it fit" is a question about their phone and their
@@ -808,7 +810,13 @@ internal fun BottomTabBar(
                         unreadCount = if (tab == PrimaryTab.NOTICES) unreadCount else 0,
                         showLabel = showLabel,
                         labelFontSize = if (showLabel) {
-                            labelSizeFor(labels[index], baseStyle, measurer, usable, density)
+                            // A name is allowed the whole bar when its neighbours draw none: the
+                            // slot it sits over is not the room it has.
+                            labelSizeFor(
+                                labels[index], baseStyle, measurer,
+                                if (allFiveFit) usable else barWidth - ROW_PADDING * 2,
+                                density
+                            )
                         } else {
                             BASE_LABEL_SP.sp
                         },
@@ -970,7 +978,13 @@ private fun RowScope.TabBarItem(
         }
         Spacer(Modifier.height(4.dp))
         Box(
-            modifier = Modifier.height(lineHeight),
+            modifier = Modifier
+                .height(lineHeight)
+                // Measured with no width limit and then centred on its own tab: at a large text
+                // setting the four neighbouring tabs draw no name, so the space beside this one is
+                // empty and the name is allowed to sit across it instead of being cut at the
+                // edge of a fifth of the bar.
+                .wrapContentWidth(Alignment.CenterHorizontally, unbounded = true),
             contentAlignment = Alignment.Center
         ) {
             if (showLabel) {
