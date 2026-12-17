@@ -103,7 +103,10 @@ object ProfileImages {
         code == HttpURLConnection.HTTP_NOT_FOUND -> PictureFetch.NotUploaded
         code != HttpURLConnection.HTTP_OK -> PictureFetch.Unknown
         contentType.orEmpty().lowercase(Locale.US).startsWith("image/") -> PictureFetch.Stored
-        else -> PictureFetch.NotUploaded
+        // A 200 that is not an image is the app not knowing what it got. It used to be read as
+        // "the portal has no picture", which deleted the face already on the phone because some
+        // proxy answered with a page. Only a 404 says the student uploaded nothing.
+        else -> PictureFetch.Unknown
     }
 
     /** Removes both pictures from the phone, for a sign-out. */
@@ -117,25 +120,82 @@ object ProfileImages {
         it.exists() && it.length() >= SealedBytes.MIN_SEALED_BYTES
     }
 
+    /** How many redirects one picture fetch may follow. */
+    private const val MAX_REDIRECTS = 4
+
+    /** A photograph is a few hundred kilobytes; anything past this is not one. */
+    private const val MAX_PICTURE_BYTES = 4_000_000
+
+    /**
+     * Whether this address may be read for a picture: HTTPS on one of the college's own hosts.
+     * A picture is a face, so a redirect to anywhere else is not followed at all.
+     */
+    internal fun isPortalPictureAddress(url: String): Boolean {
+        if (!url.startsWith("https://", ignoreCase = true)) return false
+        val host = runCatching { URL(url).host }.getOrNull()?.lowercase(Locale.US) ?: return false
+        return host == "arsdcollege.in" || host.endsWith(".arsdcollege.in") ||
+            host == "arsdcollege.ac.in" || host.endsWith(".arsdcollege.ac.in")
+    }
+
     private fun fetch(url: String, ctx: Context, signature: Boolean): PictureFetch {
         var conn: HttpURLConnection? = null
         return try {
-            conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 15_000
-                readTimeout = 20_000
-                instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "ARSD-Campus")
+            var target = url
+            var hops = 0
+            while (true) {
+                // Checked on every hop, including the first. The built-in follow had no limit on
+                // either the number of hops or the host, so one redirect was enough to read the
+                // answer from another site and store it on the phone as the student's face.
+                if (!isPortalPictureAddress(target)) return PictureFetch.Unknown
+                conn = (URL(target).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15_000
+                    readTimeout = 20_000
+                    instanceFollowRedirects = false
+                    setRequestProperty("User-Agent", "ARSD-Campus")
+                }
+                val code = conn.responseCode
+                if (code in 300..399) {
+                    val next = conn.getHeaderField("Location") ?: return PictureFetch.Unknown
+                    val resolved = runCatching { URL(URL(target), next).toString() }.getOrNull()
+                        ?: return PictureFetch.Unknown
+                    conn.disconnect()
+                    conn = null
+                    if (hops >= MAX_REDIRECTS) return PictureFetch.Unknown
+                    hops++
+                    target = resolved
+                    continue
+                }
+                // A missing picture comes back as a page, so the type is checked and not only
+                // the code.
+                val outcome = pictureOutcomeFor(code, conn.contentType)
+                if (outcome != PictureFetch.Stored) return outcome
+                val bytes = conn.inputStream.use { readCapped(it) } ?: return PictureFetch.Unknown
+                if (bytes.isEmpty()) return PictureFetch.Unknown
+                return if (store(ctx, signature, bytes)) PictureFetch.Stored else PictureFetch.Unknown
             }
-            // A missing picture comes back as a page, so the type is checked and not only the code.
-            val outcome = pictureOutcomeFor(conn.responseCode, conn.contentType)
-            if (outcome != PictureFetch.Stored) return outcome
-            val bytes = conn.inputStream.use { it.readBytes() }
-            if (bytes.isEmpty()) return PictureFetch.Unknown
-            if (store(ctx, signature, bytes)) PictureFetch.Stored else PictureFetch.Unknown
         } catch (_: Exception) {
             PictureFetch.Unknown
         } finally {
             conn?.disconnect()
         }
+    }
+
+    /**
+     * The stream's bytes, or null once it passes [MAX_PICTURE_BYTES]. readBytes() had no cap at
+     * all, so an answer that never ended would have been held in memory in full before anything
+     * looked at it.
+     */
+    private fun readCapped(input: java.io.InputStream): ByteArray? {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(16 * 1024)
+        var total = 0
+        while (true) {
+            val read = input.read(buf)
+            if (read <= 0) break
+            total += read
+            if (total > MAX_PICTURE_BYTES) return null
+            out.write(buf, 0, read)
+        }
+        return out.toByteArray()
     }
 }

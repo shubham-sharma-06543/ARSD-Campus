@@ -24,11 +24,25 @@ class ProfilePictureFetchTest {
     }
 
     @Test
-    fun aPageWhereAPictureShouldBeMeansNoPictureWasUploaded() {
+    fun aTwoHundredThatIsNotAnImageIsCouldNotTell() {
+        // This used to read as "no picture uploaded", and that deleted the face already on the
+        // phone whenever a proxy answered with a page. Only a 404 is the portal saying the student
+        // uploaded nothing; a 200 that is not an image is the app not knowing what it got.
         assertEquals(
-            PictureFetch.NotUploaded,
+            PictureFetch.Unknown,
             ProfileImages.pictureOutcomeFor(HttpURLConnection.HTTP_OK, "text/html; charset=utf-8")
         )
+        assertFalse(ProfileImages.shouldDropSavedPicture(PictureFetch.Unknown))
+    }
+
+    @Test
+    fun aPictureIsOnlyEverReadFromTheCollegesOwnHosts() {
+        assertTrue(ProfileImages.isPortalPictureAddress("https://arsdcollege.in/Photo/24_10001_Photo.jpg"))
+        assertTrue(ProfileImages.isPortalPictureAddress("https://www.arsdcollege.in/Photo/x.jpg"))
+        // A redirect to anywhere else, an insecure address, and a lookalike domain are all refused.
+        assertFalse(ProfileImages.isPortalPictureAddress("https://evil.example/x.jpg"))
+        assertFalse(ProfileImages.isPortalPictureAddress("https://arsdcollege.in.evil.example/x.jpg"))
+        assertFalse(ProfileImages.isPortalPictureAddress("http://arsdcollege.in/Photo/x.jpg"))
     }
 
     @Test
