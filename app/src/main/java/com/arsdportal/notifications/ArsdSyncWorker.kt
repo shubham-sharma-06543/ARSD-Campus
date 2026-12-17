@@ -65,6 +65,10 @@ class ArsdSyncWorker(
         }
 
         ExamsRepository.init(ctx)
+        // A registration that failed when the app was last opened is tried again here, so a phone
+        // that is never opened again still gets its token to the server. It gates itself: no
+        // permission, no token, a recent success or a recent failure all return without a request.
+        runCatching { PushRegistration.maybeRegister(ctx, store) }
         val repo = PortalRepository(store)
         val before = store.loadSnapshot()
         // This worker only runs on the clock the student set, so it signs in each time it runs
@@ -73,16 +77,26 @@ class ArsdSyncWorker(
             try {
                 repo.refresh(force = true)
             } catch (_: SessionExpiredException) {
+                // The record is kept and the student is told when he next opens the app. The log
+                // keeps the reason, so a check that stopped working has an answer later.
+                SyncLog.record(ctx, "background check: portal session ended, sign-in needed")
                 repo.clearAuthOnly()
                 store.loadSnapshot()
             } catch (_: LoginFailedException) {
+                SyncLog.record(ctx, "background check: portal refused the sign-in, sign-in needed")
                 repo.clearAuthOnly()
                 store.loadSnapshot()
             } catch (_: NetworkUnavailableException) {
-                return Result.retry()
+                // Two tries, then it waits for the next scheduled run. A retry that never stops
+                // kept this worker asking a portal that was down for hours, and the next run is
+                // an hour away anyway.
+                SyncLog.record(ctx, "background check: could not reach the portal")
+                return retryOrWait()
             } catch (_: PortalUnavailableException) {
-                return Result.retry()
+                SyncLog.record(ctx, "background check: the portal did not answer")
+                return retryOrWait()
             } catch (_: Exception) {
+                SyncLog.record(ctx, "background check: something else went wrong")
                 store.loadSnapshot()
             }
         } else {
@@ -100,8 +114,19 @@ class ArsdSyncWorker(
         return Result.success()
     }
 
+    /**
+     * A failed check is retried twice with WorkManager's own backoff, then left to the next
+     * scheduled run. Unbounded retries are the one thing a background worker must not do: the
+     * portal being down is not fixed by asking it again every thirty seconds.
+     */
+    private fun retryOrWait(): Result =
+        if (runAttemptCount < MAX_RETRIES_PER_RUN) Result.retry() else Result.success()
+
     companion object {
         private const val WORK_NAME = "arsd_background_sync_alerts"
+
+        /** How many times one scheduled run may retry before it waits for the next one. */
+        internal const val MAX_RETRIES_PER_RUN = 2
 
         /** Whether anything in the app still wants a background refresh. */
         internal fun shouldRefreshInBackground(alertsOn: Boolean, widgetPlaced: Boolean): Boolean =
