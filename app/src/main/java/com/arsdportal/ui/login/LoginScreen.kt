@@ -111,7 +111,10 @@ fun LoginScreen(
 
     var roll by rememberSaveable { mutableStateOf(savedRoll) }
     var name by rememberSaveable { mutableStateOf(savedName) }
-    var password by rememberSaveable { mutableStateOf("") }
+    // Not rememberSaveable, on purpose: saved instance state is written into a Bundle the system
+    // may keep, and a password does not belong there. Losing it after a process death costs one
+    // retype, because it is already in the encrypted store.
+    var password by remember { mutableStateOf("") }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
     var showHelp by rememberSaveable { mutableStateOf(false) }
     var legalPage by rememberSaveable { mutableStateOf<EntryLegalPage?>(null) }

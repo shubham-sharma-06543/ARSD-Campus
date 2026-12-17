@@ -1335,9 +1335,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             } catch (e: CertificateProblemException) {
-                showTransient(
-                    "The college site's security certificate has a problem, so nothing new could be fetched."
-                )
+                // No transient message here. The line it writes lives in the shell, which is not
+                // composed while the sign-in screen is up: the message would be set, never seen,
+                // and could still be sitting there the next time the shell draws. The sign-in
+                // screen's own banner says what happened, and it is the only voice for this.
                 // Never continue a session over plain HTTP. The session is closed and what is on
                 // screen stays as saved data with its own fetch time.
                 repo.clearAuthOnly()
@@ -1358,7 +1359,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             } catch (_: NetworkUnavailableException) {
-                showTransient("No connection, so nothing new was fetched. Showing saved data.")
+                // Same reason as the certificate path above: the banner under the fields is where
+                // this is said, and the shell's line is not on screen to say it.
                 _state.update {
                     it.copy(
                         loginBusy = false,
