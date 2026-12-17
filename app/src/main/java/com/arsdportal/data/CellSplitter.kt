@@ -59,6 +59,9 @@ object CellSplitter {
     fun namesATeacher(part: String, knownTeachers: Set<String> = emptySet()): Boolean {
         val tokens = part.split(Regex("[\\s,;/()]+")).filter { it.isNotBlank() }
         if (tokens.any { TITLE.matches(it.trim('.')) }) return true
+        // A title fused to the name ("Dr.S.N.Dubey") is how the real sheets print a teacher, and
+        // the title alone only matches when it stands on its own.
+        if (tokens.any { TITLE_FUSED.containsMatchIn(it) }) return true
         if (knownTeachers.isEmpty()) return false
         return tokens.any { it.lowercase(Locale.US) in knownTeachers }
     }
@@ -135,6 +138,7 @@ object CellSplitter {
         RegexOption.IGNORE_CASE
     )
     private val TITLE = Regex("^(?:DR|PROF|MR|MS|MRS)\\.?$", RegexOption.IGNORE_CASE)
+    private val TITLE_FUSED = Regex("^(?:DR|PROF|MR|MS|MRS)\\.", RegexOption.IGNORE_CASE)
     private val SECTION_TOKEN = Regex("^[IVX]{1,4}[-–][A-F]$", RegexOption.IGNORE_CASE)
 
     private fun looksLikeSubjectToken(token: String): Boolean {

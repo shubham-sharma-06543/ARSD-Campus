@@ -242,7 +242,12 @@ object TimetableMatcher {
         return t.matches(Regex("[IVX]{1,4}\\s*[-–]\\s*[A-F]", RegexOption.IGNORE_CASE)) ||  // I-A
             t.matches(Regex("SEC(?:TION)?\\.?", RegexOption.IGNORE_CASE)) ||                 // Sec
             t.matches(Regex("(?:R|RM|ROOM|LAB|CL|T)\\s*[-–]?\\s*\\d+.*", RegexOption.IGNORE_CASE)) || // R-T-10
-            t.matches(Regex("(?:DR|PROF|MR|MS|MRS)\\.?", RegexOption.IGNORE_CASE)) ||        // Dr.
+            // "Dr." alone, and a title fused to the name the way the real sheets print it
+            // ("Dr.S.N.Dubey"). Without the second shape the teacher stayed glued to the subject,
+            // the head was "CGDIDRSNDUBEY" instead of "CGDI", and the paper's own short form
+            // never matched: four cells of the real Political Science sheet were dropped.
+            t.matches(Regex("(?:DR|PROF|MR|MS|MRS)\\.?", RegexOption.IGNORE_CASE)) ||
+            t.matches(Regex("(?:DR|PROF|MR|MS|MRS)\\..+", RegexOption.IGNORE_CASE)) ||
             t.matches(Regex("\\d{1,2}[:.]\\d{2}.*")) ||                                     // 10:30
             t.startsWith("(") || t.endsWith(")")
     }

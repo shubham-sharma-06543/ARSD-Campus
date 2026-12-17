@@ -67,6 +67,28 @@ class TimetableMatcherTest {
     }
 
     @Test
+    fun aTeacherFusedToTheSubjectDoesNotHideThePapersShortForm() {
+        // The real Political Science sheet prints "CGDI III-A R-T-3 Dr.S.N.Dubey", and the subject
+        // reaches the matcher with the teacher still glued on. The head is CGDI, not
+        // CGDIDRSNDUBEY, so the paper's own short form still finds it.
+        val fused = listOf(
+            RegisteredPaper(
+                "2322101102",
+                "Constitutional Government and Democracy in India",
+                listOf("Dr. S.N. Dubey")
+            )
+        )
+        assertEquals(
+            "Constitutional Government and Democracy in India",
+            (TimetableMatcher.resolve("CGDI Dr.S.N.Dubey", "", fused) as? TimetableMatch.Resolved)?.paper?.name
+        )
+        assertEquals(
+            "Constitutional Government and Democracy in India",
+            (TimetableMatcher.resolve("CGDI III-A R-T-3 Dr.S.N.Dubey", "", fused) as? TimetableMatch.Resolved)?.paper?.name
+        )
+    }
+
+    @Test
     fun aTeacherWhoTeachesTwoPapersOnlyDecidesWhenSomethingElseAgrees() {
         // The teacher rung is weak evidence on its own: picking between two papers a teacher
         // teaches would put the wrong class on a student's timetable.

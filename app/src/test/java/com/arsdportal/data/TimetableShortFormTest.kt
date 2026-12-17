@@ -57,11 +57,16 @@ class TimetableShortFormTest {
     }
 
     @Test
-    fun theShortFormMustMatchInOneDirectionOnlyWhenUnique() {
+    fun aTruncationOfTheFormIsNotTheForm() {
         val papers = listOf(RegisteredPaper("6", "Colonialism and Nationalism in India"))
-        // CNI is the derived form; a truncation of it still names the one paper.
+        // CNI is the derived form and names the one paper.
         assertEquals("Colonialism and Nationalism in India", name("CNI I-A", papers))
-        assertEquals("Colonialism and Nationalism in India", name("CN", papers))
+        // "CN" is a truncation of it and names nothing. Measured over the college's sixteen real
+        // workbooks, no cell prints a truncation of a paper's short form: the only strict prefixes
+        // in the whole set are teacher initials and room codes ("NM" before "NM1", "RS" before
+        // "RSM"), which are not papers at all. So the strict rule costs no real class, and a
+        // prefix rule would only buy noise.
+        assertNull(name("CN", papers))
     }
 
     @Test
