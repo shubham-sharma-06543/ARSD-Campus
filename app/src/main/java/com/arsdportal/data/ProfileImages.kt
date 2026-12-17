@@ -124,7 +124,7 @@ object ProfileImages {
     private const val MAX_REDIRECTS = 4
 
     /** A photograph is a few hundred kilobytes; anything past this is not one. */
-    private const val MAX_PICTURE_BYTES = 4_000_000
+    private const val MAX_PICTURE_BYTES = 8_000_000
 
     /**
      * Whether this address may be read for a picture: HTTPS on one of the college's own hosts.
