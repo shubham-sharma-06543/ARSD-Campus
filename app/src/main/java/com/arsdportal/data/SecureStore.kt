@@ -136,9 +136,18 @@ class SecureStore(context: Context) {
 
     /** The change list of the version installed through the app, so Settings can show it. */
 
+    /** The release a student asked not to be offered again, by its tag. */
     var dismissedUpdateTag: String
         get() = prefs.getString("dismissedUpdateTag", "") ?: ""
         set(v) = prefs.edit().putString("dismissedUpdateTag", v).apply()
+
+    /**
+     * The release a background check found, so the app can show it when it opens instead of
+     * asking GitHub the same question again with the request it has already spent.
+     */
+    var offeredUpdateJson: String
+        get() = prefs.getString("offeredUpdateJson", "") ?: ""
+        set(v) = prefs.edit().putString("offeredUpdateJson", v).apply()
 
     /** Persisted pending update metadata so granting Unknown App Sources survives process restart. */
     var pendingUpdateJson: String

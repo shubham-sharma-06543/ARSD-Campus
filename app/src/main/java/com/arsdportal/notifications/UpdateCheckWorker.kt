@@ -40,11 +40,24 @@ class UpdateCheckWorker(
         }
         return when (val result = AppUpdater.checkForUpdate()) {
             is UpdateCheckResult.Available -> {
-                ArsdAlerts.notifyUpdateAvailable(
-                    context = applicationContext,
-                    versionName = result.info.versionName,
-                    tagName = result.info.tagName
-                )
+                // The answer is written down as well as announced. The app reads it when it opens,
+                // so the student sees the same release without a second question to GitHub, and
+                // the request this worker spent is the one the whole phone gets for six hours.
+                store.lastUpdateCheckAt = now
+                if (store.dismissedUpdateTag != result.info.tagName) {
+                    store.offeredUpdateJson = result.info.toJsonString()
+                    ArsdAlerts.notifyUpdateAvailable(
+                        context = applicationContext,
+                        versionName = result.info.versionName,
+                        tagName = result.info.tagName
+                    )
+                }
+                Result.success()
+            }
+            is UpdateCheckResult.UpToDate,
+            UpdateCheckResult.NoReleaseYet -> {
+                store.lastUpdateCheckAt = now
+                store.offeredUpdateJson = ""
                 Result.success()
             }
             UpdateCheckResult.RateLimited -> {
@@ -52,8 +65,8 @@ class UpdateCheckWorker(
                 store.updateCooldownUntil = com.arsdportal.core.UpdateCheckPolicy.cooldownUntil(now)
                 Result.success()
             }
-            // Every other answer means there is nothing worth a notification. A failed check is
-            // not retried straight away: the next scheduled run tries again.
+            // Every other answer means there is nothing worth a notification, and nothing is
+            // written down: a failed check is not an answer, so the app may still ask when it opens.
             else -> Result.success()
         }
     }

@@ -487,7 +487,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             checkedAtMillis = store.lastUpdateCheckAt,
             dismissedBannerTag = store.dismissedUpdateTag
         )
-        return restorePendingDownload(base) ?: base
+        return restorePendingDownload(base) ?: restoreOfferedUpdate(base)
     }
 
     /** A download that had already finished when the app last closed, still ready to install. */
@@ -515,6 +515,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 showDialog = false
             )
         }.getOrNull()
+    }
+
+    /**
+     * The release a background check found while the app was closed. It is shown without asking
+     * GitHub again: the check that found it already spent this phone's share of the hour's requests.
+     */
+    private fun restoreOfferedUpdate(base: AppUpdateUiState): AppUpdateUiState {
+        if (store.offeredUpdateJson.isBlank()) return base
+        val offered = AppUpdateInfo.fromJsonString(store.offeredUpdateJson)
+        if (offered == null ||
+            AppUpdater.compareVersions(offered.versionName, BuildConfig.VERSION_NAME) <= 0
+        ) {
+            store.offeredUpdateJson = ""
+            return base
+        }
+        return base.copy(available = offered)
     }
 
     private fun persistPendingUpdate(info: AppUpdateInfo?, apkPath: String?, needsPerm: Boolean) {
@@ -2304,6 +2320,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 is UpdateCheckResult.Available -> {
                     val skipped = store.dismissedUpdateTag == result.info.tagName
                     val offeredTag = result.info.tagName
+                    // Kept, so the row on Home and the profile row say the same thing after a
+                    // restart as they do now.
+                    store.offeredUpdateJson = result.info.toJsonString()
                     _state.update { cur ->
                         val prevInfo = cur.updateState.available
                         val sameRelease = prevInfo?.tagName == result.info.tagName
@@ -2361,6 +2380,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 is UpdateCheckResult.UpToDate,
                 UpdateCheckResult.NoReleaseYet -> {
                     store.pendingUpdateJson = ""
+                    store.offeredUpdateJson = ""
                     _state.update {
                         it.copy(
                             updateState = it.updateState.copy(
