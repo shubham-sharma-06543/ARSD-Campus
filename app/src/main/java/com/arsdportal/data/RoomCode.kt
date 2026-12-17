@@ -21,7 +21,14 @@ object RoomCode {
      * "NO" was found too and is deliberately absent: every "NO-6" is the tail of "Room no. 6", so
      * NO is the word "no", not a room prefix.
      */
-    private val HALL_PREFIXES = setOf("CD", "CL", "LAB", "SB", "NM", "DC", "IMA", "IMI")
+    // Measured over the sixteen workbooks on the college's timetable page, counting every
+    // hall-shaped token in every cell: CD 148, DC 98, LAB 41, CL 38, IMI 9, IMA 9, NM 6, SB 4,
+    // AQM 4, RT 3, AMP 2, RM 2, and BL, which the AEC sheet prints as a bare token ("EVS Theory
+    // BL AS"). The lookalikes the same sweep found are deliberately absent: GE 57, DSC 10 and
+    // DSE 6 are course categories, not places, and a set that took them would strip them out of
+    // paper names and print a room the student does not have.
+    private val HALL_PREFIXES =
+        setOf("CD", "CL", "LAB", "SB", "NM", "DC", "IMA", "IMI", "AQM", "AMP", "RM", "BL")
 
     /** An R or RR prefix, an optional T for tutorial, an optional hall prefix, then a number. */
     private val SHAPE = Regex(
@@ -46,7 +53,9 @@ object RoomCode {
         val number = m.groupValues[4]
         // Every part is optional in the shape, so bare separators match. A room says which one.
         if (number.isEmpty() && tutorial.isEmpty()) return null
-        if (hall.isEmpty() && number.isEmpty()) return null
+        // "RT" is a tutorial room with no number, which the real sheets print. It used to be
+        // refused here, so a place the sheet stated was not read at all.
+        if (hall.isEmpty() && number.isEmpty() && tutorial.isEmpty()) return null
         // A bare number is not a room: the sheets are full of standalone numbers, and reading one
         // as a room would strip it out of a paper's name and print a room the student does not have.
         if (prefix.isEmpty() && tutorial.isEmpty() && hall.isEmpty()) return null
