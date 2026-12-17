@@ -51,6 +51,7 @@ import com.arsdportal.data.CollegeWebsiteClient
 import com.arsdportal.data.NoticeCategory
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.EmptyOrErrorState
+import com.arsdportal.ui.components.PillLabel
 import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.SearchBarField
 import com.arsdportal.ui.components.StatusBanner
@@ -324,41 +325,21 @@ fun NoticesScreen(
                                     modifier = Modifier.weight(1f).padding(top = Spacing.tight)
                                 ) {
                                     if (isNew) {
-                                        Surface(
-                                            shape = MaterialTheme.shapes.extraSmall,
-                                            color = MaterialTheme.colorScheme.tertiaryContainer
-                                        ) {
-                                            Text(
-                                                text = stringResource(R.string.notices_badge_new),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
-                                    }
-                                    Surface(
-                                        shape = MaterialTheme.shapes.extraSmall,
-                                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-                                    ) {
-                                        Text(
-                                            text = notice.category.label,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        PillLabel(
+                                            text = stringResource(R.string.notices_badge_new),
+                                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer
                                         )
                                     }
+                                    // The category was the one pill in the row drawn at 65% opacity,
+                                    // which made it read as a lesser label than the two beside it.
+                                    PillLabel(text = notice.category.label)
                                     if (isForCourse) {
-                                        Surface(
-                                            shape = MaterialTheme.shapes.extraSmall,
-                                            color = MaterialTheme.colorScheme.secondaryContainer
-                                        ) {
-                                            Text(
-                                                text = stringResource(R.string.notices_badge_course),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
+                                        PillLabel(
+                                            text = stringResource(R.string.notices_badge_course),
+                                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                                        )
                                     }
                                     Text(
                                         text = listOf(notice.dateText, notice.attachmentType)

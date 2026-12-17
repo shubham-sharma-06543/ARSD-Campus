@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -750,7 +751,6 @@ internal fun BottomTabBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             PrimaryTab.entries.forEach { tab ->
-                val selected = activeTab == tab
                 val labelRes = when (tab) {
                     PrimaryTab.HOME -> R.string.tab_home
                     PrimaryTab.ATTENDANCE -> R.string.tab_attendance
@@ -758,87 +758,19 @@ internal fun BottomTabBar(
                     PrimaryTab.NOTICES -> R.string.tab_notices
                     PrimaryTab.PROFILE -> R.string.tab_profile
                 }
-                val label = stringResource(labelRes)
-                val count = if (tab == PrimaryTab.NOTICES) unreadCount else 0
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 56.dp)
-                        .selectable(
-                            selected = selected,
-                            role = Role.Tab,
-                            onClick = { onSelect(tab) }
-                        )
-                        .padding(horizontal = 2.dp, vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Box(contentAlignment = Alignment.TopEnd) {
-                        Icon(
-                            imageVector = when (tab) {
-                                PrimaryTab.HOME -> Icons.Filled.Home
-                                PrimaryTab.ATTENDANCE -> Icons.Filled.CheckCircle
-                                PrimaryTab.ACADEMICS -> Icons.AutoMirrored.Filled.MenuBook
-                                PrimaryTab.NOTICES -> Icons.Filled.Notifications
-                                PrimaryTab.PROFILE -> Icons.Filled.Person
-                            },
-                            contentDescription = null,
-                            tint = if (selected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            }
-                        )
-                        if (count > 0) {
-                            // Read before the modifier: a resource lookup is composable, and the
-                            // lambda inside semantics { } is not.
-                            val unreadText = pluralStringResource(R.plurals.unread_notices, count, count)
-                            Badge(
-                                modifier = Modifier.semantics { contentDescription = unreadText }
-                            ) {
-                                Text(if (count > 9) "9+" else count.toString())
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = label,
-                        // Ten sp with no letter spacing, down from the 11 sp the shipped bar
-                        // drew: five names do not fit on the narrowest phone at 11 sp. It scales
-                        // with the text setting like every other size in the app, so a student at
-                        // 1.5x reads it at 15 sp. The render test that would prove the fit has not
-                        // run yet, because GitHub Actions are off.
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 10.sp,
-                            letterSpacing = 0.sp,
-                            // Colour is not the only signal: the selected name is bold as well.
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-                        ),
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        // The name is never cut. It wraps, and the bar grows with it, which is the
-                        // only way five names and a large text setting can both be true.
-                        maxLines = 3,
-                        softWrap = true,
-                        textAlign = TextAlign.Center
-                    )
-                    // A second signal beside the tint and the weight: a bar under the selected
-                    // tab, so colour is never the only thing that says which tab is open.
-                    Box(
-                        modifier = Modifier
-                            .padding(top = 4.dp)
-                            .width(20.dp)
-                            .height(3.dp)
-                            .clip(MaterialTheme.shapes.extraSmall)
-                            .background(
-                                if (selected) MaterialTheme.colorScheme.primary
-                                else Color.Transparent
-                            )
-                    )
-                }
+                TabBarItem(
+                    label = stringResource(labelRes),
+                    icon = when (tab) {
+                        PrimaryTab.HOME -> Icons.Filled.Home
+                        PrimaryTab.ATTENDANCE -> Icons.Filled.CheckCircle
+                        PrimaryTab.ACADEMICS -> Icons.AutoMirrored.Filled.MenuBook
+                        PrimaryTab.NOTICES -> Icons.Filled.Notifications
+                        PrimaryTab.PROFILE -> Icons.Filled.Person
+                    },
+                    selected = activeTab == tab,
+                    unreadCount = if (tab == PrimaryTab.NOTICES) unreadCount else 0,
+                    onClick = { onSelect(tab) }
+                )
             }
         }
     }
@@ -883,64 +815,102 @@ internal fun YouTabBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 halves.forEach { (label, icon, index) ->
-                    val selected = activeHalf == index
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 56.dp)
-                            .selectable(
-                                selected = selected,
-                                role = Role.Tab,
-                                onClick = { onSelect(index) }
-                            )
-                            .padding(horizontal = 2.dp, vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = if (selected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            }
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.sp,
-                                letterSpacing = 0.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-                            ),
-                            color = if (selected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            // The same treatment as the main bar: a name is never cut, it wraps and
-                            // the bar grows to hold it.
-                            maxLines = 3,
-                            softWrap = true,
-                            textAlign = TextAlign.Center
-                        )
-                        // The same second signal as the main bar, so the selected half is not told
-                        // by colour alone.
-                        Box(
-                            modifier = Modifier
-                                .padding(top = 4.dp)
-                                .width(20.dp)
-                                .height(3.dp)
-                                .clip(MaterialTheme.shapes.extraSmall)
-                                .background(
-                                    if (selected) MaterialTheme.colorScheme.primary
-                                    else Color.Transparent
-                                )
-                        )
-                    }
+                    TabBarItem(
+                        label = label,
+                        icon = icon,
+                        selected = activeHalf == index,
+                        onClick = { onSelect(index) }
+                    )
                 }
             }
         }
+    }
+}
+
+/**
+ * One item in the bottom bar: a mark, its name, and the same selected state for every bar.
+ *
+ * The five tabs and You's two halves are the same bar with different contents, so they are drawn by
+ * one function. They were two copies of this drawing, and a change to one - the size of the name,
+ * the mark under it - would have left the other behind without anything to catch it.
+ */
+@Composable
+private fun RowScope.TabBarItem(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    unreadCount: Int = 0
+) {
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .heightIn(min = 56.dp)
+            .selectable(
+                selected = selected,
+                role = Role.Tab,
+                onClick = onClick
+            )
+            .padding(horizontal = 2.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(contentAlignment = Alignment.TopEnd) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
+            if (unreadCount > 0) {
+                // Read before the modifier: a resource lookup is composable, and the lambda inside
+                // semantics { } is not.
+                val unreadText = pluralStringResource(R.plurals.unread_notices, unreadCount, unreadCount)
+                Badge(
+                    modifier = Modifier.semantics { contentDescription = unreadText }
+                ) {
+                    Text(if (unreadCount > 9) "9+" else unreadCount.toString())
+                }
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = label,
+            // Ten sp with no letter spacing, down from the 11 sp the shipped bar drew: five names do
+            // not fit on the narrowest phone at 11 sp. It scales with the text setting like every
+            // other size in the app, so a student at 1.5x reads it at 15 sp.
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 10.sp,
+                letterSpacing = 0.sp,
+                // Colour is not the only signal: the selected name is bold as well.
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+            ),
+            color = if (selected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            // The name is never cut. It wraps, and the bar grows with it, which is the only way five
+            // names and a large text setting can both be true.
+            maxLines = 3,
+            softWrap = true,
+            textAlign = TextAlign.Center
+        )
+        // A second signal beside the tint and the weight: a bar under the selected tab, so colour is
+        // never the only thing that says which tab is open.
+        Box(
+            modifier = Modifier
+                .padding(top = 4.dp)
+                .width(20.dp)
+                .height(3.dp)
+                .clip(MaterialTheme.shapes.extraSmall)
+                .background(
+                    if (selected) MaterialTheme.colorScheme.primary
+                    else Color.Transparent
+                )
+        )
     }
 }

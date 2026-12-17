@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.arsdportal.data.AcademicCalendarItem
 import com.arsdportal.data.CollegeSocietyItem
 import com.arsdportal.data.PublicLoadNotice
+import com.arsdportal.ui.components.PillLabel
 import com.arsdportal.ui.components.SavedListNotice
 import com.arsdportal.ui.components.publicEmptyTitle
 import com.arsdportal.data.CollegeWebsiteClient
@@ -254,17 +255,7 @@ fun AcademicCalendarScreen(
                                     modifier = Modifier.weight(1f).padding(end = 8.dp)
                                 )
                                 if (cal.isCurrent) {
-                                    Surface(
-                                        shape = MaterialTheme.shapes.extraSmall,
-                                        color = MaterialTheme.colorScheme.primaryContainer
-                                    ) {
-                                        Text(
-                                            text = "Current",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
+                                    PillLabel(text = "Current")
                                 }
                             }
                         }
@@ -461,17 +452,7 @@ fun ScholarshipsScreen(
                                 modifier = Modifier.weight(1f).padding(end = 8.dp)
                             )
                             if (isForCourse) {
-                                Surface(
-                                    shape = MaterialTheme.shapes.extraSmall,
-                                    color = MaterialTheme.colorScheme.primaryContainer
-                                ) {
-                                    Text(
-                                        text = "For your course",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
+                                PillLabel(text = "For your course")
                             }
                         }
                         Spacer(Modifier.height(4.dp))

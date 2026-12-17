@@ -38,6 +38,7 @@ import com.arsdportal.data.InAppDocument
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.CompactDropdownSelector
 import com.arsdportal.ui.components.EmptyOrErrorState
+import com.arsdportal.ui.components.PillLabel
 import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.SearchBarField
 import com.arsdportal.ui.components.SectionHeader
@@ -272,17 +273,7 @@ internal fun SyllabusTab(
                                         modifier = Modifier.weight(1f).padding(end = Spacing.insideCard)
                                     )
                                     if (match != null && match.reason.isNotBlank()) {
-                                        Surface(
-                                            shape = MaterialTheme.shapes.extraSmall,
-                                            color = MaterialTheme.colorScheme.primaryContainer
-                                        ) {
-                                            Text(
-                                                text = match.reason,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
+                                        PillLabel(text = match.reason)
                                     }
                                 }
                                 Spacer(Modifier.height(Spacing.hairline))

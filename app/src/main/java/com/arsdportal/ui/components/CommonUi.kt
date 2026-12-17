@@ -458,14 +458,15 @@ fun AccessibleSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            // The same floor as every other row and button in the app, from the one token.
+            .heightIn(min = Spacing.touchTarget)
             .toggleable(
                 value = checked,
                 enabled = enabled,
                 role = Role.Switch,
                 onValueChange = onCheckedChange
             )
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = Spacing.screen, vertical = Spacing.betweenCards),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f).padding(end = Spacing.betweenCards)) {
@@ -516,7 +517,7 @@ fun StatusBanner(
         border = BorderStroke(1.dp, border)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.medium),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // A shape as well as a colour: an error and a warning are told apart by the mark, not
@@ -1034,5 +1035,73 @@ fun SectionSwitchRow(
                 )
             }
         }
+    }
+}
+
+/**
+ * A small label that says one thing about the row it sits on: "New", a category, "For your course".
+ *
+ * Seven of these were drawn by hand across four screens, in three containers and one faded
+ * container that had no reason to be faded. One component, so the same kind of label looks the
+ * same wherever it appears, and a screen never picks its own tint for it.
+ */
+@Composable
+fun PillLabel(
+    text: String,
+    modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
+    contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer
+) {
+    Surface(shape = MaterialTheme.shapes.extraSmall, color = containerColor, modifier = modifier) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = contentColor,
+            modifier = Modifier.padding(horizontal = Spacing.small, vertical = Spacing.hairline)
+        )
+    }
+}
+
+/**
+ * A setting with a control beside it: its name, one line that says what it does, and the control.
+ *
+ * Four of these were drawn by hand in Settings and a fifth on the sign-in screen, each with its own
+ * padding. The rows carrying a dropdown sat 16dp from the card's edge while the switch rows in the
+ * same card sat at 32dp, so a card of mixed rows did not line up. This keeps the switch row's
+ * padding, which is what makes the two kinds of row agree.
+ */
+@Composable
+fun SettingRow(
+    title: String,
+    subtitle: String? = null,
+    modifier: Modifier = Modifier,
+    trailing: @Composable () -> Unit
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = Spacing.touchTarget)
+            .padding(horizontal = Spacing.screen, vertical = Spacing.betweenCards)
+            // One stop per row, as the switch rows have: the name, the line under it and the control
+            // are one setting, not three things to walk through.
+            .semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f).padding(end = Spacing.medium)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        trailing()
     }
 }

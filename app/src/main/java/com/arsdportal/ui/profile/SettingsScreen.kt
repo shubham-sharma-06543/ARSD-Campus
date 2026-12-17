@@ -49,6 +49,7 @@ import com.arsdportal.ui.components.CompactActionRow
 import com.arsdportal.ui.components.CompactDropdownSelector
 import com.arsdportal.ui.components.PortalStatusBanners
 import com.arsdportal.ui.components.SectionHeader
+import com.arsdportal.ui.components.SettingRow
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.formatRelativeSyncTime
 import com.arsdportal.ui.theme.Spacing
@@ -158,25 +159,10 @@ fun SettingsScreen(
         // ---- 1. How the app looks --------------------------------------------------------
         SectionHeader("Appearance")
         CleanSurfaceCard {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics(mergeDescendants = true) {},
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            SettingRow(
+                title = "Theme",
+                subtitle = "Light, dark, or follow the phone"
             ) {
-                Column(Modifier.weight(1f).padding(end = Spacing.medium)) {
-                    Text(
-                        text = "Theme",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Light, dark, or follow the phone",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
                 CompactDropdownSelector(
                     activeLabel = state.themeMode.label,
                     options = ThemeMode.entries.map { it to it.label },
@@ -190,25 +176,10 @@ fun SettingsScreen(
             }
             Spacer(Modifier.height(Spacing.small))
             SubtleDivider()
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics(mergeDescendants = true) {},
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            SettingRow(
+                title = stringResource(R.string.settings_text_size),
+                subtitle = stringResource(R.string.settings_text_size_hint)
             ) {
-                Column(Modifier.weight(1f).padding(end = Spacing.medium)) {
-                    Text(
-                        text = stringResource(R.string.settings_text_size),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = stringResource(R.string.settings_text_size_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
                 CompactDropdownSelector(
                     activeLabel = textScaleLabel(state.textScale),
                     options = TEXT_SCALES.map { it to textScaleLabel(it) },
@@ -365,25 +336,10 @@ fun SettingsScreen(
         // ---- 3. The number the app measures against --------------------------------------
         SectionHeader("Attendance target")
         CleanSurfaceCard {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics(mergeDescendants = true) {},
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            SettingRow(
+                title = "Minimum attendance target",
+                subtitle = "Used for shortage warnings and the what-if planner"
             ) {
-                Column(Modifier.weight(1f).padding(end = Spacing.medium)) {
-                    Text(
-                        text = "Minimum attendance target",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "Used for shortage warnings and the what-if planner",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
                 CompactDropdownSelector(
                     activeLabel = "${state.targetAttendancePercent}%",
                     options = listOf(67, 75, 85).map { it to "$it%" },
@@ -400,25 +356,10 @@ fun SettingsScreen(
         // ---- 4. When it looks in the background ------------------------------------------
         SectionHeader("Background check")
         CleanSurfaceCard {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics(mergeDescendants = true) {},
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            SettingRow(
+                title = "Check my record",
+                subtitle = "While the app is closed, how often the phone signs in to the portal to look for a change in your attendance, marks or exams. Every check is a sign-in."
             ) {
-                Column(Modifier.weight(1f).padding(end = Spacing.medium)) {
-                    Text(
-                        text = "Check my record",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "While the app is closed, how often the phone signs in to the portal to look for a change in your attendance, marks or exams. Every check is a sign-in.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
                 CompactDropdownSelector(
                     activeLabel = syncIntervalLabel(state.recordSyncMinutes),
                     options = listOf(0, 30, 60, 120, 240).map { it to syncIntervalLabel(it) },
