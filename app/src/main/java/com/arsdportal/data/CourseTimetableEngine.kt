@@ -684,16 +684,39 @@ object CourseTimetableEngine {
             // The body outranks the tab name, always. A sheet whose body states the semester is
             // scored on that statement alone; a tab name is only used when the body says nothing.
             val stated = bodySemester(sheet)
+            // A sheet can hold several timetables in one grid: the Chemistry workbook puts all four
+            // odd semesters, both sections of each, in a single Sheet1. Such a sheet states one
+            // semester per block and none for itself, so reading only its first block gave it that
+            // block's semester and every other Chemistry student was refused here - before the
+            // block chooser, which does understand a stacked sheet, was ever asked. The set of
+            // block semesters is the evidence that this sheet carries the one being asked for.
+            val blockSemesters: Set<Int> = if (sheet.daySchedules.size > 1) {
+                // Every semester a block names, not the one it "states": a Chemistry block also
+                // carries the GE and DSE rows of its semester, so it names two numerals and states
+                // none. Asking whether the target is among them is the question that matters, and
+                // it is the same question the block chooser asks.
+                splitBlocks(sheet).flatMap { semesterTokensIn(blockText(it)) }.toSet()
+            } else {
+                emptySet()
+            }
             // A sheet has to say which semester it is before it can be chosen: in its own cells,
             // in its subtitle, or in the numeral of its name. A section letter is not semester
             // evidence. On its own it used to score 40, which is the pass mark, so a workbook with
             // no sheet for this semester handed the student the first sheet carrying their section
             // letter - another semester's timetable, shown as theirs with no warning.
-            if (stated == null && !bareSemesterToken && !semesterWord && !subtitleSemHit) {
+            if (stated == null && blockSemesters.isEmpty() && !bareSemesterToken && !semesterWord && !subtitleSemHit) {
                 return@mapNotNull null
             }
             if (stated != null) {
-                score += if (stated == targetSem) 140 else -60
+                // A sheet that states this semester for itself always beats a stacked sheet that
+                // merely contains it, so a workbook with both can never hand out the stacked one.
+                score += when {
+                    stated == targetSem -> 140
+                    targetSem in blockSemesters -> 120
+                    else -> -60
+                }
+            } else if (targetSem in blockSemesters) {
+                score += 120
             } else {
                 // The tab numeral does not mean one thing across the college: in Mathematics the
                 // tabs are years (II(H)A holds semester III), in Political Science they are
