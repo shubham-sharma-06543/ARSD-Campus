@@ -13,9 +13,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,6 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.AnnotatedString
@@ -38,6 +38,7 @@ import com.arsdportal.R
 import com.arsdportal.data.PaperDetail
 import com.arsdportal.data.Profile
 import com.arsdportal.ui.components.CleanSurfaceCard
+import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.CompactActionRow
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.SubtleDivider
@@ -55,120 +56,43 @@ import androidx.compose.ui.res.stringResource
 internal fun LazyListScope.studentProfileItems(
     state: AppUiState,
     onOpenDetails: () -> Unit,
-    onOpenActions: () -> Unit
+    onOpenActions: () -> Unit,
+    failed: Boolean = false
 ) {
     val snapshot = state.snapshot
+    if (snapshot == null) {
+        // Nothing has been read from the portal yet, or the last read failed. Either way there is
+        // no record to open, so the half says which of the two it is. It used to offer a row into
+        // a screen that drew an empty card, which is a dead end dressed as a destination.
+        item {
+            EmptyOrErrorState(
+                title = if (failed) "Your record could not be read just now" else "No record yet",
+                body = if (failed) {
+                    "The college portal did not answer. Pull down to try again, or sign in again if your session has expired."
+                } else {
+                    "Your name, roll number and papers come from the college portal. Pull down to read them, or sign in again if you have never signed in on this phone."
+                }
+            )
+        }
+        return
+    }
     item {
-        SectionHeader("Your record")
         CleanSurfaceCard {
             CompactActionRow(
-                title = "My Profile",
+                // The row says what it opens. It used to repeat the screen's own title ("My
+                // Profile"), under a heading that said the same words a third time.
+                title = "Your record",
                 subtitle = "Name, roll numbers, course, family, contact, address, mentor and papers",
                 icon = Icons.Filled.Person,
                 onClick = onOpenDetails
             )
-            // Nothing to act on and nothing to say: the row is absent rather than a dead end. When
-            // there is a record, one row opens the two portal pages that are his to fill in.
-            if (snapshot != null) {
-                SubtleDivider()
-                CompactActionRow(
-                    title = "Your actions",
-                    subtitle = "The college portal pages that are yours to fill in",
-                    onClick = onOpenActions
-                )
-            }
-        }
-    }
-}
-
-/** The Student Profile half: one row per group of the record, then the two things that are his to do. */
-internal fun LazyListScope.studentProfileItems(
-    state: AppUiState,
-    onOpenGroup: (String) -> Unit,
-    onOpenWebPortal: (String, String, Boolean) -> Unit
-) {
-    val snapshot = state.snapshot
-    val profile = snapshot?.profile
-    item {
-        CleanSurfaceCard {
-            CompactActionRow(
-                title = "Identity",
-                subtitle = "Name, roll numbers, course, semester, date of birth, and the names in Hindi",
-                icon = Icons.Filled.Person,
-                onClick = { onOpenGroup(RecordGroups.IDENTITY) }
-            )
+            // One row opens the two portal pages that are his to fill in.
             SubtleDivider()
             CompactActionRow(
-                title = "Family and contact",
-                subtitle = "Parents, your phone numbers and your email addresses",
-                icon = Icons.Filled.Call,
-                onClick = { onOpenGroup(RecordGroups.FAMILY_CONTACT) }
+                title = "Your actions",
+                subtitle = "The college portal pages that are yours to fill in",
+                onClick = onOpenActions
             )
-            SubtleDivider()
-            CompactActionRow(
-                title = "Address",
-                subtitle = "Local and correspondence address, home state, admission category",
-                icon = Icons.Filled.Home,
-                onClick = { onOpenGroup(RecordGroups.ADDRESS) }
-            )
-            val mentor = snapshot?.mentor
-            if (mentor != null && mentor.name.isNotBlank()) {
-                SubtleDivider()
-                CompactActionRow(
-                    title = "Mentor",
-                    subtitle = mentor.name,
-                    icon = Icons.Filled.Person,
-                    onClick = { onOpenGroup(RecordGroups.MENTOR) }
-                )
-            }
-            SubtleDivider()
-            CompactActionRow(
-                title = "Your papers: section and maximum marks",
-                subtitle = "The section the portal puts you in for each paper, and the marks each paper carries",
-                icon = Icons.Filled.Description,
-                onClick = { onOpenGroup(RecordGroups.PAPERS) }
-            )
-        }
-    }
-
-    // Nothing to do and nothing to say: the group is absent rather than a card of grey rows.
-    if (snapshot != null) {
-        item {
-            SectionHeader("Your actions")
-            CleanSurfaceCard {
-                val status = snapshot.iaConfirmStatus.trim()
-                CompactActionRow(
-                    title = stringResource(R.string.you_ia_title),
-                    // The portal's own words, and "Nil" when the portal says Nil. This row never
-                    // reads like a submit: the app does not confirm marks on his behalf.
-                    subtitle = if (status.isBlank()) {
-                        stringResource(R.string.you_ia_subtitle_unknown)
-                    } else {
-                        stringResource(R.string.you_ia_subtitle, status)
-                    },
-                    icon = Icons.Filled.Assignment,
-                    onClick = {
-                        onOpenWebPortal(
-                            "Internal assessment confirmation",
-                            IA_CONFIRM_URL,
-                            true
-                        )
-                    }
-                )
-                SubtleDivider()
-                CompactActionRow(
-                    title = stringResource(R.string.you_tentative_title),
-                    subtitle = stringResource(R.string.you_tentative_subtitle),
-                    icon = Icons.Filled.Assignment,
-                    onClick = {
-                        onOpenWebPortal(
-                            "Tentative exam form",
-                            TENTATIVE_FORM_URL,
-                            true
-                        )
-                    }
-                )
-            }
         }
     }
 }
@@ -198,6 +122,16 @@ fun RecordDetailsScreen(state: AppUiState, onMessage: (String) -> Unit = {}) {
     val profile = snapshot?.profile
     val papers = snapshot?.papers.orEmpty().filter {
         it.paperCode.isNotBlank() || it.paperName.isNotBlank()
+    }
+    if (profile == null) {
+        // Reached only if the record went away while this screen was open, such as a sign-out. The
+        // half no longer offers the row without a record, and an empty card would be a screen with
+        // nothing on it and no reason.
+        EmptyOrErrorState(
+            title = "Your record has not been read yet",
+            body = "Nothing has come back from the college portal. Go back, pull down on the profile, and it will appear here."
+        )
+        return
     }
     LazyColumn(
         contentPadding = PaddingValues(Spacing.screen),
@@ -423,8 +357,8 @@ private fun RecordRows(rows: List<Pair<String, String>>, onCopy: ((String, Strin
                 .then(
                     if (onCopy != null) {
                         // Tap a field to copy it. A roll number is something he copies, not
-                        // something he reads out, and the label says what the tap does.
-                        Modifier.clickable(onClickLabel = "Copy $label") { onCopy(label, value) }
+                        // something he reads out.
+                        Modifier.clickable { onCopy(label, value) }
                     } else {
                         Modifier
                     }
@@ -433,7 +367,21 @@ private fun RecordRows(rows: List<Pair<String, String>>, onCopy: ((String, Strin
                 // One stop per field. Drawn as two texts, a screen reader read the label and then
                 // the value as two separate swipes, and the field felt repeated. It is one fact,
                 // so it is one node, read as "Name, Shubham Sharma".
-                .clearAndSetSemantics { contentDescription = "$label, $value" }
+                //
+                // clearAndSetSemantics replaces everything this node had, including the tap that
+                // copies the field. The action is put back inside it, with the words that say what
+                // it does: without this the row answered a sighted student's tap and had no button
+                // at all for a screen reader.
+                .clearAndSetSemantics {
+                    contentDescription = "$label, $value"
+                    if (onCopy != null) {
+                        role = Role.Button
+                        onClick(label = "Copy $label") {
+                            onCopy(label, value)
+                            true
+                        }
+                    }
+                }
         ) {
             Text(
                 text = label,

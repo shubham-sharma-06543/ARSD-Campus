@@ -10,6 +10,7 @@ import androidx.compose.ui.res.stringResource
 import com.arsdportal.AppUiState
 import com.arsdportal.R
 import com.arsdportal.ui.components.CleanSurfaceCard
+import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.CompactActionRow
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.theme.Spacing
@@ -24,8 +25,8 @@ private const val TENTATIVE_FORM_URL =
 /**
  * The two things on the portal that are his to do, on one screen.
  *
- * Both open the college portal in a browser with his session and both say so. Neither reads like a
- * submit: he told us not to press the IA confirmation until the marks are uploaded, so the row shows
+ * Both open the college portal inside the app, with his session, and both say so. Neither reads like
+ * a submit: he told us not to press the IA confirmation until the marks are uploaded, so the row shows
  * the portal's own status - and says "Nil" when the portal says Nil - and offers only the way to the
  * page. The app does not confirm anything on his behalf.
  */
@@ -39,14 +40,13 @@ fun YourActionsScreen(state: AppUiState, onOpenWebPortal: (String, String, Boole
     ) {
         if (snapshot == null) {
             item {
-                CleanSurfaceCard {
-                    CompactActionRow(
-                        title = stringResource(R.string.you_actions_no_record),
-                        subtitle = stringResource(R.string.you_actions_no_record_hint),
-                        showsChevron = false,
-                        onClick = {}
-                    )
-                }
+                // Two sentences, not a row. A row here was a button that did nothing: it carried the
+                // tap target and the chevron-free shape of every other row on the screen, and a
+                // student could press it all day.
+                EmptyOrErrorState(
+                    title = stringResource(R.string.you_actions_no_record),
+                    body = stringResource(R.string.you_actions_no_record_hint)
+                )
             }
         } else {
             item {

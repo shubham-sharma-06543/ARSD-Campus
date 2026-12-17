@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Rule
@@ -93,7 +94,7 @@ fun ProfileScreen(
     onRefresh: () -> Unit = {},
     onCheckForUpdates: () -> Unit = {},
     onOpenUpdateDialog: () -> Unit = {},
-    /** 0 is Student Profile, 1 is Papers & Faculties. The bottom bar owns the choice. */
+    /** 0 is Student Profile, 1 is Papers & teachers. The bottom bar owns the choice. */
     half: Int = 0,
     // Which of the two papers views is showing, held above this screen so it survives a document
     // opening over the tab.
@@ -132,11 +133,12 @@ fun ProfileScreen(
             }
 
             if (half == 1) {
-                // Papers and faculty are one list read from two ends, so the second half of You is
-                // one screen with a two-way switch rather than two destinations in the bottom bar.
+                // Papers and their teachers are one list read from two ends, so the second half of
+                // You is one screen with a two-way switch rather than two destinations in the
+                // bottom bar.
                 item {
                     SectionSwitchRow(
-                        labels = listOf("Papers", "Faculty"),
+                        labels = listOf("Papers", "Teachers"),
                         selectedIndex = if (byFaculty) 1 else 0,
                         onSelect = { onSelectPapersView(it == 1) },
                         testTag = "you_papers_sections"
@@ -147,7 +149,10 @@ fun ProfileScreen(
                 }
                 if (papers.isNotEmpty()) {
                     // The one fact the two views share, said once at the top: how much there is.
-                    val teacherCount = facultyGroups(papers).size
+                    // The count of teachers leaves out the card that holds papers the portal
+                    // names no teacher for: that card is not a person, and counting it made the
+                    // line say one more teacher than the list below shows.
+                    val teacherCount = facultyGroups(papers).count { it.name != TEACHER_UNNAMED }
                     item {
                         Text(
                             text = buildString {
@@ -168,33 +173,22 @@ fun ProfileScreen(
                     papers = papers,
                     byFaculty = byFaculty,
                     failed = state.syncError != null || state.sessionExpired,
-                    onOpenStudyForPaper = onOpenStudyForPaper
+                    onOpenStudyForPaper = onOpenStudyForPaper,
+                    onRefresh = onRefresh
                 )
             } else {
                 studentProfileItems(
                     state = state,
                     onOpenDetails = onOpenRecordSection,
-                    onOpenActions = onOpenActions
+                    onOpenActions = onOpenActions,
+                    failed = state.syncError != null || state.sessionExpired
                 )
             }
 
-            // Connect is one row into one screen now: the tab is a short list of entries, and five
-            // link rows on it made the tab longer than the list it was trying to be.
-            if (half == 0) {
-                item {
-                    SectionHeader("Connect")
-                    CleanSurfaceCard {
-                        CompactActionRow(
-                            title = stringResource(R.string.you_connect_title),
-                            subtitle = stringResource(R.string.you_connect_subtitle),
-                            onClick = onOpenConnect
-                        )
-                    }
-                }
-            }
-
-            // The same app section under both halves: campus pages in one row, then the app's own
-            // settings, then the way out. Six rows.
+            // The same app section under both halves: the college's own pages, then the student's
+            // tools, then the app's own settings and the way out. Connect sits beside About, where
+            // the developer's other addresses belong: it is a way to reach him, not one of the
+            // student's own tools, and it used to sit above Settings as a section of its own.
             item {
                 SectionHeader(stringResource(R.string.you_section_more))
                 CleanSurfaceCard {
@@ -309,6 +303,13 @@ fun ProfileScreen(
                         subtitle = stringResource(R.string.you_about_subtitle),
                         icon = Icons.Filled.Info,
                         onClick = onOpenAbout
+                    )
+                    SubtleDivider()
+                    CompactActionRow(
+                        title = stringResource(R.string.you_connect_title),
+                        subtitle = stringResource(R.string.you_connect_subtitle),
+                        icon = Icons.Filled.Email,
+                        onClick = onOpenConnect
                     )
                     SubtleDivider()
                     CompactActionRow(

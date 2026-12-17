@@ -36,7 +36,8 @@ internal fun papersAndFacultyItems(
     papers: List<PaperDetail>,
     byFaculty: Boolean,
     failed: Boolean,
-    onOpenStudyForPaper: ((PaperDetail) -> Unit)? = null
+    onOpenStudyForPaper: ((PaperDetail) -> Unit)? = null,
+    onRefresh: (() -> Unit)? = null
 ) {
     if (papers.isEmpty()) {
         item {
@@ -44,13 +45,16 @@ internal fun papersAndFacultyItems(
                 title = if (failed) "Your papers could not be read just now" else "No papers yet",
                 // Two different facts, said differently: the portal did not answer, or it answered
                 // and had nothing. The old tab knew the difference and this one had lost it.
+                //
+                // Neither sentence sends the student to Home any more: this screen has its own
+                // pull-to-refresh, so it offers the way to try again where he already is.
                 body = if (failed) {
-                    "The next read will try again. Pull to refresh on Home, or sign in again if your session has expired."
+                    "The college portal did not answer. Pull down to try again, or sign in again if your session has expired."
                 } else {
-                    "Your papers come from the college portal. Pull to refresh on Home, or sign in again if your record has never synced."
+                    "Your papers come from the college portal. Pull down to read them, or sign in again if your record has never synced."
                 },
-                actionLabel = null,
-                onAction = null
+                actionLabel = if (onRefresh != null) "Try again" else null,
+                onAction = onRefresh
             )
         }
     } else if (byFaculty) {
@@ -152,7 +156,7 @@ internal fun LazyListScope.paperItems(
             val maxima = listOfNotNull(
                 paper.maxTheory.trim().takeIf { it.isNotBlank() }?.let { "Theory $it" },
                 paper.maxPractical.trim().takeIf { it.isNotBlank() }?.let { "Practical $it" },
-                paper.maxIa.trim().takeIf { it.isNotBlank() }?.let { "IA $it" }
+                paper.maxIa.trim().takeIf { it.isNotBlank() }?.let { "internal assessment $it" }
             )
             if (maxima.isNotEmpty()) {
                 Spacer(Modifier.height(Spacing.hairline))
@@ -195,7 +199,7 @@ internal fun LazyListScope.paperItems(
                 SubtleDivider()
                 CompactActionRow(
                     title = "Notes & past papers",
-                    subtitle = "Opens Study with this paper's name in the search field",
+                    subtitle = "The notes and past papers for this paper",
                     showsChevron = false,
                     onClick = { onOpenStudyForPaper(paper) }
                 )
@@ -203,6 +207,9 @@ internal fun LazyListScope.paperItems(
         }
     }
 }
+
+/** The card that holds the papers the portal names no teacher for. */
+internal const val TEACHER_UNNAMED = "Not named by the portal"
 
 /** One teacher, and the papers they take, each with the section they mark for. */
 internal data class FacultyGroup(
@@ -225,7 +232,7 @@ internal fun facultyGroups(papers: List<PaperDetail>): List<FacultyGroup> {
     papers.forEach { paper ->
         val names = teacherNames(paper)
         if (names.isEmpty()) {
-            byName.getOrPut("Not named by the portal") { mutableListOf() }.add(paper)
+            byName.getOrPut(TEACHER_UNNAMED) { mutableListOf() }.add(paper)
         } else {
             names.forEach { name ->
                 byName.getOrPut(name) { mutableListOf() }.add(paper)
@@ -246,10 +253,10 @@ internal fun facultyGroups(papers: List<PaperDetail>): List<FacultyGroup> {
     }
 }
 
-/** The Faculty view: each teacher, how many papers they take, which, and which sections. */
+/** The Teachers view: each teacher, how many papers they take, which, and which sections. */
 internal fun LazyListScope.facultyItems(papers: List<PaperDetail>) {
     val groups = facultyGroups(papers)
-    item { SectionHeader("Faculty (${groups.size})") }
+    item { SectionHeader("Teachers (${groups.size})") }
     items(groups, key = { "fac_" + it.name }) { group ->
         CleanSurfaceCard(
             modifier = Modifier.clearAndSetSemantics {

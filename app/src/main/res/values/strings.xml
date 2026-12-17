@@ -50,7 +50,7 @@
     <string name="you_ia_subtitle">The portal says: %1$s. Opens the college portal; nothing is confirmed from this app.</string>
     <string name="you_ia_subtitle_unknown">The portal has not said. Opens the college portal; nothing is confirmed from this app.</string>
     <string name="you_tentative_title">Tentative exam form</string>
-    <string name="you_tentative_subtitle">Your next semester paper choices. Opens the college portal in a browser.</string>
+    <string name="you_tentative_subtitle">Your next semester paper choices. Opens the college portal inside the app.</string>
     <string name="you_credits_title">Credits and testers</string>
     <string name="you_credits_subtitle">Who helped with this app, and what they did</string>
     <string name="you_privacy_title">Privacy Policy</string>
@@ -85,7 +85,7 @@
     <string name="you_update_subtitle_ready">Read what changed and install it</string>
     <string name="you_update_subtitle_newest">You are on the newest version.</string>
     <string name="you_update_subtitle_ask">Ask whether a newer version is ready</string>
-    <string name="you_about_title">About us</string>
+    <string name="you_about_title">About ARSD Campus</string>
     <string name="you_about_subtitle">Who made it, why, and how to reach him</string>
     <string name="you_logout_title">Log out</string>
     <string name="you_logout_subtitle">Clears your saved sign-in and everything synced on this phone</string>
