@@ -540,6 +540,16 @@ open class AuditTapTargets {
     }
 
     @Test
+    fun subjectDetail() = render("subject-detail") {
+        AppFrame("Subject attendance", PrimaryTab.ATTENDANCE) {
+            com.arsdportal.ui.attendance.SubjectDetailScreen(
+                paperId = "1235|THEORY",
+                state = demoState
+            )
+        }
+    }
+
+    @Test
     fun timetable() = render("timetable") {
         AppFrame("Academics", PrimaryTab.ACADEMICS) {
             TimetableTab(

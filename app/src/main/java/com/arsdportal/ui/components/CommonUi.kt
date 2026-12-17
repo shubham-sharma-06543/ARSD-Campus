@@ -519,10 +519,11 @@ fun DecorativeProgressBar(fraction: Float, isWarning: Boolean) {
         progress = { animatedFraction },
         color = if (isWarning) sem.warning else MaterialTheme.colorScheme.primary,
         trackColor = MaterialTheme.colorScheme.surfaceVariant,
+        strokeCap = androidx.compose.ui.graphics.StrokeCap.Round,
         modifier = Modifier
             .fillMaxWidth()
-            .height(6.dp)
-            .clip(RoundedCornerShape(3.dp))
+            .height(7.dp)
+            .clip(RoundedCornerShape(4.dp))
             .clearAndSetSemantics { }
     )
 }
@@ -664,16 +665,19 @@ fun <K> CompactDropdownSelector(
     Box(modifier = modifier) {
         OutlinedButton(
             onClick = { onExpandedChange(true) },
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 48.dp)
                 .semantics { contentDescription = "$accessibilityLabel: $activeLabel" }
         ) {
             Text(
                 text = activeLabel,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .clearAndSetSemantics { }
             )
             Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
         }
