@@ -592,12 +592,19 @@ object PortalParser {
         // whichever row had the higher count, which kept a month's old figure after the college had
         // revised it down.
         val deduped = LinkedHashMap<String, AttendanceRow>()
+        // How many times a month arrived. A month that arrived twice was revised, and its later
+        // row's final column is the correction; a month that arrived once is whatever it printed,
+        // because on those pages the final column is the paper's running total and adding it to
+        // the months would count every lecture again.
+        val seen = HashMap<String, Int>()
+        fun monthKey(row: AttendanceRow): String = listOf(
+            row.paperCode.ifBlank { row.paperName.trim().uppercase(Locale.US) },
+            PaperCategory.fromCode(row.paperType).name,
+            row.month.trim().uppercase(Locale.US)
+        ).joinToString("|")
         rows.forEach { row ->
-            val key = listOf(
-                row.paperCode.ifBlank { row.paperName.trim().uppercase(Locale.US) },
-                PaperCategory.fromCode(row.paperType).name,
-                row.month.trim().uppercase(Locale.US)
-            ).joinToString("|")
+            val key = monthKey(row)
+            seen[key] = (seen[key] ?: 0) + 1
             deduped[key] = row
         }
 
@@ -642,8 +649,17 @@ object PortalParser {
             } else {
                 list
             }
-            val monthHeld = monthRows.sumOf { it.held }
-            val monthAttended = monthRows.sumOf { it.attended }
+            // A month row that printed the college's own final columns contributes that figure and
+            // not also its plain one, and a row without them contributes what it printed. The
+            // number a student reads is the one the college will act on, so a page that prints
+            // finals for one month and not another adds each month's own best figure rather than
+            // dropping either month or counting one of them twice.
+            val monthHeld = monthRows.sumOf { row ->
+                if ((seen[monthKey(row)] ?: 1) > 1) row.effectiveHeld else row.held
+            }
+            val monthAttended = monthRows.sumOf { row ->
+                if ((seen[monthKey(row)] ?: 1) > 1) row.effectiveAttended else row.attended
+            }
             // A total row can print its figures in the plain columns rather than in the "Final"
             // ones, so the row's own effective figures are what count.
             val paperHeld = chosenTotal?.effectiveHeld ?: 0

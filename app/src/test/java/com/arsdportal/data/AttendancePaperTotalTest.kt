@@ -2,6 +2,7 @@ package com.arsdportal.data
 
 import org.jsoup.Jsoup
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -134,6 +135,44 @@ class AttendancePaperTotalTest {
         assertEquals(6, paper.effectiveAttended)
         assertEquals(8, paper.held)
         assertEquals(6, paper.attended)
+    }
+
+    @Test
+    fun aMonthThatArrivesTwiceIsCountedOnce() {
+        // The guard on the rule above: a month printed twice is one month in the total, not two,
+        // and the later row's own figure is the one counted.
+        val paper = group(
+            pageWithTotals(
+                """
+                <tr><td>2322101105</td><td>History</td><td>TE</td><td>Aug</td><td>10</td><td>8</td><td>10</td><td>8</td><td>Dr. Bose</td></tr>
+                <tr><td>2322101105</td><td>History</td><td>TE</td><td>Aug</td><td>10</td><td>6</td><td>8</td><td>6</td><td>Dr. Bose</td></tr>
+                """
+            )
+        )
+        assertEquals(1, paper.months.size)
+        assertEquals(8, paper.held)
+        assertEquals(6, paper.attended)
+        // Not the two rows added together, and not the first row's plain column.
+        assertNotEquals(18, paper.held)
+        assertNotEquals(10, paper.held)
+    }
+
+    @Test
+    fun aMonthWithFinalColumnsAndOneWithoutAreBothCountedOnce() {
+        // One month revised (final column is that month's correction) and one printed once (its
+        // final column is the paper's running total). Each contributes its own figure once.
+        val paper = group(
+            pageWithTotals(
+                """
+                <tr><td>2322101106</td><td>Economics</td><td>TE</td><td>Aug</td><td>10</td><td>8</td><td>10</td><td>8</td><td>Dr. Iyer</td></tr>
+                <tr><td>2322101106</td><td>Economics</td><td>TE</td><td>Aug</td><td>10</td><td>6</td><td>8</td><td>6</td><td>Dr. Iyer</td></tr>
+                <tr><td>2322101106</td><td>Economics</td><td>TE</td><td>Sep</td><td>10</td><td>7</td><td>18</td><td>13</td><td>Dr. Iyer</td></tr>
+                """
+            )
+        )
+        assertEquals(2, paper.months.size)
+        assertEquals(18, paper.held)
+        assertEquals(13, paper.attended)
     }
 
     @Test
