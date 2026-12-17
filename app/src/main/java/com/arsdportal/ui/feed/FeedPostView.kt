@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -152,7 +153,7 @@ fun FeedPostDialog(
                                 modifier = Modifier.semantics { heading() }
                             )
                         }
-                        items(links, key = { "link_$it" }) { url ->
+                        itemsIndexed(links, key = { index, url -> "link_${url}#$index" }) { _, url ->
                             FeedLinkRow(url = url, onMessage = onMessage)
                         }
                     }

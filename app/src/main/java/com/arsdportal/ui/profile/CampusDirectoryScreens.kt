@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -151,7 +151,7 @@ fun SocietiesScreen(
                     if (notice != null && items.isNotEmpty()) {
                         item(key = "soc_notice") { SavedListNotice(notice, onRefresh) }
                     }
-                    items(filtered, key = { s -> "${s.name}|${s.url}" }) { soc ->
+                    itemsIndexed(filtered, key = { index, s -> "${s.name}|${s.url}#$index" }) { _, soc ->
                         CleanSurfaceCard(
                             onClick = {
                                 onOpenDocument(
@@ -229,7 +229,7 @@ fun AcademicCalendarScreen(
                     if (notice != null) {
                         item(key = "cal_notice") { SavedListNotice(notice, onRefresh) }
                     }
-                    items(items, key = { it.url }) { cal ->
+                    itemsIndexed(items, key = { index, cal -> "${cal.url}#$index" }) { _, cal ->
                         CleanSurfaceCard(
                             onClick = {
                                 onOpenDocument(
@@ -314,7 +314,7 @@ fun HelpDeskScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                items(liveContacts, key = { "${it.stream}|${it.email}|${it.officerName}" }) { contact ->
+                itemsIndexed(liveContacts, key = { index, contact -> "${contact.stream}|${contact.email}|${contact.officerName}#$index" }) { _, contact ->
                 CleanSurfaceCard {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -442,7 +442,7 @@ fun ScholarshipsScreen(
                         }
                     }
                 }
-                items(shown, key = { "${it.name}|${it.course}|${it.criteria}" }) { item ->
+                itemsIndexed(shown, key = { index, item -> "${item.name}|${item.course}|${item.criteria}#$index" }) { _, item ->
                     val isForCourse = courseTokens.isNotEmpty() && courseTokens.any {
                         CollegeWebsiteClient.normalizeCourseText(item.course).contains(it)
                     }

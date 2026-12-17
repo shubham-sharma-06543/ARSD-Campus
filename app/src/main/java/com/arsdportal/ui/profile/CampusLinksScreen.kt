@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -215,7 +215,7 @@ fun CampusLinksScreen(
 
         if ((selectedSection == "ALL" || selectedSection == "FORMS") && filteredForms.isNotEmpty()) {
             item { SectionHeader("Forms, fees & results") }
-            items(filteredForms, key = { "pe_${it.url}" }) { link ->
+            itemsIndexed(filteredForms, key = { index, link -> "pe_${link.url}#$index" }) { _, link ->
                 CleanSurfaceCard {
                     CompactActionRow(
                         title = link.title,
@@ -229,7 +229,7 @@ fun CampusLinksScreen(
 
         if ((selectedSection == "ALL" || selectedSection == "LIBRARY") && filteredLib.isNotEmpty()) {
             item { SectionHeader("Library, question papers & handbooks") }
-            items(filteredLib, key = { "ls_${it.url}" }) { link ->
+            itemsIndexed(filteredLib, key = { index, link -> "ls_${link.url}#$index" }) { _, link ->
                 CleanSurfaceCard {
                     CompactActionRow(
                         title = link.title,
@@ -243,7 +243,7 @@ fun CampusLinksScreen(
 
         if ((selectedSection == "ALL" || selectedSection == "SUPPORT") && filteredSupport.isNotEmpty()) {
             item { SectionHeader("Student support, FAQs & grievances") }
-            items(filteredSupport, key = { "sg_${it.url}" }) { link ->
+            itemsIndexed(filteredSupport, key = { index, link -> "sg_${link.url}#$index" }) { _, link ->
                 CleanSurfaceCard {
                     CompactActionRow(
                         title = link.title,
@@ -301,7 +301,7 @@ fun CampusLinksScreen(
                 if (departmentsNotice != null) {
                     item(key = "dept_notice") { SavedListNotice(departmentsNotice, onRefreshDepartments) }
                 }
-                items(filteredDepts, key = { d -> "dept_${d.url}|${d.name}" }) { dept ->
+                itemsIndexed(filteredDepts, key = { index, d -> "dept_${d.url}|${d.name}#$index" }) { _, dept ->
                     val isMine = courseTokens.isNotEmpty() && courseTokens.any {
                         CollegeWebsiteClient.normalizeCourseText(dept.name).contains(it)
                     }
@@ -330,7 +330,7 @@ fun CampusLinksScreen(
 
         if ((selectedSection == "ALL" || selectedSection == "PORTAL") && filteredPortal.isNotEmpty()) {
             item { SectionHeader("Additional portal pages") }
-            items(filteredPortal, key = { "pl_${it.path}" }) { link ->
+            itemsIndexed(filteredPortal, key = { index, link -> "pl_${link.path}#$index" }) { _, link ->
                 CleanSurfaceCard {
                     CompactActionRow(
                         title = link.title,

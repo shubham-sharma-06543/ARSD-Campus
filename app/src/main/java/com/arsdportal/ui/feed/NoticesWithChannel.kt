@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -335,7 +335,7 @@ fun ChannelTab(
                 )
             }
         }
-        items(shown.posts, key = { it.id }) { post ->
+        itemsIndexed(shown.posts, key = { index, post -> "${post.id}#$index" }) { _, post ->
             FeedPostRow(post = post, onClick = { onOpenPost(post) })
         }
         item {

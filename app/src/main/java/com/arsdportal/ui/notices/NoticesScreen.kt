@@ -290,7 +290,7 @@ fun NoticesScreen(
                             }
                         }
                     }
-                    itemsIndexed(filtered, key = { _, it -> "${it.source}|${it.title}|${it.url}" }) { _, notice ->
+                    itemsIndexed(filtered, key = { index, item -> "${item.source}|${item.title}|${item.url}#$index" }) { _, notice ->
                         val isNew = notice.id in state.newNoticeIds
                         val isForCourse = remember(notice.title, courseTokens) {
                             if (courseTokens.isEmpty()) false else {

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
@@ -211,7 +212,7 @@ internal fun ExamsTab(
                         item(key = "sec_catalog_hits") {
                             SectionHeader("Papers in the date sheets that match \"$trimmed\" (${matchedCatalog.size})")
                         }
-                        items(matchedCatalog, key = { "cat_${it.code}|${it.dateText}|${it.sheetUrl}" }) { entry ->
+                        itemsIndexed(matchedCatalog, key = { index, item -> "cat_${item.code}|${item.dateText}|${item.sheetUrl}#$index" }) { _, entry ->
                             ExamEntryCard(
                                 entry = entry,
                                 dateFormatter = examDateFormatter,
@@ -367,7 +368,7 @@ internal fun ExamsTab(
                                 }
                             }
                         }
-                        items(upcoming, key = { "up_${it.code}|${it.dateText}|${it.sheetUrl}" }) { entry ->
+                        itemsIndexed(upcoming, key = { index, item -> "up_${item.code}|${item.dateText}|${item.sheetUrl}#$index" }) { _, entry ->
                             ExamEntryCard(
                                 entry = entry,
                                 dateFormatter = examDateFormatter,
@@ -406,7 +407,7 @@ internal fun ExamsTab(
 
                     if (past.isNotEmpty()) {
                         item(key = "sec_past") { SectionHeader("Completed exams") }
-                        items(past, key = { "past_${it.code}|${it.dateText}|${it.sheetUrl}" }) { entry ->
+                        itemsIndexed(past, key = { index, item -> "past_${item.code}|${item.dateText}|${item.sheetUrl}#$index" }) { _, entry ->
                             ExamEntryCard(
                                 entry = entry,
                                 dateFormatter = examDateFormatter,
@@ -520,7 +521,7 @@ internal fun ExamsTab(
                             )
                         }
                     } else {
-                        items(filteredSheets, key = { "sheet_${it.url}" }) { sheet ->
+                        itemsIndexed(filteredSheets, key = { index, item -> "sheet_${item.url}#$index" }) { _, sheet ->
                             CleanSurfaceCard(
                                 modifier = Modifier.semantics(mergeDescendants = true) {},
                                 onClick = {
@@ -554,7 +555,7 @@ internal fun ExamsTab(
                     item(key = "sec_tentative_hdr") {
                         SectionHeader("Tentative exam form selections (${tentative.size})")
                     }
-                    items(tentative, key = { "tent_${it.paperCode}|${it.preference}|${it.paperName}" }) { t ->
+                    itemsIndexed(tentative, key = { index, item -> "tent_${item.paperCode}|${item.preference}|${item.paperName}#$index" }) { _, t ->
                         CleanSurfaceCard(modifier = Modifier.semantics(mergeDescendants = true) {}) {
                             Text(t.paperName, style = MaterialTheme.typography.titleSmall)
                             val meta = listOfNotNull(

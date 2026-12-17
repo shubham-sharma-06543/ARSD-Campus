@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -138,7 +138,7 @@ internal fun StudyAndPyqTab(
                     item(key = "pyq_hdr") {
                         SectionHeader("Past papers for your subjects (${state.pyqPapers.size})")
                     }
-                    items(state.pyqPapers, key = { paper -> "pyq_${paper.pdfUrl}" }) { paper ->
+                    itemsIndexed(state.pyqPapers, key = { index, paper -> "pyq_${paper.pdfUrl}#$index" }) { _, paper ->
                         CleanSurfaceCard(
                             onClick = {
                                 onOpenDocument(
@@ -180,7 +180,7 @@ internal fun StudyAndPyqTab(
                     item(key = "qbank_hdr") {
                         SectionHeader("DU Question Bank matches (${state.qbankItems.size})")
                     }
-                    items(state.qbankItems, key = { "qb_${it.detailUrl}" }) { qb ->
+                    itemsIndexed(state.qbankItems, key = { index, item -> "qb_${item.detailUrl}#$index" }) { _, qb ->
                         CleanSurfaceCard(onClick = { onOpenQBankPaper(qb) }) {
                             Text(
                                 text = qb.title,
@@ -239,7 +239,7 @@ internal fun StudyAndPyqTab(
                         }
                     }
                 } else {
-                    items(state.studyNotes, key = { "note_${it.detailUrl}" }) { note ->
+                    itemsIndexed(state.studyNotes, key = { index, item -> "note_${item.detailUrl}#$index" }) { _, note ->
                         CleanSurfaceCard(onClick = { onOpenStudyNote(note) }) {
                             Text(
                                 text = note.title,
