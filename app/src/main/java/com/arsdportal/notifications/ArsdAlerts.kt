@@ -115,6 +115,15 @@ object ArsdAlerts {
     internal fun shouldNotifyShortageOrDigest(shortageAlertsEnabled: Boolean): Boolean =
         shortageAlertsEnabled
 
+    /**
+     * Whether attendance alerts run at all.
+     *
+     * Two things have to be true: the student was asked, once, at the start, and the answer is still
+     * yes. The switch alone is not consent: it used to default to on and the background check signed
+     * in to the portal twice a day for a student who was never given the choice.
+     */
+    fun attendanceAlertsRun(asked: Boolean, switchedOn: Boolean): Boolean = asked && switchedOn
+
     @Suppress("UNUSED_PARAMETER")
     /** Exam reminders answer to their own switch, not the attendance one. */
     internal fun shouldNotifyUpcomingExams(examRemindersEnabled: Boolean): Boolean = examRemindersEnabled
@@ -167,7 +176,7 @@ object ArsdAlerts {
         store: SecureStore,
         snapshot: Snapshot
     ) {
-        if (!shouldNotifyShortageOrDigest(store.shortageAlerts) || !canPostNotifications(context)) return
+        if (!shouldNotifyShortageOrDigest(store.attendanceAlertsActive) || !canPostNotifications(context)) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         ensureChannels(context, manager)
 
@@ -218,7 +227,7 @@ object ArsdAlerts {
         snapshot: Snapshot,
         nowMillis: Long = System.currentTimeMillis()
     ) {
-        if (!shouldNotifyShortageOrDigest(store.shortageAlerts) || !canPostNotifications(context)) return
+        if (!shouldNotifyShortageOrDigest(store.attendanceAlertsActive) || !canPostNotifications(context)) return
         val target = store.targetAttendancePercent.toDouble()
         val short = AttendancePlanner.shortPapers(snapshot, target)
         if (short.isNotEmpty()) return

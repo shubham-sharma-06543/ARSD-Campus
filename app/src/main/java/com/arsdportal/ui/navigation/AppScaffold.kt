@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -103,8 +104,6 @@ import com.arsdportal.ui.profile.AboutScreen
 import com.arsdportal.ui.profile.AcademicCalendarScreen
 import com.arsdportal.ui.profile.CampusLinksScreen
 import com.arsdportal.ui.profile.HelpDeskScreen
-import com.arsdportal.ui.profile.LegalPage
-import com.arsdportal.ui.profile.LegalScreen
 import com.arsdportal.ui.profile.ProfileScreen
 import com.arsdportal.ui.profile.ScholarshipsScreen
 import com.arsdportal.ui.profile.SettingsScreen
@@ -199,8 +198,13 @@ fun MainAppScaffold(
     // the other half. They live here now, the way Attendance's scroll and sort do.
     var studySection by rememberSaveable { mutableStateOf("notes") }
     var papersByFaculty by rememberSaveable { mutableStateOf(false) }
-    // Section 0 is the first section Updates offers, which is the college's notices.
-    var noticesSection by rememberSaveable { mutableStateOf(0) }
+    // Which section of Updates is open. A first visit lands on the first section the tab offers,
+    // which is the app's own posts; a student who moved to another section starts where they left
+    // it, because the choice is kept beside the tab rather than reset every time the app opens.
+    val appContext = LocalContext.current
+    var noticesSection by rememberSaveable {
+        mutableStateOf(com.arsdportal.ui.feed.UpdatesSectionChoice.startingIndex(appContext))
+    }
     // The web portal owns the back step while it has history; the shell owns everything else.
     val webBackStep = remember { mutableStateOf<(() -> Boolean)?>(null) }
     // The Attendance list's sort and scroll position live here, above the screens, because a
@@ -630,28 +634,14 @@ fun MainAppScaffold(
                             state = state,
                             onOpenWebPortal = onOpenWebPortal,
                             onOpenTerms = { navigateOnce(AppRoute.Terms) },
-                            onOpenPrivacy = { navigateOnce(AppRoute.Privacy) },
-                            onOpenDisclaimer = { navigateOnce(AppRoute.Disclaimer) },
-                            onOpenAboutUs = { navigateOnce(AppRoute.AboutUs) },
-                            onOpenCredits = { navigateOnce(AppRoute.Credits) },
-                            onOpenPermissions = { navigateOnce(AppRoute.Permissions) }
+                            onOpenAboutUs = { navigateOnce(AppRoute.AboutUs) }
                         )
                         AppRoute.Legal -> com.arsdportal.ui.profile.LegalIndexScreen(
                             onOpen = { policy -> navigateOnce(policy) }
                         )
-                        AppRoute.Credits -> LegalScreen(
-                            title = "Credits and testers",
-                            body = com.arsdportal.data.LegalContent.credits
-                        )
                         // One branch for every page on the Legal and policies list, drawn from
                         // its entry there. A page added to that list needs nothing here.
                         is AppRoute.LegalPage -> com.arsdportal.ui.profile.LegalPageScreen(route)
-                        AppRoute.AboutUs -> LegalScreen(
-                            title = "About the developer",
-                            body = com.arsdportal.data.LegalContent.aboutUs +
-                                "\nVersion " + com.arsdportal.BuildConfig.VERSION_NAME +
-                                ", build " + com.arsdportal.BuildConfig.VERSION_CODE + ".\n"
-                        )
                         is AppRoute.DocumentViewer -> DocumentViewerScreen(
                             document = route.document,
                             studentSemester = state.snapshot?.profile?.semester.orEmpty(),
@@ -672,15 +662,6 @@ fun MainAppScaffold(
                             onMessage = onMessage,
                             onBackStep = { step -> webBackStep.value = step }
                         )
-                        // Every legal page is drawn from the one list in LegalPage, so a page
-                        // added to that list is reachable here with no second edit, and the
-                        // "Legal and policies" group that lists them reads the same list.
-                        else -> {
-                            val legalPage = LegalPage.of(route)
-                            if (legalPage != null) {
-                                LegalScreen(title = legalPage.title, body = legalPage.body())
-                            }
-                        }
                     }
                 }
             }

@@ -78,6 +78,7 @@ import com.arsdportal.data.UpdateInstallStatus
 import com.arsdportal.data.UpdateStoppedException
 import com.arsdportal.data.UpdateWords
 import com.arsdportal.notifications.ArsdAlerts
+import com.arsdportal.notifications.ChannelPush
 import com.arsdportal.notifications.PushRegistration
 import com.arsdportal.notifications.ArsdSyncWorker
 import com.arsdportal.notifications.UpdateCheckWorker
@@ -117,6 +118,14 @@ data class DownloadProgress(
 
 data class AppUiState(
     val onboardingComplete: Boolean = false,
+    /**
+     * The one question about attendance alerts has not been answered yet on this phone.
+     *
+     * It is asked once, after the student is signed in and past the welcome screen, and before Home:
+     * the app does not sign in to the portal in the background for a student who was never given the
+     * choice. False once answered, whatever the answer was.
+     */
+    val askAttendanceAlerts: Boolean = false,
     val showFirstLoginWelcome: Boolean = false,
     val signedIn: Boolean = false,
     val loginBusy: Boolean = false,
@@ -272,6 +281,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         AppUiState(
             onboardingComplete = (store.disclaimerAccepted && store.acceptedDisclaimerVersion >= LegalContent.CURRENT_LEGAL_VERSION) || initialSignedIn,
             signedIn = initialSignedIn,
+            askAttendanceAlerts = initialSignedIn && !store.attendanceAlertsAsked,
             savedRoll = if (store.rememberIdentity) store.lastRoll else "",
             savedName = if (store.rememberIdentity) store.lastName else "",
             rememberIdentity = store.rememberIdentity,
@@ -808,19 +818,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 ReadGate.turn { CollegeFeedRepository.refresh(getApplication()) }
             }.getOrNull()
             when (read) {
-                is FeedRead.Read -> _state.update {
-                    // A saved copy that was shown because the host could not be read keeps the time
-                    // it was saved at. Stamping it with the current time said "Checked just now"
-                    // over posts that could be a day old.
-                    it.copy(
-                        feed = read.feed,
-                        feedProblem = null,
-                        feedFetchedAt = if (read.fromCache) {
-                            CollegeFeedRepository.cachedAtMillis(getApplication())
-                        } else {
-                            System.currentTimeMillis()
-                        }
-                    )
+                is FeedRead.Read -> {
+                    // A post the channel has taken down must not keep a notification in the tray that
+                    // opens nothing. Only a read that came from the host says what the channel still
+                    // carries: the copy on the phone is the last thing the host said, and cancelling
+                    // from it would take back a notification for a post that is still there.
+                    if (!read.fromCache) {
+                        val live = read.feed.posts.map { it.id }.toSet()
+                        runCatching { ChannelPush.withdrawRemoved(getApplication(), live) }
+                    }
+                    _state.update {
+                        // A saved copy that was shown because the host could not be read keeps the time
+                        // it was saved at. Stamping it with the current time said "Checked just now"
+                        // over posts that could be a day old.
+                        it.copy(
+                            feed = read.feed,
+                            feedProblem = null,
+                            feedFetchedAt = if (read.fromCache) {
+                                CollegeFeedRepository.cachedAtMillis(getApplication())
+                            } else {
+                                System.currentTimeMillis()
+                            }
+                        )
+                    }
                 }
                 is FeedRead.Unreadable -> _state.update { it.copy(feedProblem = read.reason) }
                 null -> _state.update { it.copy(feedProblem = "The channel could not be read just now.") }
@@ -1217,6 +1237,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update {
                     it.copy(
                         onboardingComplete = true,
+                        // The one question about attendance alerts, asked here and only here, so
+                        // it lands after the sign-in that made it meaningful and before Home.
+                        askAttendanceAlerts = !store.attendanceAlertsAsked,
                         showFirstLoginWelcome = firstLogin,
                         loginBusy = false,
                         loginStage = null,
@@ -2093,6 +2116,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(alertsEnabled = enabled) }
         // This switch gates the shortage and weekly-summary notifications; the check itself is
         // scheduled by whatever still needs it, which schedule() works out.
+        if (_state.value.signedIn) {
+            ArsdSyncWorker.schedule(getApplication())
+        } else {
+            ArsdSyncWorker.cancel(getApplication())
+        }
+    }
+
+    /**
+     * The answer to the one question about attendance alerts.
+     *
+     * The answer is the switch Settings already shows, and it is marked as asked either way, so the
+     * screen never comes back. Saying no leaves the background check unscheduled rather than
+     * scheduled and silenced.
+     */
+    fun answerAttendanceAlerts(wantsAlerts: Boolean) {
+        store.shortageAlerts = wantsAlerts
+        store.attendanceAlertsAsked = true
+        _state.update { it.copy(askAttendanceAlerts = false, alertsEnabled = wantsAlerts) }
         if (_state.value.signedIn) {
             ArsdSyncWorker.schedule(getApplication())
         } else {

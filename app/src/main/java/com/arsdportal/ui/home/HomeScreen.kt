@@ -63,9 +63,12 @@ import com.arsdportal.PrimaryTab
 import com.arsdportal.data.AttendancePlanner
 import com.arsdportal.data.portalStatusFacts
 import com.arsdportal.data.CampusEventItem
+import com.arsdportal.data.ChannelPostParser
 import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.CollegeWebsiteClient
 import com.arsdportal.data.ExamsRepository
+import com.arsdportal.data.FeedPost
+import com.arsdportal.data.HomePosts
 import com.arsdportal.data.InAppDocument
 import com.arsdportal.data.PublicLoadState
 import com.arsdportal.data.PublicSource
@@ -86,6 +89,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import com.arsdportal.ui.components.TappableIconButton
+import com.arsdportal.ui.feed.postedLine
 
 @Composable
 fun HomeScreen(
@@ -658,70 +662,29 @@ fun HomeScreen(
             }
         }
 
-        // Block 4b: College events. One stop per event, soonest first while anything is still to
-        // come, and the most recent ones with their own dates once nothing is. The college's page
-        // has sat on three July 2026 events for months, so upcoming-only would mean no section at
-        // all. A past row prints its date, so it cannot pass for something still to come.
-        val upcomingEvents = homeCampusEvents(state.events)
-        val eventsNotice = state.publicNotices[PublicSource.Events]
-        if (upcomingEvents.isNotEmpty() || eventsNotice != null) {
-            item {
-                SectionHeader(stringResource(R.string.home_events), icon = Icons.Filled.DateRange)
-                if (upcomingEvents.isEmpty()) {
-                    // Nothing upcoming, and the read did not simply succeed: say which of the three
-                    // facts is true instead of an empty section that reads like no events exist.
-                    Text(
-                        text = eventsNotice?.message.orEmpty(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    // A saved list is only worth a retry when the site could not be reached;
-                    // when the site answered with nothing, the notice says so and stops there.
-                    if (eventsNotice != null && eventsNotice.state == PublicLoadState.CouldNotLoad) {
-                        TextButton(onClick = onRefreshEvents) {
-                            Text(eventsNotice.actionLabel)
-                        }
-                    }
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.tight)) {
-                        upcomingEvents.forEach { event ->
-                            CollegeEventRow(event = event, onOpen = onOpenEvent)
-                        }
-                    }
-                    if (eventsNotice != null) {
-                        Spacer(Modifier.height(Spacing.tight))
-                        Text(
-                            text = eventsNotice.message,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = sem.warning
-                        )
-                    }
-                }
-            }
-        }
-
-        // Block 5: Notifications. His own channel, the newest post, and the way into the rest.
+        // Block 5: the app's own posts. The newest few, so a student reads them here instead of
+        // opening the tab for them, and one line for the rest when there is a rest. Five is what he
+        // asked to see at once, and a post is its date and its title only: five previews at a large
+        // text size would turn Home into the wall this section is meant not to be.
         item {
             SectionHeader(stringResource(R.string.home_notifications), icon = Icons.Filled.Notifications)
             val ownFeed = state.feed?.own ?: state.feed
-            val post = ownFeed?.posts?.firstOrNull()
-            val ownFeedFailed = post == null && !state.feedProblem.isNullOrBlank()
-            // With nothing to open, the card is not a button: the "Try again" inside it is the one
-            // action, and a card that also taps through would give one card two verbs.
-            CleanSurfaceCard(onClick = if (ownFeedFailed) null else ({ onOpenUpdates("OWN") })) {
-                when {
-                    post == null && !state.feedProblem.isNullOrBlank() -> {
-                        // A failed read says it failed, with the way back.
-                        Text(
-                            text = state.feedProblem.orEmpty(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        TextButton(onClick = onRefresh) {
-                            Text(stringResource(R.string.home_try_again))
-                        }
+            val posts = ownFeed?.posts.orEmpty()
+            val ownFeedFailed = posts.isEmpty() && !state.feedProblem.isNullOrBlank()
+            when {
+                ownFeedFailed -> CleanSurfaceCard(onClick = null) {
+                    // A failed read says it failed, with the way back.
+                    Text(
+                        text = state.feedProblem.orEmpty(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    TextButton(onClick = onRefresh) {
+                        Text(stringResource(R.string.home_try_again))
                     }
-                    post == null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                }
+                posts.isEmpty() -> CleanSurfaceCard(onClick = { onOpenUpdates("OWN") }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Filled.Notifications,
                             contentDescription = null,
@@ -735,28 +698,21 @@ fun HomeScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    else -> {
-                        Text(
-                            text = post.text,
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        val more = (ownFeed?.posts?.size ?: 1) - 1
-                        val sub = listOfNotNull(
-                            post.postedAtText.takeIf { it.isNotBlank() },
-                            if (more > 0) "${pluralStringResource(R.plurals.more_posts, more, more)} in Notifications" else null
-                        ).joinToString(" · ")
-                        if (sub.isNotBlank()) {
-                            Spacer(Modifier.height(Spacing.tight))
+                }
+                else -> {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.tight)) {
+                        HomePosts.visible(posts).forEach { post ->
+                            HomePostRow(post = post, onClick = { onOpenUpdates("OWN") })
+                        }
+                    }
+                    // Only when the channel really has more. A line that counts nothing is the
+                    // kind of text he does not want on a screen.
+                    val more = HomePosts.hidden(posts)
+                    if (more > 0) {
+                        TextButton(onClick = { onOpenUpdates("OWN") }) {
                             Text(
-                                text = sub,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                                pluralStringResource(R.plurals.more_posts, more, more) +
+                                    " in Notifications"
                             )
                         }
                     }
@@ -822,6 +778,48 @@ fun HomeScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        // Block 7: College events. One stop per event, soonest first while anything is still to
+        // come, and the most recent ones with their own dates once nothing is. The college's page
+        // has sat on three July 2026 events for months, so upcoming-only would mean no section at
+        // all. A past row prints its date, so it cannot pass for something still to come.
+        val upcomingEvents = homeCampusEvents(state.events)
+        val eventsNotice = state.publicNotices[PublicSource.Events]
+        if (upcomingEvents.isNotEmpty() || eventsNotice != null) {
+            item {
+                SectionHeader(stringResource(R.string.home_events), icon = Icons.Filled.DateRange)
+                if (upcomingEvents.isEmpty()) {
+                    // Nothing upcoming, and the read did not simply succeed: say which of the three
+                    // facts is true instead of an empty section that reads like no events exist.
+                    Text(
+                        text = eventsNotice?.message.orEmpty(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    // A saved list is only worth a retry when the site could not be reached;
+                    // when the site answered with nothing, the notice says so and stops there.
+                    if (eventsNotice != null && eventsNotice.state == PublicLoadState.CouldNotLoad) {
+                        TextButton(onClick = onRefreshEvents) {
+                            Text(eventsNotice.actionLabel)
+                        }
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.tight)) {
+                        upcomingEvents.forEach { event ->
+                            CollegeEventRow(event = event, onOpen = onOpenEvent)
+                        }
+                    }
+                    if (eventsNotice != null) {
+                        Spacer(Modifier.height(Spacing.tight))
+                        Text(
+                            text = eventsNotice.message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = sem.warning
+                        )
                     }
                 }
             }
@@ -1069,6 +1067,47 @@ private fun CollegeEventRow(event: CampusEventItem, onOpen: (String, String) -> 
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+/**
+ * One of the app's own posts on Home: when it was posted, and its title.
+ *
+ * The date is the line above the title, the same order the Updates tab draws a post in, so the two
+ * screens read the same way. The title is cut at two lines and the preview is left to the tab: five
+ * posts with five previews at a large text size is the wall this section exists to avoid.
+ */
+@Composable
+private fun HomePostRow(post: FeedPost, onClick: () -> Unit) {
+    val fields = remember(post.id, post.text) { ChannelPostParser.parse(post.text) }
+    val title = fields?.title?.takeIf { it.isNotBlank() }
+        ?: post.text.trim().lineSequence().firstOrNull()?.trim().orEmpty()
+    val date = postedLine(post)
+    // One stop, read as one sentence: the date and then what the post says it is.
+    val spoken = listOf(date, title).filter { it.isNotBlank() }.joinToString(". ")
+    CleanSurfaceCard(
+        onClick = onClick,
+        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = spoken }
+    ) {
+        if (date.isNotBlank()) {
+            Text(
+                text = date,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (title.isNotBlank()) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }

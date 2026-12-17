@@ -84,7 +84,7 @@ fun ProfileScreen(
     onOpenConnect: () -> Unit = {},
     onOpenActions: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
-    /** One row opening the four legal pages, the way Connect opens its screen. */
+    /** One row opening the legal pages, the way Connect opens its screen. */
     onOpenLegal: () -> Unit = {},
     onOpenCalendar: () -> Unit,
     onExportPdf: suspend () -> PdfExportOutcome,

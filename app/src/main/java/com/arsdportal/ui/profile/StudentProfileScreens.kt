@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.AnnotatedString
 import com.arsdportal.AppUiState
 import com.arsdportal.R
+import com.arsdportal.core.formatDayMonthYear
 import com.arsdportal.data.PaperDetail
 import com.arsdportal.data.Profile
 import com.arsdportal.ui.components.CleanSurfaceCard
@@ -262,7 +263,10 @@ internal fun recordSections(p: com.arsdportal.data.Profile?): List<RecordSection
                 primary("College roll number", p.collegeRoll),
                 primary("Course", p.courseName),
                 primary("Semester", p.semester),
-                primary("Date of birth", p.dateOfBirth)
+                // The date he asked to read as dd/mm/yyyy. The portal states it with the month's
+                // name; the value stored is left as the portal gave it and only the way it is
+                // written changes, here, where the record draws it.
+                primary("Date of birth", formatDayMonthYear(p.dateOfBirth))
             ),
             listOf(
                 secondary("Exam roll number", p.examRoll),

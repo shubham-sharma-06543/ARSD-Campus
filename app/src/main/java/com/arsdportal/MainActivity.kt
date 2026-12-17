@@ -53,6 +53,7 @@ import com.arsdportal.ui.components.UpdateDialog
 import com.arsdportal.ui.login.LoginScreen
 import com.arsdportal.ui.navigation.MainAppScaffold
 import com.arsdportal.ui.navigation.NavGraph
+import com.arsdportal.ui.onboarding.AttendanceAlertsAskScreen
 import com.arsdportal.ui.onboarding.WelcomeScreen
 import com.arsdportal.ui.theme.ArsdCampusTheme
 import com.arsdportal.ui.theme.Spacing
@@ -244,6 +245,12 @@ class MainActivity : FragmentActivity() {
                             // screen shows them before it asks for a password, and nothing is
                             // ticked on the student's behalf.
                             WelcomeScreen(onSignIn = vm::acceptDisclaimer)
+                        }
+                        // Asked once, after the sign-in that made it worth asking and before Home:
+                        // the background check is not something the app does on a student's behalf
+                        // before they have been given the choice.
+                        state.askAttendanceAlerts -> {
+                            AttendanceAlertsAskScreen(onAnswer = vm::answerAttendanceAlerts)
                         }
                         state.needsReauth || !state.signedIn -> {
                             LoginScreen(

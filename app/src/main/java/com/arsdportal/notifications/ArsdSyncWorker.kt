@@ -57,7 +57,9 @@ class ArsdSyncWorker(
         // asked for it: one of the two notification switches is on, or a widget is on the home
         // screen. With both switches off and no widget placed, this run does nothing at all.
         if (!shouldRefreshInBackground(
-                alertsOn = store.shortageAlerts || store.examReminders || store.recordSyncMinutes > 0,
+                // Attendance alerts count only once the student has been asked and said yes; exam
+                // reminders and the widgets answer to their own switches.
+                alertsOn = store.attendanceAlertsActive || store.examReminders || store.recordSyncMinutes > 0,
                 widgetPlaced = hasHomeScreenWidget(ctx)
             )
         ) {
@@ -168,7 +170,9 @@ class ArsdSyncWorker(
             val store = runCatching { SecureStore(context.applicationContext) }.getOrNull()
             val minutes = intervalMinutes(
                 recordSyncMinutes = store?.recordSyncMinutes ?: 0,
-                shortageAlerts = store?.shortageAlerts ?: false,
+                // A student who has not been asked yet is not checked in the background for
+                // attendance: nothing is scheduled on their behalf until they answer.
+                shortageAlerts = store?.attendanceAlertsActive ?: false,
                 examReminders = store?.examReminders ?: false
             )
             if (minutes == null) {

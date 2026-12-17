@@ -24,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -74,7 +75,14 @@ fun NoticesWithChannel(
     // and has no section here; the college's public website notices sit beside it.
     val own = feed?.own ?: feed
     val sections = remember { updatesSections() }
-    val initial = sections.indexOf(startSection ?: UpdatesSection.WEBSITE).let { if (it >= 0) it else 0 }
+    val initial = sections.indexOf(startSection ?: defaultUpdatesSection()).let { if (it >= 0) it else 0 }
+    val context = LocalContext.current
+    // Moving the tab by hand is the student choosing a section, and that choice is kept for the next
+    // start. A section a "View all" card asked for is not: that is the card speaking, not him.
+    val selectSection: (Int) -> Unit = { index ->
+        onSelectSection(index)
+        sections.getOrNull(index)?.let { UpdatesSectionChoice.remember(context, it) }
+    }
     // A request from a "View all" moves the same state the tab uses, once.
     // The section is plain state, not a pager's page: a swipe moves it by exactly one and it stays
     // there, and nothing can move it on its own.
@@ -112,7 +120,7 @@ fun NoticesWithChannel(
         SectionSwitchRow(
             labels = sections.map { labelOf(it) },
             selectedIndex = safeCurrent,
-            onSelect = { onSelectSection(it) }
+            onSelect = selectSection
         )
         // One swipe, one section. The drag is measured to its end and applied once, so there is no
         // settling animation to carry it further and no pager state to fight over.
@@ -125,9 +133,9 @@ fun NoticesWithChannel(
                         onDragStart = { dragTotal = 0f },
                         onDragEnd = {
                             if (dragTotal <= -swipeThreshold && safeCurrent < sections.lastIndex) {
-                                onSelectSection(safeCurrent + 1)
+                                selectSection(safeCurrent + 1)
                             } else if (dragTotal >= swipeThreshold && safeCurrent > 0) {
-                                onSelectSection(safeCurrent - 1)
+                                selectSection(safeCurrent - 1)
                             }
                             dragTotal = 0f
                         },
@@ -170,28 +178,6 @@ fun NoticesWithChannel(
         )
     }
 }
-
-/** The sections of Updates, in the order they are offered. */
-enum class UpdatesSection { OWN, WEBSITE }
-
-/**
- * Which sections Updates offers, and in which order: the college's public website notices first,
- * then the app's own channel, for every student whatever year they are in.
- *
- * The college's notices come first because they are the news a student opens this tab for, and
- * because the unread count on the tab is a count of them: a badge over a section the student is not
- * looking at contradicts the screen. App posts are the app's own news, and they sit second.
- *
- * The comment here used to describe a third section, a college batch channel offered only when it
- * belonged to this student and had something in it. There is no such section and no such read: the
- * app never fetches a batch channel, so the rule described a tab that could not exist.
- *
- * Read on its own so the rule can be tested without drawing the screen.
- */
-internal fun updatesSections(): List<UpdatesSection> = listOf(
-    UpdatesSection.WEBSITE,
-    UpdatesSection.OWN
-)
 
 /**
  * What a channel section has to show. A failed read is its own state with its own sentence: an

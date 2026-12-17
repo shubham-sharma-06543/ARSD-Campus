@@ -234,6 +234,22 @@ class SecureStore(context: Context) {
         get() = prefs.getBoolean("shortageAlerts", true)
         set(v) = prefs.edit().putBoolean("shortageAlerts", v).apply()
 
+    /**
+     * Whether the one question about attendance alerts has been answered.
+     *
+     * False on a phone that has never been asked, which is every student until they meet the screen
+     * once, including a student upgrading from a version that never asked. Attendance alerts are off
+     * until it is true: a background sign-in to the portal is not something the app does for a
+     * student who was never given the choice.
+     */
+    var attendanceAlertsAsked: Boolean
+        get() = prefs.getBoolean("attendanceAlertsAsked", false)
+        set(v) = prefs.edit().putBoolean("attendanceAlertsAsked", v).apply()
+
+    /** Attendance alerts as they actually run: asked and answered yes, and the switch still on. */
+    val attendanceAlertsActive: Boolean
+        get() = com.arsdportal.notifications.ArsdAlerts.attendanceAlertsRun(attendanceAlertsAsked, shortageAlerts)
+
     /** Exam reminders are their own switch, so turning attendance alerts off does not stop them. */
     var examReminders: Boolean
         get() = prefs.getBoolean("examReminders", true)

@@ -28,6 +28,12 @@ object ChannelPush {
     const val CHANNEL_URGENT = "channel-urgent"
     private const val KEY_COUNT = "channelPushCount"
 
+    /** The posts this phone has a notification for, so one can be taken back when its post goes. */
+    private const val KEY_NOTIFIED = "channelPushNotifiedPosts"
+
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences("channel_push", Context.MODE_PRIVATE)
+
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
@@ -109,7 +115,7 @@ object ChannelPush {
         ensureChannels(context)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
 
-        val prefs = context.getSharedPreferences("channel_push", Context.MODE_PRIVATE)
+        val prefs = prefs(context)
         val count = prefs.getInt(KEY_COUNT, 0) + 1
         prefs.edit().putInt(KEY_COUNT, count).apply()
 
@@ -135,7 +141,46 @@ object ChannelPush {
         if (note.channel == ChannelNotification.Channel.URGENT) {
             builder.setPriority(NotificationCompat.PRIORITY_HIGH)
         }
-        runCatching { manager.notify(note.postId.ifBlank { "post" }.hashCode(), builder.build()) }
+        runCatching { manager.notify(ChannelTray.notificationId(note.postId), builder.build()) }
+            .onSuccess { rememberNotified(context, note.postId) }
+    }
+
+    /**
+     * Notes that this phone has a notification for a post, so a later sync can take it back.
+     *
+     * Only a post the push named is worth remembering: a notification with no post id cannot be
+     * matched to anything the feed carries, and taking back the wrong slot is worse than leaving one
+     * behind.
+     */
+    private fun rememberNotified(context: Context, postId: String) {
+        if (postId.isBlank()) return
+        val prefs = prefs(context)
+        val ids = LinkedHashSet(prefs.getStringSet(KEY_NOTIFIED, emptySet()).orEmpty())
+        if (!ids.add(postId)) return
+        prefs.edit().putStringSet(KEY_NOTIFIED, ids).apply()
+    }
+
+    /**
+     * Takes back the notification for every post the channel no longer carries.
+     *
+     * Run on a feed read that really came from the host: a copy served from the phone proves nothing
+     * about what the channel still has. A post that is still in the feed keeps its notification, and
+     * nothing else in the tray is touched - this is a cancel per post, never a clear.
+     *
+     * A tray entry the student already dismissed is not a failure: cancelling an id that is not there
+     * does nothing, and the post is forgotten either way, so the same cancel is not retried forever.
+     */
+    fun withdrawRemoved(context: Context, livePostIds: Set<String>) {
+        val prefs = prefs(context)
+        val notified = prefs.getStringSet(KEY_NOTIFIED, emptySet()).orEmpty().toSet()
+        val withdrawn = ChannelTray.stale(notified, livePostIds)
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        if (manager != null) {
+            withdrawn.forEach { postId ->
+                runCatching { manager.cancel(ChannelTray.notificationId(postId)) }
+            }
+        }
+        prefs.edit().putStringSet(KEY_NOTIFIED, LinkedHashSet(ChannelTray.kept(notified, withdrawn))).apply()
     }
 
     private fun channelOf(note: ChannelNotification): String =

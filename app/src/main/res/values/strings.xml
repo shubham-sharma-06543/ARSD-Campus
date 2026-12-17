@@ -59,11 +59,8 @@
     <string name="you_terms_subtitle">What this app is for, and what it does not promise</string>
     <string name="you_disclaimer_title">Disclaimer</string>
     <string name="you_disclaimer_subtitle">Not an official college app, and where the official record is</string>
-    <!-- One row on You opens the legal list; the four pages are inside it. -->
     <string name="you_legal_title">Legal and policies</string>
-    <string name="you_legal_subtitle">Privacy, terms, disclaimer and permissions</string>
-    <string name="you_permissions_title">Data and permissions</string>
-    <string name="you_permissions_subtitle">What the app reads and keeps, and how to delete it</string>
+    <string name="you_legal_subtitle">Privacy, Terms, Disclaimer, Credits</string>
     <string name="you_papers_subtitle">Your registered papers, and who teaches them</string>
     <string name="you_export_title">Export attendance &amp; marks PDF</string>
     <string name="you_export_busy">Exporting PDF...</string>

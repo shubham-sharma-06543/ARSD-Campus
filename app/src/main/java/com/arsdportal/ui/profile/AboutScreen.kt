@@ -102,10 +102,7 @@ fun AboutScreen(
     state: AppUiState,
     onOpenWebPortal: (String, String, Boolean) -> Unit = { _, _, _ -> },
     onOpenTerms: () -> Unit = {},
-    onOpenPrivacy: () -> Unit = {},
-    onOpenDisclaimer: () -> Unit = {},
-    onOpenAboutUs: () -> Unit = {},
-    onOpenCredits: () -> Unit = {}
+    onOpenAboutUs: () -> Unit = {}
 ) {
     val uriHandler = LocalUriHandler.current
     var showWhatsNew by rememberSaveable { mutableStateOf(false) }
@@ -234,27 +231,9 @@ fun AboutScreen(
             )
             SubtleDivider()
             CompactActionRow(
-                title = "Privacy Policy",
-                subtitle = "What stays on your phone, what leaves it, and how to delete it",
-                onClick = onOpenPrivacy
-            )
-            SubtleDivider()
-            CompactActionRow(
-                title = "Disclaimer",
-                subtitle = "Not an official college app, and where the official record is",
-                onClick = onOpenDisclaimer
-            )
-            SubtleDivider()
-            CompactActionRow(
                 title = "About Us",
                 subtitle = "Who made it, why, and how to reach him",
                 onClick = onOpenAboutUs
-            )
-            SubtleDivider()
-            CompactActionRow(
-                title = "Credits and testers",
-                subtitle = "Who helped, and what each of them did",
-                onClick = onOpenCredits
             )
             Spacer(Modifier.height(6.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
