@@ -50,6 +50,24 @@ class TimetableMatcherTest {
     }
 
     @Test
+    fun aTeacherWhoTeachesTwoPapersOnlyDecidesWhenSomethingElseAgrees() {
+        // The teacher rung is weak evidence on its own: picking between two papers a teacher
+        // teaches would put the wrong class on a student's timetable.
+        val shared = listOf(
+            RegisteredPaper("1", "Understanding Political Theory", listOf("Dr. Sumit Prasher")),
+            RegisteredPaper("2", "Public Administration", listOf("Dr. Sumit Prasher"))
+        )
+        assertEquals(
+            null,
+            (TimetableMatcher.resolve("XYZ I-A R-T-10 Dr. Sumit Prasher", "", shared) as? TimetableMatch.Resolved)?.paper?.name
+        )
+        assertEquals(
+            "Public Administration",
+            (TimetableMatcher.resolve("Public Administration I-A R-T-10 Dr. Sumit Prasher", "", shared) as? TimetableMatch.Resolved)?.paper?.name
+        )
+    }
+
+    @Test
     fun theCollegesSpellingDriftStillFindsTheTeacher() {
         // The sheet prints PRASAR where the portal prints Prasher.
         assertEquals("Public Administration", resolvedName("PADM", "DR. IYER"))

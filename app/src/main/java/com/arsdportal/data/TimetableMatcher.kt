@@ -113,13 +113,46 @@ object TimetableMatcher {
         // share its first word is not a match.
         nearNameMatch(cellText, registered)?.let { return TimetableMatch.Resolved(it, MatchKind.NEAR_NAME) }
 
-        // 6. The teacher, and only when that teacher belongs to exactly one registered paper.
+        // 6. The teacher. Read from the caller's separate teacher text AND from the cell itself,
+        // because the sheets print the teacher inside the cell ("CNI I-A R-R-1 Prof. Anamika
+        // Prasad") and a caller that passes no separate teacher left every such cell unresolved
+        // even though the teacher was right there in front of it.
         val wanted = teacherKey(teacherText)
-        if (wanted.length >= 3) {
-            registered.filter { paper -> paper.teachers.any { teacherKey(it) == wanted } }
-                .singleOrNull()?.let { return TimetableMatch.Resolved(it, MatchKind.TEACHER) }
+        val byTeacher = registered.filter { paper ->
+            paper.teachers.any { t ->
+                val k = teacherKey(t)
+                k.length >= 3 && (k == wanted || cellNamesTeacher(cellText, t))
+            }
+        }
+        if (byTeacher.size == 1) return TimetableMatch.Resolved(byTeacher.single(), MatchKind.TEACHER)
+        if (byTeacher.size > 1) {
+            // A teacher can teach more than one paper, and guessing between them would put the
+            // wrong class on a student's timetable. The teacher is only accepted when something
+            // else in the cell points at one of those papers as well.
+            val narrowed = byTeacher.filter { paper ->
+                nameKey(cellText).contains(nameKey(paper.name)) ||
+                    resolveByShortForm(cellText, listOf(paper)) != null
+            }
+            if (narrowed.size == 1) return TimetableMatch.Resolved(narrowed.single(), MatchKind.TEACHER)
         }
         return TimetableMatch.Unresolved
+    }
+
+    /**
+     * Whether the cell itself names this teacher. Compared on the surname's consonant skeleton, so
+     * the college's own spelling drift (PRASAR for Prasher) still matches, and only on a surname of
+     * four letters or more, so a short word in a paper name cannot stand in for a person.
+     */
+    private fun cellNamesTeacher(cellText: String, teacher: String): Boolean {
+        val words = teacher.lowercase(Locale.US).replace(Regex("[^a-z ]+"), " ")
+            .trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+        val surname = words.lastOrNull() ?: return false
+        if (surname.length < 4) return false
+        val wanted = consonantSkeleton(surname)
+        if (wanted.length < 3) return false
+        return cellText.lowercase(Locale.US).split(Regex("[^a-z]+"))
+            .filter { it.length >= 4 }
+            .any { consonantSkeleton(it) == wanted }
     }
 
     /**
