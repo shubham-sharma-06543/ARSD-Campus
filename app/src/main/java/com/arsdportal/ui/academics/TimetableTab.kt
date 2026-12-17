@@ -67,6 +67,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.arsdportal.ui.theme.Spacing
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -170,6 +172,41 @@ internal fun TimetableTab(
         )
         if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) onUndoDelete()
     }
+    val weekDays = remember(state.classes) {
+        (1..7).map { day -> day to TimetableCodec.forDay(state.classes, day) }
+            .filter { it.second.isNotEmpty() }
+    }
+    // One selector for the whole screen. Today first and following the date, then only the
+    // days that have classes, then the whole week.
+    val todayName = TimetableCodec.dayNames.getOrElse(todayDow - 1) { "Today" }
+    val todayCount = weekDays.firstOrNull { it.first == todayDow }?.second?.size ?: 0
+    val viewOptions = buildList {
+        add(VIEW_TODAY to "Today · $todayName ($todayCount)")
+        weekDays.filter { it.first != todayDow }.forEach { (day, slots) ->
+            val name = TimetableCodec.dayNames.getOrElse(day - 1) { "Day $day" }
+            add("d$day" to "$name (${slots.size})")
+        }
+        add(VIEW_WEEK to "Week")
+    }
+    var viewExpanded by remember { mutableStateOf(false) }
+    // The saved view can stop being an option: pick Tuesday, and a day with no classes has no
+    // entry in this list. Falling back to the whole week showed him every day when he had
+    // chosen one - and when the saved view was Today, it silently showed the week instead.
+    val selectedView = if (viewOptions.any { it.first == viewKey }) viewKey else VIEW_TODAY
+    val shownDays = when (selectedView) {
+        VIEW_WEEK -> weekDays
+        VIEW_TODAY -> weekDays.filter { it.first == todayDow }
+        else -> weekDays.filter { it.first == selectedView.removePrefix("d").toIntOrNull() }
+    }
+    val shownCount = shownDays.sumOf { it.second.size }
+    // The live region carries the date and nothing else: it changes at midnight, which is
+    // the one thing nobody operated. The selection and the count are spoken by the trigger
+    // the student just used, so a day change is announced once, not twice.
+    val dateText = remember(todayDow) {
+        java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale.getDefault())
+            .format(java.util.Date())
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
     PullRefreshHost(
         isRefreshing = state.deptTimetablesLoading,
@@ -218,40 +255,6 @@ internal fun TimetableTab(
                             .padding(vertical = Spacing.small)
                     )
                 }
-            }
-            val weekDays = remember(state.classes) {
-                (1..7).map { day -> day to TimetableCodec.forDay(state.classes, day) }
-                    .filter { it.second.isNotEmpty() }
-            }
-            // One selector for the whole screen. Today first and following the date, then only the
-            // days that have classes, then the whole week.
-            val todayName = TimetableCodec.dayNames.getOrElse(todayDow - 1) { "Today" }
-            val todayCount = weekDays.firstOrNull { it.first == todayDow }?.second?.size ?: 0
-            val viewOptions = buildList {
-                add(VIEW_TODAY to "Today · $todayName ($todayCount)")
-                weekDays.filter { it.first != todayDow }.forEach { (day, slots) ->
-                    val name = TimetableCodec.dayNames.getOrElse(day - 1) { "Day $day" }
-                    add("d$day" to "$name (${slots.size})")
-                }
-                add(VIEW_WEEK to "Week")
-            }
-            var viewExpanded by remember { mutableStateOf(false) }
-            // The saved view can stop being an option: pick Tuesday, and a day with no classes has no
-            // entry in this list. Falling back to the whole week showed him every day when he had
-            // chosen one - and when the saved view was Today, it silently showed the week instead.
-            val selectedView = if (viewOptions.any { it.first == viewKey }) viewKey else VIEW_TODAY
-            val shownDays = when (selectedView) {
-                VIEW_WEEK -> weekDays
-                VIEW_TODAY -> weekDays.filter { it.first == todayDow }
-                else -> weekDays.filter { it.first == selectedView.removePrefix("d").toIntOrNull() }
-            }
-            val shownCount = shownDays.sumOf { it.second.size }
-            // The live region carries the date and nothing else: it changes at midnight, which is
-            // the one thing nobody operated. The selection and the count are spoken by the trigger
-            // the student just used, so a day change is announced once, not twice.
-            val dateText = remember(todayDow) {
-                java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale.getDefault())
-                    .format(java.util.Date())
             }
             if (weekDays.isNotEmpty()) item(key = "view_selector") {
                 Column {

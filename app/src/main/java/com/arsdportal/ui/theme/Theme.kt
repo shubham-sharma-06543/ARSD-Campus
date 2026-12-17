@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -226,7 +227,7 @@ fun ArsdCampusTheme(
         val scaledDensity = remember(baseDensity, textScale) {
             val system = baseDensity.fontScale
             val wanted = (system * textScale).coerceAtMost(MAX_EFFECTIVE_FONT_SCALE)
-            baseDensity.copy(fontScale = maxOf(system, wanted))
+            Density(density = baseDensity.density, fontScale = maxOf(system, wanted))
         }
         CompositionLocalProvider(
             LocalReduceMotion provides reduceMotion,

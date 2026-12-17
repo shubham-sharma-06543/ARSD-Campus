@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.arsdportal.AcademicsTab
@@ -381,11 +382,11 @@ fun HomeScreen(
                     Spacer(Modifier.height(Spacing.tight))
                     Text(
                         text = androidx.compose.ui.text.buildAnnotatedString {
-                            androidx.compose.ui.text.withStyle(
+                            withStyle(
                                 androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold)
                             ) { append(focus.subject) }
                             append("  ")
-                            androidx.compose.ui.text.withStyle(
+                            withStyle(
                                 androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)
                             ) {
                                 append(range)
@@ -540,15 +541,15 @@ fun HomeScreen(
                 Text(
                     text = if (hasClasses) {
                         androidx.compose.ui.text.buildAnnotatedString {
-                            androidx.compose.ui.text.withStyle(
+                            withStyle(
                                 androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold)
                             ) { append(formatPercent(snap.overallPercentExact)) }
                             append(" · ")
-                            append(snap.overallAttended)
+                            append(snap.overallAttended.toString())
                             append(" of ")
                             append(heldText)
                             append(" · Target ")
-                            append(state.targetAttendancePercent)
+                            append(state.targetAttendancePercent.toString())
                             append("%")
                         }
                     } else {
@@ -901,6 +902,50 @@ fun HomeScreen(
             }
         }
 
+        // Block 8: an update, when there is one. One row, not merged, with its own dismiss.
+        // Hidden only for this run of the app: the row comes back next time, which is what its
+        // dismiss button says.
+        val updAvail = state.updateState.available
+        if (updAvail != null && updAvail.tagName != state.updateState.dismissedBannerTag) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = buildString {
+                            append("A new version is ready")
+                            val size = com.arsdportal.data.AppUpdater.formatSize(updAvail.apkSizeBytes)
+                            if (size.isNotBlank()) {
+                                append(", ")
+                                append(size)
+                            }
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    androidx.compose.material3.Button(onClick = onOpenUpdateDialog) {
+                        Text(
+                            if (state.updateState.downloadedApkPath != null) {
+                                stringResource(R.string.home_install)
+                            } else {
+                                stringResource(R.string.home_update)
+                            }
+                        )
+                    }
+                    // No modifier here: TappableIconButton takes only onClick, enabled and
+                    // content, and it is already a 48dp square inside (CommonUi.kt, its own Box
+                    // is Modifier.size(48.dp)). Passing one was a compile error.
+                    TappableIconButton(onClick = onDismissUpdateBanner) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = stringResource(R.string.home_hide_update)
+                        )
+                    }
+                }
+            }
+        }
         }
     }
 }
@@ -980,50 +1025,6 @@ private fun QuickTile(
                 overflow = TextOverflow.Ellipsis
             )
 
-        // Block 8: an update, when there is one. One row, not merged, with its own dismiss.
-        // Hidden only for this run of the app: the row comes back next time, which is what its
-        // dismiss button says.
-        val updAvail = state.updateState.available
-        if (updAvail != null && updAvail.tagName != state.updateState.dismissedBannerTag) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = buildString {
-                            append("A new version is ready")
-                            val size = com.arsdportal.data.AppUpdater.formatSize(updAvail.apkSizeBytes)
-                            if (size.isNotBlank()) {
-                                append(", ")
-                                append(size)
-                            }
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f)
-                    )
-                    androidx.compose.material3.Button(onClick = onOpenUpdateDialog) {
-                        Text(
-                            if (state.updateState.downloadedApkPath != null) {
-                                stringResource(R.string.home_install)
-                            } else {
-                                stringResource(R.string.home_update)
-                            }
-                        )
-                    }
-                    // No modifier here: TappableIconButton takes only onClick, enabled and
-                    // content, and it is already a 48dp square inside (CommonUi.kt, its own Box
-                    // is Modifier.size(48.dp)). Passing one was a compile error.
-                    TappableIconButton(onClick = onDismissUpdateBanner) {
-                        Icon(
-                            imageVector = Icons.Filled.Close,
-                            contentDescription = stringResource(R.string.home_hide_update)
-                        )
-                    }
-                }
-            }
-        }
         }
     }
 }

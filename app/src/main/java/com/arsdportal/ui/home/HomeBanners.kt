@@ -39,6 +39,7 @@ import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.feed.FeedPostDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.layout.fillMaxSize
 
 /**
  * The photo strip and the achievements strip on Updates, and the three pictures that close Home.

@@ -1100,7 +1100,7 @@ private fun benefitPhrase(kinds: Map<String, Int>): String? {
     if (total <= 0) return null
     val reasons = when (kinds.size) {
         1 -> "${kinds.keys.first()} reasons"
-        else -> kinds.keys.dropLast(1).joinToString(", ") + " and " + kinds.keys.last() + " reasons"
+        else -> kinds.keys.toList().dropLast(1).joinToString(", ") + " and " + kinds.keys.last() + " reasons"
     }
     return "including $total credited for $reasons"
 }

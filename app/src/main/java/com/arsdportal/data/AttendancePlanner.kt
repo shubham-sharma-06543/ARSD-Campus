@@ -112,7 +112,7 @@ object AttendancePlanner {
         // The largest number of further misses that still leaves the paper at or above the
         // target: the whole inequality solved once, rather than a search that asks it again for
         // every class.
-        val canMiss = if (safe) ((credited - required) / target).coerceAtMost(MAX_CLASSES).toInt() else 0
+        val canMiss = if (safe) ((credited - required) / target).coerceAtMost(MAX_CLASSES.toLong()).toInt() else 0
 
         // The smallest number of further classes to attend that reaches the target. Ceiling
         // division of (target * held - credited) by (100% - target), and never zero: a paper

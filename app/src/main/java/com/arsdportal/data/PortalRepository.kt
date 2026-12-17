@@ -161,9 +161,9 @@ class PortalRepository(
     /** "a" / "a and b" / "a, b and c", so a warning reads as a sentence. */
     private fun joinNames(items: Collection<String>): String = when (items.size) {
         0 -> ""
-        1 -> items[0]
+        1 -> items.first()
         2 -> "${items.first()} and ${items.last()}"
-        else -> items.dropLast(1).joinToString(", ") + " and " + items.last()
+        else -> items.toList().dropLast(1).joinToString(", ") + " and " + items.last()
     }
 
     private fun cachedTeachers(): List<FacultyDirectory.Teacher> =

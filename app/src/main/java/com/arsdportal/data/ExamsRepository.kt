@@ -323,7 +323,7 @@ object ExamsRepository {
                 val wanted = categories[code]?.let { categoryOfSheet(it) }.orEmpty()
                 if (wanted.isBlank() || rows.size == 1) rows
                 else {
-                    val preferred = rows.filter { categoryOfSheet(it.sheetLabel) == wanted }
+                    val preferred = rows.filter { categoryOfSheet(it.sheet) == wanted }
                     if (preferred.isNotEmpty()) preferred else rows
                 }
             }

@@ -44,6 +44,8 @@ import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.theme.Spacing
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.semantics.contentDescription
 
 /**
  * The Student Profile half: one row into his whole record, then the two things that are his to do.
@@ -214,7 +216,6 @@ internal fun paperFacts(paper: PaperDetail): String = listOfNotNull(
 ).joinToString(" · ")
 
 /** A titled group of fields, drawn the way the record draws its own groups. */
-@Composable
 
 /** One section of the record: what a student needs first, and the rest under a second group. */
 internal data class RecordSection(
@@ -348,6 +349,7 @@ internal fun RecordContent(
     }
 }
 
+@Composable
 private fun RecordRows(rows: List<Pair<String, String>>, onCopy: ((String, String) -> Unit)? = null) {
     rows.forEachIndexed { idx, (label, value) ->
         if (idx > 0) SubtleDivider()

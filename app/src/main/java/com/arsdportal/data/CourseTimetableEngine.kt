@@ -1384,6 +1384,9 @@ object CourseTimetableEngine {
             n.contains("environmental", true) || n.contains("evs", true)
         }?.second ?: "AEC: Environmental Science"
 
+        // The header row carries the period times; a cell whose own label has none is placed by
+        // them, the same way the other timetable reader does it.
+        val headerTimes = PeriodTimes.fromRows(sheet.fallbackRows + listOf(listOf(sheet.subtitle)))
         val out = ArrayList<AutoTimetableClass>()
         sheet.daySchedules.forEach { ds ->
             val dayNum = dayNameToNumber(ds.dayName) ?: return@forEach
@@ -1397,7 +1400,7 @@ object CourseTimetableEngine {
                     hits >= 2 && secOk
                 } ?: return@forEachIndexed
 
-                val (start, end) = parseTimeRange(cell.timeLabel, matchedSeg, idx) ?: return@forEachIndexed
+                val (start, end) = parseTimeRange(cell.timeLabel, matchedSeg, headerTimes) ?: return@forEachIndexed
                 val parsed = parseCellDetails(matchedSeg, emptyMap(), emptyList())
                 out.add(
                     AutoTimetableClass(

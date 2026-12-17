@@ -86,6 +86,7 @@ import com.arsdportal.ui.attendance.AttendanceListScreen
 import com.arsdportal.ui.attendance.SubjectDetailScreen
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.TappableIconButton
+import com.arsdportal.ui.home.CampusPicturesScreen
 import com.arsdportal.ui.home.HomeScreen
 import com.arsdportal.ui.profile.AboutScreen
 import com.arsdportal.ui.profile.AcademicCalendarScreen

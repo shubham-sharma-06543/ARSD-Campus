@@ -55,7 +55,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.arsdportal.AppUiState
 import com.arsdportal.R
-import com.arsdportal.data.PdfExportOutcome
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.CompactActionRow
 import com.arsdportal.ui.components.PullRefreshHost
@@ -67,6 +66,7 @@ import com.arsdportal.ui.theme.Spacing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.arsdportal.PdfExportOutcome
 
 /**
  * The You tab: his record, in two halves, and the way out of the app's own settings.
@@ -472,6 +472,7 @@ private fun ProfileHeader(
     }
 }
 
+@Composable
 internal fun rememberProfileBitmap(has: Boolean, signature: Boolean): ImageBitmap? {
     val context = LocalContext.current
     // Reading the picture means opening a sealed file and decoding a JPEG. Neither belongs on the

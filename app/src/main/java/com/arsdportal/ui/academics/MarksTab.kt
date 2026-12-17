@@ -32,6 +32,7 @@ import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.theme.Spacing
+import androidx.compose.ui.semantics.contentDescription
 
 @Composable
 internal fun MarksTab(

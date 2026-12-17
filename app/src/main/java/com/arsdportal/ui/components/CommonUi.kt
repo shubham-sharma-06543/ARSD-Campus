@@ -106,6 +106,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import com.arsdportal.ui.theme.Spacing
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.width
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

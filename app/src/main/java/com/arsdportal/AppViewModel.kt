@@ -58,6 +58,7 @@ import com.arsdportal.data.PdfExporter
 import com.arsdportal.data.PortalRepository
 import com.arsdportal.data.PublicFetchOutcome
 import com.arsdportal.data.PublicLoadNotice
+import com.arsdportal.data.PublicFetch
 import com.arsdportal.data.PublicSource
 import com.arsdportal.data.publicLoadNotice
 import com.arsdportal.data.withNotice
@@ -87,6 +88,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -836,7 +838,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         busy: (AppUiState) -> Boolean,
         setLoading: (AppUiState, Boolean) -> AppUiState,
         savedCount: (AppUiState) -> Int,
-        save: (AppUiState, List<T>?, PublicLoadNotice) -> AppUiState,
+        // Null is the ordinary case: a fetch that refreshed or came from the cache needs no
+        // notice at all, and withNotice already treats null as "say nothing".
+        save: (AppUiState, List<T>?, PublicLoadNotice?) -> AppUiState,
         fetch: suspend () -> PublicFetch<T>
     ): Job? {
         if (busy(_state.value)) return null
@@ -1858,8 +1862,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     // The portal's own category for each paper, so a code printed on both the AEC
                     // and the GE sheet resolves to the one he actually holds.
                     categories = snap.papers
-                        .filter { it.paperCode.isNotBlank() && it.category.isNotBlank() }
-                        .associate { it.paperCode.trim() to it.category }
+                        .filter { it.paperCode.isNotBlank() && it.discipline.isNotBlank() }
+                        .associate { it.paperCode.trim() to it.discipline }
                 )
             } catch (e: CancellationException) {
                 throw e

@@ -20,6 +20,7 @@ import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.theme.Spacing
+import androidx.compose.ui.semantics.contentDescription
 
 /**
  * Papers and faculty: one source, two views.
@@ -32,7 +33,7 @@ import com.arsdportal.ui.theme.Spacing
  * This is not Marks. Marks is what the college has posted for a paper; this is who teaches it, where
  * he sits for it and what it is worth. A paper's mark is on Marks and is not repeated here.
  */
-internal fun papersAndFacultyItems(
+internal fun LazyListScope.papersAndFacultyItems(
     papers: List<PaperDetail>,
     byFaculty: Boolean,
     failed: Boolean,

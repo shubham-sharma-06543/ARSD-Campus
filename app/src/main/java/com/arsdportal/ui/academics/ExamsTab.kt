@@ -72,6 +72,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.arsdportal.ui.theme.Spacing
+import androidx.compose.ui.semantics.customActions
 
 @Composable
 internal fun ExamsTab(
