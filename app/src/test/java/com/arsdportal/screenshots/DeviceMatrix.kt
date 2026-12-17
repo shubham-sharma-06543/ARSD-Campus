@@ -147,8 +147,15 @@ class DeviceMatrix(private val device: Device) {
         val w = if (landscape) device.dpTall else device.dpWide
         val h = if (landscape) device.dpWide else device.dpTall
         val orientation = if (landscape) "land" else "port"
-        val nav = if (device.gestureNav) "gest" else "keyshidden"
-        return "w${w}dp-h${h}dp-$bucket-$orientation-$nav"
+        // "gest" is not one of the resource qualifiers Robolectric parses - the navigation
+        // qualifier takes nonav, dpad, trackball, wheel, keyshidden and the like - so a profile
+        // with gesture navigation is described as having no navigation bar at all, which is what
+        // a gesture-navigation phone shows.
+        val nav = if (device.gestureNav) "nonav" else "keyshidden"
+        // Robolectric reads qualifiers in the platform's own precedence order, so the orientation
+        // comes before the density and the density before the navigation type. Out of order, the
+        // whole string is rejected as unknown.
+        return "w${w}dp-h${h}dp-$orientation-$bucket-$nav"
     }
 
     private fun applyDevice(landscape: Boolean) {
