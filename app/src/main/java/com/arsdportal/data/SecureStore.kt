@@ -226,6 +226,24 @@ class SecureStore(context: Context) {
         get() = prefs.getBoolean("reduceMotion", false)
         set(v) = prefs.edit().putBoolean("reduceMotion", v).apply()
 
+    /** The accent palette. An unknown or missing value falls back to the app's own blue. */
+    var accent: AccentPalette
+        get() {
+            val raw = prefs.getString("accent", AccentPalette.BLUE.name) ?: AccentPalette.BLUE.name
+            return runCatching { AccentPalette.valueOf(raw) }.getOrDefault(AccentPalette.BLUE)
+        }
+        set(v) = prefs.edit().putString("accent", v.name).apply()
+
+    /** True-black surfaces for an OLED panel. Only affects the dark palette. */
+    var amoledBlack: Boolean
+        get() = prefs.getBoolean("amoledBlack", false)
+        set(v) = prefs.edit().putBoolean("amoledBlack", v).apply()
+
+    /** Take the palette from the wallpaper. Read only on Android 12 and above. */
+    var dynamicColour: Boolean
+        get() = prefs.getBoolean("dynamicColour", false)
+        set(v) = prefs.edit().putBoolean("dynamicColour", v).apply()
+
     var biometricLock: Boolean
         get() = prefs.getBoolean("biometricLock", false)
         set(v) = prefs.edit().putBoolean("biometricLock", v).apply()

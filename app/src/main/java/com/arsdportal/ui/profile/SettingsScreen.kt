@@ -34,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.arsdportal.AppUiState
 import com.arsdportal.R
+import com.arsdportal.data.AccentPalette
 import com.arsdportal.data.ThemeMode
 import com.arsdportal.data.portalStatusFacts
 import com.arsdportal.ui.components.AccessibleSwitchRow
@@ -52,6 +54,8 @@ import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.SettingRow
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.formatRelativeSyncTime
+import com.arsdportal.ui.theme.BrandColours
+import com.arsdportal.ui.theme.LocalEffectiveDark
 import com.arsdportal.ui.theme.Spacing
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -84,6 +88,9 @@ fun SettingsScreen(
     onSetRecordNotifications: (Boolean) -> Unit = {},
     onSetTextScale: (Float) -> Unit = {},
     onSetReduceMotion: (Boolean) -> Unit = {},
+    onSetAccent: (AccentPalette) -> Unit = {},
+    onSetAmoledBlack: (Boolean) -> Unit = {},
+    onSetDynamicColour: (Boolean) -> Unit = {},
     onReadDocumentCache: suspend () -> Long = { 0L },
     onRefreshNow: () -> Unit,
     onClearPublicCache: () -> Unit,
@@ -93,6 +100,7 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     var themeMenuOpen by rememberSaveable { mutableStateOf(false) }
     var textSizeMenuOpen by rememberSaveable { mutableStateOf(false) }
+    var accentMenuOpen by rememberSaveable { mutableStateOf(false) }
     var targetMenuOpen by rememberSaveable { mutableStateOf(false) }
     var syncMenuOpen by rememberSaveable { mutableStateOf(false) }
     // One line for a refused notification permission, whichever switch asked for it.
@@ -159,9 +167,20 @@ fun SettingsScreen(
         // ---- 1. How the app looks --------------------------------------------------------
         SectionHeader("Appearance")
         CleanSurfaceCard {
-            SettingRow(
-                title = "Theme",
-                subtitle = "Light, dark, or follow the phone"
+            // "Follow the phone" is a question only the phone can answer. The theme answers it once
+            // for the whole app, so these rows read that answer instead of working it out again.
+            val effectiveDark = LocalEffectiveDark.current
+            // Wallpaper colours need Android 12. Below it there is no such API, so the switch is
+            // not offered at all rather than offered and ignored.
+            val canUseWallpaper = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            val wallpaperActive = canUseWallpaper && state.dynamicColour
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics(mergeDescendants = true) {},
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 CompactDropdownSelector(
                     activeLabel = state.themeMode.label,
@@ -176,9 +195,75 @@ fun SettingsScreen(
             }
             Spacer(Modifier.height(Spacing.small))
             SubtleDivider()
-            SettingRow(
-                title = stringResource(R.string.settings_text_size),
-                subtitle = stringResource(R.string.settings_text_size_hint)
+            // Hidden while the wallpaper is painting the app: an accent that changes nothing on
+            // screen is a control that lies about what it does.
+            if (!wallpaperActive) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics(mergeDescendants = true) {},
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f).padding(end = Spacing.medium)) {
+                        Text(
+                            text = stringResource(R.string.settings_accent),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_accent_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    CompactDropdownSelector(
+                        activeLabel = state.accent.label,
+                        options = AccentPalette.entries.map { it to it.label },
+                        selectedKey = state.accent,
+                        onSelect = onSetAccent,
+                        accessibilityLabel = stringResource(R.string.settings_accent),
+                        expanded = accentMenuOpen,
+                        onExpandedChange = { accentMenuOpen = it },
+                        modifier = Modifier.width(136.dp),
+                        // The swatch is the accent itself, always beside its name and never
+                        // instead of it, so the choice reads the same with the colour unseen. It
+                        // is the primary of the mode being drawn, not always the light one.
+                        swatch = { accent ->
+                            val roles = if (effectiveDark) BrandColours.dark(accent) else BrandColours.light(accent)
+                            Color(roles.primary)
+                        }
+                    )
+                }
+                Spacer(Modifier.height(Spacing.small))
+                SubtleDivider()
+            }
+            if (canUseWallpaper) {
+                AccessibleSwitchRow(
+                    title = stringResource(R.string.settings_wallpaper_colours),
+                    subtitle = stringResource(R.string.settings_wallpaper_colours_hint),
+                    checked = state.dynamicColour,
+                    onCheckedChange = onSetDynamicColour
+                )
+                SubtleDivider()
+            }
+            // Only while the app is dark. In the light theme there is no black to offer, and a
+            // switch that would change nothing is worse than no switch.
+            if (effectiveDark) {
+                AccessibleSwitchRow(
+                    title = stringResource(R.string.settings_true_black),
+                    subtitle = stringResource(R.string.settings_true_black_hint),
+                    checked = state.amoledBlack,
+                    onCheckedChange = onSetAmoledBlack
+                )
+                SubtleDivider()
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics(mergeDescendants = true) {},
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 CompactDropdownSelector(
                     activeLabel = textScaleLabel(state.textScale),
@@ -205,6 +290,24 @@ fun SettingsScreen(
                 subtitle = stringResource(R.string.settings_reduce_motion_hint),
                 checked = state.reduceMotion,
                 onCheckedChange = onSetReduceMotion
+            )
+            Spacer(Modifier.height(Spacing.small))
+            // The whole look, in words, in one place: which mode, which accent, and whether the
+            // extra layers are on. Everything above is a control; this line is the answer to
+            // "so what am I looking at right now", and it needs no colour to read.
+            Text(
+                text = "Now showing: " + listOfNotNull(
+                    when (state.themeMode) {
+                        ThemeMode.SYSTEM -> "follows the phone"
+                        ThemeMode.LIGHT -> "light"
+                        ThemeMode.DARK -> "dark"
+                    },
+                    if (wallpaperActive) "wallpaper colours" else state.accent.label + " accent",
+                    "true black".takeIf { effectiveDark && state.amoledBlack },
+                    "high contrast".takeIf { state.highContrast }
+                ).joinToString(", ") + ".",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 

@@ -107,6 +107,8 @@ import java.util.Date
 import java.util.Locale
 import com.arsdportal.ui.theme.Spacing
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.width
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -781,7 +783,15 @@ fun <K> CompactDropdownSelector(
     accessibilityLabel: String,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /**
+     * A colour to show beside a choice, when the choice *is* a colour.
+     *
+     * The swatch never carries the meaning on its own: the name is always next to it in the button
+     * and in every item, and the button's description is that name, so a student who cannot see the
+     * colour picks by reading it.
+     */
+    swatch: (K) -> Color? = { null }
 ) {
     // Read before the modifier: a resource lookup is composable, and the lambda inside
     // semantics { } is not.
@@ -799,6 +809,11 @@ fun <K> CompactDropdownSelector(
                     stateDescription = stateText
                 }
         ) {
+            val activeSwatch = swatch(selectedKey)
+            if (activeSwatch != null) {
+                SwatchDot(activeSwatch)
+                Spacer(Modifier.width(Spacing.small))
+            }
             Text(
                 text = activeLabel,
                 maxLines = 1,
@@ -821,11 +836,18 @@ fun <K> CompactDropdownSelector(
                     // loud, which is the only way it is said at all for a reader.
                     modifier = Modifier.semantics { selected = isSelected },
                     text = {
-                        Text(
-                            text = label,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val itemSwatch = swatch(key)
+                            if (itemSwatch != null) {
+                                SwatchDot(itemSwatch)
+                                Spacer(Modifier.width(Spacing.small))
+                            }
+                            Text(
+                                text = label,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     },
                     onClick = {
                         onSelect(key)
@@ -835,6 +857,24 @@ fun <K> CompactDropdownSelector(
             }
         }
     }
+}
+
+/**
+ * One colour, as a small filled circle inside a hairline ring.
+ *
+ * The ring is what makes it readable on a surface of the same colour: without it a dark accent on a
+ * dark card was an invisible dot. It is decoration only, so it is kept out of the semantics tree.
+ */
+@Composable
+private fun SwatchDot(color: Color) {
+    Box(
+        modifier = Modifier
+            .size(14.dp)
+            .clip(CircleShape)
+            .background(color)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+            .clearAndSetSemantics { }
+    )
 }
 
 @Composable

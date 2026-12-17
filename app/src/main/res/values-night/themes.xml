@@ -7,4 +7,13 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
+
+    <!-- The system splash in dark mode, on the app's own dark background. Without this the
+         starting theme kept the light background and a dark-mode launch flashed white before
+         the opening screen drew. -->
+    <style name="Theme.ArsdPortal.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/window_background_dark</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="postSplashScreenTheme">@style/Theme.ArsdPortal</item>
+    </style>
 </resources>

@@ -360,6 +360,21 @@ enum class ThemeMode(val label: String) {
     DARK("Dark")
 }
 
+/**
+ * The accent palette, named so a student can pick one without seeing it.
+ *
+ * Blue is the app's own palette and the default. The rest are the same kind of colour: deep enough
+ * in light mode for white text on it, light enough in dark mode for the same role. None of them is
+ * red, green or amber, because those three already mean error, success and warning in this app.
+ */
+enum class AccentPalette(val label: String) {
+    BLUE("Blue"),
+    INDIGO("Indigo"),
+    TEAL("Teal"),
+    PLUM("Plum"),
+    GRAPHITE("Graphite")
+}
+
 data class PortalLink(val title: String, val path: String)
 
 data class ScholarshipInfo(

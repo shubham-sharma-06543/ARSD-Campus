@@ -2,22 +2,28 @@ package com.arsdportal.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.os.Build
+import com.arsdportal.data.AccentPalette
 import com.arsdportal.data.ThemeMode
 
 /**
@@ -27,6 +33,15 @@ import com.arsdportal.data.ThemeMode
  * setting has one meaning everywhere instead of one meaning per screen.
  */
 val LocalReduceMotion = staticCompositionLocalOf { false }
+
+/**
+ * True when the app is drawing its dark palette right now.
+ *
+ * The mode setting has three values and one of them asks the phone, so a screen that wants to show
+ * an accent swatch in the colour the student will actually see cannot work it out from the setting
+ * alone. The theme says so here once, and every screen reads the same answer.
+ */
+val LocalEffectiveDark = staticCompositionLocalOf { false }
 
 /**
  * How long an animation may take here: the length the screen asked for, or none at all.
@@ -153,6 +168,12 @@ private val ArsdShapes = Shapes(
 @Composable
 fun ArsdCampusTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
+    /** Which accent the app paints its primary and tertiary roles with. */
+    accent: AccentPalette = AccentPalette.BLUE,
+    /** True-black surfaces for an OLED panel. Only changes the neutral roles. */
+    amoledBlack: Boolean = false,
+    /** Take the palette from the wallpaper. Android 12 and above only; ignored below. */
+    dynamicColour: Boolean = false,
     highContrast: Boolean = false,
     /**
      * The app's own text-size setting, a multiplier on the phone's font scale. 1 means exactly
@@ -169,36 +190,19 @@ fun ArsdCampusTheme(
         ThemeMode.DARK -> true
     }
 
-    val scheme = when {
-        isDark && highContrast -> DarkScheme.copy(
-            background = Color(0xFF000000),
-            surface = Color(0xFF0A0E14),
-            surfaceVariant = Color(0xFF141B26),
-            onBackground = Color(0xFFFFFFFF),
-            onSurface = Color(0xFFFFFFFF),
-            onSurfaceVariant = Color(0xFFE2E8F0),
-            outline = Color(0xFF94A3B8),
-            outlineVariant = Color(0xFF64748B),
-            primary = Color(0xFFBFDBFE),
-            tertiary = Color(0xFFFECDD3),
-            error = Color(0xFFFCA5A5)
-        )
-        !isDark && highContrast -> LightScheme.copy(
-            background = Color(0xFFFFFFFF),
-            surface = Color(0xFFFFFFFF),
-            surfaceVariant = Color(0xFFF1F5F9),
-            onBackground = Color(0xFF000000),
-            onSurface = Color(0xFF000000),
-            onSurfaceVariant = Color(0xFF1E293B),
-            outline = Color(0xFF475569),
-            outlineVariant = Color(0xFF64748B),
-            primary = Color(0xFF0F295C),
-            tertiary = Color(0xFF6E0F2A),
-            error = Color(0xFF991B1B)
-        )
-        isDark -> DarkScheme
-        else -> LightScheme
+    // The chain, in the order the rules say: a palette first, then the AMOLED surface if the
+    // student asked for it, then high contrast last so it always wins whatever is underneath.
+    val context = LocalContext.current
+    // The version test sits in the condition that guards the call, not in a variable beside it:
+    // that is the shape the lint check can follow, and a release does not ship past a lint error.
+    val baseScheme: ColorScheme = when {
+        dynamicColour && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        isDark -> DarkScheme.withAccent(BrandColours.dark(accent))
+        else -> LightScheme.withAccent(BrandColours.light(accent))
     }
+    val surfaced = if (isDark && amoledBlack) baseScheme.withAmoledSurfaces() else baseScheme
+    val scheme = if (highContrast) surfaced.withHighContrast(isDark) else surfaced
 
     val semantic = when {
         isDark && highContrast -> DarkSemantic.copy(
@@ -231,6 +235,7 @@ fun ArsdCampusTheme(
         }
         CompositionLocalProvider(
             LocalReduceMotion provides reduceMotion,
+            LocalEffectiveDark provides isDark,
             LocalDensity provides scaledDensity
         ) {
             MaterialTheme(
@@ -251,3 +256,71 @@ fun ArsdCampusTheme(
  * setting sentences start to break rather than grow.
  */
 private const val MAX_EFFECTIVE_FONT_SCALE = 2.4f
+
+/**
+ * Puts one accent's eight brand colours into a scheme that already has the app's surfaces, text,
+ * error, shapes and spacing.
+ *
+ * Only these roles move, which is what keeps every accent looking like this app rather than like a
+ * different one: the cards, the dividers, the red for a problem and the green for a good number are
+ * the same in all five.
+ */
+private fun ColorScheme.withAccent(roles: BrandRoles): ColorScheme = copy(
+    primary = Color(roles.primary),
+    onPrimary = Color(roles.onPrimary),
+    primaryContainer = Color(roles.primaryContainer),
+    onPrimaryContainer = Color(roles.onPrimaryContainer),
+    tertiary = Color(roles.tertiary),
+    onTertiary = Color(roles.onTertiary),
+    tertiaryContainer = Color(roles.tertiaryContainer),
+    onTertiaryContainer = Color(roles.onTertiaryContainer)
+)
+
+/**
+ * True black behind every card, with the borders lifted so a card edge is still visible.
+ *
+ * On an OLED panel a black pixel is off, which is the point of this setting. The cost is that a
+ * surface can no longer separate itself from the page by being slightly lighter, so the outline and
+ * the card border carry that job instead and both are held above the 3:1 the non-text rule asks
+ * for against pure black.
+ */
+private fun ColorScheme.withAmoledSurfaces(): ColorScheme = copy(
+    background = Color(AmoledColours.background),
+    surface = Color(AmoledColours.surface),
+    surfaceVariant = Color(AmoledColours.surfaceVariant),
+    onBackground = Color(AmoledColours.onBackground),
+    onSurface = Color(AmoledColours.onSurface),
+    onSurfaceVariant = Color(AmoledColours.onSurfaceVariant),
+    outline = Color(AmoledColours.outline),
+    outlineVariant = Color(AmoledColours.outlineVariant)
+)
+
+/**
+ * The last word: high contrast overrides whatever palette is underneath.
+ *
+ * It keeps the accent's primary and containers, because a student who chose teal still wants to
+ * recognise their app, and it takes the surfaces, the text, the borders and the error colour to
+ * their extremes. The accent primaries are all at least 8:1 against these backgrounds, so nothing
+ * that was readable before becomes unreadable here.
+ */
+private fun ColorScheme.withHighContrast(isDark: Boolean): ColorScheme = if (isDark) copy(
+    background = Color(0xFF000000),
+    surface = Color(0xFF0A0E14),
+    surfaceVariant = Color(0xFF141B26),
+    onBackground = Color(0xFFFFFFFF),
+    onSurface = Color(0xFFFFFFFF),
+    onSurfaceVariant = Color(0xFFE2E8F0),
+    outline = Color(0xFF94A3B8),
+    outlineVariant = Color(0xFF64748B),
+    error = Color(0xFFFCA5A5)
+) else copy(
+    background = Color(0xFFFFFFFF),
+    surface = Color(0xFFFFFFFF),
+    surfaceVariant = Color(0xFFF1F5F9),
+    onBackground = Color(0xFF000000),
+    onSurface = Color(0xFF000000),
+    onSurfaceVariant = Color(0xFF1E293B),
+    outline = Color(0xFF475569),
+    outlineVariant = Color(0xFF64748B),
+    error = Color(0xFF991B1B)
+)

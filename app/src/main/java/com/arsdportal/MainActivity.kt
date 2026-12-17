@@ -235,7 +235,10 @@ class MainActivity : FragmentActivity() {
                 themeMode = state.themeMode,
                 highContrast = state.highContrast,
                 textScale = state.textScale,
-                reduceMotion = state.reduceMotion
+                reduceMotion = state.reduceMotion,
+                accent = state.accent,
+                amoledBlack = state.amoledBlack,
+                dynamicColour = state.dynamicColour
             ) {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     // The opening belongs to a cold start only. On a warm app - coming back to it,
@@ -345,6 +348,9 @@ class MainActivity : FragmentActivity() {
                                 onSetRecordNotifications = vm::setRecordNotifications,
                                 onSetTextScale = vm::setTextScale,
                                 onSetReduceMotion = vm::setReduceMotion,
+                                onSetAccent = vm::setAccent,
+                                onSetAmoledBlack = vm::setAmoledBlack,
+                                onSetDynamicColour = vm::setDynamicColour,
                                 onReadDocumentCache = vm::documentCacheBytes,
                                 onSetRememberIdentity = vm::setRememberIdentity,
                                 onSetAlerts = vm::setAlertsEnabled,

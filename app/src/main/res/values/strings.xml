@@ -179,8 +179,14 @@
     <string name="settings_reduce_motion">Reduce motion</string>
     <string name="settings_reduce_motion_hint">Stops the app\'s animations. Bars and cards show the same values; they just appear instead of moving.</string>
     <string name="settings_notifications_blocked">Android did not allow notifications, so these switches cannot send anything. You can allow them in the phone\'s app settings.</string>
+    <string name="settings_accent">Accent colour</string>
+    <string name="settings_accent_hint">The colour of buttons, highlights and links. Cards, spacing and the red and green stay the same.</string>
+    <string name="settings_wallpaper_colours">Wallpaper colours</string>
+    <string name="settings_wallpaper_colours_hint">Takes the app's colours from your wallpaper instead of the accent colour.</string>
+    <string name="settings_true_black">True black</string>
+    <string name="settings_true_black_hint">Pitches the background to pure black on an OLED screen. Text and borders stay just as sharp.</string>
     <string name="settings_high_contrast">High contrast</string>
-    <string name="settings_high_contrast_hint">Stronger text contrast and border outlines.</string>
+    <string name="settings_high_contrast_hint">Stronger text contrast and border outlines. Wins over the theme above.</string>
     <string name="settings_shortage_alerts">Attendance alerts and the weekly summary</string>
     <string name="settings_shortage_alerts_hint">A warning when a subject drops below the target you set, and a weekly summary.</string>
     <string name="settings_exam_reminders">Exam reminders</string>

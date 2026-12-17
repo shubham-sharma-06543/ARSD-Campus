@@ -22,6 +22,7 @@ import com.arsdportal.core.ReadGate
 import com.arsdportal.core.RequestCancelledException
 import com.arsdportal.core.SessionExpiredException
 import com.arsdportal.core.UpdateCheckPolicy
+import com.arsdportal.data.AccentPalette
 import com.arsdportal.data.AcademicCalendarItem
 import com.arsdportal.data.OpenRefresh
 import com.arsdportal.data.RecordDiff
@@ -221,6 +222,12 @@ data class AppUiState(
     val textScale: Float = 1f,
     /** True when the student asked the app to stop animating things. */
     val reduceMotion: Boolean = false,
+    /** The accent palette the app paints its primary and tertiary roles with. */
+    val accent: AccentPalette = AccentPalette.BLUE,
+    /** True-black surfaces for an OLED panel, applied only while the app is dark. */
+    val amoledBlack: Boolean = false,
+    /** Take the palette from the wallpaper, on Android 12 and above. */
+    val dynamicColour: Boolean = false,
     val alertsEnabled: Boolean = true,
     val examRemindersEnabled: Boolean = true,
     val updateAlertsEnabled: Boolean = false,
@@ -314,6 +321,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             highContrast = store.highContrast,
             textScale = store.textScale,
             reduceMotion = store.reduceMotion,
+            accent = store.accent,
+            amoledBlack = store.amoledBlack,
+            dynamicColour = store.dynamicColour,
             alertsEnabled = store.shortageAlerts,
             examRemindersEnabled = store.examReminders,
             updateAlertsEnabled = store.updateAlerts,
@@ -1405,6 +1415,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     highContrast = store.highContrast,
                     textScale = store.textScale,
                     reduceMotion = store.reduceMotion,
+                    accent = store.accent,
+                    amoledBlack = store.amoledBlack,
+                    dynamicColour = store.dynamicColour,
                     alertsEnabled = store.shortageAlerts,
                     examRemindersEnabled = store.examReminders,
                     updateAlertsEnabled = store.updateAlerts,
@@ -2051,6 +2064,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setReduceMotion(enabled: Boolean) {
         store.reduceMotion = enabled
         _state.update { it.copy(reduceMotion = enabled) }
+    }
+
+    /** The accent palette. Applied by the theme, so every screen changes at once. */
+    fun setAccent(accent: AccentPalette) {
+        store.accent = accent
+        _state.update { it.copy(accent = accent) }
+    }
+
+    /**
+     * True-black surfaces. Remembered whether or not the app is dark right now, so a student who
+     * sets it in the evening still has it in the morning when the phone turns dark again.
+     */
+    fun setAmoledBlack(enabled: Boolean) {
+        store.amoledBlack = enabled
+        _state.update { it.copy(amoledBlack = enabled) }
+    }
+
+    /** The wallpaper palette. Ignored below Android 12 by the theme itself, not by the switch. */
+    fun setDynamicColour(enabled: Boolean) {
+        store.dynamicColour = enabled
+        _state.update { it.copy(dynamicColour = enabled) }
     }
 
     /**
