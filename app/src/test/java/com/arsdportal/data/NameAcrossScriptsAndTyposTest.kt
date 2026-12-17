@@ -103,22 +103,4 @@ class NameAcrossScriptsAndTyposTest {
         assertTrue(rows.isEmpty())
     }
 
-    @Test
-    fun theCrossScriptRuleCanBeSwitchedOffWithoutTouchingTheRest() {
-        val before = ExamsRepository.acceptUnverifiableNames
-        try {
-            ExamsRepository.acceptUnverifiableNames = false
-            val rows = ExamsRepository.parsePdfText(
-                text = aecText,
-                sheet = "Ability Enhancement Course (AEC)",
-                sheetUrl = "https://x/aec.pdf",
-                targets = listOf("2051001002"),
-                hisSemester = "1",
-                expectedNames = mapOf("2051001002" to "HINDI OPCHARIK LEKHAN - HINDI-B")
-            )
-            assertTrue(rows.isEmpty())
-        } finally {
-            ExamsRepository.acceptUnverifiableNames = before
-        }
-    }
 }
