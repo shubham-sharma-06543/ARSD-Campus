@@ -48,8 +48,9 @@ keystore and cannot be read out of it:
 
 Requests leave the phone for the college's sites and `du.ac.in` (as the student's own session,
 `core/NetworkClient.kt`), for GitHub (update check and the public feed file,
-`data/AppUpdater.kt`, `data/CollegeFeedParser.kt`), and to `divyaability.org` for the notification
-token, only when the phone's notification permission is granted (`notifications/PushRegistration.kt`).
+`data/AppUpdater.kt`, `data/CollegeFeedParser.kt`), and to a small notification server run by the
+developer, for the notification token, only when the phone's notification permission is granted
+(`notifications/PushRegistration.kt`).
 
 There is no analytics, no advertising and no crash reporting service. The dependencies are listed
 in `app/build.gradle.kts` and nothing else is in the build.

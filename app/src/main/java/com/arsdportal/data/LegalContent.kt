@@ -211,7 +211,7 @@ object LegalContent {
 
         Notifications help you stay informed about important announcements without constantly checking the application.
 
-        If you allow notifications, the app shares a small technical identifier, called a notification token, with the notification server hosted at divyaability.org by DivyaAbility Foundation.
+        If you allow notifications, the app shares a small technical identifier, called a notification token, with a small notification server run by the developer.
 
         You can think of this token as a delivery address that helps notifications reach your phone.
 
@@ -229,7 +229,7 @@ object LegalContent {
 
         Google's Firebase notification service is also used to deliver notifications to your device.
 
-        The application does not download information from the DivyaAbility Foundation server. Its connection to that server is used to register your notification token.
+The application does not download information from the developer's notification server. Its connection to that server is used to register your notification token.
 
         Receiving notifications is your choice. You can manage or disable them at any time through your phone's settings.
 

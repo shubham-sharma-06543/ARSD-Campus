@@ -146,7 +146,13 @@ class CorrectnessFixesTest {
         val policy = LegalContent.privacyPolicy
         assertTrue("the feed file is named wrongly", policy.contains("data/CollegeFeed.kt"))
         assertFalse("a file that does not exist is named", policy.contains("CollegeFeedParser.kt"))
-        assertTrue("the notification server's address is missing", policy.contains("divyaability.org"))
+        // The policy used to name the server's host and the foundation behind it. The server is the
+        // developer's own, so the policy says that in words and names no organisation.
+        assertTrue(
+            "the policy does not say whose notification server it is",
+            policy.contains("small notification server run by the developer")
+        )
+        assertFalse("the policy names an organisation again", policy.contains("DivyaAbility"))
     }
 
     @Test
