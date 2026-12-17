@@ -72,6 +72,7 @@ private val nativePortalPaths = setOf(
 internal val libraryAndStudyLinks = listOf(
     OfficialLink("College Library", "Library department, timings & services", CollegeWebsiteClient.LIBRARY_URL, inAppArticle = true),
     OfficialLink("Library Infrastructure & E-Resources", "Digital resources, DELNET & N-LIST", CollegeWebsiteClient.LIBRARY_FACILITIES_URL, inAppArticle = true),
+    OfficialLink("Library website", "The library's own site: membership, notices & study material", CollegeWebsiteClient.LIBRARY_SITE_URL, externalBrowserOnly = true),
     OfficialLink("DU CRL E-Resources", "Subscribed academic databases", CollegeWebsiteClient.DU_E_RESOURCES_URL),
     OfficialLink("Prospectus (2026-27)", "Opens the prospectus to download", "https://arsdcollege.ac.in/pdf/ARSDC%20Prospectus%202026-27-1.pdf", externalBrowserOnly = true),
     OfficialLink("Student Handbook (~66 MB)", "Opens the student handbook to download", "https://arsdcollege.ac.in/pdf/Student%20Handbook%202024-25.pdf", externalBrowserOnly = true)
@@ -87,6 +88,7 @@ private val portalAndExamLinks = listOf(
 )
 
 private val supportAndGrievanceLinks = listOf(
+    OfficialLink("Well-Being & Counselling", "Medical room, counsellor and mental health support", CollegeWebsiteClient.WELLBEING_URL, inAppArticle = true),
     OfficialLink("Frequently Asked Questions (FAQ)", "Official ARSD student portal & admission FAQs", CollegeWebsiteClient.FAQ_URL, inAppArticle = true),
     OfficialLink("Principal ARSD Internship Scheme", "Student internship scheme details", CollegeWebsiteClient.INTERNSHIP_URL, inAppArticle = true),
     OfficialLink("Grievance Redressal", "Official student grievance mechanism", CollegeWebsiteClient.GRIEVANCE_URL, inAppArticle = true),
@@ -95,6 +97,14 @@ private val supportAndGrievanceLinks = listOf(
     OfficialLink("Internal Complaints Committee", "ICC committee & support", CollegeWebsiteClient.ICC_URL, inAppArticle = true),
     OfficialLink("SC/ST/OBC Cell", "Student welfare & grievance cell", CollegeWebsiteClient.SC_ST_OBC_URL, inAppArticle = true),
     OfficialLink("IA Monitoring Committee", "Internal assessment monitoring & redressal", CollegeWebsiteClient.IA_MONITORING_URL, inAppArticle = true)
+)
+
+private val campusLifeLinks = listOf(
+    OfficialLink("Placement Cell", "Placements, internships and the placement brochure", CollegeWebsiteClient.PLACEMENT_CELL_URL, externalBrowserOnly = true),
+    OfficialLink("Sports", "Physical education department, games and grounds", CollegeWebsiteClient.SPORTS_URL, inAppArticle = true),
+    OfficialLink("NSS", "National Service Scheme unit and its activities", CollegeWebsiteClient.NSS_URL, inAppArticle = true),
+    OfficialLink("NCC", "National Cadet Corps unit and enrolment", CollegeWebsiteClient.NCC_URL, inAppArticle = true),
+    OfficialLink("Campus facilities", "Classrooms, labs, medical room and sports grounds", CollegeWebsiteClient.FACILITIES_URL, inAppArticle = true)
 )
 
 @Composable
@@ -128,6 +138,7 @@ fun CampusLinksScreen(
             add("FORMS" to "Forms, fees & results")
             add("LIBRARY" to "Library & handbooks")
             add("SUPPORT" to "Support, FAQs & grievances")
+            add("CAMPUS" to "Campus life")
             add("DEPTS" to "Academic departments")
             if (nonNativePortalLinks.isNotEmpty()) add("PORTAL" to "Other portal pages")
         }
@@ -146,6 +157,11 @@ fun CampusLinksScreen(
     }
     val filteredSupport = remember(q) {
         if (q.isEmpty()) supportAndGrievanceLinks else supportAndGrievanceLinks.filter {
+            it.title.contains(q, true) || it.detail.contains(q, true)
+        }
+    }
+    val filteredCampus = remember(q) {
+        if (q.isEmpty()) campusLifeLinks else campusLifeLinks.filter {
             it.title.contains(q, true) || it.detail.contains(q, true)
         }
     }
@@ -249,6 +265,20 @@ fun CampusLinksScreen(
                         title = link.title,
                         subtitle = link.detail,
                         icon = Icons.Filled.Description,
+                        onClick = { openLink(link) }
+                    )
+                }
+            }
+        }
+
+        if ((selectedSection == "ALL" || selectedSection == "CAMPUS") && filteredCampus.isNotEmpty()) {
+            item { SectionHeader("Campus life & placements") }
+            items(filteredCampus, key = { "cl_${it.url}" }) { link ->
+                CleanSurfaceCard {
+                    CompactActionRow(
+                        title = link.title,
+                        subtitle = link.detail,
+                        icon = Icons.Filled.School,
                         onClick = { openLink(link) }
                     )
                 }
