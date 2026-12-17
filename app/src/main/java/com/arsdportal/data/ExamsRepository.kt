@@ -304,7 +304,11 @@ object ExamsRepository {
                 .groupBy { digitsOnly(it.code) }
             for (code in missingTargets) {
                 val same = byCode[digitsOnly(code)]?.firstOrNull() ?: continue
-                found[code] = same.copy(
+                // Keyed the way every other row in this map is keyed. A bare code was written
+                // here, which left one map with two key shapes; anything that asks this map
+                // whether it holds a code (the early break above) then gets a different answer
+                // depending on which path the row came in by.
+                found["$code|${same.dateText}"] = same.copy(
                     code = code,
                     paperName = normalizedPapers[code]?.ifBlank { same.paperName } ?: same.paperName
                 )

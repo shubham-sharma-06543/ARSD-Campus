@@ -59,8 +59,15 @@ import com.arsdportal.ui.theme.Spacing
 class MainActivity : FragmentActivity() {
 
     companion object {
-        /** Set by the attendance notification so a tap lands on the right screen. */
-        const val EXTRA_OPEN_TAB = "com.arsdportal.OPEN_TAB"
+        /**
+         * The extra a notification or a widget sets to open one tab.
+         *
+         * It is the same key [ArsdAlerts.EXTRA_OPEN_TAB] writes, not a second name for it. There
+         * were two constants for this one extra, with two different strings, and this class reads
+         * both: a sender that used this one would have been written to a key nothing here reads,
+         * and the tap would have opened the app on Home with no sign that the tap was lost.
+         */
+        const val EXTRA_OPEN_TAB = ArsdAlerts.EXTRA_OPEN_TAB
 
         /** Request code for the one notification question the update prompt asks. */
         private const val NOTIFICATION_REQUEST_CODE = 4101

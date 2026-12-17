@@ -530,9 +530,11 @@ class NetworkClient(
         val resolved = runCatching { URL(URL(base), location).toString() }.getOrNull() ?: return null
         if (resolved.startsWith("https://", ignoreCase = true)) return resolved
         val host = runCatching { URL(resolved).host.lowercase(Locale.US) }.getOrNull() ?: return null
-        // Upgrade same-host IIS/proxy HTTP redirects on approved ARSD domains to HTTPS.
+        // Upgrade same-host IIS/proxy HTTP redirects on approved ARSD domains to HTTPS. The
+        // scheme is cut by length, not by removePrefix: the check above ignores case, so a
+        // "Http://..." location would otherwise keep its scheme and become "https://Http://...".
         return if (resolved.startsWith("http://", ignoreCase = true) && isApprovedHost(host)) {
-            "https://" + resolved.removePrefix("http://").removePrefix("HTTP://")
+            "https://" + resolved.substring("http://".length)
         } else null
     }
 
