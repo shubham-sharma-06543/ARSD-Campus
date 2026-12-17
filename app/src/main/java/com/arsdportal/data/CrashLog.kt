@@ -33,17 +33,40 @@ object CrashLog {
     @Volatile
     private var installed = false
 
+    /** Set once the crash screen has been opened, so a second failure cannot open a second one. */
+    @Volatile
+    private var crashScreenOpened = false
+
+    /**
+     * True while one of the app's own screens is open. A failure a student would have seen opens
+     * the crash screen; a failure in a background job while the app is not on screen is recorded
+     * and nothing is put in front of them.
+     */
+    @Volatile
+    var appOnScreen = false
+
     /**
      * Starts recording crashes. Safe to call more than once. The previous handler still runs, so
      * Android closes the app exactly as it would have without this.
+     *
+     * [showScreen] is given the summary of the crash that was just recorded, and is expected to put
+     * a plain, recoverable screen in front of the student. It runs in its own process, so the
+     * process that is closing cannot take it down. It is called only while the app is on screen,
+     * and at most once per process.
      */
-    fun install(context: Context) {
+    fun install(context: Context, showScreen: ((Context, String?) -> Unit)? = null) {
         if (installed) return
         installed = true
         val app = context.applicationContext
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             runCatching { record(app, thread, throwable) }
+            runCatching {
+                if (showScreen != null && appOnScreen && !crashScreenOpened) {
+                    crashScreenOpened = true
+                    showScreen(app, lastCrashSummary(app))
+                }
+            }
             if (previous != null) {
                 previous.uncaughtException(thread, throwable)
             } else {
@@ -54,6 +77,20 @@ object CrashLog {
             }
         }
     }
+
+    /**
+     * True in the crash screen's own process. The record must not be written there: the screen is
+     * showing the crash that has just been recorded, and a failure of the screen itself would
+     * replace the very trace it is telling the student about.
+     */
+    fun isCrashScreenProcess(): Boolean = runCatching {
+        val name = if (Build.VERSION.SDK_INT >= 28) {
+            android.app.Application.getProcessName()
+        } else {
+            java.io.File("/proc/self/cmdline").readText().substringBefore('\u0000')
+        }
+        name.endsWith(":crash")
+    }.getOrDefault(false)
 
     /** Writes the crash. Only called from the handler above. */
     fun record(context: Context, thread: Thread, throwable: Throwable) {

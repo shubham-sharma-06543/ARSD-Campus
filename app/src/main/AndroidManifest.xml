@@ -40,6 +40,17 @@
             </intent-filter>
         </activity>
 
+        <!-- Shown in its own process when something the app could not handle goes wrong, so the
+             process that is closing cannot take the screen down with it. Nothing on it is sent
+             anywhere, and it keeps nothing of its own: it reads the crash record already on the
+             phone, which signing out deletes. -->
+        <activity
+            android:name=".ui.crash.CrashScreenActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:process=":crash"
+            android:theme="@style/Theme.ArsdPortal" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

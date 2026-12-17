@@ -80,6 +80,11 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
+        // From here on a screen of this app is in front of the student, so a failure they would
+        // have seen opens the crash screen rather than leaving them with nothing. Cleared when the
+        // app leaves the screen, so a background job that fails is only recorded.
+        CrashLog.appOnScreen = true
+
         // How long this launch took, timed by the app itself: from the moment the phone started
         // this process to the first frame it can draw. One read of the platform's own clock, kept
         // on this phone, and it goes nowhere.
@@ -171,6 +176,7 @@ class MainActivity : FragmentActivity() {
                     when (event) {
                         Lifecycle.Event.ON_RESUME -> {
                             ignoreNextStopLock = false
+                            CrashLog.appOnScreen = true
                             // Coming back is a reason to ask the college what is new, his record
                             // included, with a floor so a quick app switch is not a sign-in.
                             vm.refreshOnOpen()
@@ -182,6 +188,7 @@ class MainActivity : FragmentActivity() {
                         // Leaving the app re-arms the lock. It used to stay unlocked for
                         // the life of the process, so a handed-over phone was open.
                         Lifecycle.Event.ON_STOP -> {
+                            CrashLog.appOnScreen = false
                             if (!isChangingConfigurations && !ignoreNextStopLock) {
                                 vm.lockNow()
                             }
