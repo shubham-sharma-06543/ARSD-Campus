@@ -78,6 +78,7 @@ import com.arsdportal.notifications.ArsdAlerts
 import com.arsdportal.notifications.PushRegistration
 import com.arsdportal.notifications.ArsdSyncWorker
 import com.arsdportal.notifications.UpdateCheckWorker
+import com.arsdportal.ui.login.LoginErrorKind
 import com.arsdportal.widget.AttendanceWidget
 import com.arsdportal.widget.NextClassWidget
 import kotlinx.coroutines.CancellationException
@@ -258,6 +259,9 @@ data class AppUiState(
     val loginBusy: Boolean = false,
     val loginStage: String? = null,
     val loginError: String? = null,
+    // What kind of failure that is, so the sign-in screen can put a refused password under the
+    // field that has to change and a site that did not answer in a banner of its own.
+    val loginErrorKind: LoginErrorKind = LoginErrorKind.NONE,
     val savedRoll: String = "",
     val savedName: String = "",
     val rememberIdentity: Boolean = true,
@@ -1231,14 +1235,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _state.update {
             it.copy(
                 needsReauth = true,
-                loginError = "Your portal session expired. Enter your password to sign in again."
+                loginError = "Your portal session expired. Enter your password to sign in again.",
+                loginErrorKind = LoginErrorKind.OTHER
             )
         }
     }
 
     fun dismissReauth() {
         if (_state.value.snapshot != null) {
-            _state.update { it.copy(needsReauth = false, loginError = null) }
+            _state.update { it.copy(needsReauth = false, loginError = null, loginErrorKind = LoginErrorKind.NONE) }
         }
     }
 
@@ -1271,12 +1276,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val cleanName = name.trim()
         if (cleanRoll.isBlank() || cleanName.isBlank() || password.isBlank()) {
             _state.update {
-                it.copy(loginError = "Enter your college roll number, full name, and portal password.")
+                it.copy(
+                    loginError = "Enter your college roll number, full name, and portal password.",
+                    loginErrorKind = LoginErrorKind.OTHER
+                )
             }
             return
         }
         loginJob = viewModelScope.launch {
-            _state.update { it.copy(loginBusy = true, loginStage = "Connecting to portal...", loginError = null) }
+            _state.update {
+                it.copy(
+                    loginBusy = true,
+                    loginStage = "Connecting to portal...",
+                    loginError = null,
+                    loginErrorKind = LoginErrorKind.NONE
+                )
+            }
             try {
                 val snap = repo.signIn(cleanRoll, cleanName, password) { stage ->
                     _state.update { it.copy(loginStage = stage) }
@@ -1288,6 +1303,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         showFirstLoginWelcome = firstLogin,
                         loginBusy = false,
                         loginStage = null,
+                        loginErrorKind = LoginErrorKind.NONE,
                         signedIn = true,
                         needsReauth = false,
                         sessionExpired = false,
@@ -1310,8 +1326,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 loadPyq(force = false)
                 searchStudyNotes(defaultStudyQuery())
             } catch (e: LoginFailedException) {
-                _state.update { it.copy(loginBusy = false, loginStage = null, loginError = com.arsdportal.core.PlainLanguage.forFailure(e)) }
-            } catch (_: CertificateProblemException) {
+                _state.update {
+                    it.copy(
+                        loginBusy = false,
+                        loginStage = null,
+                        loginError = com.arsdportal.core.PlainLanguage.forFailure(e),
+                        loginErrorKind = LoginErrorKind.REJECTED
+                    )
+                }
+            } catch (e: CertificateProblemException) {
                 showTransient(
                     "The college site's security certificate has a problem, so nothing new could be fetched."
                 )
@@ -1320,6 +1343,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 repo.clearAuthOnly()
                 _state.update { cur ->
                     cur.copy(
+                        // The sign-in never finished, so the screen has to be told: it used to keep
+                        // its spinner running for as long as the app was open.
+                        loginBusy = false,
+                        loginStage = null,
+                        loginError = com.arsdportal.core.PlainLanguage.forFailure(e),
+                        loginErrorKind = LoginErrorKind.UNREACHABLE,
                         syncing = false,
                         syncStage = null,
                         certificateProblem = true,
@@ -1334,7 +1363,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     it.copy(
                         loginBusy = false,
                         loginStage = null,
-                        loginError = "No internet connection. Check Wi-Fi or mobile data and try again."
+                        loginError = "No internet connection. Check Wi-Fi or mobile data and try again.",
+                        loginErrorKind = LoginErrorKind.UNREACHABLE
                     )
                 }
             } catch (e: PortalUnavailableException) {
@@ -1342,11 +1372,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     it.copy(
                         loginBusy = false,
                         loginStage = null,
-                        loginError = com.arsdportal.core.PlainLanguage.forFailure(e)
+                        loginError = com.arsdportal.core.PlainLanguage.forFailure(e),
+                        loginErrorKind = LoginErrorKind.UNREACHABLE
                     )
                 }
             } catch (_: RequestCancelledException) {
-                _state.update { it.copy(loginBusy = false, loginStage = null, loginError = null) }
+                _state.update {
+                    it.copy(loginBusy = false, loginStage = null, loginError = null, loginErrorKind = LoginErrorKind.NONE)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -1354,7 +1387,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     it.copy(
                         loginBusy = false,
                         loginStage = null,
-                        loginError = "Could not sign in right now. Please try again shortly."
+                        loginError = "Could not sign in right now. Please try again shortly.",
+                        loginErrorKind = LoginErrorKind.OTHER
                     )
                 }
             }
@@ -1364,7 +1398,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun cancelSignIn() {
         runCatching { repo.cancelSignIn() }
         loginJob?.cancel()
-        _state.update { it.copy(loginBusy = false, loginStage = null) }
+        _state.update { it.copy(loginBusy = false, loginStage = null, loginErrorKind = LoginErrorKind.NONE) }
     }
 
     fun setRememberIdentity(enabled: Boolean) {

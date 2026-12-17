@@ -20,7 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -32,13 +31,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
@@ -63,18 +66,33 @@ import com.arsdportal.data.LegalContent
 import com.arsdportal.data.PortalClient
 import com.arsdportal.data.ThemeMode
 import com.arsdportal.ui.components.AccessibleSwitchRow
+import com.arsdportal.ui.components.AutofillKind
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.CompactDropdownSelector
+import com.arsdportal.ui.components.EntryLegalPage
+import com.arsdportal.ui.components.EntryLegalReader
 import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.TappableIconButton
+import com.arsdportal.ui.components.autofillField
 import com.arsdportal.ui.theme.Spacing
 
+/**
+ * The sign-in screen: the three things the college's portal asks for, and nothing else.
+ *
+ * A wrong password and a college site that did not answer are shown differently. A refused
+ * password is about the field, so the password field carries the words and takes the focus back;
+ * a site that did not answer is not the student's mistake, so it is said in a banner above the
+ * button, with a way to try again. What was typed stays in the fields throughout, including while
+ * the app is signing in, so nothing has to be typed twice.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LoginScreen(
     busy: Boolean,
     stage: String?,
     error: String?,
+    errorKind: LoginErrorKind = LoginErrorKind.NONE,
     savedRoll: String = "",
     savedName: String = "",
     rememberIdentity: Boolean = true,
@@ -96,12 +114,18 @@ fun LoginScreen(
     var password by rememberSaveable { mutableStateOf("") }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
     var showHelp by rememberSaveable { mutableStateOf(false) }
-    var legalTitle by rememberSaveable { mutableStateOf<String?>(null) }
-    var legalBody by rememberSaveable { mutableStateOf<String?>(null) }
+    var legalPage by rememberSaveable { mutableStateOf<EntryLegalPage?>(null) }
     var rollError by rememberSaveable { mutableStateOf<String?>(null) }
     var nameError by rememberSaveable { mutableStateOf<String?>(null) }
     var passError by rememberSaveable { mutableStateOf<String?>(null) }
     var themeMenuOpen by rememberSaveable { mutableStateOf(false) }
+    // A refused password stays on screen until the student changes something; the moment they do,
+    // the old sentence is about details that no longer exist and would be a lie under the field.
+    var serverErrorShown by rememberSaveable { mutableStateOf(true) }
+
+    val rollFocus = remember { FocusRequester() }
+    val nameFocus = remember { FocusRequester() }
+    val passwordFocus = remember { FocusRequester() }
 
     fun attemptSignIn() {
         if (busy) return
@@ -122,9 +146,26 @@ fun LoginScreen(
             password.isBlank() -> "Enter your portal password."
             else -> null
         }
-        if (rollError == null && nameError == null && passError == null) {
-            keyboard?.hide()
-            onSignIn(r, n, password)
+        // The first thing that needs changing is where the cursor goes, so a student who cannot
+        // see the red field still lands on the field that is wrong.
+        when {
+            rollError != null -> runCatching { rollFocus.requestFocus() }
+            nameError != null -> runCatching { nameFocus.requestFocus() }
+            passError != null -> runCatching { passwordFocus.requestFocus() }
+            else -> {
+                keyboard?.hide()
+                onSignIn(r, n, password)
+            }
+        }
+    }
+
+    // The college refused the details: the password field is the one to change, so it takes the
+    // focus and the sentence lands under it rather than in a banner at the bottom of the screen.
+    LaunchedEffect(errorKind, error) {
+        if (errorKind.onPasswordField) {
+            serverErrorShown = true
+            passError = null
+            runCatching { passwordFocus.requestFocus() }
         }
     }
 
@@ -135,9 +176,9 @@ fun LoginScreen(
                 .padding(innerPadding)
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 20.dp)
+                .padding(horizontal = Spacing.screen, vertical = Spacing.screen)
                 .semantics { paneTitle = "Sign in to ARSD Campus" },
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards)
         ) {
             LoginHeader()
 
@@ -152,19 +193,25 @@ fun LoginScreen(
                     text = stringResource(R.string.login_unofficial),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                    modifier = Modifier.padding(horizontal = Spacing.betweenCards, vertical = Spacing.medium)
                 )
             }
 
             CleanSurfaceCard {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards)) {
                     OutlinedTextField(
                         value = roll,
-                        onValueChange = { if (it.length <= 20) roll = it; rollError = null },
+                        onValueChange = {
+                            if (it.length <= 20) roll = it
+                            rollError = null
+                            serverErrorShown = false
+                        },
                         label = { Text(stringResource(R.string.login_roll_label)) },
                         placeholder = { Text(stringResource(R.string.login_roll_hint)) },
                         singleLine = true,
-                        enabled = !busy,
+                        // Readable, not editable, while signing in: the words stay on screen and a
+                        // reader can still read them back, instead of the field greying out.
+                        readOnly = busy,
                         isError = rollError != null,
                         supportingText = rollError?.let { msg -> { Text(msg) } },
                         keyboardOptions = KeyboardOptions(
@@ -174,6 +221,12 @@ fun LoginScreen(
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .focusRequester(rollFocus)
+                            .autofillField(AutofillKind.USERNAME) { filled ->
+                                roll = filled
+                                rollError = null
+                                serverErrorShown = false
+                            }
                             .semantics {
                                 rollError?.let { error(it) }
                             }
@@ -181,34 +234,52 @@ fun LoginScreen(
 
                     OutlinedTextField(
                         value = name,
-                        onValueChange = { if (it.length <= 100) name = it; nameError = null },
+                        onValueChange = {
+                            if (it.length <= 100) name = it
+                            nameError = null
+                            serverErrorShown = false
+                        },
                         label = { Text(stringResource(R.string.login_name_label)) },
                         placeholder = { Text(stringResource(R.string.login_name_hint)) },
                         singleLine = true,
-                        enabled = !busy,
+                        readOnly = busy,
                         isError = nameError != null,
                         supportingText = nameError?.let { msg -> { Text(msg) } },
                         keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Characters,
+                            capitalization = KeyboardCapitalization.Words,
                             keyboardType = KeyboardType.Text,
                             imeAction = ImeAction.Next,
                             autoCorrect = false
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .focusRequester(nameFocus)
                             .semantics {
                                 nameError?.let { error(it) }
                             }
                     )
 
+                    // A refused password replaces the reassurance under the field, so the field
+                    // says one thing at a time: either what is wrong, or where the password goes.
+                    val passwordMessage = passError
+                        ?: error?.takeIf { errorKind.onPasswordField && serverErrorShown }
                     OutlinedTextField(
                         value = password,
-                        onValueChange = { if (it.length <= 20) password = it; passError = null },
+                        onValueChange = {
+                            if (it.length <= 20) password = it
+                            passError = null
+                            serverErrorShown = false
+                        },
                         label = { Text(stringResource(R.string.login_password_label)) },
                         singleLine = true,
-                        enabled = !busy,
-                        isError = passError != null,
-                        supportingText = passError?.let { msg -> { Text(msg) } },
+                        readOnly = busy,
+                        isError = passwordMessage != null,
+                        supportingText = {
+                            Text(
+                                text = passwordMessage ?: stringResource(R.string.login_password_kept),
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                            )
+                        },
                         visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Password,
@@ -218,27 +289,42 @@ fun LoginScreen(
                             onDone = { attemptSignIn() }
                         ),
                         trailingIcon = {
-                            TappableIconButton(
-                                onClick = { passwordVisible = !passwordVisible },
-                                enabled = !busy
-                            ) {
+                            TappableIconButton(onClick = { passwordVisible = !passwordVisible }) {
                                 Icon(
                                     painter = painterResource(
                                         id = if (passwordVisible) R.drawable.ic_visibility_off else R.drawable.ic_visibility
                                     ),
-                                    contentDescription = if (passwordVisible) "Hide password" else "Show password"
+                                    contentDescription = stringResource(
+                                        if (passwordVisible) R.string.login_hide_password else R.string.login_show_password
+                                    )
                                 )
                             }
                         },
                         modifier = Modifier
                             .fillMaxWidth()
+                            .focusRequester(passwordFocus)
+                            .autofillField(AutofillKind.PASSWORD) { filled ->
+                                password = filled
+                                passError = null
+                                serverErrorShown = false
+                            }
                             .semantics {
-                                passError?.let { error(it) }
+                                passwordMessage?.let { error(it) }
                             }
                     )
 
-                    if (!error.isNullOrBlank()) {
-                        StatusBanner(message = error, isError = true, announceOnAppear = true)
+                    // A site that did not answer, or anything else the app could not explain. It is
+                    // not about a field, so it sits above the button with the way to try again.
+                    if (errorKind.inBanner && !error.isNullOrBlank()) {
+                        val canRetry = errorKind == LoginErrorKind.UNREACHABLE
+                        val retry: (() -> Unit)? = if (canRetry) ({ attemptSignIn() }) else null
+                        StatusBanner(
+                            message = error,
+                            isError = true,
+                            actionLabel = if (canRetry) stringResource(R.string.login_try_again) else null,
+                            onAction = retry,
+                            announceOnAppear = true
+                        )
                     }
 
                     AccessibleSwitchRow(
@@ -264,7 +350,7 @@ fun LoginScreen(
                                 strokeWidth = 2.dp,
                                 color = MaterialTheme.colorScheme.onPrimary
                             )
-                            Spacer(Modifier.width(10.dp))
+                            Spacer(Modifier.width(Spacing.medium))
                             Text(stage ?: stringResource(R.string.login_signing_in))
                         } else {
                             Text(stringResource(R.string.login_sign_in))
@@ -277,7 +363,7 @@ fun LoginScreen(
                             shape = MaterialTheme.shapes.medium,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = Spacing.touchTarget)
                         ) {
                             Text(stringResource(R.string.login_view_saved))
                         }
@@ -294,14 +380,14 @@ fun LoginScreen(
 
                     // Appearance is here as well as in Settings because a student who is signed
                     // out, or whose session ended, cannot reach Settings at all.
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(Spacing.tight))
                     SubtleDivider()
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                        Column(Modifier.weight(1f).padding(end = Spacing.medium)) {
                             Text(
                                 text = stringResource(R.string.login_theme),
                                 style = MaterialTheme.typography.titleSmall,
@@ -333,23 +419,56 @@ fun LoginScreen(
                 }
             }
 
-            @OptIn(ExperimentalLayoutApi::class)
+            // The terms and the privacy policy, as buttons rather than as words inside a sentence:
+            // a link inside a paragraph is one stop that a reader cannot tell is a link.
+            Text(
+                text = stringResource(R.string.login_agree),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(Spacing.insideCard)
             ) {
                 TextButton(
-                    onClick = { runCatching { uriHandler.openUri(PortalClient.GENERATE_PASSWORD_URL) } }
+                    onClick = { legalPage = EntryLegalPage.TERMS },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(stringResource(R.string.legal_terms))
+                }
+                TextButton(
+                    onClick = { legalPage = EntryLegalPage.PRIVACY },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(stringResource(R.string.legal_privacy))
+                }
+            }
+
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.insideCard)
+            ) {
+                TextButton(
+                    onClick = { runCatching { uriHandler.openUri(PortalClient.GENERATE_PASSWORD_URL) } },
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text(stringResource(R.string.login_reset_password))
                 }
                 TextButton(
-                    onClick = { runCatching { uriHandler.openUri(PortalClient.BASE_URL + "Index.aspx") } }
+                    onClick = { showHelp = !showHelp },
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text(stringResource(R.string.login_portal_index))
+                    Text(
+                        stringResource(
+                            if (showHelp) R.string.login_help_hide else R.string.login_help_show
+                        )
+                    )
                 }
-                TextButton(onClick = { showHelp = !showHelp }) {
-                    Text(if (showHelp) "Hide help" else "Login help")
+                TextButton(
+                    onClick = { legalPage = EntryLegalPage.DEVELOPER },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(stringResource(R.string.login_about))
                 }
             }
 
@@ -357,73 +476,47 @@ fun LoginScreen(
                 CleanSurfaceCard {
                     Text(
                         text = stringResource(R.string.login_help_title),
-                        style = MaterialTheme.typography.titleSmall
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(Spacing.tight))
                     Text(
                         text = stringResource(R.string.login_help_body),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    // The two pages a student needs when sign-in still fails, kept with the help
+                    // rather than in the row above, so the row stays three things long.
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.insideCard)
+                    ) {
+                        TextButton(
+                            onClick = { runCatching { uriHandler.openUri(LegalContent.OFFICIAL_PORTAL) } },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text(stringResource(R.string.login_official_portal))
+                        }
+                        TextButton(
+                            onClick = { runCatching { uriHandler.openUri(PortalClient.BASE_URL + "Index.aspx") } },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text(stringResource(R.string.login_portal_index))
+                        }
+                    }
                 }
             }
 
             Text(
-                text = stringResource(R.string.login_password_promise),
+                text = stringResource(R.string.login_credit),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-
-            @OptIn(ExperimentalLayoutApi::class)
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                TextButton(
-                    onClick = { runCatching { uriHandler.openUri(LegalContent.OFFICIAL_PORTAL) } }
-                ) {
-                    Text(stringResource(R.string.login_official_portal))
-                }
-                // Privacy and terms live on their own screens under About, so they are not
-                // offered a second time here.
-                TextButton(onClick = {
-                    legalTitle = "About the developer"
-                    legalBody = LegalContent.aboutDeveloper
-                }) {
-                    Text(stringResource(R.string.login_about))
-                }
-            }
         }
     }
 
-    val dialogTitle = legalTitle
-    val dialogBody = legalBody
-    if (dialogTitle != null && dialogBody != null) {
-        val title = dialogTitle
-        val body = dialogBody
-        AlertDialog(
-            onDismissRequest = { legalTitle = null; legalBody = null },
-            title = { Text(title) },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    body.split("\n\n", "\n").map { it.trim() }.filter { it.isNotEmpty() }.forEach { para ->
-                        Text(
-                            text = para,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { legalTitle = null; legalBody = null }) {
-                    Text(stringResource(R.string.login_close))
-                }
-            }
-        )
+    legalPage?.let { page ->
+        EntryLegalReader(page = page, onClose = { legalPage = null })
     }
 }
 
@@ -456,7 +549,7 @@ private fun LoginHeader() {
     val titles: @Composable () -> Unit = {
         Column {
             Text(
-                text = "ARSD Campus",
+                text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.semantics { heading() }
@@ -469,18 +562,18 @@ private fun LoginHeader() {
         }
     }
     if (LocalDensity.current.fontScale >= 1.5f) {
-        Column(Modifier.padding(top = 8.dp)) {
+        Column(Modifier.padding(top = Spacing.insideCard)) {
             badge()
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(Spacing.medium))
             titles()
         }
     } else {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(top = 8.dp)
+            modifier = Modifier.padding(top = Spacing.insideCard)
         ) {
             badge()
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(Spacing.betweenCards))
             titles()
         }
     }

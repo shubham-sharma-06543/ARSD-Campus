@@ -382,6 +382,11 @@ class ScreenShots {
     }
 
     @Test
+    fun welcome() = render("welcome") {
+        com.arsdportal.ui.onboarding.WelcomeScreen(onSignIn = {})
+    }
+
+    @Test
     fun signIn() = render("signin") {
         LoginScreen(busy = false, stage = null, error = null, onSignIn = { _, _, _ -> }, onCancel = {})
     }
@@ -389,6 +394,21 @@ class ScreenShots {
     @Test
     fun signInLargeText() = render("signin-large-text", fontScale = 2f) {
         LoginScreen(busy = false, stage = null, error = null, onSignIn = { _, _, _ -> }, onCancel = {})
+    }
+
+    /** A wrong password: the words belong under the password field, not in a banner. */
+    @Test
+    fun signInRejected() = render("signin-rejected") {
+        LoginScreen(
+            busy = false,
+            stage = null,
+            error = "Invalid roll number, name, or password.",
+            errorKind = com.arsdportal.ui.login.LoginErrorKind.REJECTED,
+            savedRoll = "24/10001",
+            savedName = "Aarav Sharma",
+            onSignIn = { _, _, _ -> },
+            onCancel = {}
+        )
     }
 
     /** Filled in, so the pictures show whether a field keeps its name once it has text in it. */

@@ -24,10 +24,15 @@ import androidx.core.content.ContextCompat
  * Each ask says in plain words why the app wants it before the system's own screen appears, and a
  * decline is a real answer: nothing is asked again in this visit, and the You tab keeps saying
  * what is missing and what it costs. On the next open, anything still missing is asked for again.
+ *
+ * Notifications are the exception to "as soon as the student is signed in": a student who has just
+ * typed a password has nothing to be notified about yet, and a refusal is remembered. That ask
+ * waits for [recordReady], which is the moment there is something the app could actually tell them.
  */
 @Composable
 fun PermissionAsks(
     signedIn: Boolean,
+    recordReady: Boolean,
     onAskNotifications: () -> Unit
 ) {
     if (!signedIn) return
@@ -37,7 +42,8 @@ fun PermissionAsks(
     data class Ask(val key: String, val title: String, val reason: String, val grant: () -> Unit)
 
     val asks = buildList {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        if (recordReady &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) {
@@ -45,7 +51,7 @@ fun PermissionAsks(
                 Ask(
                     key = "notifications",
                     title = "Notifications",
-                    reason = "So the app can tell you when the college posts something new.",
+                    reason = "One line now and then, when the college posts a notice or your attendance changes.",
                     grant = onAskNotifications
                 )
             )

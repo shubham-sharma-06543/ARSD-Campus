@@ -168,6 +168,10 @@ class MainActivity : FragmentActivity() {
             // only what the line says it costs; the app keeps working.
             PermissionAsks(
                 signedIn = state.signedIn && state.onboardingComplete,
+                // A notification is only worth asking about once there is something to be told
+                // about: the record has synced and the college has posted something. Before that a
+                // student has no reason to want one, and a refusal is hard to take back.
+                recordReady = state.snapshot != null && (state.notices.isNotEmpty() || state.events.isNotEmpty()),
                 onAskNotifications = { askForNotificationsOnce() }
             )
 
@@ -238,6 +242,7 @@ class MainActivity : FragmentActivity() {
                                 busy = state.loginBusy,
                                 stage = state.loginStage,
                                 error = state.loginError,
+                                errorKind = state.loginErrorKind,
                                 savedRoll = state.savedRoll,
                                 savedName = state.savedName,
                                 rememberIdentity = state.rememberIdentity,
