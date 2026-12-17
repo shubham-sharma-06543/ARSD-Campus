@@ -682,6 +682,19 @@ fun SubjectDetailScreen(
             )
         if (showMonths) {
             item { SectionHeader("Monthly record") }
+            if (paper.totalIsUnreadable) {
+                item {
+                    // The page's rows disagreed about which of them carries the paper's own total,
+                    // so the figure above is the months added up and the card says so instead of
+                    // passing a guess off as the college's number.
+                    Text(
+                        text = "The college's own total for this paper could not be read from the page, so the figure above is the months added up.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.small)
+                    )
+                }
+            }
             item {
                 CleanSurfaceCard {
                     monthsToShow.forEachIndexed { idx, m ->

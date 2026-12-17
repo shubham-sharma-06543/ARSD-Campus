@@ -81,18 +81,24 @@ class AttendanceTotalsTest {
         // (20) because the same month arrived twice, and the app used to overrule the college
         // and show 40 held. The college's own figure is the one it will act on, so 20/15 is
         // what the paper reads, and the month rows stay as they came for the month screen.
+        //
+        // Both rows carry the same paper total here. This fixture used to print 20/15 on August
+        // and 20/10 on September, which reads as a total that went down between the two rows; the
+        // parser now trusts the later row's figure, so that fixture would have meant "the attended
+        // total was revised down to 10". A revision has its own test; this one is about the paper
+        // total beating the month sum.
         val html = page(
             """
             <tr><td>2322101103</td><td>Public Administration</td><td>TE</td><td>Aug</td><td>20</td><td>15</td><td>20</td><td>15</td><td>Dr. Iyer</td></tr>
-            <tr><td>2322101103</td><td>Public Administration</td><td>TE</td><td>Sep</td><td>20</td><td>10</td><td>20</td><td>10</td><td>Dr. Iyer</td></tr>
+            <tr><td>2322101103</td><td>Public Administration</td><td>TE</td><td>Sep</td><td>20</td><td>15</td><td>20</td><td>15</td><td>Dr. Iyer</td></tr>
             """
         )
         val paper = PortalParser.groupAttendance(PortalParser.attendance(Jsoup.parse(html))).first()
         assertEquals(20, paper.effectiveHeld)
         assertEquals(15, paper.effectiveAttended)
         assertEquals(75.0, paper.percentExact, 0.001)
-        // The month rows are untouched: 20 + 20 held, 15 + 10 attended.
+        // The month rows are untouched: 20 + 20 held, 15 + 15 attended.
         assertEquals(40, paper.held)
-        assertEquals(25, paper.attended)
+        assertEquals(30, paper.attended)
     }
 }

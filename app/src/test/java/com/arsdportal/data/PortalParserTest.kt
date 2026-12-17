@@ -184,7 +184,8 @@ class PortalParserTest {
             attended = 8,
             finalHeld = 30,
             finalAttended = 24,
-            faculty = faculty
+            faculty = faculty,
+            printedTotal = true
         )
         val agrees = PortalParser.groupAttendance(listOf(row("Aug", "Dr. Sharma"), row("Sep", "Dr. Sharma")))
         assertEquals("Dr. Sharma", agrees.single().faculty)
@@ -207,7 +208,8 @@ class PortalParserTest {
             attended = 8,
             finalHeld = 20,
             finalAttended = 16,
-            faculty = ""
+            faculty = "",
+            printedTotal = true
         )
         val grouped = PortalParser.groupAttendance(
             listOf(

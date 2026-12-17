@@ -931,6 +931,9 @@ object SnapshotJson {
                     put("finalHeld", p.finalHeld)
                     put("finalAttended", p.finalAttended)
                     put("faculty", p.faculty)
+                    // Kept with the record: without it a record read back from this cache would
+                    // quietly claim the page had printed a total it could not read.
+                    put("totalIsUnreadable", p.totalIsUnreadable)
                     put("months", JSONArray().apply {
                         p.months.forEach { m ->
                             put(JSONObject().apply {
@@ -948,6 +951,7 @@ object SnapshotJson {
                                 put("sports", m.sports)
                                 put("ncc", m.ncc)
                                 put("nss", m.nss)
+                                put("printedTotal", m.printedTotal)
                             })
                         }
                     })
@@ -1075,7 +1079,8 @@ object SnapshotJson {
                                 eca = r.optInt("eca"),
                                 sports = r.optInt("sports"),
                                 ncc = r.optInt("ncc"),
-                                nss = r.optInt("nss")
+                                nss = r.optInt("nss"),
+                                printedTotal = r.optBoolean("printedTotal", false)
                             )
                         )
                     }
@@ -1092,7 +1097,8 @@ object SnapshotJson {
                         finalHeld = p.optInt("finalHeld", held),
                         finalAttended = p.optInt("finalAttended", attended),
                         faculty = p.optString("faculty"),
-                        months = months
+                        months = months,
+                        totalIsUnreadable = p.optBoolean("totalIsUnreadable", false)
                     )
                 )
             }

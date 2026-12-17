@@ -69,7 +69,15 @@ data class AttendanceRow(
     val ncc: Int = 0,
     val nss: Int = 0,
     /** The portal's own "Total Attd. Bft." column, kept apart from the final attended count. */
-    val totalAttendedWithBenefit: Int = 0
+    val totalAttendedWithBenefit: Int = 0,
+    /**
+     * True when the page printed this row's paper-level running total ("Final Lect. Held").
+     *
+     * The figure alone cannot say so: on a page without those columns the parser fills the same
+     * fields with the month's own counts, and grouping has to tell "the college printed a total
+     * here" from "there was no total column at all".
+     */
+    val printedTotal: Boolean = false
 ) {
     val effectiveHeld: Int get() = if (finalHeld > 0) finalHeld else held
     val effectiveAttended: Int get() = if (finalHeld > 0) finalAttended else attended
@@ -93,7 +101,14 @@ data class PaperAttendance(
     val finalHeld: Int = held,
     val finalAttended: Int = attended,
     val faculty: String,
-    val months: List<AttendanceRow>
+    val months: List<AttendanceRow>,
+    /**
+     * True when the page's rows did not say which of them carries the paper's own total.
+     *
+     * The months are still shown; what is missing is the college's figure for the paper, and the
+     * screen says so rather than presenting the month sum as if the college had printed it.
+     */
+    val totalIsUnreadable: Boolean = false
 ) {
     val id: String
         get() = "${paperCode.ifBlank { paperName.trim().uppercase() }}|${category.name}"

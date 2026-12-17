@@ -576,13 +576,21 @@ object PortalParser {
                 sports = strictInt(cell(r, iSports)) ?: 0,
                 ncc = strictInt(cell(r, iNcc)) ?: 0,
                 nss = strictInt(cell(r, iNss)) ?: 0,
-                totalAttendedWithBenefit = strictInt(cell(r, iTotalBft)) ?: 0
+                totalAttendedWithBenefit = strictInt(cell(r, iTotalBft)) ?: 0,
+                // Whether the page printed a paper total on this row, which is a different fact
+                // from the number itself: without the column the same fields hold the month's
+                // own counts.
+                printedTotal = parsedFinalHeld != null
             )
         }
         return ParseReport(parsed, missing, hasTypeColumn = iType >= 0)
     }
 
     fun groupAttendance(rows: List<AttendanceRow>): List<PaperAttendance> {
+        // One row per paper, type and month. A month can arrive twice - a second faculty row, or a
+        // month the college revised - and the later row carries the later state. This used to keep
+        // whichever row had the higher count, which kept a month's old figure after the college had
+        // revised it down.
         val deduped = LinkedHashMap<String, AttendanceRow>()
         rows.forEach { row ->
             val key = listOf(
@@ -590,10 +598,7 @@ object PortalParser {
                 PaperCategory.fromCode(row.paperType).name,
                 row.month.trim().uppercase(Locale.US)
             ).joinToString("|")
-            val existing = deduped[key]
-            if (existing == null || row.effectiveHeld > existing.effectiveHeld) {
-                deduped[key] = row
-            }
+            deduped[key] = row
         }
 
         val byPaperAndType = LinkedHashMap<String, MutableList<AttendanceRow>>()
@@ -604,24 +609,46 @@ object PortalParser {
 
         return byPaperAndType.map { (_, list) ->
             val first = list.first()
-            val monthHeld = list.sumOf { it.held }
-            val monthAttended = list.sumOf { it.attended }
-            // The portal prints a paper-level running total on every month row
-            // ("Final Lect. Held"). Adding those rows together counts the same lectures
-            // once per month, which is how a paper at 25 held could read as 75. A paper
-            // total is therefore taken as the total when the page gives one, and only a
-            // page without that column falls back to adding the months up.
-            val paperHeld = list.maxOfOrNull { it.finalHeld } ?: 0
-            val paperAttended = list.maxOfOrNull { it.finalAttended } ?: 0
-            // Whenever the page prints the column, the college's figure is the paper total,
-            // including when it is *below* the sum of the months. This used to require
-            // paperHeld >= monthHeld and quietly replaced the college's total with the sum
-            // otherwise, which showed a student more held lectures than the college counts.
-            // A month sum above the paper total happens when the same month arrives twice
-            // (a second faculty row, a revised month, a second paper type) or when the
-            // college revises a month down. The end-of-term figure is the one the college
-            // will act on, so it wins; the months stay in the group for the month screen.
-            val hasPaperTotal = paperHeld > 0
+            // A row that names itself a total is the paper's own figure, not a month, so it is
+            // neither a month row nor part of the month sum.
+            val labelledTotal = list.lastOrNull { isLabelledTotalRow(it) }
+            val printedTotals = list.filter { it.printedTotal }
+            // Which row carries the paper's latest state, in the order this parser can defend:
+            //  1. a row the page itself labels as the total;
+            //  2. otherwise the last row of the paper's block that printed a total, because the
+            //     portal prints the paper's running total as it goes and the last one printed is
+            //     the latest one;
+            //  3. otherwise nothing, and the paper says so (below).
+            // The highest figure the block ever printed is deliberately not used. It was, and it
+            // meant a paper the college revised down kept its earlier, larger figure: a student was
+            // told they had more attendance than the portal's own last number, which is the one
+            // the college will act on.
+            val chosenTotal: AttendanceRow? = when {
+                labelledTotal != null -> labelledTotal
+                printedTotals.isEmpty() -> null
+                list.last().printedTotal -> list.last()
+                else -> null
+            }
+            // Some rows printed a paper total and the last one did not: the page's shape cannot be
+            // read confidently from here, so no figure is presented as the college's. The months
+            // are still shown and the screen says the total could not be read.
+            val unreadable = chosenTotal == null && printedTotals.isNotEmpty()
+            // A row with no month is not a month when the page has months at all: it is a total
+            // row, or something the grid does not label. A page with no month column keeps every
+            // row, because then there is nothing to tell them apart by.
+            val hasMonthColumn = list.any { it.month.isNotBlank() }
+            val monthRows = if (hasMonthColumn) {
+                list.filter { it.month.isNotBlank() && !isLabelledTotalRow(it) }
+            } else {
+                list
+            }
+            val monthHeld = monthRows.sumOf { it.held }
+            val monthAttended = monthRows.sumOf { it.attended }
+            // A total row can print its figures in the plain columns rather than in the "Final"
+            // ones, so the row's own effective figures are what count.
+            val paperHeld = chosenTotal?.effectiveHeld ?: 0
+            val paperAttended = chosenTotal?.effectiveAttended ?: 0
+            val hasPaperTotal = chosenTotal != null && paperHeld > 0
             PaperAttendance(
                 paperCode = first.paperCode,
                 // The portal shortens a paper name on some month rows: the same code prints
@@ -641,9 +668,24 @@ object PortalParser {
                 // One name is a fact; two names are a guess, so the field stays empty.
                 faculty = list.map { it.faculty.trim() }.filter { it.isNotEmpty() }.distinct()
                     .singleOrNull().orEmpty(),
-                months = list
+                months = list,
+                totalIsUnreadable = unreadable
             )
         }.sortedWith(compareBy({ it.paperName }, { it.category.ordinal }))
+    }
+
+    /**
+     * A row the page itself marks as a paper total rather than a month.
+     *
+     * A blank month is deliberately not enough. A page with no month column leaves every row
+     * blank, and treating those as totals would throw the whole paper away; the words the page
+     * uses are the signal.
+     */
+    private fun isLabelledTotalRow(row: AttendanceRow): Boolean {
+        val month = clean(row.month).lowercase(Locale.US)
+        return month == "total" || month == "grand total" || month == "sub total" ||
+            month == "subtotal" || month == "overall" || month == "cumulative" ||
+            month == "total attendance" || month == "total attd"
     }
 
     fun marks(doc: Document): List<MarksRow> = marksReport(doc).rows
