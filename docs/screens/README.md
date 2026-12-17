@@ -20,3 +20,10 @@ caption written for each picture.
 | `exams.png` | Exams |
 | `you.png` | The You tab |
 | `welcome.png` | The welcome screen: what the app is, who it is for, and the one way in |
+
+`welcome-1.png`, `welcome-2.png` and `welcome-3.png` are still in this folder from the three-page
+tour that 2.6.0 replaced with one welcome screen. They are stale: they show screens the app no
+longer has, so do not use them in a store listing or a README. They are kept rather than deleted
+because nothing here can draw their replacements yet: the render harness has the cases (`welcome`,
+`welcome-large`, `welcome-small`, `signin-rejected`, `login-unreachable`, `login-busy`) but no build
+has run to produce the pictures. Regenerate the whole set when a build exists, then delete them.
