@@ -143,28 +143,70 @@ class ReleaseFixesVerificationTest {
 
     @Test
     fun aYearTabWithASectionLetterIsNotReadAsASemester() {
-        fun sheet(name: String) = com.arsdportal.data.XlsxSheetContent(
+        fun sheet(name: String, label: String, times: Int) = com.arsdportal.data.XlsxSheetContent(
             name = name,
             subtitle = "",
-            daySchedules = emptyList(),
+            daySchedules = listOf(
+                com.arsdportal.data.XlsxDaySchedule(
+                    dayName = "Monday",
+                    entries = (1..times).map {
+                        com.arsdportal.data.XlsxPeriodCell(periodLabel = "I", timeLabel = "", details = label)
+                    }
+                )
+            ),
             fallbackRows = emptyList()
         )
-        // Year-based workbooks name their tabs by year and section, as I-A, III-B and II(H)A.
-        // The section letter must not be taken for a semester, and a third year student must
-        // land on the third year tab rather than the first.
-        val yearTabs = listOf(sheet("I-A"), sheet("II-A"), sheet("III-B"), sheet("I-B"), sheet("II-B"))
-        assertEquals("III-B", CourseTimetableEngine.pickBestSheet(yearTabs, 5, "B")?.name)
-        assertEquals("II-B", CourseTimetableEngine.pickBestSheet(yearTabs, 4, "B")?.name)
-        assertEquals("I-A", CourseTimetableEngine.pickBestSheet(yearTabs, 1, "A")?.name)
 
-        // The same rule for the (H) form, where the year sits in front of the programme marker.
-        val honoursTabs = listOf(sheet("I(H)A"), sheet("II(H)A"), sheet("III(H)A"))
-        assertEquals("II(H)A", CourseTimetableEngine.pickBestSheet(honoursTabs, 3, "A")?.name)
-        assertEquals("III(H)A", CourseTimetableEngine.pickBestSheet(honoursTabs, 6, "A")?.name)
+        // The college's own 2026-27 workbooks, as time_table_academics.aspx posts them, read on
+        // 17 December 2026. Two naming conventions are in use and they disagree about a bare
+        // numeral, so the tab name alone cannot decide:
+        //
+        //  - Mathematics (H) names its tabs by year and section, I(H)A to IV(H), and every class
+        //    cell prints its own semester: "BSc(H)Maths- III Sem Discrete-RR (R-36)". The tab's II
+        //    is the second year, which is semester III, and the cells are what say so.
+        //  - Political Science (H) names its tabs "I-A", "I -B", "III- A", "III-B", "V-A", "V-B",
+        //    "VII", and nothing in its cells prints a semester at all. There the numeral is the
+        //    semester and the letter is the section.
+        //
+        // So a year tab is read from its own cells and never by converting the year to a semester:
+        // the same "III-B" is semester 3 in Political Science.
+        val maths = listOf(
+            sheet("I(H)A", "BSc(H)Maths- I Sem P&S-SGJ (R-36)", 8),
+            sheet("I(A)B", "BSc(H)Maths- I Sem P&S-KK (R-36)", 4),
+            sheet("II(H)A", "BSc(H)Maths- III Sem Discrete-RR (R-36)", 9),
+            sheet("II(H)B", "BSc(H)Maths- III Sem Discrete-PY (R-3)", 5),
+            sheet("III(H)A", "BSc(H)Maths- V Sem Ring (R-3) ASM", 8),
+            sheet("III(H)B", "BSc(H)Maths- V Sem PDE (R-36) Ravinder", 11),
+            sheet("IV(H)", "BSc(H)Maths- VII Sem Optmz-KVS (36)", 10)
+        )
+        // The second year tab holds semester III, so a third semester student is given it.
+        assertEquals("II(H)A", CourseTimetableEngine.pickBestSheet(maths, 3, "A")?.name)
+        assertEquals("II(H)B", CourseTimetableEngine.pickBestSheet(maths, 3, "B")?.name)
+        // The third year tab holds semester V, and the fourth year tab semester VII.
+        assertEquals("III(H)A", CourseTimetableEngine.pickBestSheet(maths, 5, "A")?.name)
+        assertEquals("IV(H)", CourseTimetableEngine.pickBestSheet(maths, 7, "")?.name)
+        // A semester the workbook has no sheet for is not answered with the nearest year: the
+        // third year tab states semester V, so a sixth semester student must not be given it.
+        assertNull(CourseTimetableEngine.pickBestSheet(maths, 6, "A"))
 
-        // Semester tabs still work, including a roman semester with a section letter.
-        val semTabs = listOf(sheet("I-A"), sheet("III-B"), sheet("V-B"))
-        assertEquals("V-B", CourseTimetableEngine.pickBestSheet(semTabs, 5, "B")?.name)
+        val polSc = listOf(
+            sheet("I-A", "UPT I-A R-T-10 DR. SUMIT PRASAR", 6),
+            sheet("I -B", "UPT I-B R-T-10 DR. SUMIT PRASAR", 6),
+            sheet("III- A", "IIIPT III-A R-T-1 Dr.Shambhu Nath Dubey", 6),
+            sheet("III-B", "CNI III-B R-R-1 Prof. Anamika Prasad", 6),
+            sheet("V-A", "WPT V-A R-8 Anamika Prasad", 6),
+            sheet("V-B", "WPT V-B R-30 Renu Keer", 6),
+            sheet("VII", "GP VII R-1 Anamika Prasad", 6)
+        )
+        // Here the numeral is the semester, so "III-B" is semester 3 section B, not year 3.
+        assertEquals("III-B", CourseTimetableEngine.pickBestSheet(polSc, 3, "B")?.name)
+        assertEquals("V-B", CourseTimetableEngine.pickBestSheet(polSc, 5, "B")?.name)
+        assertEquals("V-A", CourseTimetableEngine.pickBestSheet(polSc, 5, "A")?.name)
+        // A semester this workbook has no sheet for is left unanswered. The section letter alone
+        // must not select a sheet: that is how a fourth semester student was handed semester I's
+        // week, with nothing on screen saying it was another semester.
+        assertNull(CourseTimetableEngine.pickBestSheet(polSc, 4, "B"))
+        assertNull(CourseTimetableEngine.pickBestSheet(polSc, 2, "A"))
     }
 
     @Test

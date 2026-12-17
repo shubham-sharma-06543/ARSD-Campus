@@ -664,7 +664,7 @@ object CourseTimetableEngine {
         val romanSem = arrayOf("", "I", "II", "III", "IV", "V", "VI", "VII", "VIII")[targetSem.coerceIn(1, 8)]
         val secUpper = section.trim().uppercase(Locale.US)
 
-        return valid.map { sheet ->
+        return valid.mapNotNull { sheet ->
             val rawName = sheet.name.trim()
             val u = rawName.uppercase(Locale.US).replace(Regex("[^A-Z0-9]+"), " ").trim()
             val toks = u.split(' ').filter { it.isNotBlank() }
@@ -684,6 +684,14 @@ object CourseTimetableEngine {
             // The body outranks the tab name, always. A sheet whose body states the semester is
             // scored on that statement alone; a tab name is only used when the body says nothing.
             val stated = bodySemester(sheet)
+            // A sheet has to say which semester it is before it can be chosen: in its own cells,
+            // in its subtitle, or in the numeral of its name. A section letter is not semester
+            // evidence. On its own it used to score 40, which is the pass mark, so a workbook with
+            // no sheet for this semester handed the student the first sheet carrying their section
+            // letter - another semester's timetable, shown as theirs with no warning.
+            if (stated == null && !bareSemesterToken && !semesterWord && !subtitleSemHit) {
+                return@mapNotNull null
+            }
             if (stated != null) {
                 score += if (stated == targetSem) 140 else -60
             } else {
