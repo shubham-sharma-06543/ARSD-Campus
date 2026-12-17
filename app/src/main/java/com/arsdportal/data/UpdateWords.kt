@@ -31,6 +31,25 @@ object UpdateWords {
 
     const val CHECKING = "Checking for a new version."
 
+    /**
+     * The app has spent the requests one address gets in an hour. Nothing is wrong with the phone,
+     * so the sentence does not blame it, and it says when to come back.
+     */
+    const val CHECK_REFUSED =
+        "Could not check for updates right now. This phone has asked too many times in the last " +
+            "hour. Try again in a little while."
+
+    const val CHECK_OFFLINE = "You are offline. Connect to the internet to check for updates."
+
+    const val CHECK_AGAIN_SHORTLY = "Checked a few minutes ago. Try again shortly."
+
+    const val NEWEST = "You are on the newest version."
+
+    const val INSTALL_NOT_STARTED = "The install could not be started. Tap Install again."
+
+    const val INSTALL_STOPPED = "The update stopped before it finished. Tap Try again. " +
+        "What happened is on the Diagnostics row in Settings."
+
     const val READING_CHANGES = "Reading what changed in this version."
 
     const val NO_CHANGES_LISTED = "This version does not list its changes."
@@ -132,9 +151,7 @@ object UpdateWords {
     const val CANCEL = "Cancel"
 
     /** A failure the app could not describe in its own words. Never the exception's own text. */
-    const val STOPPED_UNEXPECTEDLY =
-        "The update stopped before it finished. Tap Try again. What happened is on the " +
-            "Diagnostics row in Settings."
+    const val STOPPED_UNEXPECTEDLY = INSTALL_STOPPED
 
     fun finished(version: String): String =
         if (version.isBlank()) "The update is installed." else "Version $version is installed."

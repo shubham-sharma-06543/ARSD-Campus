@@ -2288,7 +2288,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         if (!NetworkClient.isOnline(app)) {
             if (manual) {
-                val msg = "You are offline. Connect to the internet to check for updates."
+                val msg = UpdateWords.CHECK_OFFLINE
                 _state.update { it.copy(updateState = it.updateState.copy(error = msg)) }
                 showTransient(msg)
             }
@@ -2300,7 +2300,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // quiet for an hour instead of trying again on the next tap.
         if (UpdateCheckPolicy.inCooldown(store.updateCooldownUntil, now)) {
             if (manual) {
-                val msg = "Could not check for updates right now. GitHub is limiting how often this phone can ask, so please try again later."
+                val msg = UpdateWords.CHECK_REFUSED
                 _state.update { it.copy(updateState = it.updateState.copy(checking = false, error = msg)) }
                 showTransient(msg)
             }
@@ -2312,7 +2312,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             UpdateCheckPolicy.automaticDue(store.lastUpdateCheckAt, now)
         }
         if (!due) {
-            if (manual) showTransient("Checked a few minutes ago. Try again shortly.")
+            if (manual) showTransient(UpdateWords.CHECK_AGAIN_SHORTLY)
             return
         }
         updateCheckJob = viewModelScope.launch {
@@ -2400,13 +2400,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             )
                         )
                     }
-                    if (manual) showTransient("You are on the newest version.")
+                    if (manual) showTransient(UpdateWords.NEWEST)
                 }
                 UpdateCheckResult.RateLimited -> {
                     // An hour of quiet, remembered across restarts, so a reopen does not spend
                     // the next student's share of the same address's budget.
                     store.updateCooldownUntil = UpdateCheckPolicy.cooldownUntil(checkedAt)
-                    val msg = "Could not check for updates right now. GitHub is limiting how often this phone can ask, so please try again later."
+                    val msg = UpdateWords.CHECK_REFUSED
                     _state.update {
                         it.copy(
                             updateState = it.updateState.copy(
@@ -2685,8 +2685,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     it.copy(
                         updateState = it.updateState.copy(
                             installing = false,
-                            error = "The installer could not be started. Tap Install again. " +
-                                "What happened is on the Diagnostics row in Settings."
+                            error = UpdateWords.INSTALL_STOPPED
                         )
                     )
                 }
@@ -2719,7 +2718,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 CrashLog.recordStep(app, "install-launch", error.toString())
                 InstallLaunchResult.Failed(
                     error.message?.takeIf { it.isNotBlank() }
-                        ?: "The installer could not be started. Tap Install again."
+                        ?: UpdateWords.INSTALL_NOT_STARTED
                 )
             }) {
             InstallLaunchResult.Launched -> {
