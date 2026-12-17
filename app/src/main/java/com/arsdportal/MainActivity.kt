@@ -11,6 +11,7 @@ import androidx.activity.viewModels
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,8 +19,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -33,9 +40,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -45,13 +55,16 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.arsdportal.data.CrashLog
 import com.arsdportal.data.InAppDocument
+import com.arsdportal.data.LegalContent
 import com.arsdportal.notifications.ArsdAlerts
+import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.PermissionAsks
 import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.UpdateDialog
 import com.arsdportal.ui.login.LoginScreen
 import com.arsdportal.ui.navigation.MainAppScaffold
 import com.arsdportal.ui.onboarding.FirstLaunchOnboardingScreen
+import com.arsdportal.ui.profile.ArsdAppMark
 import com.arsdportal.ui.theme.ArsdCampusTheme
 
 class MainActivity : FragmentActivity() {
@@ -215,16 +228,32 @@ class MainActivity : FragmentActivity() {
                                         )
                                     }
                                 },
+                                onOpenOfficialSite = {
+                                    runCatching {
+                                        startActivity(
+                                            Intent(
+                                                Intent.ACTION_VIEW,
+                                                Uri.parse(LegalContent.OFFICIAL_WEBSITE)
+                                            )
+                                        )
+                                    }
+                                },
                                 onExitApp = { finish() }
                             )
                         }
                         state.needsReauth || !state.signedIn -> {
+                            val effectiveRoll = state.savedRoll.ifBlank {
+                                if (state.needsReauth) state.snapshot?.profile?.collegeRoll.orEmpty() else ""
+                            }
+                            val effectiveName = state.savedName.ifBlank {
+                                if (state.needsReauth) state.snapshot?.profile?.name.orEmpty() else ""
+                            }
                             LoginScreen(
                                 busy = state.loginBusy,
                                 stage = state.loginStage,
                                 error = state.loginError,
-                                savedRoll = state.savedRoll,
-                                savedName = state.savedName,
+                                savedRoll = effectiveRoll,
+                                savedName = effectiveName,
                                 rememberIdentity = state.rememberIdentity,
                                 onSetRememberIdentity = vm::setRememberIdentity,
                                 themeMode = state.themeMode,
@@ -503,39 +532,81 @@ private fun AppLockScreen(
     onUnlock: () -> Unit
 ) {
     val lockedPaneTitle = stringResource(R.string.app_locked_title)
+    val unlockLabel = stringResource(R.string.unlock_button)
     Scaffold { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
                 .padding(24.dp)
-                .semantics { paneTitle = lockedPaneTitle },
+                .semantics {
+                    paneTitle = lockedPaneTitle
+                    customActions = listOf(
+                        CustomAccessibilityAction(unlockLabel) {
+                            onUnlock()
+                            true
+                        }
+                    )
+                },
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { heading() }
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.app_locked_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (!lockMessage.isNullOrBlank()) {
-                Spacer(Modifier.height(14.dp))
-                StatusBanner(message = lockMessage, isError = true)
-            }
-            Spacer(Modifier.height(20.dp))
-            Button(
-                onClick = onUnlock,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 52.dp)
-            ) {
-                Text(stringResource(R.string.unlock_button))
+            CleanSurfaceCard(shadowElevation = 2.dp) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    ArsdAppMark(size = 44.dp)
+                    Spacer(Modifier.height(14.dp))
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.size(52.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Outlined.Lock,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        text = stringResource(R.string.app_locked_title),
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.app_locked_subtitle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    if (!lockMessage.isNullOrBlank()) {
+                        Spacer(Modifier.height(14.dp))
+                        StatusBanner(
+                            message = lockMessage,
+                            isError = true,
+                            announceOnAppear = true
+                        )
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    Button(
+                        onClick = onUnlock,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                    ) {
+                        Text(unlockLabel)
+                    }
+                }
             }
         }
     }

@@ -45,11 +45,13 @@ class PortalClient(private val http: NetworkClient = NetworkClient()) {
         val button = btnEl?.attr("name")?.takeIf { it.isNotBlank() } ?: "btnsearch"
         val buttonVal = btnEl?.attr("value")?.takeIf { it.isNotBlank() } ?: "Submit & Login"
 
+        val cleanRoll = roll.trim().replace(Regex("\\s+"), " ")
+        val cleanName = name.trim().replace(Regex("\\s+"), " ").uppercase(Locale.US)
         val params = fields
             .filterNot { it.first == rollField || it.first == nameField || it.first == passField }
             .toMutableList()
-        params.add(rollField to roll.trim())
-        params.add(nameField to name.trim().uppercase(Locale.US))
+        params.add(rollField to cleanRoll)
+        params.add(nameField to cleanName)
         params.add(passField to password)
         params.add(button to buttonVal)
 

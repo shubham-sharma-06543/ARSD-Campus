@@ -183,6 +183,8 @@ class NetworkClient(
                 return executeRequest("POST", url, encoded, referer, forceClose = attempt > 0)
             } catch (e: javax.net.ssl.SSLException) {
                 throw CertificateProblemException("The college site's certificate has a problem.", e)
+            } catch (e: java.security.cert.CertificateException) {
+                throw CertificateProblemException("The college site's certificate has a problem.", e)
             } catch (e: TransientGatewayException) {
                 lastErr = e
                 if (attempt < retries) {

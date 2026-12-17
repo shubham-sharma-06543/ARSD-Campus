@@ -1,6 +1,6 @@
 package com.arsdportal.ui.login
 
-import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,34 +17,47 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -63,10 +76,13 @@ import com.arsdportal.data.PortalClient
 import com.arsdportal.data.ThemeMode
 import com.arsdportal.ui.components.AccessibleSwitchRow
 import com.arsdportal.ui.components.CleanSurfaceCard
+import com.arsdportal.ui.components.CompactActionRow
 import com.arsdportal.ui.components.CompactDropdownSelector
 import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.TappableIconButton
+import com.arsdportal.ui.components.openInCustomTabOrBrowser
+import com.arsdportal.ui.profile.ArsdAppMark
 
 @Composable
 fun LoginScreen(
@@ -86,25 +102,60 @@ fun LoginScreen(
     onSignIn: (String, String, String) -> Unit,
     onCancel: () -> Unit
 ) {
+    val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val primaryColorArgb = MaterialTheme.colorScheme.primary.toArgb()
 
     var roll by rememberSaveable { mutableStateOf(savedRoll) }
     var name by rememberSaveable { mutableStateOf(savedName) }
+    var lastSyncedRoll by rememberSaveable { mutableStateOf(savedRoll) }
+    var lastSyncedName by rememberSaveable { mutableStateOf(savedName) }
     var password by rememberSaveable { mutableStateOf("") }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
+
     var showHelp by rememberSaveable { mutableStateOf(false) }
+    var showDisplayOptions by rememberSaveable { mutableStateOf(false) }
+    var themeMenuOpen by rememberSaveable { mutableStateOf(false) }
     var legalTitle by rememberSaveable { mutableStateOf<String?>(null) }
     var legalBody by rememberSaveable { mutableStateOf<String?>(null) }
+
     var rollError by rememberSaveable { mutableStateOf<String?>(null) }
     var nameError by rememberSaveable { mutableStateOf<String?>(null) }
     var passError by rememberSaveable { mutableStateOf<String?>(null) }
-    var themeMenuOpen by rememberSaveable { mutableStateOf(false) }
+
+    // Keep text fields synchronized when saved identity changes externally (e.g. reauth or sign-out).
+    LaunchedEffect(savedRoll) {
+        if (savedRoll != lastSyncedRoll) {
+            lastSyncedRoll = savedRoll
+            roll = savedRoll
+            rollError = null
+        }
+    }
+    LaunchedEffect(savedName) {
+        if (savedName != lastSyncedName) {
+            lastSyncedName = savedName
+            name = savedName
+            nameError = null
+        }
+    }
+
+    fun openExternal(url: String) {
+        openInCustomTabOrBrowser(context, url, primaryColorArgb) {
+            runCatching { uriHandler.openUri(url) }
+        }
+    }
+
+    fun cycleThemeMode() {
+        val entries = ThemeMode.entries
+        val next = entries[(entries.indexOf(themeMode) + 1) % entries.size]
+        onSetThemeMode(next)
+    }
 
     fun attemptSignIn() {
         if (busy) return
-        val r = roll.trim()
-        val n = name.trim()
+        val r = roll.trim().replace(Regex("\\s+"), " ")
+        val n = name.trim().replace(Regex("\\s+"), " ")
         rollError = when {
             r.isBlank() -> "Enter your college roll number."
             r.length > 20 -> "Roll number cannot exceed 20 characters."
@@ -126,6 +177,56 @@ fun LoginScreen(
         }
     }
 
+    val screenActions = buildList {
+        if (busy) {
+            add(
+                CustomAccessibilityAction("Cancel sign in") {
+                    onCancel()
+                    true
+                }
+            )
+        } else {
+            add(
+                CustomAccessibilityAction("Sign in to portal") {
+                    attemptSignIn()
+                    true
+                }
+            )
+        }
+        if (canReturnToSavedRecord && !busy) {
+            add(
+                CustomAccessibilityAction("View saved record offline") {
+                    onBackToSavedRecord()
+                    true
+                }
+            )
+        }
+        add(
+            CustomAccessibilityAction("Generate or reset portal password") {
+                openExternal(PortalClient.GENERATE_PASSWORD_URL)
+                true
+            }
+        )
+        add(
+            CustomAccessibilityAction(if (showHelp) "Hide login help" else "Open login help") {
+                showHelp = !showHelp
+                true
+            }
+        )
+        add(
+            CustomAccessibilityAction("Switch theme, currently ${themeMode.label}") {
+                cycleThemeMode()
+                true
+            }
+        )
+        add(
+            CustomAccessibilityAction(if (highContrast) "Turn off high contrast" else "Turn on high contrast") {
+                onSetHighContrast(!highContrast)
+                true
+            }
+        )
+    }
+
     Scaffold { innerPadding ->
         Column(
             modifier = Modifier
@@ -133,52 +234,158 @@ fun LoginScreen(
                 .padding(innerPadding)
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 20.dp)
-                .semantics { paneTitle = "Sign in to ARSD Campus" },
+                .padding(horizontal = 20.dp, vertical = 18.dp)
+                .semantics {
+                    paneTitle = "Sign in to ARSD Campus"
+                    customActions = screenActions
+                },
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // Institutional header
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(top = 8.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
                     modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.primary)
-                        .clearAndSetSemantics { },
-                    contentAlignment = Alignment.Center
+                        .size(50.dp)
+                        .clearAndSetSemantics { }
                 ) {
-                    Text(
-                        text = "AR",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        ArsdAppMark(size = 32.dp)
+                    }
                 }
                 Spacer(Modifier.width(12.dp))
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text(
                         text = "ARSD Campus",
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.semantics { heading() }
                     )
                     Text(
-                        text = "Sign in with your college roll number",
+                        text = "ARSD College, DU · Portal 003",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+                TappableIconButton(
+                    onClick = { showDisplayOptions = !showDisplayOptions }
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Tune,
+                        contentDescription = if (showDisplayOptions) {
+                            "Hide theme and high contrast options"
+                        } else {
+                            "Theme and high contrast options"
+                        }
                     )
                 }
             }
 
-            CleanSurfaceCard {
+            // Re-authentication offline shortcut banner when a saved record exists
+            if (canReturnToSavedRecord && !busy) {
+                StatusBanner(
+                    message = "Your saved academic record is ready offline while you sign in again.",
+                    isError = false,
+                    actionLabel = "Open saved",
+                    onAction = onBackToSavedRecord
+                )
+            }
+
+            // Collapsible Theme & High Contrast card (always reachable from header or TalkBack actions)
+            AnimatedVisibility(visible = showDisplayOptions) {
+                CleanSurfaceCard(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                ) {
+                    Text(
+                        text = "Display & Accessibility",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                            Text(
+                                text = "Theme",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Light, dark, or follow the phone",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        CompactDropdownSelector(
+                            activeLabel = themeMode.label,
+                            options = ThemeMode.entries.map { it to it.label },
+                            selectedKey = themeMode,
+                            onSelect = onSetThemeMode,
+                            accessibilityLabel = "Theme",
+                            expanded = themeMenuOpen,
+                            onExpandedChange = { themeMenuOpen = it },
+                            modifier = Modifier.width(136.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    SubtleDivider()
+                    AccessibleSwitchRow(
+                        title = "High contrast",
+                        subtitle = "Stronger text contrast and border outlines.",
+                        checked = highContrast,
+                        onCheckedChange = onSetHighContrast
+                    )
+                }
+            }
+
+            // Main Sign-In Card
+            CleanSurfaceCard(shadowElevation = 2.dp) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
+                        Text(
+                            text = "Student Portal Sign-In",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "Enter your ARSD semester portal credentials. Everything syncs directly over HTTPS.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
                     OutlinedTextField(
                         value = roll,
                         onValueChange = { if (it.length <= 20) roll = it; rollError = null },
                         label = { Text("College roll number") },
                         placeholder = { Text("e.g. 24/12345") },
+                        leadingIcon = {
+                            Icon(Icons.Outlined.Badge, contentDescription = null)
+                        },
+                        trailingIcon = if (roll.isNotEmpty() && !busy) {
+                            {
+                                TappableIconButton(onClick = { roll = ""; rollError = null }) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Clear,
+                                        contentDescription = "Clear roll number"
+                                    )
+                                }
+                            }
+                        } else null,
                         singleLine = true,
                         enabled = !busy,
                         isError = rollError != null,
@@ -192,6 +399,25 @@ fun LoginScreen(
                             .fillMaxWidth()
                             .semantics {
                                 rollError?.let { error(it) }
+                                customActions = buildList {
+                                    if (roll.isNotEmpty() && !busy) {
+                                        add(
+                                            CustomAccessibilityAction("Clear roll number") {
+                                                roll = ""
+                                                rollError = null
+                                                true
+                                            }
+                                        )
+                                    }
+                                    if (!busy) {
+                                        add(
+                                            CustomAccessibilityAction("Sign in") {
+                                                attemptSignIn()
+                                                true
+                                            }
+                                        )
+                                    }
+                                }
                             }
                     )
 
@@ -200,6 +426,19 @@ fun LoginScreen(
                         onValueChange = { if (it.length <= 100) name = it; nameError = null },
                         label = { Text("Student name") },
                         placeholder = { Text("As printed on your college ID card") },
+                        leadingIcon = {
+                            Icon(Icons.Outlined.Person, contentDescription = null)
+                        },
+                        trailingIcon = if (name.isNotEmpty() && !busy) {
+                            {
+                                TappableIconButton(onClick = { name = ""; nameError = null }) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Clear,
+                                        contentDescription = "Clear student name"
+                                    )
+                                }
+                            }
+                        } else null,
                         singleLine = true,
                         enabled = !busy,
                         isError = nameError != null,
@@ -214,6 +453,25 @@ fun LoginScreen(
                             .fillMaxWidth()
                             .semantics {
                                 nameError?.let { error(it) }
+                                customActions = buildList {
+                                    if (name.isNotEmpty() && !busy) {
+                                        add(
+                                            CustomAccessibilityAction("Clear student name") {
+                                                name = ""
+                                                nameError = null
+                                                true
+                                            }
+                                        )
+                                    }
+                                    if (!busy) {
+                                        add(
+                                            CustomAccessibilityAction("Sign in") {
+                                                attemptSignIn()
+                                                true
+                                            }
+                                        )
+                                    }
+                                }
                             }
                     )
 
@@ -221,11 +479,18 @@ fun LoginScreen(
                         value = password,
                         onValueChange = { if (it.length <= 20) password = it; passError = null },
                         label = { Text("Portal password") },
+                        leadingIcon = {
+                            Icon(Icons.Outlined.Lock, contentDescription = null)
+                        },
                         singleLine = true,
                         enabled = !busy,
                         isError = passError != null,
                         supportingText = passError?.let { msg -> { Text(msg) } },
-                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        visualTransformation = if (passwordVisible) {
+                            VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()
+                        },
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Password,
                             imeAction = ImeAction.Done
@@ -240,9 +505,17 @@ fun LoginScreen(
                             ) {
                                 Icon(
                                     painter = painterResource(
-                                        id = if (passwordVisible) R.drawable.ic_visibility_off else R.drawable.ic_visibility
+                                        id = if (passwordVisible) {
+                                            R.drawable.ic_visibility_off
+                                        } else {
+                                            R.drawable.ic_visibility
+                                        }
                                     ),
-                                    contentDescription = if (passwordVisible) "Hide password" else "Show password"
+                                    contentDescription = if (passwordVisible) {
+                                        "Hide password"
+                                    } else {
+                                        "Show password"
+                                    }
                                 )
                             }
                         },
@@ -250,11 +523,34 @@ fun LoginScreen(
                             .fillMaxWidth()
                             .semantics {
                                 passError?.let { error(it) }
+                                customActions = buildList {
+                                    add(
+                                        CustomAccessibilityAction(
+                                            if (passwordVisible) "Hide password" else "Show password"
+                                        ) {
+                                            passwordVisible = !passwordVisible
+                                            true
+                                        }
+                                    )
+                                    if (password.isNotEmpty() && !busy) {
+                                        add(
+                                            CustomAccessibilityAction("Clear password") {
+                                                password = ""
+                                                passError = null
+                                                true
+                                            }
+                                        )
+                                    }
+                                }
                             }
                     )
 
                     if (!error.isNullOrBlank()) {
-                        StatusBanner(message = error, isError = true, announceOnAppear = true)
+                        StatusBanner(
+                            message = error,
+                            isError = true,
+                            announceOnAppear = true
+                        )
                     }
 
                     AccessibleSwitchRow(
@@ -287,7 +583,17 @@ fun LoginScreen(
                         }
                     }
 
-                    if (canReturnToSavedRecord && !busy) {
+                    if (busy) {
+                        OutlinedButton(
+                            onClick = onCancel,
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                        ) {
+                            Text("Cancel")
+                        }
+                    } else if (canReturnToSavedRecord) {
                         OutlinedButton(
                             onClick = onBackToSavedRecord,
                             shape = MaterialTheme.shapes.medium,
@@ -298,117 +604,105 @@ fun LoginScreen(
                             Text("View saved record offline")
                         }
                     }
-
-                    if (busy) {
-                        TextButton(
-                            onClick = onCancel,
-                            modifier = Modifier.align(Alignment.CenterHorizontally)
-                        ) {
-                            Text("Cancel")
-                        }
-                    }
-
-                    // Appearance is here as well as in Settings because a student who is signed
-                    // out, or whose session ended, cannot reach Settings at all.
-                    Spacer(Modifier.height(4.dp))
-                    SubtleDivider()
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f).padding(end = 10.dp)) {
-                            Text(
-                                text = "Theme",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Light, dark, or follow the phone",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        CompactDropdownSelector(
-                            activeLabel = themeMode.label,
-                            options = ThemeMode.entries.map { it to it.label },
-                            selectedKey = themeMode,
-                            onSelect = onSetThemeMode,
-                            accessibilityLabel = "Theme",
-                            expanded = themeMenuOpen,
-                            onExpandedChange = { themeMenuOpen = it },
-                            modifier = Modifier.width(136.dp)
-                        )
-                    }
-                    AccessibleSwitchRow(
-                        title = "High contrast",
-                        subtitle = "Stronger text contrast and border outlines.",
-                        checked = highContrast,
-                        onCheckedChange = onSetHighContrast
-                    )
                 }
             }
 
+            // Structured Portal Help & Password Actions Card
+            CleanSurfaceCard {
+                Text(
+                    text = "Need help signing in?",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.semantics { heading() }
+                )
+                Spacer(Modifier.height(6.dp))
+                CompactActionRow(
+                    title = "Generate / reset portal password",
+                    subtitle = "First-time user? Set up your password using Roll No., Name & Date of Birth on the college portal.",
+                    icon = Icons.Outlined.Key,
+                    onClick = { openExternal(PortalClient.GENERATE_PASSWORD_URL) }
+                )
+                SubtleDivider()
+                CompactActionRow(
+                    title = if (showHelp) "Hide login help" else "Login help & troubleshooting",
+                    subtitle = "Tips for roll number format, name matching & college help desk contacts.",
+                    icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                    showsChevron = false,
+                    trailingText = if (showHelp) "Hide" else "Show",
+                    onClick = { showHelp = !showHelp }
+                )
+                AnimatedVisibility(visible = showHelp) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SubtleDivider()
+                        Text(
+                            text = "How ARSD portal sign-in works",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "1. Enter your College Roll No. (e.g. 24/12345) and full Student Name exactly as recorded on your college ID card.\n" +
+                                "2. First-time students must tap 'Generate / reset portal password' above (requires Roll No., Name, and Date of Birth).\n" +
+                                "3. Change your default password after first login from the official portal for security.\n" +
+                                "4. Still stuck? Reach ARSD College office (principal@example.com or +91 11 24113436).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            // Quick verified college links + appearance status chip
             @OptIn(ExperimentalLayoutApi::class)
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                TextButton(
-                    onClick = { runCatching { uriHandler.openUri(PortalClient.GENERATE_PASSWORD_URL) } }
-                ) {
-                    Text("Generate / reset password")
-                }
-                TextButton(
-                    onClick = { runCatching { uriHandler.openUri(PortalClient.BASE_URL + "Index.aspx") } }
+                OutlinedButton(
+                    onClick = { openExternal(PortalClient.BASE_URL + "Index.aspx") },
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text("Portal index")
                 }
-                TextButton(onClick = { showHelp = !showHelp }) {
-                    Text(if (showHelp) "Hide help" else "Login help")
+                OutlinedButton(
+                    onClick = { openExternal(LegalContent.OFFICIAL_PORTAL) },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Official Portal")
                 }
-            }
-
-            if (showHelp) {
-                CleanSurfaceCard {
-                    Text(
-                        text = "How portal sign-in works",
-                        style = MaterialTheme.typography.titleSmall
+                TextButton(
+                    onClick = { openExternal(LegalContent.OFFICIAL_WEBSITE) },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Language,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
                     )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "1. Enter your roll number (e.g. 24/12345) and full name exactly as recorded by the college.\n2. First-time students should tap 'Generate / reset password' to set up a portal password.\n3. If login still fails, contact the college student help desk or admin office.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text("arsdcollege.ac.in")
+                }
+                TextButton(
+                    onClick = {
+                        legalTitle = "About Developer"
+                        legalBody = LegalContent.aboutDeveloper
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("About")
                 }
             }
 
             Text(
-                text = "An independent student project by Shubham Sharma, not run by the college. Your password goes only to the college sign-in page, never to the developer.",
+                text = "Independent student project by Shubham Sharma, not run by ARSD College or DU. Your password goes over HTTPS only to arsdcollege.in, never to the developer.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-
-            @OptIn(ExperimentalLayoutApi::class)
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                TextButton(
-                    onClick = { runCatching { uriHandler.openUri(LegalContent.OFFICIAL_PORTAL) } }
-                ) {
-                    Text("Official Portal")
-                }
-                // Privacy and terms live on their own screens under About, so they are not
-                // offered a second time here.
-                TextButton(onClick = {
-                    legalTitle = "About Developer"
-                    legalBody = LegalContent.aboutDeveloper
-                }) {
-                    Text("About")
-                }
-            }
         }
     }
 
@@ -433,7 +727,10 @@ fun LoginScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { legalTitle = null; legalBody = null }) {
+                TextButton(
+                    onClick = { legalTitle = null; legalBody = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text("Close")
                 }
             }

@@ -1207,9 +1207,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun requestReSignIn() {
-        _state.update {
-            it.copy(
+        val snapProfile = _state.value.snapshot?.profile
+        _state.update { cur ->
+            cur.copy(
                 needsReauth = true,
+                savedRoll = cur.savedRoll.ifBlank { snapProfile?.collegeRoll.orEmpty() },
+                savedName = cur.savedName.ifBlank { snapProfile?.name.orEmpty() },
                 loginError = "Your portal session expired. Enter your password to sign in again."
             )
         }
@@ -1217,7 +1220,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun dismissReauth() {
         if (_state.value.snapshot != null) {
-            _state.update { it.copy(needsReauth = false, loginError = null) }
+            _state.update { cur ->
+                cur.copy(
+                    needsReauth = false,
+                    loginError = null,
+                    savedRoll = if (store.rememberIdentity) store.lastRoll else "",
+                    savedName = if (store.rememberIdentity) store.lastName else ""
+                )
+            }
         }
     }
 
@@ -1246,16 +1256,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun signIn(roll: String, name: String, password: String) {
         if (loginJob?.isActive == true || _state.value.loginBusy) return
-        val cleanRoll = roll.trim()
-        val cleanName = name.trim()
+        val cleanRoll = roll.trim().replace(Regex("\\s+"), " ")
+        val cleanName = name.trim().replace(Regex("\\s+"), " ")
         if (cleanRoll.isBlank() || cleanName.isBlank() || password.isBlank()) {
             _state.update {
                 it.copy(loginError = "Enter your college roll number, full name, and portal password.")
             }
             return
         }
+        if (!NetworkClient.isOnline(getApplication())) {
+            _state.update {
+                it.copy(
+                    isOffline = true,
+                    loginBusy = false,
+                    loginStage = null,
+                    loginError = "No internet connection. Connect to Wi-Fi or mobile data and try again."
+                )
+            }
+            return
+        }
         loginJob = viewModelScope.launch {
-            _state.update { it.copy(loginBusy = true, loginStage = "Connecting to portal...", loginError = null) }
+            _state.update {
+                it.copy(
+                    loginBusy = true,
+                    loginStage = "Connecting to ARSD portal...",
+                    loginError = null,
+                    certificateProblem = false
+                )
+            }
             try {
                 val snap = repo.signIn(cleanRoll, cleanName, password) { stage ->
                     _state.update { it.copy(loginStage = stage) }
@@ -1267,6 +1295,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         showFirstLoginWelcome = firstLogin,
                         loginBusy = false,
                         loginStage = null,
+                        loginError = null,
+                        certificateProblem = false,
                         signedIn = true,
                         needsReauth = false,
                         sessionExpired = false,
@@ -1290,25 +1320,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 searchStudyNotes(defaultStudyQuery())
             } catch (e: LoginFailedException) {
                 _state.update { it.copy(loginBusy = false, loginStage = null, loginError = com.arsdportal.core.PlainLanguage.forFailure(e)) }
-            } catch (_: CertificateProblemException) {
-                showTransient(
-                    "The college site's security certificate has a problem, so nothing new could be fetched."
-                )
-                // Never continue a session over plain HTTP. The session is closed and what is on
-                // screen stays as saved data with its own fetch time.
+            } catch (e: CertificateProblemException) {
+                // Never continue a session over plain HTTP. Reset loginBusy so the form stays usable.
                 repo.clearAuthOnly()
                 _state.update { cur ->
                     cur.copy(
+                        loginBusy = false,
+                        loginStage = null,
+                        loginError = com.arsdportal.core.PlainLanguage.forFailure(e),
                         syncing = false,
                         syncStage = null,
                         certificateProblem = true,
-                        sessionExpired = true,
+                        sessionExpired = cur.signedIn,
                         freshness = if (cur.snapshot != null) DataFreshness.CACHED else DataFreshness.FAILED,
                         syncError = null
                     )
                 }
             } catch (_: NetworkUnavailableException) {
-                showTransient("No connection, so nothing new was fetched. Showing saved data.")
+                if (_state.value.snapshot != null) {
+                    showTransient("No connection, so nothing new was fetched. Showing saved data.")
+                }
                 _state.update {
                     it.copy(
                         loginBusy = false,

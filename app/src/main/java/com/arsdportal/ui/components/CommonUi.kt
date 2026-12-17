@@ -269,6 +269,7 @@ fun CleanSurfaceCard(
     modifier: Modifier = Modifier,
     borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
     containerColor: Color = MaterialTheme.colorScheme.surface,
+    shadowElevation: androidx.compose.ui.unit.Dp = 0.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -279,6 +280,7 @@ fun CleanSurfaceCard(
             modifier = base.heightIn(min = 52.dp),
             shape = MaterialTheme.shapes.medium,
             color = containerColor,
+            shadowElevation = shadowElevation,
             border = BorderStroke(1.dp, borderColor)
         ) {
             Column(modifier = Modifier.padding(16.dp), content = content)
@@ -288,6 +290,7 @@ fun CleanSurfaceCard(
             modifier = base,
             shape = MaterialTheme.shapes.medium,
             color = containerColor,
+            shadowElevation = shadowElevation,
             border = BorderStroke(1.dp, borderColor)
         ) {
             Column(modifier = Modifier.padding(16.dp), content = content)

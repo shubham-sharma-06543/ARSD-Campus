@@ -315,7 +315,7 @@ class AccessibilityAndNavigationUiTest {
     }
 
     @Test
-    fun firstLaunchOnboardingRequiresCheckboxBeforeAgree() {
+    fun firstLaunchOnboardingSupportsPagerNavigationAndSkip() {
         var agreed = false
         rule.setContent {
             ArsdCampusTheme {
@@ -326,17 +326,12 @@ class AccessibilityAndNavigationUiTest {
             }
         }
 
-        rule.onNodeWithText("Get started").performClick()
-        rule.onNodeWithText("Agree and continue").assertIsNotEnabled()
-        rule.onNode(
-            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)
-                .and(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off))
-        ).performClick()
-        rule.onNode(
-            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)
-                .and(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
-        ).assertIsDisplayed()
-        rule.onNodeWithText("Agree and continue").assertIsEnabled().performClick()
+        rule.onNodeWithText("Next").assertIsEnabled().performClick()
+        rule.onNodeWithText("Encrypted on your phone. Sent nowhere else.").assertIsDisplayed()
+        rule.onNodeWithText("Back").assertIsDisplayed()
+        rule.onNodeWithText("Next").performClick()
+        rule.onNodeWithText("Built by a student. Made for everyone.").assertIsDisplayed()
+        rule.onNodeWithText("Get started").assertIsEnabled().performClick()
         assertTrue(agreed)
     }
 
@@ -467,7 +462,7 @@ class AccessibilityAndNavigationUiTest {
         }
         rule.waitForIdle()
 
-        listOf("Home", "Attendance", "Academics", "Notices", "Profile").forEach { name ->
+        listOf("Home", "Attendance", "Academics", "Notices", "You").forEach { name ->
             val tab = rule.onNodeWithContentDescription(name)
             tab.assertExists()
             // Every tab keeps a full touch target even with no visible label.

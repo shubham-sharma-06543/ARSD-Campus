@@ -18,20 +18,37 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.arsdportal.R
 
 /**
- * The app's own mark beside its name, for the top of the About card.
- *
- * The mark is two drawables stacked, so each part takes a colour from the theme instead of a
- * fixed one: the ring follows the text colour and the chip follows the app's primary, which is
- * the same relationship the launcher icon has between chalk and signal. The two shapes are the
- * launcher artwork scaled to fill the box; the launcher's 18 dp safe-zone padding is not wanted
- * here, where nothing is going to crop it.
- *
- * The row is one stop: the name and the line under it are read together, and the mark is
- * decoration, so it carries no description of its own.
+ * The app's own two-layer mark, tinted dynamically from the active Material 3 color scheme.
+ * Marked decorative so screen readers treat the parent lockup or heading as one clean focus stop.
+ */
+@Composable
+fun ArsdAppMark(
+    modifier: Modifier = Modifier,
+    size: Dp = 40.dp
+) {
+    Box(modifier.size(size).clearAndSetSemantics { }) {
+        Icon(
+            painter = painterResource(R.drawable.ic_brand_ring),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.fillMaxSize()
+        )
+        Icon(
+            painter = painterResource(R.drawable.ic_brand_chip),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
+/**
+ * The app's own mark beside its name, for the top of the About card and headers.
  */
 @Composable
 fun BrandLockup(modifier: Modifier = Modifier) {
@@ -39,20 +56,7 @@ fun BrandLockup(modifier: Modifier = Modifier) {
         modifier = modifier.semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.size(40.dp).clearAndSetSemantics { }) {
-            Icon(
-                painter = painterResource(R.drawable.ic_brand_ring),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.fillMaxSize()
-            )
-            Icon(
-                painter = painterResource(R.drawable.ic_brand_chip),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
+        ArsdAppMark(size = 40.dp)
         Spacer(Modifier.width(12.dp))
         Column {
             Text(

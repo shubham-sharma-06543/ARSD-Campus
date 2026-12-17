@@ -863,6 +863,18 @@ open class AuditTapTargets {
         }
     }
 
+    /** The sign-in screen at normal size, empty, as a new student first sees it. */
+    @Test
+    fun login() = render("login") {
+        com.arsdportal.ui.login.LoginScreen(
+            busy = false,
+            stage = null,
+            error = null,
+            onSignIn = { _, _, _ -> },
+            onCancel = {}
+        )
+    }
+
     /** The sign-in screen at the largest text size, with the line a wrong password shows. */
     @Test
     fun loginLarge() = render("login-large", fontScale = 2f) {
