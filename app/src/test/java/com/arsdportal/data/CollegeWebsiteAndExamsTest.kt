@@ -208,6 +208,24 @@ class CollegeWebsiteAndExamsTest {
     }
 
     @Test
+    fun aWorkbookThatDeclaresADoctypeIsRefusedRatherThanParsed() {
+        // The four setFeature calls in the parser are each allowed to fail without a word, so the
+        // file is refused before an XML parser sees it instead of trusting them. A real college
+        // sheet has no document type declaration, so nothing legitimate is lost.
+        val baos = ByteArrayOutputStream()
+        ZipOutputStream(baos).use { zos ->
+            zos.putNextEntry(ZipEntry("xl/workbook.xml"))
+            zos.write(
+                """<!DOCTYPE workbook [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>""" +
+                    """<workbook><sheets><sheet name="Sem A" r:id="rId1"/></sheets></workbook>"""
+                        .toByteArray(Charsets.UTF_8)
+            )
+            zos.closeEntry()
+        }
+        assertTrue(XlsxWorkbookParser.parse(baos.toByteArray()).sheets.isEmpty())
+    }
+
+    @Test
     fun extractsDuDatesheetFilenameWhenAnchorTextIsGenericAndMatchesAbbreviatedCourse() {
         val label = ExamsRepository.extractSheetLabel(
             "View datesheet ↗",

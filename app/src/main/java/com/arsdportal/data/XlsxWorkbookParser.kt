@@ -43,6 +43,11 @@ object XlsxWorkbookParser {
     private const val MAX_TOTAL_ZIP_XML_BYTES = 40_000_000L
 
     fun parse(bytes: ByteArray): XlsxWorkbookData {
+        // A timetable workbook never carries a document type declaration. The four setFeature
+        // calls below are each allowed to fail without a word, so the file is refused here instead
+        // of trusting them: if the bytes say DOCTYPE, this is not a timetable and it stops before
+        // any XML parser sees it. Real college sheets have none, so nothing legitimate is lost.
+        if (declaresDoctype(bytes)) return XlsxWorkbookData(sheets = emptyList())
         val zipEntries = HashMap<String, ByteArray>()
         var totalXmlBytes = 0L
         ZipInputStream(ByteArrayInputStream(bytes)).use { zis ->
@@ -73,6 +78,13 @@ object XlsxWorkbookParser {
             }
         }
 
+        // The XML inside a workbook is compressed, so the check above only sees a declaration
+        // written outside the archive. The entries are decompressed by now, and the same check
+        // runs on each one before any of them is parsed.
+        if (zipEntries.values.any { declaresDoctype(it) }) {
+            return XlsxWorkbookData(sheets = emptyList())
+        }
+
         val sharedStrings = zipEntries["xl/sharedstrings.xml"]?.let { parseSharedStrings(it) }.orEmpty()
         val rels = zipEntries["xl/_rels/workbook.xml.rels"]?.let { parseRels(it) }.orEmpty()
         val sheetRefs = zipEntries["xl/workbook.xml"]?.let { parseSheetRefs(it, rels) }.orEmpty()
@@ -84,6 +96,23 @@ object XlsxWorkbookParser {
         }
 
         return XlsxWorkbookData(sheets = parsedSheets)
+    }
+
+    /** Whether these bytes contain a document type declaration, in any letter case. */
+    private fun declaresDoctype(bytes: ByteArray): Boolean {
+        val needle = "<!DOCTYPE".toByteArray(Charsets.US_ASCII)
+        var matched = 0
+        for (byte in bytes) {
+            val value = byte.toInt() and 0xFF
+            val upper = if (value in 0x61..0x7A) value - 32 else value
+            if (upper == needle[matched].toInt()) {
+                matched++
+                if (matched == needle.size) return true
+            } else {
+                matched = if (upper == '<'.code) 1 else 0
+            }
+        }
+        return false
     }
 
     private fun parseDom(bytes: ByteArray): Document {
