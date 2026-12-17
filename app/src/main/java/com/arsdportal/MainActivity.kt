@@ -52,7 +52,7 @@ import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.UpdateDialog
 import com.arsdportal.ui.login.LoginScreen
 import com.arsdportal.ui.navigation.MainAppScaffold
-import com.arsdportal.ui.onboarding.FirstLaunchOnboardingScreen
+import com.arsdportal.ui.onboarding.WelcomeScreen
 import com.arsdportal.ui.theme.ArsdCampusTheme
 import com.arsdportal.ui.theme.Spacing
 
@@ -228,20 +228,10 @@ class MainActivity : FragmentActivity() {
                             )
                         }
                         !state.signedIn && !state.onboardingComplete -> {
-                            FirstLaunchOnboardingScreen(
-                                onAgreeAndContinue = vm::acceptDisclaimer,
-                                onOpenSourceCode = {
-                                    // The repository itself, in the browser, so anyone can read it.
-                                    runCatching {
-                                        startActivity(
-                                            Intent(
-                                                Intent.ACTION_VIEW,
-                                                Uri.parse("https://github.com/shubham-sharma-06543/ARSD-Campus")
-                                            )
-                                        )
-                                    }
-                                }
-                            )
+                            // One action, sign in. Reading the terms is offered, not demanded: the
+                            // screen shows them before it asks for a password, and nothing is
+                            // ticked on the student's behalf.
+                            WelcomeScreen(onSignIn = vm::acceptDisclaimer)
                         }
                         state.needsReauth || !state.signedIn -> {
                             LoginScreen(

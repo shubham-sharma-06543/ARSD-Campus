@@ -14,8 +14,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -44,7 +42,7 @@ import com.arsdportal.ui.components.AccessibleSwitchRow
 import com.arsdportal.ui.login.LoginScreen
 import com.arsdportal.ui.navigation.MainAppScaffold
 import com.arsdportal.ui.profile.DiagnosticsSection
-import com.arsdportal.ui.onboarding.FirstLaunchOnboardingScreen
+import com.arsdportal.ui.onboarding.WelcomeScreen
 import com.arsdportal.ui.theme.ArsdCampusTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -314,28 +312,22 @@ class AccessibilityAndNavigationUiTest {
     }
 
     @Test
-    fun firstLaunchOnboardingRequiresCheckboxBeforeAgree() {
-        var agreed = false
+    fun welcomeSaysWhatTheAppIsAndOffersOneWayIn() {
+        var signedIn = false
         rule.setContent {
             ArsdCampusTheme {
-                FirstLaunchOnboardingScreen(
-                    onAgreeAndContinue = { agreed = true },
-                )
+                WelcomeScreen(onSignIn = { signedIn = true })
             }
         }
 
-        rule.onNodeWithText("Get started").performClick()
-        rule.onNodeWithText("Agree and continue").assertIsNotEnabled()
-        rule.onNode(
-            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)
-                .and(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off))
-        ).performClick()
-        rule.onNode(
-            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)
-                .and(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
-        ).assertIsDisplayed()
-        rule.onNodeWithText("Agree and continue").assertIsEnabled().performClick()
-        assertTrue(agreed)
+        // Whose app this is, before anything is asked of the student.
+        rule.onNodeWithText("The college does not run this app", substring = true).assertIsDisplayed()
+        // The terms and the privacy policy are offered, and nothing is ticked on their behalf.
+        rule.onNodeWithText("Privacy Policy").assertIsDisplayed()
+        rule.onNodeWithText("Terms and Conditions").assertIsDisplayed()
+        // One action, and it goes to the sign-in screen.
+        rule.onNodeWithText("Sign in with your college roll number").performClick()
+        assertTrue(signedIn)
     }
 
     private fun homeStateWithTwoNotices(): AppUiState = AppUiState(

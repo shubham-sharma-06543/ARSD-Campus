@@ -101,6 +101,22 @@
     <string name="you_signature_description">Your signature</string>
     <string name="you_open_record">Open your full record</string>
 
+
+    <!-- Welcome, the first screen. Short on purpose: a reader hears these lines before it can act. -->
+    <string name="welcome_title">Your college record, in one app</string>
+    <string name="welcome_intro">Attendance, marks, timetable, exam dates and notices, read from the college portal with your own login.</string>
+    <string name="welcome_point_attendance">Attendance and marks, as the portal shows them</string>
+    <string name="welcome_point_academics">Your timetable, exam dates and papers</string>
+    <string name="welcome_point_notices">College notices, as they are posted</string>
+    <string name="welcome_who">For ARSD College students. Free, with no account to create: you sign in with your college roll number and portal password.</string>
+    <string name="welcome_offline">What you have opened stays on the phone, so it works without a connection.</string>
+    <string name="welcome_sign_in">Sign in with your college roll number</string>
+    <string name="welcome_independent">Built by a student at ARSD. The college does not run this app.</string>
+
+    <!-- The legal pages, named the same way wherever the entry flow offers them. -->
+    <string name="legal_privacy">Privacy Policy</string>
+    <string name="legal_terms">Terms and Conditions</string>
+
     <!-- Sign-in -->
     <string name="login_roll_label">College roll number</string>
     <string name="login_roll_hint">e.g. 24/12345</string>
@@ -125,7 +141,14 @@
     <string name="login_high_contrast">High contrast</string>
     <string name="login_high_contrast_hint">Stronger text contrast and border outlines.</string>
     <string name="login_unofficial">Unofficial app. Not affiliated with, or endorsed by, ARSD College or Delhi University.</string>
-    <string name="login_password_promise">An independent student project by Shubham Sharma. Your password goes only to the college sign-in page. It is kept encrypted on this phone so the app can refresh your record, and it never goes to the developer.</string>
+    <string name="login_password_kept">Sent only to the college\'s sign-in page, and kept encrypted on this phone.</string>
+    <string name="login_agree">By signing in you agree to these.</string>
+    <string name="login_credit">An independent student project by Shubham Sharma.</string>
+    <string name="login_show_password">Show password</string>
+    <string name="login_hide_password">Hide password</string>
+    <string name="login_help_show">Login help</string>
+    <string name="login_help_hide">Hide help</string>
+    <string name="login_try_again">Try again</string>
     <string name="login_help_title">How portal sign-in works</string>
     <string name="login_help_body">1. Enter your roll number (e.g. 24/12345) and full name exactly as recorded by the college.\n2. First-time students should tap \'Generate / reset password\' to set up a portal password.\n3. If login still fails, contact the college student help desk or admin office.</string>
     <string name="login_subtitle">Sign in with your college roll number</string>

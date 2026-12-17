@@ -19,4 +19,4 @@ caption written for each picture.
 | `academics.png` | Academics, on the timetable |
 | `exams.png` | Exams |
 | `you.png` | The You tab |
-| `welcome-1.png`, `welcome-2.png`, `welcome-3.png` | The three welcome pages |
+| `welcome.png` | The welcome screen: what the app is, who it is for, and the one way in |

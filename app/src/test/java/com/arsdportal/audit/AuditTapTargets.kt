@@ -482,40 +482,24 @@ open class AuditTapTargets {
 
     // ---------------------------------------------------------------- the screens
 
-    /** One welcome page, drawn on its own, at whatever text size the caller asks for. */
+    /** The welcome screen, drawn on its own, at whatever text size the caller asks for. */
     @Composable
-    private fun welcomePage(index: Int) {
-        com.arsdportal.ui.onboarding.FirstLaunchOnboardingScreen(
-            onAgreeAndContinue = {},
-            onOpenSourceCode = {},
-            initialPage = index
-        )
+    private fun welcome() {
+        com.arsdportal.ui.onboarding.WelcomeScreen(onSignIn = {})
     }
 
     @Test
-    fun welcomeOne() = render("welcome-1") { welcomePage(0) }
-
-    @Test
-    fun welcomeTwo() = render("welcome-2") { welcomePage(1) }
-
-    @Test
-    fun welcomeThree() = render("welcome-3") { welcomePage(2) }
+    fun welcomeScreen() = render("welcome") { welcome() }
 
     // The largest text size the phone allows. The words need more room than the screen has here,
     // which is the case that used to end mid-sentence.
     @Test
-    fun welcomeOneLarge() = render("welcome-1-large", fontScale = 2f) { welcomePage(0) }
-
-    @Test
-    fun welcomeTwoLarge() = render("welcome-2-large", fontScale = 2f) { welcomePage(1) }
-
-    @Test
-    fun welcomeThreeLarge() = render("welcome-3-large", fontScale = 2f) { welcomePage(2) }
+    fun welcomeScreenLarge() = render("welcome-large", fontScale = 2f) { welcome() }
 
     // The hardest case there is: the largest text on a short, narrow phone.
     @Test
-    fun welcomeTwoSmall() = render("welcome-2-small", fontScale = 2f, widthDp = 240, heightDp = 400) {
-        welcomePage(1)
+    fun welcomeScreenSmall() = render("welcome-small", fontScale = 2f, widthDp = 240, heightDp = 400) {
+        welcome()
     }
 
     @Test
@@ -841,9 +825,39 @@ open class AuditTapTargets {
         com.arsdportal.ui.login.LoginScreen(
             busy = false,
             stage = null,
-            error = "The college did not accept that roll number and password.",
+            error = "Invalid roll number, name, or password.",
+            errorKind = com.arsdportal.ui.login.LoginErrorKind.REJECTED,
             savedRoll = "26/60001",
-            savedName = "AARAV SHARMA",
+            savedName = "Aarav Sharma",
+            onSignIn = { _, _, _ -> },
+            onCancel = {}
+        )
+    }
+
+    /** A site that did not answer: the same screen, with the news in the banner instead. */
+    @Test
+    fun loginUnreachable() = render("login-unreachable") {
+        com.arsdportal.ui.login.LoginScreen(
+            busy = false,
+            stage = null,
+            error = "The phone could not reach the college's site. Check your internet connection, then try again.",
+            errorKind = com.arsdportal.ui.login.LoginErrorKind.UNREACHABLE,
+            savedRoll = "26/60001",
+            savedName = "Aarav Sharma",
+            onSignIn = { _, _, _ -> },
+            onCancel = {}
+        )
+    }
+
+    /** Signing in, with what was typed still in the fields. */
+    @Test
+    fun loginBusy() = render("login-busy") {
+        com.arsdportal.ui.login.LoginScreen(
+            busy = true,
+            stage = "Syncing attendance records...",
+            error = null,
+            savedRoll = "26/60001",
+            savedName = "Aarav Sharma",
             onSignIn = { _, _, _ -> },
             onCancel = {}
         )
