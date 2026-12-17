@@ -49,12 +49,12 @@ object CrashLog {
      * Starts recording crashes. Safe to call more than once. The previous handler still runs, so
      * Android closes the app exactly as it would have without this.
      *
-     * [showScreen] is given the summary of the crash that was just recorded, and is expected to put
-     * a plain, recoverable screen in front of the student. It runs in its own process, so the
-     * process that is closing cannot take it down. It is called only while the app is on screen,
-     * and at most once per process.
+     * [showScreen] puts a plain, recoverable screen in front of the student. It runs in its own
+     * process, so the process that is closing cannot take it down. It is called only while the app
+     * is on screen, and at most once per process. It is given no summary: the line this records is
+     * the technical one, and that stays in the file rather than on a screen.
      */
-    fun install(context: Context, showScreen: ((Context, String?) -> Unit)? = null) {
+    fun install(context: Context, showScreen: ((Context) -> Unit)? = null) {
         if (installed) return
         installed = true
         val app = context.applicationContext
@@ -64,7 +64,7 @@ object CrashLog {
             runCatching {
                 if (showScreen != null && appOnScreen && !crashScreenOpened) {
                     crashScreenOpened = true
-                    showScreen(app, lastCrashSummary(app))
+                    showScreen(app)
                 }
             }
             if (previous != null) {
@@ -130,6 +130,23 @@ object CrashLog {
     /** The last crash as one line, for a row that has no room for a stack trace. */
     fun lastCrashSummary(context: Context): String? =
         read(context)?.lineSequence()?.firstOrNull()?.trim()?.takeIf { it.isNotBlank() }
+
+    /**
+     * When the recorded crash happened, in the words a student reads: "17 December, 8:53 AM".
+     *
+     * The headline is the technical line, and the technical line never goes on a screen: it carries
+     * an exception class, a message, and sometimes a page address with a roll number in it. This
+     * takes only its first field, the timestamp, and puts it in plain words. Null when nothing is
+     * recorded or the line is not in the shape this wrote, so the screen can simply leave the line
+     * out rather than print a guess.
+     */
+    fun lastCrashWhen(context: Context): String? = runCatching {
+        val headline = lastCrashSummary(context) ?: return@runCatching null
+        val stamp = headline.substringBefore('·').trim()
+        val parsed = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).parse(stamp)
+            ?: return@runCatching null
+        SimpleDateFormat("d MMMM, h:mm a", Locale.getDefault()).format(parsed)
+    }.getOrNull()
 
     /** The recent failed steps of the update flow, newest last, or null when there are none. */
     fun readSteps(context: Context): String? = readFile(context, STEPS_FILE)

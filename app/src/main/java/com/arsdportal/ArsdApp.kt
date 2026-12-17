@@ -18,6 +18,6 @@ class ArsdApp : Application() {
         // The crash screen runs in its own process and shows a record that is already written, so
         // that process does not install the recorder: a failure of the screen must not replace it.
         if (CrashLog.isCrashScreenProcess()) return
-        CrashLog.install(this) { context, summary -> CrashScreenActivity.show(context, summary) }
+        CrashLog.install(this) { context -> CrashScreenActivity.show(context) }
     }
 }

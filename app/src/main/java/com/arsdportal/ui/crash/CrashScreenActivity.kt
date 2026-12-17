@@ -11,6 +11,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.arsdportal.BuildConfig
 import com.arsdportal.MainActivity
 import com.arsdportal.data.CrashLog
 
@@ -26,18 +27,25 @@ import com.arsdportal.data.CrashLog
  *
  * Nothing is written by this screen. The record it shows is the one [CrashLog] already keeps, and
  * signing out still deletes it with the rest of the diagnostics.
+ *
+ * What a student reads here is never the technical line. That line carries an exception class, its
+ * message, and sometimes a page address with a roll number in it, so the screen shows only when it
+ * happened and which version, and says where the details are kept if anyone needs to read them.
+ * The full line stays in the file, where it already goes, and nothing leaves the phone.
  */
 class CrashScreenActivity : Activity() {
 
     companion object {
-        private const val EXTRA_SUMMARY = "com.arsdportal.crash.SUMMARY"
-
         /**
          * Opens the crash screen, unless this already is the crash process. Called from the
          * uncaught-exception handler, so it must never throw: a screen that cannot be shown still
          * leaves the crash recorded.
+         *
+         * It is given nothing about the failure on purpose. The line the handler has is the
+         * technical one, and that never goes on a screen; the screen reads the time and the version
+         * from the record itself.
          */
-        fun show(context: Context, summary: String?) {
+        fun show(context: Context) {
             if (CrashLog.isCrashScreenProcess()) return
             runCatching {
                 val intent = Intent(context, CrashScreenActivity::class.java).apply {
@@ -46,7 +54,6 @@ class CrashScreenActivity : Activity() {
                             Intent.FLAG_ACTIVITY_CLEAR_TASK or
                             Intent.FLAG_ACTIVITY_NO_ANIMATION
                     )
-                    putExtra(EXTRA_SUMMARY, summary)
                 }
                 context.startActivity(intent)
             }
@@ -55,10 +62,14 @@ class CrashScreenActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        title = "ARSD Campus"
+        // This screen exists because something went wrong, and a screen that cannot be built is
+        // the same failure again with nothing to show for it. So the build is guarded, and a build
+        // that fails falls back to a plain page that still offers a way out.
+        runCatching { buildScreen() }.onFailure { showFallback() }
+    }
 
-        val summary = (intent?.getStringExtra(EXTRA_SUMMARY)?.takeIf { it.isNotBlank() }
-            ?: CrashLog.lastCrashSummary(this))?.takeIf { it.isNotBlank() }
+    private fun buildScreen() {
+        title = "ARSD Campus"
 
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -73,19 +84,42 @@ class CrashScreenActivity : Activity() {
         column.addView(paragraph(
             "Nothing was sent anywhere. The app has no crash reporting service, and the record of what went wrong stays on this phone until you sign out or clear the app's data."
         ))
-        if (summary != null) {
-            column.addView(line("What was recorded", 17f, bold = true, heading = true))
-            column.addView(line(summary, 14f, mono = true))
+        // When, and which version. Not what: the technical line stays in the file.
+        val whenText = runCatching { CrashLog.lastCrashWhen(this) }.getOrNull()
+        if (whenText != null) {
+            column.addView(paragraph("$whenText, version ${BuildConfig.VERSION_NAME}"))
         }
         column.addView(paragraph(
-            "You can open the app again and carry on. If it stops again in the same place, the last few crashes are listed under You, then About ARSD Campus, then Diagnostics."
+            "The technical details are saved on this phone, under You, then About ARSD Campus, then Diagnostics, if you or anyone needs to read them."
         ))
+        column.addView(paragraph("You can open the app again and carry on."))
         column.addView(action("Open the app again") { reopen() })
         column.addView(action("Close this screen") { finish() })
 
         val scroll = ScrollView(this)
         scroll.addView(column)
         setContentView(scroll)
+    }
+
+    /**
+     * The smallest screen that still works, for when building the real one failed.
+     *
+     * It is deliberately plain: a title, one line, and the way out. If even this cannot be drawn,
+     * the screen closes rather than leaving the student on a blank window.
+     */
+    private fun showFallback() {
+        runCatching {
+            title = "ARSD Campus"
+            val column = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(pixels(24f), pixels(40f), pixels(24f), pixels(32f))
+                setBackgroundColor(0xFFFDFBFF.toInt())
+            }
+            column.addView(line("The app stopped", 22f, bold = true, heading = true))
+            column.addView(paragraph("ARSD Campus closed unexpectedly. Nothing was sent anywhere."))
+            column.addView(action("Close this screen") { finish() })
+            setContentView(column)
+        }.onFailure { runCatching { finish() } }
     }
 
     private fun reopen() {
@@ -103,14 +137,12 @@ class CrashScreenActivity : Activity() {
         value: String,
         sizeSp: Float,
         bold: Boolean = false,
-        mono: Boolean = false,
         heading: Boolean = false
     ): TextView = TextView(this).apply {
         text = value
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
         setTextColor(0xFF1B1B1F.toInt())
         if (bold) setTypeface(typeface, Typeface.BOLD)
-        if (mono) typeface = Typeface.MONOSPACE
         setPadding(0, pixels(6f), 0, pixels(6f))
         if (heading && Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
     }
