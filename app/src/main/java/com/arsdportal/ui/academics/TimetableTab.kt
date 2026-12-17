@@ -313,12 +313,10 @@ internal fun TimetableTab(
                 shownDays.forEach { (dayNum, slots) ->
                     val dayName = TimetableCodec.dayNames.getOrElse(dayNum - 1) { "Day $dayNum" }
                     item(key = "week_head_$dayNum") {
-                        SectionHeader(
-                            title = if (dayNum == todayDow) "Today" else dayName,
-                            style = MaterialTheme.typography.titleMedium,
-                            spaceAbove = 20.dp,
-                            modifier = Modifier.semantics { heading() }
-                        )
+                        // The app's own heading, with its own air above it: 20dp here was the only
+                        // heading in the app outside the spacing scale, and SectionHeader already
+                        // marks itself as a heading.
+                        SectionHeader(title = if (dayNum == todayDow) "Today" else dayName)
                     }
                     item(key = "week_rows_$dayNum") {
                         CleanSurfaceCard {
@@ -681,11 +679,11 @@ private fun WeekClassRow(
                 Spacer(Modifier.height(Spacing.insideCard))
                 TextButton(
                     onClick = { sheetOpen = false; onEdit() },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Spacing.touchTarget)
                 ) { Text("Edit") }
                 TextButton(
                     onClick = { sheetOpen = false; confirmDelete = true },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Spacing.touchTarget)
                 ) { Text("Delete") }
             }
         }

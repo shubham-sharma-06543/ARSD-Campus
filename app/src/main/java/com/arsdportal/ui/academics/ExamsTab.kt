@@ -826,7 +826,7 @@ private fun ExamEntryCard(
                 Spacer(Modifier.height(Spacing.insideCard))
                 TextButton(
                     onClick = { sheetOpen = false; onAddToCalendar?.invoke() },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Spacing.touchTarget)
                 ) { Text("Add to calendar") }
             }
         }

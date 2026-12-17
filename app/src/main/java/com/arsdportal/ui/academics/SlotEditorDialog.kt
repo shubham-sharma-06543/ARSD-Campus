@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.arsdportal.data.ClassSlot
 import com.arsdportal.data.TimetableCodec
 import com.arsdportal.ui.components.CompactDropdownSelector
+import com.arsdportal.ui.theme.Spacing
 import java.util.Locale
 import androidx.compose.foundation.layout.heightIn
 
@@ -299,10 +300,10 @@ internal fun SlotEditorDialog(
                     return@TextButton
                 }
                 onSave(day, start, end, subject, teacher, room, classType)
-            }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Save") }
+            }, modifier = Modifier.heightIn(min = Spacing.touchTarget)) { Text("Save") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = Spacing.touchTarget)) {
                 Text("Cancel")
             }
         }

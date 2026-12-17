@@ -37,6 +37,8 @@ import com.arsdportal.data.FeedPost
 import com.arsdportal.data.NoticeCategory
 import com.arsdportal.ui.components.SectionSwitchRow
 import com.arsdportal.ui.components.LoadingLine
+import com.arsdportal.ui.components.StatusBanner
+import com.arsdportal.ui.theme.Spacing
 import com.arsdportal.ui.notices.NoticesScreen
 
 /**
@@ -258,21 +260,20 @@ fun ChannelTab(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(Spacing.screen),
+            verticalArrangement = Arrangement.spacedBy(Spacing.insideCard)
         ) {
             when (shape) {
-                is ChannelTabState.Problem -> {
-                    Text(
-                        text = shape.text,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                    )
-                    if (onRetry != null) {
-                        TextButton(onClick = onRetry) { Text("Try again") }
-                    }
-                }
+                // A failure is the app's own banner, with the way back inside it: drawn here by
+                // hand it was a sentence with a loose button under it, which is the one shape a
+                // failure has nowhere else in the app.
+                is ChannelTabState.Problem -> StatusBanner(
+                    message = shape.text,
+                    isError = true,
+                    actionLabel = if (onRetry != null) "Try again" else null,
+                    onAction = onRetry ?: {},
+                    announceOnAppear = true
+                )
                 ChannelTabState.Waiting -> LoadingLine("Reading the channel.")
                 is ChannelTabState.Empty -> Text(
                     text = shape.text,
@@ -286,7 +287,7 @@ fun ChannelTab(
     }
     val shown = feed ?: return
     if (shown.posts.isEmpty()) {
-        Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Column(Modifier.fillMaxSize().padding(Spacing.screen)) {
             Text(
                 text = shown.channel.title,
                 style = MaterialTheme.typography.titleMedium,
@@ -299,7 +300,7 @@ fun ChannelTab(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(Spacing.small))
             Text(
                 text = emptyLine,
                 style = MaterialTheme.typography.bodyMedium,
@@ -310,8 +311,10 @@ fun ChannelTab(
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        contentPadding = PaddingValues(Spacing.screen),
+        // The gap every other list of cards uses. This one was 10dp, which is a gap that exists
+        // nowhere else between two cards in the app.
+        verticalArrangement = Arrangement.spacedBy(Spacing.betweenCards)
     ) {
         if (header != null) {
             item { header() }

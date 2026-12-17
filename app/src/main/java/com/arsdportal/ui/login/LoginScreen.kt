@@ -71,6 +71,7 @@ import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.CompactDropdownSelector
 import com.arsdportal.ui.components.EntryLegalPage
 import com.arsdportal.ui.components.EntryLegalReader
+import com.arsdportal.ui.components.SettingRow
 import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.TappableIconButton
@@ -385,23 +386,10 @@ fun LoginScreen(
                     // out, or whose session ended, cannot reach Settings at all.
                     Spacer(Modifier.height(Spacing.tight))
                     SubtleDivider()
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    SettingRow(
+                        title = stringResource(R.string.login_theme),
+                        subtitle = stringResource(R.string.login_theme_hint)
                     ) {
-                        Column(Modifier.weight(1f).padding(end = Spacing.medium)) {
-                            Text(
-                                text = stringResource(R.string.login_theme),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = stringResource(R.string.login_theme_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                         CompactDropdownSelector(
                             activeLabel = themeMode.label,
                             options = ThemeMode.entries.map { it to it.label },
@@ -435,13 +423,13 @@ fun LoginScreen(
             ) {
                 TextButton(
                     onClick = { legalPage = EntryLegalPage.TERMS },
-                    modifier = Modifier.heightIn(min = 48.dp)
+                    modifier = Modifier.heightIn(min = Spacing.touchTarget)
                 ) {
                     Text(stringResource(R.string.legal_terms))
                 }
                 TextButton(
                     onClick = { legalPage = EntryLegalPage.PRIVACY },
-                    modifier = Modifier.heightIn(min = 48.dp)
+                    modifier = Modifier.heightIn(min = Spacing.touchTarget)
                 ) {
                     Text(stringResource(R.string.legal_privacy))
                 }
@@ -453,13 +441,13 @@ fun LoginScreen(
             ) {
                 TextButton(
                     onClick = { runCatching { uriHandler.openUri(PortalClient.GENERATE_PASSWORD_URL) } },
-                    modifier = Modifier.heightIn(min = 48.dp)
+                    modifier = Modifier.heightIn(min = Spacing.touchTarget)
                 ) {
                     Text(stringResource(R.string.login_reset_password))
                 }
                 TextButton(
                     onClick = { showHelp = !showHelp },
-                    modifier = Modifier.heightIn(min = 48.dp)
+                    modifier = Modifier.heightIn(min = Spacing.touchTarget)
                 ) {
                     Text(
                         stringResource(
@@ -469,7 +457,7 @@ fun LoginScreen(
                 }
                 TextButton(
                     onClick = { legalPage = EntryLegalPage.DEVELOPER },
-                    modifier = Modifier.heightIn(min = 48.dp)
+                    modifier = Modifier.heightIn(min = Spacing.touchTarget)
                 ) {
                     Text(stringResource(R.string.login_about))
                 }
@@ -496,13 +484,13 @@ fun LoginScreen(
                     ) {
                         TextButton(
                             onClick = { runCatching { uriHandler.openUri(LegalContent.OFFICIAL_PORTAL) } },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            modifier = Modifier.heightIn(min = Spacing.touchTarget)
                         ) {
                             Text(stringResource(R.string.login_official_portal))
                         }
                         TextButton(
                             onClick = { runCatching { uriHandler.openUri(PortalClient.BASE_URL + "Index.aspx") } },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            modifier = Modifier.heightIn(min = Spacing.touchTarget)
                         ) {
                             Text(stringResource(R.string.login_portal_index))
                         }

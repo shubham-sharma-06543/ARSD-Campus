@@ -129,13 +129,13 @@ fun WelcomeScreen(onSignIn: () -> Unit) {
             ) {
                 TextButton(
                     onClick = { legalPage = EntryLegalPage.PRIVACY },
-                    modifier = Modifier.heightIn(min = 48.dp)
+                    modifier = Modifier.heightIn(min = Spacing.touchTarget)
                 ) {
                     Text(stringResource(R.string.legal_privacy))
                 }
                 TextButton(
                     onClick = { legalPage = EntryLegalPage.TERMS },
-                    modifier = Modifier.heightIn(min = 48.dp)
+                    modifier = Modifier.heightIn(min = Spacing.touchTarget)
                 ) {
                     Text(stringResource(R.string.legal_terms))
                 }

@@ -48,6 +48,7 @@ import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.openInCustomTabOrBrowser
 import com.arsdportal.ui.components.TappableIconButton
+import com.arsdportal.ui.theme.Spacing
 
 /**
  * Sandboxed HTTPS-only in-app portal view for interactive forms (fee payment,
@@ -147,16 +148,14 @@ fun InAppWebScreen(
         // the phone's browser instead, which is the student's own choice of browser and settings.
         if (!initialUrl.startsWith("https://", ignoreCase = true) || !PortalHosts.isAllowed(initialUrl)) {
             Column(Modifier.fillMaxWidth()) {
+                // The action belongs to the empty state, as it does on every other screen: drawn
+                // beside it, it was the one empty state in the app with its button outside.
                 EmptyOrErrorState(
                     title = "This page was not opened here",
-                    body = "This page is not on the college's own secure site, so it was not opened here."
+                    body = "This page is not on the college's own secure site, so it was not opened here.",
+                    actionLabel = "Open in your browser",
+                    onAction = { openInCustomTabOrBrowser(context, initialUrl, toolbarColor, onMessage) }
                 )
-                TextButton(
-                    onClick = { openInCustomTabOrBrowser(context, initialUrl, toolbarColor, onMessage) },
-                    modifier = Modifier.padding(horizontal = 24.dp)
-                ) {
-                    Text("Open in your browser")
-                }
             }
             return
         }
@@ -173,9 +172,11 @@ fun InAppWebScreen(
                         if (existing != null) existing.reload() else webViewRef = null
                     }
                 )
+                // A second way out, under the retry: the shared state carries one action, and this
+                // page offers two, so the second stays where it is.
                 TextButton(
                     onClick = { openInCustomTabOrBrowser(context, currentUrl, toolbarColor, onMessage) },
-                    modifier = Modifier.padding(horizontal = 24.dp)
+                    modifier = Modifier.padding(horizontal = Spacing.screen)
                 ) {
                     Text("Open in your browser")
                 }

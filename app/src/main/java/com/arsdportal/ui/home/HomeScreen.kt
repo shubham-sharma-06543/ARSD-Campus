@@ -72,6 +72,7 @@ import com.arsdportal.data.PublicSource
 import com.arsdportal.data.TimetableCodec
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.EmptyOrErrorState
+import com.arsdportal.ui.components.LoadingLine
 import com.arsdportal.ui.components.PortalStatusBanners
 import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.SectionHeader
@@ -222,15 +223,13 @@ fun HomeScreen(
         ) {
             if (state.syncing) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    // The app's own loading line, which is a live region: this was the same bar and
+                    // the same sentence drawn by hand, minus the announcement.
+                    val stage = state.syncStage
+                    if (stage != null) {
+                        LoadingLine(stage)
+                    } else {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
-                        state.syncStage?.let { stage ->
-                            Text(
-                                text = stage,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                     }
                 }
             }
@@ -987,7 +986,7 @@ private fun QuickTile(
         onClick = onClick,
         // A tile keeps the same height whether its label is one line or two, so the strip of
         // shortcuts stays level at any text size.
-        modifier = modifier.heightIn(min = 76.dp),
+        modifier = modifier.heightIn(min = Spacing.tile),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surface,
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
