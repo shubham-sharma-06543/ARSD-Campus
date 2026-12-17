@@ -118,6 +118,10 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            // BouncyCastle's post-quantum lookup tables arrive as plain resources from a dependency
+            // jar. R8 keeps no BouncyCastle class in the app - the built dex holds none - so nothing
+            // here can read them, and they were 3.96 MB of the 13 MB a student downloads.
+            excludes += "org/bouncycastle/**"
         }
     }
 

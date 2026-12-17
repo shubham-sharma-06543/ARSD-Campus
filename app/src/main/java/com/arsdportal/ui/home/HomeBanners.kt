@@ -26,7 +26,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.arsdportal.data.CampusPhotos
@@ -162,15 +164,52 @@ private fun PhotoWindow(
  * The bundled pictures, decoded once and kept in memory. Scrolling the strip and opening See all
  * would otherwise decode the same file over and over, and a test can put a picture here to prove
  * that it paints.
+ *
+ * The last four are kept, the least recently used one dropped first. The pictures are 1600 by 900,
+ * which is 5.5 MB each once decoded, so holding all fifteen was 82 MB of a heap a 2 GB phone caps
+ * well below that.
  */
 object BundledPictures {
-    private val decoded = java.util.concurrent.ConcurrentHashMap<String, android.graphics.Bitmap>()
+    private const val KEEP = 4
 
+    private val decoded = object : LinkedHashMap<String, android.graphics.Bitmap>(8, 0.75f, true) {
+        override fun removeEldestEntry(
+            eldest: MutableMap.MutableEntry<String, android.graphics.Bitmap>?
+        ): Boolean = size > KEEP
+    }
+
+    @Synchronized
     fun get(asset: String): android.graphics.Bitmap? = decoded[asset]
 
+    @Synchronized
     fun put(asset: String, bitmap: android.graphics.Bitmap) {
         decoded[asset] = bitmap
     }
+}
+
+/**
+ * A bundled picture at the width it is drawn at, never larger. Read whole, one file is 5.5 MB; read
+ * at the width of the screen it fills, it is a quarter of that on a 720p phone, and the picture is
+ * no softer because the pixels left out were never on screen.
+ */
+private fun decodeBundled(
+    context: android.content.Context,
+    asset: String,
+    targetWidthPx: Int
+): android.graphics.Bitmap? {
+    val path = CampusPhotos.ASSET_DIR + "/" + asset
+    val bytes = runCatching { context.assets.open(path).use { it.readBytes() } }.getOrNull()
+        ?: return null
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    val wanted = targetWidthPx.coerceAtLeast(1)
+    var sample = 1
+    while (bounds.outWidth / (sample * 2) >= wanted) sample *= 2
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    return runCatching {
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+    }.getOrNull()
 }
 
 /** A picture that ships inside the app, read off the main thread once and kept for the frame. */
@@ -188,17 +227,19 @@ private fun BundledPicture(asset: String) {
         return
     }
     val context = LocalContext.current
-    val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, asset) {
+    val density = LocalDensity.current
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val targetWidthPx = with(density) { screenWidthDp.dp.roundToPx() }
+    val bitmap by produceState<android.graphics.Bitmap?>(
+        initialValue = null,
+        asset,
+        targetWidthPx
+    ) {
         value = withContext(Dispatchers.IO) {
-            runCatching {
-                context.assets.open(CampusPhotos.ASSET_DIR + "/" + asset).use { stream ->
-                    BitmapFactory.decodeStream(stream)
-                }
-            }.getOrNull()
+            decodeBundled(context, asset, targetWidthPx)?.also { BundledPictures.put(asset, it) }
         }
     }
     val picture = bitmap ?: return
-    BundledPictures.put(asset, picture)
     Image(
         bitmap = picture.asImageBitmap(),
         contentDescription = null,

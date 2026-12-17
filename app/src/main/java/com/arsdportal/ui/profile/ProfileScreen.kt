@@ -472,6 +472,28 @@ private fun ProfileHeader(
     }
 }
 
+/**
+ * The picture at the size it is shown at, never at the size the college's file happens to be. The
+ * photo is a 54 dp circle and the signature is 56 dp tall: a 12 megapixel photo decoded whole is
+ * 48 MB, a quarter of the heap a 2 GB phone gives the app, for a circle the size of a thumbnail.
+ * Halving until the next halving would fall below 1280 px keeps it a few MB and looks the same.
+ */
+private fun decodeProfilePicture(bytes: ByteArray): ImageBitmap? {
+    val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= PROFILE_PICTURE_MAX_PX) {
+        sample *= 2
+    }
+    val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+    return android.graphics.BitmapFactory
+        .decodeByteArray(bytes, 0, bytes.size, options)
+        ?.asImageBitmap()
+}
+
+private const val PROFILE_PICTURE_MAX_PX = 1280
+
 @Composable
 internal fun rememberProfileBitmap(has: Boolean, signature: Boolean): ImageBitmap? {
     val context = LocalContext.current
@@ -484,13 +506,7 @@ internal fun rememberProfileBitmap(has: Boolean, signature: Boolean): ImageBitma
             withContext(Dispatchers.IO) {
                 runCatching {
                     val bytes = com.arsdportal.data.ProfileImages.readBytes(context, signature)
-                    if (bytes == null) {
-                        null
-                    } else {
-                        android.graphics.BitmapFactory
-                            .decodeByteArray(bytes, 0, bytes.size)
-                            ?.asImageBitmap()
-                    }
+                    if (bytes == null) null else decodeProfilePicture(bytes)
                 }.getOrNull()
             }
         }
