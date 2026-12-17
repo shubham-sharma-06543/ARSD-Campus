@@ -17,6 +17,13 @@ import com.google.firebase.messaging.RemoteMessage
 class ArsdMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
+        // A push arrives from outside the app. Whatever it carries, posting it must not be able to
+        // close the app: a notification that cannot be built is recorded and dropped.
+        runCatching { postPush(message) }
+            .onFailure { com.arsdportal.data.CrashLog.recordStep(this, "push-post", it.toString()) }
+    }
+
+    private fun postPush(message: RemoteMessage) {
         val data = message.data
         val title = data["title"].orEmpty().trim()
         val body = data["body"].orEmpty().trim()

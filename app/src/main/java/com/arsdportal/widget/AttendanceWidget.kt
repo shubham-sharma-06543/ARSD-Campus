@@ -160,7 +160,9 @@ class AttendanceWidget : AppWidgetProvider() {
             if (Looper.myLooper() == Looper.getMainLooper()) {
                 widgetScope.launch { runCatching { paintAllOffMain(appCtx, manager, ids) } }
             } else {
-                paintAllOffMain(appCtx, manager, ids)
+                // Reached from a background coroutine. A widget that cannot be drawn leaves the old
+                // one in place; it must never take the app down with it.
+                runCatching { paintAllOffMain(appCtx, manager, ids) }
             }
         }
 

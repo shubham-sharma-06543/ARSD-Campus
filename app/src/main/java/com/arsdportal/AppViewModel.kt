@@ -1394,7 +1394,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         syllabiJob?.cancel()
         deptTimetablesJob?.cancel()
         viewModelScope.launch {
-            repo.signOut()
+            // Signing out must finish even if the portal cannot be told: the local record is what
+            // matters, and a failure here used to end the app instead of the session.
+            runCatching { repo.signOut() }
+                .onFailure { CrashLog.recordStep(getApplication(), "sign-out", it.toString()) }
             ArsdSyncWorker.cancel(getApplication())
             // The notifications already in the tray are about the student who just left, so they
             // go with the rest of the record instead of staying on the lock screen.
