@@ -2,7 +2,7 @@
 
 [![Android CI](https://github.com/shubham-sharma-06543/ARSD-Campus/actions/workflows/ci.yml/badge.svg)](https://github.com/shubham-sharma-06543/ARSD-Campus/actions/workflows/ci.yml)
 [![Latest Release](https://img.shields.io/github/v/release/shubham-sharma-06543/ARSD-Campus?label=Release)](https://github.com/shubham-sharma-06543/ARSD-Campus/releases/latest)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
 ![Android 6.0+](https://img.shields.io/badge/Android-6.0%2B%20(API%2023--35)-3DDC84)
 
 An Android app for students of Atma Ram Sanatan Dharma College, University of Delhi. It shows
@@ -12,6 +12,12 @@ portal, in one place, and keeps the last copy on the phone so it opens without a
 Kotlin and Jetpack Compose. One APK for every phone: no native libraries, no splits.
 
 > **Download:** the latest signed APK is on [GitHub Releases](https://github.com/shubham-sharma-06543/ARSD-Campus/releases/latest), or update from inside the app.
+
+## Licence, in plain words
+
+You may use this app, change it and share it. If you pass it on, or run it as a service, your changes have to stay open under the same licence. The college's name and crest are not covered by this licence and remain the college's.
+
+The full terms are in `LICENSE`. The name and crest are covered by `TRADEMARKS.md`. Pictures and other outside material the app ships are listed, with where each came from, in `docs/THIRD_PARTY_ASSETS.md`.
 
 ## Not an official app
 
@@ -70,4 +76,6 @@ repository, and no key or password is committed.
 
 ## Licence
 
-MIT, see `LICENSE`.
+GNU Affero General Public License v3.0 (AGPL-3.0). The full text is in `LICENSE`. Copyright 2026 Shubham Sharma.
+
+The licence covers the code in this repository. It does not cover the college's name or crest, which belong to the college and are described in `TRADEMARKS.md`, and it does not cover outside material the app ships, which is listed in `docs/THIRD_PARTY_ASSETS.md`.

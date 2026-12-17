@@ -15,7 +15,7 @@ object LegalContent {
      * did not choose to have written here.
      */
     val credits = """
-        Ankit Pal - app tester. He looks at the design and suggests new ideas.
+        Ankit Pal - app tester, and the photographer of the fifteen campus pictures that ship inside the app. He looks at the design and suggests new ideas.
 
         Yash Deval - accessibility tester. He goes through the app's interface and reports what works and what does not with a screen reader. He is a B.A. (Hons) Political Science student.
 
@@ -1220,7 +1220,7 @@ object LegalContent {
 
         ### The app itself
 
-        The app's code, its name, its icon and its design belong to Shubham Sharma, copyright 2026. The code is published under the MIT licence, so anyone may read it, reuse it or change it, as long as the copyright notice stays with it.
+        The app's code, its name, its icon and its design belong to Shubham Sharma, copyright 2026. The code is published under the GNU Affero General Public Licence, version 3, so anyone may read it, reuse it or change it, and a version that is passed on or run as a service stays open under the same licence.
 
         If the college asks for something to be changed, credited differently or removed, it will be.
     """.trimIndent()

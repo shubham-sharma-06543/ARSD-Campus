@@ -108,6 +108,11 @@ internal fun labelOf(post: FeedPost): String {
 fun PhotoListContent(
     banners: List<HomeBanner>,
     onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)?,
+    /**
+     * One line under the last picture, for something true of the whole set rather than of one
+     * picture, such as who took them. Null for a list that has nothing to say.
+     */
+    footer: String? = null,
     modifier: Modifier = Modifier
 ) {
     androidx.compose.foundation.lazy.LazyColumn(
@@ -125,6 +130,18 @@ fun PhotoListContent(
                     text = banner.caption,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+        if (footer != null) {
+            // The last stop in the list, after every picture: who took them. Not a card and not a
+            // heading, because a credit is a fact about the set, not another thing to open.
+            item(key = "picture_credit") {
+                Text(
+                    text = footer,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
@@ -316,6 +333,9 @@ fun CampusPicturesScreen(
     PhotoListContent(
         banners = banners,
         onDownloadBytes = onDownloadBytes,
+        // The pictures in this screen are Ankit Pal's. The credit says so once, at the end, where
+        // a student who has looked through them reaches it.
+        footer = "Photographs by Ankit Pal.",
         modifier = Modifier.fillMaxSize()
     )
 }

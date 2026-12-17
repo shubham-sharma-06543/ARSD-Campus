@@ -38,6 +38,13 @@ import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.CompactActionRow
 import com.arsdportal.ui.components.SubtleDivider
 
+// Where the licence and the source live. Both open in the browser rather than in the app: the
+// licence is a long legal text that the app does not need to carry, and the code is not the app's
+// business to display.
+private const val LICENCE_URL =
+    "https://github.com/shubham-sharma-06543/ARSD-Campus/blob/main/LICENSE"
+private const val SOURCE_URL = "https://github.com/shubham-sharma-06543/ARSD-Campus"
+
 @Composable
 private fun MultiParagraphBody(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
     val parts = remember(text) {
@@ -200,6 +207,34 @@ fun AboutScreen(
                     Text("Email")
                 }
             }
+        }
+
+        // The licence, said in one breath and reachable as its own row. The name is on the row,
+        // not inside a paragraph, so a reader meets it as a place to go rather than as prose.
+        CleanSurfaceCard {
+            Text(
+                text = "Licence and source code",
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.semantics { heading() }
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Copyright 2026 Shubham Sharma. You may use, change and share this app. If you pass it on, or run it as a service, your version has to stay open under the same licence.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(6.dp))
+            CompactActionRow(
+                title = "Licence",
+                subtitle = "GNU Affero General Public License v3.0",
+                onClick = { runCatching { uriHandler.openUri(LICENCE_URL) } }
+            )
+            SubtleDivider()
+            CompactActionRow(
+                title = "Source code",
+                subtitle = "github.com/shubham-sharma-06543/ARSD-Campus",
+                onClick = { runCatching { uriHandler.openUri(SOURCE_URL) } }
+            )
         }
 
         CollapsibleCard(
