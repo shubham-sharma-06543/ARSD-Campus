@@ -80,7 +80,9 @@ class LegalPagesTest {
     @Test
     fun theGrievancePageNamesTheContactAndTheTwoLimits() {
         val body = LegalPage.GRIEVANCE.body()
-        assertTrue(body.contains("shubham.ss06543@gmail.com"))
+        // The address comes from the one place that publishes it, so the test does not carry a
+        // copy of it: the personal-data guard allows that address only where the app itself shows it.
+        assertTrue(body.contains(com.arsdportal.data.LegalContent.DEVELOPER_ADDRESS))
         assertTrue(body.contains("7 days"))
         assertTrue(body.contains("90 days"))
     }

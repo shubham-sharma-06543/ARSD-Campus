@@ -53,7 +53,7 @@ class PublicFetchDecisionTest {
         val notice = publicLoadNotice(PublicSource.Scholarships, 1, PublicFetchOutcome.EmptyFromSite)
         assertEquals(PublicLoadState.ShowingSaved, notice?.state)
         val text = notice?.message.orEmpty()
-        assertEquals(true, text.contains("Showing saved scholarships"))
+        assertEquals(true, text.contains("Showing the saved scholarships"))
         assertEquals(false, text.contains("listed none"))
         assertEquals(false, text.contains("No scholarships were listed"))
     }

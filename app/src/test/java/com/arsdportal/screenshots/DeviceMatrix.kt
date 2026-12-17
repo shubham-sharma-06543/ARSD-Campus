@@ -167,7 +167,7 @@ class DeviceMatrix(private val device: Device) {
                 courseName = "B.A. (Hons.) Political Science",
                 semester = "3",
                 part = "1",
-                collegeEmail = "aarav.sharma@arsd.du.ac.in",
+                collegeEmail = "aarav.sharma@example.com",
                 fathersName = "Rajesh Sharma",
                 mobile = "0000000000"
             ),
