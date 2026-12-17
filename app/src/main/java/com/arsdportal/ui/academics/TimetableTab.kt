@@ -424,8 +424,15 @@ internal fun TimetableTab(
                                     runCatching { writeTimetableIcs(context.cacheDir, state.classes) }.getOrNull()
                                 }
                                 exportingIcs = false
-                                if (icsFile != null) {
-                                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", icsFile)
+                                // The file was written, but the phone can still refuse to hand out a
+                                // URI for it, and that refusal is an exception: it is caught here so a
+                                // failed export says so instead of closing the app.
+                                val uri = icsFile?.let { file ->
+                                    runCatching {
+                                        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                                    }.getOrNull()
+                                }
+                                if (uri != null) {
                                     val send = Intent(Intent.ACTION_SEND).apply {
                                         type = "text/calendar"
                                         putExtra(Intent.EXTRA_STREAM, uri)

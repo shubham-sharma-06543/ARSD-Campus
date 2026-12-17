@@ -101,7 +101,9 @@ fun SettingsScreen(
     // a clear, so the row never quotes a size that has already changed.
     var documentBytes by remember { mutableStateOf<Long?>(null) }
 
-    LaunchedEffect(Unit) { documentBytes = onReadDocumentCache() }
+    // A size the phone cannot read is a row that says nothing, not a screen that closes: this runs
+    // in the composition's own coroutine, where an exception ends the app.
+    LaunchedEffect(Unit) { documentBytes = runCatching { onReadDocumentCache() }.getOrNull() }
 
     val notificationsGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
         ContextCompat.checkSelfPermission(
@@ -559,7 +561,7 @@ fun SettingsScreen(
                     onClearPublicCache()
                     // The figure on the row is now wrong, so it is read again rather than left
                     // saying what used to be there.
-                    scope.launch { documentBytes = onReadDocumentCache() }
+                    scope.launch { documentBytes = runCatching { onReadDocumentCache() }.getOrNull() }
                 }) { Text(stringResource(R.string.settings_clear)) }
             },
             dismissButton = {
