@@ -473,10 +473,13 @@ class PortalRepository(
                         ?: duRes.exceptionOrNull()
                         ?: IllegalStateException("Unable to load notices.")
                 }
-                val merged = (collegeRes.getOrDefault(emptyList()) + duRes.getOrDefault(emptyList()))
-                    .distinctBy { "${it.title.lowercase(Locale.US)}|${it.url}" }
+                val answered = collegeRes.getOrDefault(emptyList()) + duRes.getOrDefault(emptyList())
                 val now = System.currentTimeMillis()
-                if (merged.isNotEmpty()) {
+                // Each of the three lists is replaced only by its own answer. The college's page
+                // being down for an hour used to empty the college's notices off the phone, because
+                // the university's two lists still answered and were saved over the whole cache.
+                val merged = mergeNotices(answered, cached)
+                if (answered.isNotEmpty()) {
                     store.saveNotices(merged, now)
                     merged to now
                 } else {
@@ -708,4 +711,29 @@ class PortalRepository(
         private val sharedSyncMutex = Mutex()
         private val sharedSessionEpoch = AtomicLong(1L)
     }
+}
+
+/**
+ * The saved list, with each of its three sources replaced only by a fresh answer from that
+ * source. A source that failed, or that answered with nothing the app could read, keeps what
+ * is already on the phone: a page the app could not understand and a page with nothing on it
+ * look identical from here, and only one of them means the college posted nothing.
+ */
+internal fun mergeNotices(
+    fresh: List<CollegeNotice>,
+    cached: List<CollegeNotice>
+): List<CollegeNotice> {
+    fun groupOf(n: CollegeNotice): String = when (n.category) {
+        NoticeCategory.DU_EXAMS -> "du_exams"
+        NoticeCategory.DU_RESULTS -> "du_results"
+        else -> "college"
+    }
+    val freshGroups = fresh.groupBy(::groupOf)
+    val cachedGroups = cached.groupBy(::groupOf)
+    val merged = ArrayList<CollegeNotice>(fresh.size + cached.size)
+    for (group in listOf("college", "du_exams", "du_results")) {
+        val answered = freshGroups[group].orEmpty()
+        merged.addAll(if (answered.isNotEmpty()) answered else cachedGroups[group].orEmpty())
+    }
+    return merged.distinctBy { "${it.title.lowercase(Locale.US)}|${it.url}" }
 }
