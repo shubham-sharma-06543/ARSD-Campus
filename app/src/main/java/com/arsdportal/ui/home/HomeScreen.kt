@@ -197,8 +197,8 @@ fun HomeScreen(
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
                 EmptyOrErrorState(
-                    title = if (state.syncing) (state.syncStage ?: "Syncing your records") else "No portal records loaded",
-                    body = state.syncError ?: "Pull down or tap Refresh to fetch your attendance, marks, and papers.",
+                    title = if (state.syncing) (state.syncStage ?: "Reading your records") else "No portal records loaded",
+                    body = state.syncError ?: "Pull down or tap Refresh to read your attendance, marks and subjects.",
                     actionLabel = if (!state.syncing) "Refresh now" else null,
                     onAction = onRefresh
                 )

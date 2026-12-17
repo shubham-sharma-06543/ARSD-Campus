@@ -1049,7 +1049,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             pyqLoading = false,
                             pyqPapers = result.papers,
                             pyqMessage = if (result.papers.isEmpty()) {
-                                "The library has nothing for your papers in this semester yet."
+                                "The library has nothing for your subjects in this semester yet."
                             } else null
                         )
                     }
@@ -1172,7 +1172,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _state.update {
             it.copy(
                 needsReauth = true,
-                loginError = "Your portal session expired. Enter your password to sign in again.",
+                loginError = "The college signed you out. Enter your password to sign in again.",
                 loginErrorKind = LoginErrorKind.OTHER
             )
         }
@@ -1606,7 +1606,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         loadSyllabi(force = false)
                     }
                     if (semChanged) {
-                        showTransient("Semester updated to Sem ${snap.profile.semester} — syncing new exams & syllabi.")
+                        showTransient("Semester updated to ${snap.profile.semester}. Reading the new exams and syllabus.")
                     } else if (userInitiated) {
                         showTransient("Updated from the portal and every page at " + clockTime())
                     }
@@ -1621,7 +1621,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         syncStage = null,
                         sessionExpired = true,
                         freshness = if (cur.snapshot != null) DataFreshness.CACHED else DataFreshness.FAILED,
-                        syncError = "Portal session expired. Sign in again to refresh live records."
+                        syncError = "The college signed you out. Sign in again to refresh your records."
                     )
                 }
             } catch (e: LoginFailedException) {
@@ -1950,7 +1950,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 AutoTimetableResult(
                     sessionLabel = activeSession,
                     problem = err.message?.takeIf { it.isNotBlank() }
-                        ?: "Could not build timetable from college Excel sheets."
+                        ?: "Could not make a timetable from the college's files."
                 )
             }
             if (result.problem.isBlank() && result.classes.isNotEmpty()) {
@@ -1984,7 +1984,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
         if (candidateSlots.isEmpty()) {
-            showTransient("No valid timed slots available to import.")
+            showTransient("There were no classes with times to import.")
             return
         }
         var addedCount = 0

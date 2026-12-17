@@ -122,7 +122,7 @@ internal object DocumentViewerLogic {
     // One sentence, the second of the two the note left here: what the student meets is a paper with
     // no selectable text, and the pages shown instead of it.
     const val SCANNED_PDF_NOTICE =
-        "The paper has no text inside it that can be selected or copied. The pages are shown instead."
+        "The document has no text that can be selected or copied. The pages are shown instead."
 
     fun hasReadableText(extractedText: List<String>): Boolean =
         extractedText.any { it.isNotBlank() }
@@ -546,7 +546,7 @@ private fun PdfContentView(
 
             if (state.pageCount > 80) {
                 StatusBanner(
-                    message = "Large document (${pluralStringResource(R.plurals.pages, state.pageCount, state.pageCount)}). The text view covers the first 80 pages. Swipe through Pages to see all ${state.pageCount}.",
+                    message = "Large document (${pluralStringResource(R.plurals.pages, state.pageCount, state.pageCount)}). The text is shown for the first 80 pages. Swipe through Pages to see all ${state.pageCount}.",
                     isError = false,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
@@ -580,8 +580,8 @@ private fun PdfContentView(
                 if (nonBlankPages.isEmpty()) {
                     item(key = "scanned_notice") {
                         EmptyOrErrorState(
-                            title = "This paper is a scan",
-                            body = "The paper has no text inside it that can be selected or copied. The pages are shown instead."
+                            title = "This document is a scan",
+                            body = "The document has no text that can be selected or copied. The pages are shown instead."
                         )
                     }
                 } else if (matchingPages.isEmpty()) {
@@ -640,8 +640,8 @@ private fun PdfContentView(
             }
         } else if (handle == null) {
             EmptyOrErrorState(
-                title = "This page could not be drawn",
-                body = "The phone could not draw this page. Try opening it in the page view above."
+                title = "This page could not be shown",
+                body = "The phone could not show this page. Try the page view above."
             )
         } else {
             // Held in a local for the list below: the opened file can be closed while the list is
@@ -838,8 +838,8 @@ private fun XlsxContentView(
 ) {
     if (workbook.sheets.isEmpty()) {
         EmptyOrErrorState(
-            title = "Empty workbook",
-            body = "No readable timetable sheets were found in this Excel file."
+            title = "Nothing to read here",
+            body = "No timetable could be read from this file."
         )
         return
     }
@@ -861,7 +861,7 @@ private fun XlsxContentView(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            SectionHeader("Section / semester sheets (${workbook.sheets.size})")
+            SectionHeader("Sheets in this file (${workbook.sheets.size})")
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1087,7 +1087,7 @@ private suspend fun loadPdfPayload(
     }
     val head = String(bytes, 0, minOf(bytes.size, 1024), Charsets.ISO_8859_1)
     if (bytes.size < 4 || !head.contains("%PDF-")) {
-        return@withContext ViewerPayload.Failed("The linked file is not a valid PDF document.")
+        return@withContext ViewerPayload.Failed("That link does not open a PDF.")
     }
     val dir = ExportCache.dir(context)
     cleanOldViewerFiles(dir)
@@ -1129,7 +1129,7 @@ private suspend fun loadImagePayload(
     val bytes = downloadBytes(url)
         ?: return@withContext ViewerPayload.Failed("Could not download this notice image.")
     val bitmap = decodeSampledBitmap(bytes, 1600, 1600)
-        ?: return@withContext ViewerPayload.Failed("The downloaded image could not be decoded.")
+        ?: return@withContext ViewerPayload.Failed("The picture could not be opened.")
     val dir = ExportCache.dir(context)
     cleanOldViewerFiles(dir)
     val ext = url.substringAfterLast('.', "jpg").substringBefore('?').lowercase(Locale.US)
@@ -1143,11 +1143,11 @@ private suspend fun loadXlsxPayload(
     downloadBytes: suspend (String) -> ByteArray?
 ): ViewerPayload = withContext(Dispatchers.IO) {
     val bytes = downloadBytes(url)
-        ?: return@withContext ViewerPayload.Failed("Could not download this timetable spreadsheet.")
+        ?: return@withContext ViewerPayload.Failed("Could not download this timetable file.")
     val workbook = runCatching { XlsxWorkbookParser.parse(bytes) }.getOrNull()
         ?: return@withContext ViewerPayload.Failed("This spreadsheet could not be read.")
     if (workbook.sheets.isEmpty()) {
-        return@withContext ViewerPayload.Failed("No sheets found inside this timetable file.")
+        return@withContext ViewerPayload.Failed("No timetable was found in this file.")
     }
     ViewerPayload.XlsxReady(workbook, bytes)
 }

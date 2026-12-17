@@ -11,7 +11,7 @@ fun syncStatusText(
     liveClock: String,
     savedClock: String
 ): String = when {
-    fetchedAt <= 0L -> "Nothing fetched from the portal yet."
+    fetchedAt <= 0L -> "Nothing read from the portal yet."
     freshness == DataFreshness.FRESH -> "Checked $liveClock."
     else -> "Saved copy from $savedClock."
 }
@@ -22,9 +22,9 @@ fun syncStatusText(
  */
 fun certificateStatusText(savedClock: String, hasSavedData: Boolean): String =
     if (hasSavedData) {
-        "The college site's security certificate has a problem, so new data cannot be fetched until it is fixed. Showing saved data from $savedClock."
+        "The app cannot confirm that the college site is genuine, so it is not reading new data until that is fixed. Showing saved data from $savedClock."
     } else {
-        "The college site's security certificate has a problem, so new data cannot be fetched until it is fixed."
+        "The app cannot confirm that the college site is genuine, so it is not reading new data until that is fixed."
     }
 
 /**

@@ -155,7 +155,7 @@ fun ProfileScreen(
                     item {
                         Text(
                             text = buildString {
-                                append(if (papers.size == 1) "1 paper" else "${papers.size} papers")
+                                append(if (papers.size == 1) "1 subject" else "${papers.size} subjects")
                                 append(", taught by ")
                                 append(
                                     if (teacherCount == 1) "1 teacher"
@@ -254,7 +254,7 @@ fun ProfileScreen(
                                         }.onFailure { onMessage("Could not share exported PDF.") }
                                     }
                                     PdfExportOutcome.NoRecord ->
-                                        onMessage("Nothing has been synced yet, so there is no record to export.")
+                                        onMessage("The app has not read your record yet, so there is nothing to save.")
                                     is PdfExportOutcome.Failed -> onMessage(outcome.message)
                                 }
                             }

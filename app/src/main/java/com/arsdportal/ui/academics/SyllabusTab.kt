@@ -174,7 +174,7 @@ internal fun SyllabusTab(
 
             if (state.isOffline) {
                 StatusBanner(
-                    message = "You are offline — cached syllabus PDFs open normally",
+                    message = "You are offline. Saved syllabus PDFs open normally.",
                     isError = false,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
@@ -195,7 +195,7 @@ internal fun SyllabusTab(
                         },
                         body = if (state.syllabi.isEmpty()) {
                             notice?.message
-                                ?: "Pull down or tap Refresh to fetch official UG, PG, and UGCF-2022 course syllabus PDFs from arsdcollege.ac.in."
+                                ?: "Pull down or tap Refresh to get the official syllabus PDFs from arsdcollege.ac.in."
                         } else {
                             "Try switching Program or clearing your filter."
                         },

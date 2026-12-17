@@ -15,9 +15,9 @@ object PlainLanguage {
     /** The college's site answered, but not with a page the app can use. */
     fun portalUnavailable(httpCode: Int): String = when {
         httpCode == 429 ->
-            "The college's site is getting too many requests just now. Wait a few minutes, then try again."
+            "Too many people are opening the college's site just now. Wait a few minutes, then try again."
         httpCode == 401 || httpCode == 403 ->
-            "The college's site would not let this request through. Sign in again, then try once more."
+            "The college's site did not let the app in. Sign in again, then try once more."
         httpCode == 404 ->
             "That page is not on the college's site any more. A newer version of the app may know where it went."
         httpCode in 500..599 ->
@@ -52,13 +52,13 @@ object PlainLanguage {
             } else {
                 // No code came back: the app itself stopped the request, for example because the
                 // address it was about to use was not the college's.
-                "The app stopped a request it could not make safely. Try again, and sign in again if it keeps happening."
+                "The app stopped before sending anything it could not send safely. Try again, and sign in again if it keeps happening."
             }
         is NetworkUnavailableException -> NO_CONNECTION
         is CertificateProblemException ->
             "The college's site could not be verified, so the app stopped there. This is usually temporary; try again later."
         is SessionExpiredException ->
-            "Your session with the college ended. Sign in again to refresh."
+            "The college signed you out. Sign in again to refresh."
         is LoginFailedException ->
             failure.message?.takeIf { it.isNotBlank() } ?: "The college did not accept that sign-in."
         is DocumentTooLargeException ->

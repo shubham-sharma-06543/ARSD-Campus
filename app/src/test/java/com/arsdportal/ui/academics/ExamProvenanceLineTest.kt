@@ -70,7 +70,7 @@ class ExamProvenanceLineTest {
                 excludedNonRegular = 3
             )
         )
-        assertTrue(line.contains("3 sittings are for SOL or NCWEB students only and are not shown."))
+        assertTrue(line.contains("3 exams are only for students in DU's open-learning programmes and are not shown."))
     }
 
     @Test
@@ -87,7 +87,7 @@ class ExamProvenanceLineTest {
         )
         assertTrue(
             line.endsWith(
-                "The sheets print no sitting time for 1201 on B.A. (Hons) · December 2026, " +
+                "The sheets print no time for 1201 on B.A. (Hons) · December 2026, " +
                     "so no date is shown for that paper."
             )
         )

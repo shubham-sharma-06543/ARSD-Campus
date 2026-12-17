@@ -489,7 +489,7 @@ private fun StageLine(text: String, success: Boolean = false) {
 private fun copyToClipboard(context: android.content.Context, text: String): Boolean = runCatching {
     val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
         as android.content.ClipboardManager
-    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Release address", text))
+    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Download link", text))
     true
 }.getOrDefault(false)
 

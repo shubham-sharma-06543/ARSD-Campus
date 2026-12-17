@@ -92,7 +92,7 @@ object UpdateWords {
 
     const val DOWNLOAD_FAILED = "The download did not finish. Tap Try again."
 
-    const val SERVER_BUSY = "The download server is busy right now. Wait a minute, then tap Try again."
+    const val SERVER_BUSY = "The download is busy right now. Wait a minute, then tap Try again."
 
     const val SERVER_REFUSED =
         "The update could not be downloaded just now. Try again in a few minutes."

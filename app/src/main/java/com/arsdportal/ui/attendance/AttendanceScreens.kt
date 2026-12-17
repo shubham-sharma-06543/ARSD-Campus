@@ -551,7 +551,7 @@ fun SubjectDetailScreen(
             val outOfReach = paper.hasClasses && !plan.safe && classesLeft != null &&
                 plan.mustAttend > classesLeft
             val outOfReachLine = if (outOfReach && classesLeft != null) {
-                "This paper cannot reach ${state.targetAttendancePercent}% this semester: it needs " +
+                "This subject cannot reach ${state.targetAttendancePercent}% this semester: it needs " +
                     pluralStringResource(R.plurals.more_classes, plan.mustAttend, plan.mustAttend) +
                     " and the timetable has " +
                     pluralStringResource(R.plurals.classes, classesLeft, classesLeft) + " left."
@@ -688,7 +688,7 @@ fun SubjectDetailScreen(
                     // so the figure above is the months added up and the card says so instead of
                     // passing a guess off as the college's number.
                     Text(
-                        text = "The college's own total for this paper could not be read from the page, so the figure above is the months added up.",
+                        text = "The college's own total for this subject could not be read from the page, so the figure above is the months added up.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.small)
@@ -779,7 +779,7 @@ fun SubjectDetailScreen(
             CleanSurfaceCard {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.insideCard)) {
                     Text(
-                        text = "The college counts the lectures it held for a paper, and the ones you attended.",
+                        text = "The college counts the lectures it held for a subject, and the ones you attended.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -789,7 +789,7 @@ fun SubjectDetailScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "It credits a few classes to a paper for medical or activity reasons. Those are added to what you attended.",
+                        text = "It credits a few classes to a subject for medical or activity reasons. Those are added to what you attended.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -797,7 +797,7 @@ fun SubjectDetailScreen(
                     // without this line the month rows would look like they add up to more than
                     // the paper, with nothing saying why.
                     Text(
-                        text = "The months can repeat a lecture the college later revised, so they may add up to more than the paper's own total. The paper total is the one it acts on.",
+                        text = "The months can repeat a lecture the college later revised, so they may add up to more than the subject's own total. The subject total is the one it acts on.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -807,7 +807,7 @@ fun SubjectDetailScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Attendance marks start at 67%: 1.2 of 6 up to 70%, 2.4 up to 75%, 3.6 up to 80%, 4.8 up to 85%, and 6 above that. A 25-mark paper carries the same bands out of 5.",
+                        text = "Attendance marks start at 67%: 1.2 of 6 up to 70%, 2.4 up to 75%, 3.6 up to 80%, 4.8 up to 85%, and 6 above that. A 25-mark subject carries the same bands out of 5.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -831,7 +831,7 @@ fun SubjectDetailScreen(
                 SectionHeader("What if")
                 CleanSurfaceCard {
                     Text(
-                        text = "Try a number. Nothing here changes your record.",
+                        text = "Change the numbers to see where you would land. Nothing here changes your record.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -839,14 +839,14 @@ fun SubjectDetailScreen(
                     if (largeText) {
                         Column(verticalArrangement = Arrangement.spacedBy(Spacing.insideCard)) {
                             StepperColumn(
-                                label = "Attend next",
+                                label = "Classes I attend next",
                                 value = attendExtra,
                                 onDecrement = { if (attendExtra > 0) attendExtra-- },
                                 onIncrement = { if (attendExtra < 60) attendExtra++ },
                                 modifier = Modifier.fillMaxWidth()
                             )
                             StepperColumn(
-                                label = "Miss next",
+                                label = "Classes I miss next",
                                 value = missExtra,
                                 onDecrement = { if (missExtra > 0) missExtra-- },
                                 onIncrement = { if (missExtra < 60) missExtra++ },
@@ -859,14 +859,14 @@ fun SubjectDetailScreen(
                             horizontalArrangement = Arrangement.spacedBy(Spacing.betweenCards)
                         ) {
                             StepperColumn(
-                                label = "Attend next",
+                                label = "Classes I attend next",
                                 value = attendExtra,
                                 onDecrement = { if (attendExtra > 0) attendExtra-- },
                                 onIncrement = { if (attendExtra < 60) attendExtra++ },
                                 modifier = Modifier.weight(1f)
                             )
                             StepperColumn(
-                                label = "Miss next",
+                                label = "Classes I miss next",
                                 value = missExtra,
                                 onDecrement = { if (missExtra > 0) missExtra-- },
                                 onIncrement = { if (missExtra < 60) missExtra++ },
@@ -1113,4 +1113,4 @@ internal fun visiblePartialWarnings(snapshot: Snapshot?): List<String> =
  * empty. A card with no heading at all left a reader with marks and no paper to attach them to.
  */
 private fun paperHeading(paper: com.arsdportal.data.PaperAttendance): String =
-    paper.paperName.ifBlank { if (paper.paperCode.isNotBlank()) "Paper ${paper.paperCode}" else "Paper" }
+    paper.paperName.ifBlank { if (paper.paperCode.isNotBlank()) "Subject ${paper.paperCode}" else "Subject" }

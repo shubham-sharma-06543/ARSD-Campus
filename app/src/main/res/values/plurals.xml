@@ -59,10 +59,6 @@
         <item quantity="one">%1$d sheet</item>
         <item quantity="other">%1$d sheets</item>
     </plurals>
-    <plurals name="nep_sheets">
-        <item quantity="one">%1$d NEP sheet</item>
-        <item quantity="other">%1$d NEP sheets</item>
-    </plurals>
     <plurals name="pages">
         <item quantity="one">%1$d page</item>
         <item quantity="other">%1$d pages</item>

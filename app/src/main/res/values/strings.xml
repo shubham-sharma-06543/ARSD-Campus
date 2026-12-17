@@ -2,9 +2,9 @@
 <resources>
     <string name="app_name">ARSD Campus</string>
     <string name="attendance_alert_title">Attendance needs attention</string>
-    <string name="attendance_alert_body">Below %1$s percent: %2$s</string>
+    <string name="attendance_alert_body">Attendance below %1$s percent in %2$s</string>
     <string name="lock_title">Unlock ARSD Campus</string>
-    <string name="lock_subtitle">Verify your identity to view your student record</string>
+    <string name="lock_subtitle">Use your fingerprint or phone PIN to see your record</string>
     <string name="widget_attendance_label">Attendance</string>
     <string name="widget_next_class_label">Next Class</string>
 
@@ -38,19 +38,19 @@
     <string name="you_connect_note">These open outside the app, in your browser or in that service\'s own app.</string>
     <string name="you_actions_title">Your actions</string>
     <string name="you_actions_no_record">Nothing to act on yet</string>
-    <string name="you_actions_no_record_hint">These are the college portal pages that are yours to fill in. They appear once your record has synced.</string>
+    <string name="you_actions_no_record_hint">These are the college portal pages you fill in yourself. They appear once the app has read your record.</string>
     <string name="you_details_title">My Profile</string>
-    <string name="you_details_subtitle">Name, roll numbers, course, family, contact, address, mentor and papers</string>
+    <string name="you_details_subtitle">Name, roll numbers, course, family, contact, address, mentor and subjects</string>
     <string name="you_record_copy_hint">Your record (tap a field to copy it)</string>
     <string name="you_section_more">App &amp; account</string>
     <string name="you_campus_title">Campus</string>
     <string name="you_campus_subtitle">Services, help desk, scholarships, societies and pictures</string>
-    <string name="you_no_name">No name synced yet</string>
-    <string name="you_ia_title">Internal assessment confirmation</string>
-    <string name="you_ia_subtitle">The portal says: %1$s. Opens the college portal; nothing is confirmed from this app.</string>
-    <string name="you_ia_subtitle_unknown">The portal has not said. Opens the college portal; nothing is confirmed from this app.</string>
-    <string name="you_tentative_title">Tentative exam form</string>
-    <string name="you_tentative_subtitle">Your next semester paper choices. Opens the college portal inside the app.</string>
+    <string name="you_no_name">No name read yet</string>
+    <string name="you_ia_title">Confirm your internal assessment</string>
+    <string name="you_ia_subtitle">The portal says: %1$s. This opens the college portal, where you confirm your marks; the app never confirms anything for you.</string>
+    <string name="you_ia_subtitle_unknown">The portal has not said yet. This opens the college portal, where you confirm your marks; the app never confirms anything for you.</string>
+    <string name="you_tentative_title">Next semester exam form</string>
+    <string name="you_tentative_subtitle">Choose your subjects for next semester. Opens the college portal inside the app.</string>
     <string name="you_credits_title">Credits and testers</string>
     <string name="you_credits_subtitle">Who helped with this app, and what they did</string>
     <string name="you_privacy_title">Privacy Policy</string>
@@ -61,41 +61,41 @@
     <string name="you_disclaimer_subtitle">Not an official college app, and where the official record is</string>
     <string name="you_legal_title">Legal and policies</string>
     <string name="you_legal_subtitle">Privacy, Terms, Disclaimer, Credits</string>
-    <string name="you_papers_subtitle">Your registered papers, and who teaches them</string>
-    <string name="you_export_title">Export attendance &amp; marks PDF</string>
-    <string name="you_export_busy">Exporting PDF...</string>
-    <string name="you_export_subtitle">Generate an offline academic summary</string>
-    <string name="you_export_disabled">Nothing has been synced yet, so there is no record to export.</string>
+    <string name="you_papers_subtitle">The subjects you are registered for, and who teaches them</string>
+    <string name="you_export_title">Save attendance &amp; marks as a PDF</string>
+    <string name="you_export_busy">Making the PDF...</string>
+    <string name="you_export_subtitle">A copy you can read without internet</string>
+    <string name="you_export_disabled">The app has not read your record yet, so there is nothing to save.</string>
     <string name="you_mentor_label">Mentor</string>
-    <string name="you_share_summary">Share academic summary</string>
+    <string name="you_share_summary">Share your attendance and marks</string>
     <string name="you_calendar_title">Academic calendar &amp; holiday list</string>
-    <string name="you_calendar_subtitle">Session calendars, semester &amp; holiday PDFs</string>
+    <string name="you_calendar_subtitle">College calendar, semester dates and holiday lists</string>
     <string name="you_section_campus">Campus</string>
     <string name="you_services_title">Campus services &amp; portal forms</string>
-    <string name="you_services_subtitle">Departments, library, fee payment, FAQs &amp; grievances</string>
+    <string name="you_services_subtitle">Departments, library, fees, common questions and complaints</string>
     <string name="you_helpdesk_title">College help desk &amp; office contacts</string>
-    <string name="you_helpdesk_subtitle">Stream help desk, Principal office &amp; email</string>
+    <string name="you_helpdesk_subtitle">Help desk for your course, the Principal\'s office and email</string>
     <string name="you_scholarships_title">Scholarships &amp; awards</string>
-    <string name="you_scholarships_subtitle">ARSD prizes, NSP &amp; E-District portals</string>
+    <string name="you_scholarships_subtitle">College prizes and government scholarship portals</string>
     <string name="you_societies_title">Student societies &amp; clubs</string>
-    <string name="you_societies_subtitle">Directory of official ARSD societies</string>
+    <string name="you_societies_subtitle">The college\'s official clubs and societies</string>
     <string name="you_settings_title">Settings</string>
-    <string name="you_settings_subtitle">Appearance, notifications, target, privacy &amp; sync</string>
+    <string name="you_settings_subtitle">Look, alerts, your attendance target and privacy</string>
     <string name="you_update_ready">Update ready (version %1$s)</string>
     <string name="you_check_updates">Check for updates</string>
     <string name="you_checking">Checking...</string>
     <string name="you_update_subtitle_ready">Read what changed and install it</string>
     <string name="you_update_subtitle_newest">You are on the newest version.</string>
-    <string name="you_update_subtitle_ask">Ask whether a newer version is ready</string>
+    <string name="you_update_subtitle_ask">Check whether a newer version is ready</string>
     <string name="you_about_title">About ARSD Campus</string>
     <string name="you_about_subtitle">Who made it, why, and how to reach him</string>
     <string name="you_logout_title">Log out</string>
-    <string name="you_logout_subtitle">Clears your saved sign-in and everything synced on this phone</string>
+    <string name="you_logout_subtitle">Signs you out and removes what is saved on this phone</string>
     <string name="you_logout_confirm_title">Log out of ARSD Campus?</string>
-    <string name="you_logout_confirm_body">This clears your saved credentials, portal session, cached attendance, marks, and timetable from this device.</string>
+    <string name="you_logout_confirm_body">This removes your saved password, your college sign-in, and the attendance, marks and timetable saved on this phone.</string>
     <string name="you_cancel">Cancel</string>
     <string name="you_record_title">Your record</string>
-    <string name="you_record_empty">Nothing has been synced yet, so there is no record to show.</string>
+    <string name="you_record_empty">The app has not read your record yet, so there is nothing to show.</string>
     <string name="you_close">Close</string>
     <string name="you_show_more">Show details that are not filled (%1$d)</string>
     <string name="you_hide_more">Hide details that are not filled</string>
@@ -130,8 +130,8 @@
     <string name="login_signing_in">Signing in</string>
     <string name="login_view_saved">View saved record offline</string>
     <string name="login_cancel">Cancel</string>
-    <string name="login_reset_password">Generate / reset password</string>
-    <string name="login_portal_index">Portal index</string>
+    <string name="login_reset_password">Create or reset your password</string>
+    <string name="login_portal_index">Portal home page</string>
     <string name="login_official_portal">Official Portal</string>
     <string name="login_about">About</string>
     <string name="login_remember">Remember roll number &amp; name</string>
@@ -152,7 +152,7 @@
     <string name="login_help_hide">Hide help</string>
     <string name="login_try_again">Try again</string>
     <string name="login_help_title">How portal sign-in works</string>
-    <string name="login_help_body">1. Enter your roll number (e.g. 24/12345) and full name exactly as recorded by the college.\n2. First-time students should tap \'Generate / reset password\' to set up a portal password.\n3. If login still fails, contact the college student help desk or admin office.</string>
+    <string name="login_help_body">1. Enter your roll number (e.g. 24/12345) and full name exactly as recorded by the college.\n2. First-time students should tap \'Create or reset your password\' to set up a portal password.\n3. If login still fails, contact the college student help desk or admin office.</string>
     <string name="login_subtitle">Sign in with your college roll number</string>
 
 
@@ -177,14 +177,14 @@
     <string name="settings_text_size">Text size</string>
     <string name="settings_text_size_hint">How large text is in this app. This is on top of the size your phone already uses.</string>
     <string name="settings_reduce_motion">Reduce motion</string>
-    <string name="settings_reduce_motion_hint">Stops the app animating. Bars and cards still show the same values, they just arrive at them instead of travelling.</string>
+    <string name="settings_reduce_motion_hint">Stops the app\'s animations. Bars and cards show the same values; they just appear instead of moving.</string>
     <string name="settings_notifications_blocked">Android did not allow notifications, so these switches cannot send anything. You can allow them in the phone\'s app settings.</string>
     <string name="settings_high_contrast">High contrast</string>
     <string name="settings_high_contrast_hint">Stronger text contrast and border outlines.</string>
     <string name="settings_shortage_alerts">Attendance alerts and the weekly summary</string>
-    <string name="settings_shortage_alerts_hint">A warning when a subject drops below your target, and a weekly summary.</string>
+    <string name="settings_shortage_alerts_hint">A warning when a subject drops below the target you set, and a weekly summary.</string>
     <string name="settings_exam_reminders">Exam reminders</string>
-    <string name="settings_exam_reminders_hint">A reminder 36 hours before an exam the app matched to your papers.</string>
+    <string name="settings_exam_reminders_hint">A reminder 36 hours before an exam in one of your subjects.</string>
     <string name="settings_notifications">Notifications</string>
     <string name="settings_record_changes">Changes to my record</string>
     <string name="settings_record_changes_hint">One quiet note when a check finds a change in your attendance, marks or exams. Never for a check that found nothing.</string>
@@ -208,9 +208,9 @@
     <string name="home_tile_exams">Exams</string>
     <string name="home_tile_syllabus">Syllabus</string>
     <string name="home_tile_marks">Marks</string>
-    <string name="home_tile_marks_sub">Internal assessment</string>
-    <string name="home_tile_notes">Notes &amp; PYQs</string>
-    <string name="home_tile_notes_sub">Notes and past papers</string>
+    <string name="home_tile_marks_sub">Class tests and internal marks</string>
+    <string name="home_tile_notes">Notes &amp; past papers</string>
+    <string name="home_tile_notes_sub">For your subjects</string>
     <string name="home_refresh_records">Refresh college records</string>
     <!-- The notices source filter. Counts are in the label because the number is the reason to pick
          one source over another. -->
@@ -228,8 +228,8 @@
     <string name="notices_share">Share notice %1$s</string>
     <string name="notices_empty_title">No notices loaded</string>
     <string name="notices_empty_filtered">No matching notices</string>
-    <string name="notices_empty_offline">You are offline and no notices are cached yet. Connect to refresh.</string>
-    <string name="notices_empty_first_run">Pull down or tap Refresh to fetch announcements from arsdcollege.ac.in.</string>
+    <string name="notices_empty_offline">You are offline and no notices have been saved yet. Connect to the internet, then refresh.</string>
+    <string name="notices_empty_first_run">Pull down or tap Refresh to get announcements from arsdcollege.ac.in.</string>
     <string name="notices_empty_filtered_body">Try clearing your search or switching the source or category.</string>
     <string name="notices_action_refresh">Refresh</string>
     <string name="notices_action_reset">Reset filters</string>
@@ -239,7 +239,7 @@
     <string name="notices_source_du">DU Exams</string>
     <string name="home_tile_syllabus_sub">Course &amp; subjects</string>
     <!-- %1$d is the number of syllabus documents found for the course. -->
-    <string name="home_tile_syllabus_count">%1$d for course</string>
+    <string name="home_tile_syllabus_count">%1$d for your course</string>
 
     <string name="home_notifications">Notifications</string>
     <string name="home_updates">Updates</string>

@@ -151,7 +151,7 @@ fun safeOpenExternalUri(context: Context, rawUrl: String, onError: ((String) -> 
     val uri = runCatching { Uri.parse(rawUrl.trim()) }.getOrNull()
     val scheme = uri?.scheme?.lowercase(Locale.US)
     if (uri == null || scheme !in setOf("https", "http", "mailto", "tel")) {
-        onError?.invoke("Unsupported or invalid link.")
+        onError?.invoke("That link cannot be opened.")
         return
     }
     val action = when (scheme) {
@@ -162,7 +162,7 @@ fun safeOpenExternalUri(context: Context, rawUrl: String, onError: ((String) -> 
     runCatching {
         context.startActivity(Intent(action, uri))
     }.onFailure {
-        onError?.invoke("No compatible app found to open this link.")
+        onError?.invoke("No app on this phone can open this link.")
     }
 }
 
@@ -241,8 +241,8 @@ fun saveBytesToDownloads(
                 ?: File(context.filesDir, "downloads")
             if (!dir.exists()) dir.mkdirs()
             File(dir, safeName).writeBytes(bytes)
-            "Saved \"$safeName\" inside the app folder, because this Android version needs " +
-                "storage permission for the public Downloads folder."
+            "Saved \"$safeName\" inside the app folder, because this version of Android does not " +
+                "let the app write to Downloads."
         }
     }
 }
@@ -700,7 +700,7 @@ fun formatRelativeAge(millis: Long): String {
 
 /** The same age with the word the sync lines use, so "Synced" is written in one place. */
 fun formatRelativeSyncTime(millis: Long): String =
-    if (millis <= 0L) "Not synced yet" else "Synced " + formatRelativeAge(millis)
+    if (millis <= 0L) "Not read from the portal yet" else "Read from the portal " + formatRelativeAge(millis)
 
 @Composable
 fun RemoteThumbnailImage(
@@ -854,7 +854,7 @@ fun PortalStatusBanners(
     // are true the line says what the button is waiting for.
     if (sessionExpired && isOffline) {
         StatusBanner(
-            message = "Session expired, and you are offline — showing saved records. Signing in will work once there is a connection.",
+            message = "The college signed you out, and you are offline. Showing saved records; signing in will work once you are back online.",
             isError = true,
             actionLabel = "Sign in",
             onAction = onSignInAgain,
@@ -862,7 +862,7 @@ fun PortalStatusBanners(
         )
     } else if (sessionExpired) {
         StatusBanner(
-            message = "Session expired — showing saved records",
+            message = "The college signed you out. Showing saved records.",
             isError = true,
             actionLabel = "Sign in",
             onAction = onSignInAgain,

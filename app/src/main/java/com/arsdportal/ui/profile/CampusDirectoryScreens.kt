@@ -127,7 +127,7 @@ fun SocietiesScreen(
                         title = if (items.isEmpty()) publicEmptyTitle(notice, "No societies loaded") else "No matching societies",
                         body = if (items.isEmpty()) {
                             notice?.message
-                                ?: "Pull down or tap Refresh to fetch active student societies from arsdcollege.ac.in."
+                                ?: "Pull down or tap Refresh to get the college's student societies from arsdcollege.ac.in."
                         } else {
                             "Try clearing your filter."
                         },
@@ -200,7 +200,7 @@ fun AcademicCalendarScreen(
                     EmptyOrErrorState(
                         title = publicEmptyTitle(notice, "No calendar PDFs loaded"),
                         body = notice?.message
-                            ?: "Pull down or tap Refresh to fetch official academic calendars and holiday lists from arsdcollege.ac.in.",
+                            ?: "Pull down or tap Refresh to get the official academic calendars and holiday lists from arsdcollege.ac.in.",
                         actionLabel = notice?.actionLabel ?: "Refresh",
                         onAction = onRefresh
                     )
@@ -218,7 +218,7 @@ fun AcademicCalendarScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "ARSD & DU session calendars",
+                                text = "ARSD and DU academic calendars",
                                 style = MaterialTheme.typography.titleSmall,
                                 modifier = Modifier.weight(1f)
                             )
@@ -289,7 +289,7 @@ fun HelpDeskScreen(
                     EmptyOrErrorState(
                         title = publicEmptyTitle(notice, "Help desk directory unavailable"),
                         body = notice?.message
-                            ?: "Live help desk contacts could not be fetched from arsdcollege.ac.in right now.",
+                            ?: "The help desk contacts could not be read from arsdcollege.ac.in right now.",
                         actionLabel = notice?.actionLabel ?: "Refresh",
                         onAction = onRefresh
                     )

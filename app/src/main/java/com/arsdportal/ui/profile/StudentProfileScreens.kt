@@ -71,9 +71,9 @@ internal fun LazyListScope.studentProfileItems(
             EmptyOrErrorState(
                 title = if (failed) "Your record could not be read just now" else "No record yet",
                 body = if (failed) {
-                    "The college portal did not answer. Pull down to try again, or sign in again if your session has expired."
+                    "The college portal did not answer. Pull down to try again, or sign in again if you have been signed out."
                 } else {
-                    "Your name, roll number and papers come from the college portal. Pull down to read them, or sign in again if you have never signed in on this phone."
+                    "Your name, roll number and subjects come from the college portal. Pull down to read them, or sign in again if you have never signed in on this phone."
                 }
             )
         }
@@ -85,7 +85,7 @@ internal fun LazyListScope.studentProfileItems(
                 // The row says what it opens. It used to repeat the screen's own title ("My
                 // Profile"), under a heading that said the same words a third time.
                 title = "Your record",
-                subtitle = "Name, roll numbers, course, family, contact, address, mentor and papers",
+                subtitle = "Name, roll numbers, course, family, contact, address, mentor and subjects",
                 icon = Icons.Filled.Person,
                 onClick = onOpenDetails
             )
@@ -183,7 +183,7 @@ fun RecordDetailsScreen(state: AppUiState, onMessage: (String) -> Unit = {}) {
         }
         if (papers.isNotEmpty()) {
             item {
-                SectionHeader(title = "Your papers")
+                SectionHeader(title = "Your subjects")
             }
             items(papers) { paper ->
                 CleanSurfaceCard(modifier = Modifier.semantics(mergeDescendants = true) {}) {

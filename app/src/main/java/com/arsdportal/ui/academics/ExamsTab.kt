@@ -98,14 +98,14 @@ internal fun ExamsTab(
 
     val sheetTypeOptions = remember(studentCourse) {
         buildList {
-            add("ALL" to "All sheets")
+            add("ALL" to "All date sheets")
             if (studentCourse.isNotBlank()) add("MY" to "My course")
-            add("NEP_CORE" to "NEP 2022 Core")
-            add("NEP_ELEC" to "NEP Electives (GE/DSE/AEC/SEC/VAC)")
-            add("CBCS" to "CBCS (Old)")
+            add("NEP_CORE" to "Compulsory papers")
+            add("NEP_ELEC" to "Elective papers")
+            add("CBCS" to "Older course papers")
         }
     }
-    val activeSheetTypeLabel = sheetTypeOptions.firstOrNull { it.first == sheetType }?.second ?: "All sheets"
+    val activeSheetTypeLabel = sheetTypeOptions.firstOrNull { it.first == sheetType }?.second ?: "All date sheets"
 
     fun openExamCalendar(entry: ExamEntry) {
         val calIntent = Intent(Intent.ACTION_INSERT).apply {
@@ -158,7 +158,7 @@ internal fun ExamsTab(
                             // inside one.
                             val sheetsRead = exams?.sheetsRead?.size ?: 0
                             val sheetsReadText = if (sheetsRead > 0) {
-                                pluralStringResource(R.plurals.nep_sheets, sheetsRead, sheetsRead)
+                                pluralStringResource(R.plurals.sheets, sheetsRead, sheetsRead)
                             } else ""
                             val meta = buildList {
                                 if (exams != null && exams.fetchedAt > 0L) add(formatRelativeSyncTime(exams.fetchedAt))
@@ -195,7 +195,7 @@ internal fun ExamsTab(
                         SearchBarField(
                             query = sheetFilter,
                             onQueryChange = { sheetFilter = it },
-                            placeholder = "Search paper code, subject, or NEP sheet",
+                            placeholder = "Search by paper code, subject or sheet name",
                             clearDescription = "Clear exam search",
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -211,7 +211,7 @@ internal fun ExamsTab(
                     }.take(35)
                     if (matchedCatalog.isNotEmpty()) {
                         item(key = "sec_catalog_hits") {
-                            SectionHeader("Papers in the date sheets that match \"$trimmed\" (${matchedCatalog.size})")
+                            SectionHeader("Exam papers matching \"$trimmed\" (${matchedCatalog.size})")
                         }
                         itemsIndexed(matchedCatalog, key = { index, item -> "cat_${item.code}|${item.dateText}|${item.sheetUrl}#$index" }) { _, entry ->
                             ExamEntryCard(
@@ -434,7 +434,7 @@ internal fun ExamsTab(
                         item(key = "sec_unusable") {
                             CleanSurfaceCard(borderColor = sem.warning) {
                                 Text(
-                                    text = "Papers with a code the sheets cannot use",
+                                    text = "Papers with no code on the date sheets",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = sem.warning
                                 )
@@ -443,7 +443,7 @@ internal fun ExamsTab(
                                     // The code on the portal is not the shape the university
                                     // prints, so no date can be found for these papers. Saying
                                     // so is the difference between "no exam" and "could not look".
-                                    text = "These papers have a code the university's date sheets do not print, so no date can be found for them: ${exams.unusableCodes.joinToString(", ")}. The college's own sheets are below.",
+                                    text = "The university's date sheets do not print a code for these papers, so the app cannot find a date for them: ${exams.unusableCodes.joinToString(", ")}. The college's own sheets are below.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -468,7 +468,7 @@ internal fun ExamsTab(
                             // clipped. The heading takes what is left, and the selector keeps a
                             // floor instead of a fixed width.
                             SectionHeader(
-                                "Official DU date sheets (${allSheetsList.size})",
+                                "Official DU exam date sheets (${allSheetsList.size})",
                                 modifier = Modifier.weight(1f)
                             )
                             CompactDropdownSelector(
@@ -513,7 +513,7 @@ internal fun ExamsTab(
                         item(key = "sec_no_sheets_match") {
                             EmptyOrErrorState(
                                 title = "No matching date sheets",
-                                body = "Try switching Sheet Type or clearing your exam search.",
+                                body = "Try a different date sheet type, or clear your search.",
                                 actionLabel = "Reset filter",
                                 onAction = {
                                     sheetType = "ALL"
@@ -554,15 +554,15 @@ internal fun ExamsTab(
                 val tentative = state.snapshot?.tentative.orEmpty()
                 if (tentative.isNotEmpty()) {
                     item(key = "sec_tentative_hdr") {
-                        SectionHeader("Tentative exam form selections (${tentative.size})")
+                        SectionHeader("Your exam form choices (${tentative.size})")
                     }
                     itemsIndexed(tentative, key = { index, item -> "tent_${item.paperCode}|${item.preference}|${item.paperName}#$index" }) { _, t ->
                         CleanSurfaceCard(modifier = Modifier.semantics(mergeDescendants = true) {}) {
                             Text(t.paperName, style = MaterialTheme.typography.titleSmall)
                             val meta = listOfNotNull(
                                 t.paperType.takeIf { it.isNotBlank() },
-                                t.preference.takeIf { it.isNotBlank() }?.let { "Pref: $it" },
-                                t.semester.takeIf { it.isNotBlank() }?.let { "Sem $it" }
+                                t.preference.takeIf { it.isNotBlank() }?.let { "Choice: $it" },
+                                t.semester.takeIf { it.isNotBlank() }?.let { "Semester $it" }
                             ).joinToString(" · ")
                             if (meta.isNotBlank()) {
                                 Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -575,7 +575,7 @@ internal fun ExamsTab(
                     item(key = "exam_form_btn") {
                         TextButton(onClick = {
                             onOpenWebPortal(
-                                "Tentative Exam Form",
+                                "Exam form",
                                 PortalClient.URL_STUDENT + "Std_Tentative_Exam_Form_New.aspx",
                                 true
                             )
@@ -620,8 +620,8 @@ internal fun provenanceLine(exams: com.arsdportal.data.ExamResult): String {
     if (exams.excludedNonRegular > 0) {
         parts.add(
             "${exams.excludedNonRegular} " +
-                (if (exams.excludedNonRegular == 1) "sitting is" else "sittings are") +
-                " for SOL or NCWEB students only and " +
+                (if (exams.excludedNonRegular == 1) "exam is" else "exams are") +
+                " only for students in DU's open-learning programmes and " +
                 (if (exams.excludedNonRegular == 1) "is" else "are") + " not shown."
         )
     }
@@ -638,7 +638,7 @@ internal fun provenanceLine(exams: com.arsdportal.data.ExamResult): String {
         val named = exams.noTimePapers.take(4).joinToString(", ") { "${it.paperCode} on ${it.sheet}" }
         val rest = exams.noTimePapers.size - 4
         parts.add(
-            "The sheets print no sitting time for " + named +
+            "The sheets print no time for " + named +
                 (if (rest > 0) " and $rest more" else "") +
                 ", so no date is shown for " +
                 (if (exams.noTimePapers.size == 1) "that paper." else "those papers.")
@@ -668,7 +668,7 @@ private fun ExamMissingRow(name: String, code: String, noPrintedTime: Boolean = 
         // One sentence or the other, never both: the date is missing, or the time is.
         Text(
             text = if (noPrintedTime) {
-                "The sheet does not print a sitting time for this paper, so no time is shown."
+                "The sheet does not print a time for this exam, so no time is shown."
             } else {
                 "No exam date has been published for this paper yet."
             },
@@ -772,7 +772,7 @@ private fun ExamEntryCard(
                     // does not match. The row is kept - the code and the date are his - and the
                     // disagreement is named rather than hidden. This flag was parsed and never shown.
                     Text(
-                        text = "The sheet prints a different name for this paper's code, so check it against your paper list before you rely on it.",
+                        text = "The sheet prints a different name for this paper's code, so check it against your subject list before you rely on it.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

@@ -338,7 +338,7 @@ fun SettingsScreen(
         CleanSurfaceCard {
             SettingRow(
                 title = "Minimum attendance target",
-                subtitle = "Used for shortage warnings and the what-if planner"
+                subtitle = "Used for shortage warnings and the What if estimate"
             ) {
                 CompactDropdownSelector(
                     activeLabel = "${state.targetAttendancePercent}%",
@@ -377,7 +377,7 @@ fun SettingsScreen(
             if (state.recordSyncMinutes <= 0 && (state.alertsEnabled || state.examRemindersEnabled)) {
                 Text(
                     text = "An alert is on, so the phone still checks twice a day. This setting is " +
-                        "your own clock, not the alerts.",
+                        "your own schedule, not the alerts.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.small)

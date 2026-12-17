@@ -43,16 +43,16 @@ internal fun LazyListScope.papersAndFacultyItems(
     if (papers.isEmpty()) {
         item {
             EmptyOrErrorState(
-                title = if (failed) "Your papers could not be read just now" else "No papers yet",
+                title = if (failed) "Your subjects could not be read just now" else "No subjects yet",
                 // Two different facts, said differently: the portal did not answer, or it answered
                 // and had nothing. The old tab knew the difference and this one had lost it.
                 //
                 // Neither sentence sends the student to Home any more: this screen has its own
                 // pull-to-refresh, so it offers the way to try again where he already is.
                 body = if (failed) {
-                    "The college portal did not answer. Pull down to try again, or sign in again if your session has expired."
+                    "The college portal did not answer. Pull down to try again, or sign in again if you have been signed out."
                 } else {
-                    "Your papers come from the college portal. Pull down to read them, or sign in again if your record has never synced."
+                    "Your subjects come from the college portal. Pull down to read them, or sign in again if your record has never been read."
                 },
                 actionLabel = if (onRefresh != null) "Try again" else null,
                 onAction = onRefresh
@@ -129,7 +129,7 @@ internal fun LazyListScope.paperItems(
     papers: List<PaperDetail>,
     onOpenStudyForPaper: ((PaperDetail) -> Unit)? = null
 ) {
-    item { SectionHeader("Your papers (${papers.size})") }
+    item { SectionHeader("Your subjects (${papers.size})") }
     items(keyedPapers(papers), key = { it.first }) { (_, paper) ->
         CleanSurfaceCard {
             Column(
@@ -264,7 +264,7 @@ internal fun LazyListScope.facultyItems(papers: List<PaperDetail>) {
                 contentDescription = buildString {
                     append(group.name)
                     append(". ")
-                    append(if (group.papers.size == 1) "1 paper" else "${group.papers.size} papers")
+                    append(if (group.papers.size == 1) "1 subject" else "${group.papers.size} subjects")
                     if (group.sections.isNotEmpty()) {
                         append(", section " + group.sections.joinToString(", "))
                     }
@@ -287,7 +287,7 @@ internal fun LazyListScope.facultyItems(papers: List<PaperDetail>) {
             Spacer(Modifier.height(Spacing.tight))
             Text(
                 text = buildString {
-                    append(if (group.papers.size == 1) "1 paper" else "${group.papers.size} papers")
+                    append(if (group.papers.size == 1) "1 subject" else "${group.papers.size} subjects")
                     if (group.sections.isNotEmpty()) {
                         append(" · section " + group.sections.joinToString(", "))
                     }

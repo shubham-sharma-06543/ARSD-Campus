@@ -242,9 +242,9 @@ internal fun TimetableTab(
             if (unmatched > 0) {
                 item(key = "unmatched_count") {
                     Text(
-                        text = "The sheet had $unmatched " +
-                            (if (unmatched == 1) "entry that did not match any of your papers, so it is"
-                            else "entries that did not match any of your papers, so they are") +
+                        text = "The college's sheet had $unmatched " +
+                            (if (unmatched == 1) "class that did not match any of your subjects, so it is"
+                            else "classes that did not match any of your subjects, so they are") +
                             " not shown.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -439,14 +439,14 @@ internal fun TimetableTab(
                                         putExtra(Intent.EXTRA_STREAM, uri)
                                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     }
-                                    runCatching { context.startActivity(Intent.createChooser(send, "Export Save as a calendar file (.ics) calendar")) }
+                                    runCatching { context.startActivity(Intent.createChooser(send, "Save as a calendar file")) }
                                     showShareDialog = false
                                 } else {
-                                    onMessage("Could not export .ics file.")
+                                    onMessage("The calendar file could not be saved.")
                                 }
                             }
                         }
-                    ) { Text(if (exportingIcs) "Exporting..." else "Save as a calendar file (.ics)") }
+                    ) { Text(if (exportingIcs) "Exporting..." else "Save as a calendar file") }
                     TextButton(onClick = {
                         clipboard.setText(AnnotatedString(shareUri))
                         onMessage("Timetable link copied.")
@@ -482,7 +482,7 @@ internal fun TimetableTab(
                     if (onImportTimetable(importText)) {
                         showImportDialog = false
                     } else {
-                        importError = "Invalid or corrupted timetable code."
+                        importError = "That is not a timetable code. Check it and try again."
                     }
                 }) { Text("Import from a classmate") }
             },
@@ -751,12 +751,12 @@ private fun TimetableSourceCard(sheet: AutoTimetableResult?, loading: Boolean, e
         if (!readAt.isNullOrBlank()) {
             Spacer(Modifier.height(Spacing.hairline))
             Text(
-                text = "Read from the college's sheet $readAt. It is fetched once a day; pull to " +
+                text = "Read from the college's sheet $readAt. The app checks once a day; pull to " +
                     "refresh for a fresh copy.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.semantics(mergeDescendants = true) {
-                    contentDescription = "Sheet read $readAt. Fetched once a day; pull to refresh."
+                    contentDescription = "Sheet read $readAt. Checked once a day; pull to refresh."
                 }
             )
         }
@@ -768,7 +768,7 @@ private fun TimetableSourceCard(sheet: AutoTimetableResult?, loading: Boolean, e
         // so; when the app worked one out from the part and the term it says that instead, because
         // two sentences that contradict each other are worse than none.
         val readFromPortal = if (sheet.semesterWasDerived) {
-            "Your course is read from your portal record. The semester was worked out from your part " +
+            "Your course is read from your portal record. The semester was worked out from the year you are in " +
                 "and the current term, because the portal does not print one" +
                 (if (sheet.semester > 0) ", and is semester ${sheet.semester}." else ".")
         } else {

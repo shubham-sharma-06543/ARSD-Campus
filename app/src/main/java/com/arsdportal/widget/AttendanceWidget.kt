@@ -107,11 +107,11 @@ class AttendanceWidget : AppWidgetProvider() {
             snapshot == null || snapshot.attendance.isEmpty() -> AttendanceWidgetUiModel(
                 label = "ATTENDANCE",
                 percent = "--",
-                count = "Open ARSD Campus to sync",
+                count = "Open ARSD Campus to refresh",
                 detail = null,
                 detailIsWarning = false,
                 stamp = null,
-                contentDescription = "Attendance widget. Open ARSD Campus to sync."
+                contentDescription = "Attendance widget. Open ARSD Campus to refresh."
             )
             else -> {
                 val target = targetPercent.toDouble()

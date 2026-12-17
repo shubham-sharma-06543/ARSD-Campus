@@ -62,7 +62,7 @@ fun YourActionsScreen(state: AppUiState, onOpenWebPortal: (String, String, Boole
                         showsChevron = false,
                         onClick = {
                             onOpenWebPortal(
-                                "Internal assessment confirmation",
+                                "Confirm your internal assessment",
                                 IA_CONFIRM_URL,
                                 true
                             )
@@ -75,7 +75,7 @@ fun YourActionsScreen(state: AppUiState, onOpenWebPortal: (String, String, Boole
                         showsChevron = false,
                         onClick = {
                             onOpenWebPortal(
-                                "Tentative exam form",
+                                "Exam form",
                                 TENTATIVE_FORM_URL,
                                 true
                             )

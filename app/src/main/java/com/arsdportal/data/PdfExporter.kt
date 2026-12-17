@@ -66,15 +66,15 @@ object PdfExporter {
                 )
                 y += 14f
                 val stamp = SimpleDateFormat("d MMM yyyy, h:mm a", Locale.getDefault()).format(Date(snapshot.fetchedAt))
-                canvas.drawText("Synced from the ARSD student portal on $stamp", margin, y, faint)
+                canvas.drawText("Read from the ARSD student portal on $stamp", margin, y, faint)
                 if (snapshot.iaConfirmStatus.isNotBlank()) {
                     y += 13f
-                    canvas.drawText(fitText("IA Portal Status: ${snapshot.iaConfirmStatus}", faint, pageWidth - 2 * margin), margin, y, faint)
+                    canvas.drawText(fitText("Internal marks status on the portal: ${snapshot.iaConfirmStatus}", faint, pageWidth - 2 * margin), margin, y, faint)
                 }
                 if (snapshot.partialWarnings.isNotEmpty()) {
                     y += 13f
                     canvas.drawText(
-                        fitText("Partial sync notes: ${snapshot.partialWarnings.joinToString("; ")}", faint, pageWidth - 2 * margin),
+                        fitText("Not everything could be read: ${snapshot.partialWarnings.joinToString("; ")}", faint, pageWidth - 2 * margin),
                         margin, y, faint
                     )
                 }
@@ -106,10 +106,10 @@ object PdfExporter {
 
                 y += 16f
                 if (y > pageHeight - margin - 60) newPage()
-                canvas.drawText("Marks (IA / Tutorial)", margin, y, bold)
+                canvas.drawText("Marks (internal / tutorial)", margin, y, bold)
                 y += 18f
                 if (snapshot.marks.isEmpty()) {
-                    canvas.drawText("No IA/TU marks published yet.", margin, y, faint)
+                    canvas.drawText("No internal or tutorial marks published yet.", margin, y, faint)
                     y += 15f
                 } else {
                     snapshot.marks.forEach { m ->

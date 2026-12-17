@@ -12,11 +12,11 @@
 <resources>
     <string name="app_name">ARSD Campus</string>
     <string name="attendance_alert_title">उपस्थिति पर ध्यान दें</string>
-    <string name="attendance_alert_body">%1$s प्रतिशत से कम: %2$s</string>
+    <string name="attendance_alert_body">%2$s में उपस्थिति %1$s प्रतिशत से कम है</string>
     <string name="lock_title">ARSD Campus अनलॉक करें</string>
-    <string name="lock_subtitle">अपना रिकॉर्ड देखने के लिए पहले पहचान जाँचें</string>
-    <string name="widget_attendance_label">उपस्थिति</string>
-    <string name="widget_next_class_label">अगली क्लास</string>
+    <string name="lock_subtitle">अपना रिकॉर्ड देखने के लिए फिंगरप्रिंट या फोन का पिन इस्तेमाल करें</string>
+    <string name="widget_attendance_label">उपस्थिति (Attendance)</string>
+    <string name="widget_next_class_label">अगली कक्षा (Next Class)</string>
 
     <!-- Primary tabs -->
     <string name="tab_home">होम</string>
@@ -50,19 +50,11 @@
     <string name="you_connect_note">ये ऐप के बाहर खुलते हैं, आपके ब्राउज़र में या उसी सर्विस के ऐप में.</string>
     <string name="you_actions_title">आपको जो करना है</string>
     <string name="you_actions_no_record">अभी कोई काम बाकी नहीं</string>
-    <string name="you_actions_no_record_hint">ये पोर्टल के वो पेज हैं जो आपको भरने होते हैं. आपका रिकॉर्ड सिंक होते ही ये दिखने लगेंगे.</string>
     <string name="you_details_title">मेरी प्रोफाइल</string>
-    <string name="you_details_subtitle">नाम, रोल नंबर, कोर्स, घर, संपर्क, पता, मेंटर और पेपर</string>
     <string name="you_record_copy_hint">आपका रिकॉर्ड (कॉपी करने के लिए किसी भी जानकारी पर टैप करें)</string>
     <string name="you_section_more">ऐप और अकाउंट</string>
     <string name="you_campus_title">कॉलेज</string>
     <string name="you_campus_subtitle">सर्विस, हेल्प डेस्क, स्कॉलरशिप, सोसाइटी और फोटो</string>
-    <string name="you_no_name">अभी नाम सिंक नहीं हुआ</string>
-    <string name="you_ia_title">इंटरनल असेसमेंट की पुष्टि</string>
-    <string name="you_ia_subtitle">पोर्टल कहता है: %1$s. कॉलेज पोर्टल खुलता है; इस ऐप से कुछ पक्का नहीं होता.</string>
-    <string name="you_ia_subtitle_unknown">पोर्टल ने अभी कुछ नहीं कहा. कॉलेज पोर्टल खुलता है; इस ऐप से कुछ पक्का नहीं होता.</string>
-    <string name="you_tentative_title">टेंटेटिव परीक्षा फॉर्म</string>
-    <string name="you_tentative_subtitle">अगले semester के पेपर का चुनाव. कॉलेज पोर्टल ऐप के अंदर खुलता है.</string>
     <string name="you_credits_title">जिन्होंने मदद की</string>
     <string name="you_credits_subtitle">इस ऐप में किसने मदद की और क्या की</string>
     <string name="you_privacy_title">निजता नीति</string>
@@ -71,49 +63,47 @@
     <string name="you_terms_subtitle">यह ऐप किस काम का है, और क्या नहीं वादा करता</string>
     <string name="you_disclaimer_title">साफ़ बात</string>
     <string name="you_disclaimer_subtitle">यह कॉलेज का ऐप नहीं है, और असली रिकॉर्ड कहाँ मिलेगा</string>
-    <string name="you_papers_subtitle">आपके रजिस्टर्ड पेपर, और उन्हें कौन पढ़ाता है</string>
-    <string name="you_export_title">उपस्थिति और नंबर की PDF बनाएँ</string>
-    <string name="you_export_busy">PDF बन रही है...</string>
-    <string name="you_export_subtitle">बिना इंटरनेट दिखने वाला सारांश बनाएँ</string>
-    <string name="you_export_disabled">अभी कुछ सिंक नहीं हुआ, इसलिए PDF बनाने को कोई रिकॉर्ड नहीं है.</string>
+    <string name="you_export_title">उपस्थिति और अंकों को पीडीएफ में सहेजें</string>
+    <string name="you_export_busy">पीडीएफ बन रही है...</string>
+    <string name="you_export_subtitle">बिना इंटरनेट पढ़ने के लिए एक कॉपी</string>
     <string name="you_mentor_label">मेंटर</string>
-    <string name="you_share_summary">अकादमिक सारांश शेयर करें</string>
-    <string name="you_calendar_title">अकादमिक कैलेंडर और छुट्टियों की लिस्ट</string>
-    <string name="you_calendar_subtitle">session कैलेंडर, semester और छुट्टियों की PDF</string>
+    <string name="you_share_summary">अपनी उपस्थिति और अंक भेजें</string>
+    <string name="you_calendar_title">अकादमिक कैलेंडर और अवकाश सूची</string>
+    <string name="you_calendar_subtitle">कॉलेज कैलेंडर, सेमेस्टर की तारीखें और अवकाश की सूची</string>
     <string name="you_section_campus">कॉलेज</string>
-    <string name="you_services_title">कॉलेज की सर्विस और पोर्टल के फॉर्म</string>
-    <string name="you_services_subtitle">विभाग, लाइब्रेरी, फीस, सवाल-जवाब और शिकायत</string>
-    <string name="you_helpdesk_title">कॉलेज हेल्प डेस्क और ऑफिस के नंबर</string>
-    <string name="you_helpdesk_subtitle">स्ट्रीम हेल्प डेस्क, प्रिंसिपल ऑफिस और ईमेल</string>
-    <string name="you_scholarships_title">स्कॉलरशिप और इनाम</string>
-    <string name="you_scholarships_subtitle">ARSD के इनाम, NSP और e-District पोर्टल</string>
-    <string name="you_societies_title">स्टूडेंट सोसाइटी और क्लब</string>
-    <string name="you_societies_subtitle">कॉलेज की सोसाइटी की लिस्ट</string>
+    <string name="you_services_title">कॉलेज की सेवाएं और पोर्टल फॉर्म</string>
+    <string name="you_services_subtitle">विभाग, पुस्तकालय, फीस, आम सवाल और शिकायतें</string>
+    <string name="you_helpdesk_title">कॉलेज सहायता डेस्क और कार्यालय के संपर्क</string>
+    <string name="you_helpdesk_subtitle">आपके कोर्स की सहायता डेस्क, प्राचार्य कार्यालय और ईमेल</string>
+    <string name="you_scholarships_title">छात्रवृत्ति और पुरस्कार</string>
+    <string name="you_scholarships_subtitle">कॉलेज के पुरस्कार और सरकारी छात्रवृत्ति पोर्टल</string>
+    <string name="you_societies_title">छात्र समितियां और क्लब</string>
+    <string name="you_societies_subtitle">कॉलेज के आधिकारिक क्लब और समितियां</string>
     <string name="you_settings_title">सेटिंग्स</string>
-    <string name="you_settings_subtitle">दिखावट, सूचनाएं, टारगेट, निजता और सिंक</string>
-    <string name="you_update_ready">अपडेट तैयार (version %1$s)</string>
-    <string name="you_check_updates">अपडेट चेक करें</string>
-    <string name="you_checking">चेक हो रहा है...</string>
+    <string name="you_settings_subtitle">रूप, अलर्ट, आपका उपस्थिति लक्ष्य और निजता</string>
+    <string name="you_update_ready">अपडेट तैयार (संस्करण %1$s)</string>
+    <string name="you_check_updates">अपडेट जांचें</string>
+    <string name="you_checking">जांच हो रही है...</string>
     <string name="you_update_subtitle_ready">देखें क्या बदला और इंस्टॉल करें</string>
-    <string name="you_update_subtitle_newest">आपके पास सबसे नया version है.</string>
-    <string name="you_update_subtitle_ask">देखें कि नया version आया है या नहीं</string>
-    <string name="you_about_title">ARSD Campus के बारे में</string>
-    <string name="you_about_subtitle">किसने बनाया, क्यों बनाया, और उनसे बात कैसे करें</string>
-    <string name="you_logout_title">लॉग आउट</string>
-    <string name="you_logout_subtitle">इस फोन से लॉगिन और सारा सिंक किया हुआ डेटा हट जाएगा</string>
-    <string name="you_logout_confirm_title">ARSD Campus से लॉग आउट करें?</string>
-    <string name="you_logout_confirm_body">इससे इस फोन से सहेजा हुआ पासवर्ड, पोर्टल का session, उपस्थिति, नंबर और टाइमटेबल हट जाएंगे.</string>
+    <string name="you_update_subtitle_newest">आपके पास सबसे नया संस्करण है।</string>
+    <string name="you_update_subtitle_ask">देखें कि नया संस्करण तैयार है या नहीं</string>
+    <string name="you_about_title">ऐप के बारे में, निजता नीति और शर्तें</string>
+    <string name="you_about_subtitle">किसने बनाया, क्या बदला, निजता, शर्तें और जांच</string>
+    <string name="you_logout_title">साइन आउट</string>
+    <string name="you_logout_subtitle">साइन आउट करता है और इस फोन पर सहेजा सब कुछ हटा देता है</string>
+    <string name="you_logout_confirm_title">ARSD Campus से साइन आउट करें?</string>
+    <string name="you_logout_confirm_body">इससे आपका सहेजा पासवर्ड, कॉलेज का साइन-इन, और इस फोन पर सहेजी उपस्थिति, अंक और समय-सारणी हट जाएंगे।</string>
     <string name="you_legal_title">कानूनी नीतियां और शर्तें</string>
     <string name="you_legal_subtitle">निजता, शर्तें, अस्वीकरण और अनुमतियां</string>
     <string name="you_cancel">रद्द करें</string>
     <string name="you_record_title">आपका रिकॉर्ड</string>
-    <string name="you_record_empty">अभी कुछ सिंक नहीं हुआ, इसलिए दिखाने को कोई रिकॉर्ड नहीं है.</string>
+    <string name="you_record_empty">ऐप ने अभी आपका रिकॉर्ड नहीं पढ़ा, इसलिए दिखाने के लिए कुछ नहीं है।</string>
     <string name="you_close">बंद करें</string>
     <string name="you_show_more">जो जानकारी नहीं भरी है वो दिखाएँ (%1$d)</string>
     <string name="you_hide_more">जो जानकारी नहीं भरी है वो छिपाएँ</string>
     <string name="you_photo_description">आपकी फोटो</string>
-    <string name="you_signature_description">आपके साइन</string>
-    <string name="you_open_record">पूरा रिकॉर्ड खोलें</string>
+    <string name="you_signature_description">आपका हस्ताक्षर</string>
+    <string name="you_open_record">अपना पूरा रिकॉर्ड खोलें</string>
 
 
     <!-- Welcome, the first screen. Short on purpose: a reader hears these lines before it can act. -->
@@ -142,8 +132,8 @@
     <string name="login_signing_in">लॉगिन हो रहा है</string>
     <string name="login_view_saved">सहेजा हुआ रिकॉर्ड बिना इंटरनेट देखें</string>
     <string name="login_cancel">रद्द करें</string>
-    <string name="login_reset_password">पासवर्ड बनाएँ / रीसेट करें</string>
-    <string name="login_portal_index">पोर्टल की लिस्ट</string>
+    <string name="login_reset_password">पासवर्ड बनाएं या रीसेट करें</string>
+    <string name="login_portal_index">पोर्टल का होम पेज</string>
     <string name="login_official_portal">असली पोर्टल</string>
     <string name="login_about">ऐप के बारे में</string>
     <string name="login_remember">रोल नंबर और नाम याद रखें</string>
@@ -164,7 +154,7 @@
     <string name="login_help_hide">मदद छिपाएँ</string>
     <string name="login_try_again">फिर कोशिश करें</string>
     <string name="login_help_title">पोर्टल में लॉगिन कैसे होता है</string>
-    <string name="login_help_body">1. अपना रोल नंबर (जैसे 24/12345) और पूरा नाम वैसा ही डालें जैसा कॉलेज में लिखा है.\n2. पहली बार लॉगिन कर रहे हैं तो \'पासवर्ड बनाएँ / रीसेट करें\' पर टैप करके पोर्टल का पासवर्ड बनाएँ.\n3. फिर भी लॉगिन न हो तो कॉलेज के स्टूडेंट हेल्प डेस्क या एडमिन ऑफिस से मिलें.</string>
+    <string name="login_help_body">1. अपना रोल नंबर (जैसे 24/12345) और पूरा नाम वैसे ही भरें जैसे कॉलेज ने दर्ज किया है।\n2. पहली बार साइन इन कर रहे हैं तो पासवर्ड बनाएं या रीसेट करें दबाएं और पोर्टल का पासवर्ड बनाएं।\n3. फिर भी साइन इन न हो तो कॉलेज की छात्र सहायता डेस्क या कार्यालय से मिलें।</string>
     <string name="login_subtitle">कॉलेज रोल नंबर से लॉगिन करें</string>
 
 
@@ -189,14 +179,14 @@
     <string name="settings_text_size">टेक्स्ट का साइज़</string>
     <string name="settings_text_size_hint">इस ऐप में टेक्स्ट कितना बड़ा दिखे. यह फोन के अपने साइज़ के ऊपर है.</string>
     <string name="settings_reduce_motion">एनिमेशन बंद</string>
-    <string name="settings_reduce_motion_hint">ऐप की चलती-फिरती चीज़ें रुक जाती हैं. बार और कार्ड वही वैल्यू दिखाते हैं, बस वो खिसकते नहीं, सीधे पहुँच जाते हैं.</string>
+    <string name="settings_reduce_motion_hint">ऐप की एनिमेशन बंद करता है। बार और कार्ड वही आंकड़े दिखाते हैं; वे चलते नहीं, सीधे दिख जाते हैं।</string>
     <string name="settings_notifications_blocked">Android ने सूचनाएं चालू नहीं करने दीं, इसलिए ये स्विच कुछ नहीं भेज पाएंगे. इन्हें फोन की ऐप सेटिंग्स में चालू कर सकते हैं.</string>
     <string name="settings_high_contrast">ज़्यादा साफ़ रंग</string>
     <string name="settings_high_contrast_hint">टेक्स्ट और लाइनें ज़्यादा साफ़ दिखती हैं.</string>
     <string name="settings_shortage_alerts">उपस्थिति अलर्ट और हफ्ते का सारांश</string>
-    <string name="settings_shortage_alerts_hint">जब कोई सब्जेक्ट आपके टारगेट से नीचे जाए तो चेतावनी, और हफ्ते में एक बार सारांश.</string>
+    <string name="settings_shortage_alerts_hint">जब कोई विषय आपके तय लक्ष्य से नीचे जाए, तब चेतावनी, और हर हफ्ते एक सारांश।</string>
     <string name="settings_exam_reminders">परीक्षा रिमाइंडर</string>
-    <string name="settings_exam_reminders_hint">जिस परीक्षा को ऐप ने आपके पेपर से मिलाया, उससे 36 घंटे पहले एक रिमाइंडर.</string>
+    <string name="settings_exam_reminders_hint">आपके किसी विषय की परीक्षा से 36 घंटे पहले एक रिमाइंडर।</string>
     <string name="settings_notifications">सूचनाएं</string>
     <string name="settings_record_changes">मेरे रिकॉर्ड में बदलाव</string>
     <string name="settings_record_changes_hint">जब जाँच में उपस्थिति, नंबर या परीक्षा में बदलाव मिले तो एक बार शांति से बताना. जब कुछ न मिले तो कभी नहीं.</string>
@@ -220,9 +210,9 @@
     <string name="home_tile_exams">परीक्षा</string>
     <string name="home_tile_syllabus">सिलेबस</string>
     <string name="home_tile_marks">नंबर</string>
-    <string name="home_tile_marks_sub">इंटरनल असेसमेंट</string>
-    <string name="home_tile_notes">नोट्स और PYQ</string>
-    <string name="home_tile_notes_sub">नोट्स और पुराने पेपर</string>
+    <string name="home_tile_marks_sub">क्लास टेस्ट और इंटरनल अंक</string>
+    <string name="home_tile_notes">नोट्स और पिछले साल के पेपर</string>
+    <string name="home_tile_notes_sub">आपके विषयों के लिए</string>
     <string name="home_refresh_records">कॉलेज रिकॉर्ड रिफ्रेश करें</string>
     <!-- The notices source filter. Counts are in the label because the number is the reason to pick
          one source over another. -->
@@ -240,8 +230,8 @@
     <string name="notices_share">सूचना शेयर करें %1$s</string>
     <string name="notices_empty_title">कोई सूचना नहीं आई</string>
     <string name="notices_empty_filtered">ऐसी कोई सूचना नहीं</string>
-    <string name="notices_empty_offline">आप ऑफ़लाइन हैं और अभी कोई सूचना सहेजी नहीं गई. इंटरनेट से जुड़कर रिफ्रेश करें.</string>
-    <string name="notices_empty_first_run">नीचे खींचें या रिफ्रेश पर टैप करें, फिर arsdcollege.ac.in से सूचनाएं आएंगी.</string>
+    <string name="notices_empty_offline">आप ऑफलाइन हैं और अभी कोई सूचना सहेजी नहीं गई है। इंटरनेट से जुड़ें, फिर रीफ्रेश करें।</string>
+    <string name="notices_empty_first_run">arsdcollege.ac.in से सूचनाएं लाने के लिए नीचे खींचें या रीफ्रेश दबाएं।</string>
     <string name="notices_empty_filtered_body">खोज मिटाकर देखें या सोर्स या कैटेगरी बदलें.</string>
     <string name="notices_action_refresh">रिफ्रेश</string>
     <string name="notices_action_reset">फिल्टर हटाएँ</string>
@@ -251,7 +241,7 @@
     <string name="notices_source_du">DU Exams</string>
     <string name="home_tile_syllabus_sub">कोर्स और सब्जेक्ट</string>
     <!-- %1$d is the number of syllabus documents found for the course. -->
-    <string name="home_tile_syllabus_count">कोर्स के लिए %1$d</string>
+    <string name="home_tile_syllabus_count">आपके कोर्स के लिए %1$d</string>
 
     <string name="home_notifications">सूचनाएं</string>
     <string name="home_updates">अपडेट</string>
@@ -270,4 +260,14 @@
 
     <!-- The opening, between the launcher icon and the app. -->
     <string name="opening_tagline">उपस्थिति, नंबर, टाइमटेबल और सूचनाएं, कॉलेज पोर्टल से.</string>
+    <string name="you_actions_no_record_hint">ये कॉलेज पोर्टल के वे पेज हैं जो आपको खुद भरने हैं। ऐप आपका रिकॉर्ड पढ़ लेगा, तब ये दिखेंगे।</string>
+    <string name="you_export_disabled">ऐप ने अभी आपका रिकॉर्ड नहीं पढ़ा, इसलिए सहेजने के लिए कुछ नहीं है।</string>
+    <string name="you_papers_subtitle">जिन विषयों में आपका रजिस्ट्रेशन है, और उन्हें कौन पढ़ाता है</string>
+    <string name="you_details_subtitle">नाम, रोल नंबर, कोर्स, परिवार, संपर्क, पता, मेंटर और विषय</string>
+    <string name="you_ia_title">अपना इंटरनल असेसमेंट कन्फर्म करें</string>
+    <string name="you_ia_subtitle">पोर्टल कहता है: %1$s. यह कॉलेज पोर्टल खोलता है, जहां आप अपने अंक कन्फर्म करते हैं; ऐप आपकी तरफ से कुछ कन्फर्म नहीं करता।</string>
+    <string name="you_ia_subtitle_unknown">पोर्टल ने अभी कुछ नहीं कहा। यह कॉलेज पोर्टल खोलता है, जहां आप अपने अंक कन्फर्म करते हैं; ऐप आपकी तरफ से कुछ कन्फर्म नहीं करता।</string>
+    <string name="you_tentative_title">अगले सेमेस्टर का परीक्षा फॉर्म</string>
+    <string name="you_tentative_subtitle">अगले सेमेस्टर के लिए अपने विषय चुनें। कॉलेज पोर्टल ऐप के अंदर खुलता है।</string>
+    <string name="you_no_name">अभी नाम नहीं पढ़ा गया</string>
 </resources>

@@ -58,7 +58,7 @@ class PortalClient(private val http: NetworkClient = NetworkClient()) {
         } catch (e: PortalUnavailableException) {
             if (e.finalUrl.contains("Generate_Std_Password", ignoreCase = true)) {
                 throw LoginFailedException(
-                    "Invalid roll number, student name, or password. Check your details or use Generate / reset password."
+                    "The college did not accept your roll number, name or password. Check them, or create or reset your password."
                 )
             }
             throw e
@@ -85,13 +85,13 @@ class PortalClient(private val http: NetworkClient = NetworkClient()) {
         val url = finalUrl.lowercase(Locale.US)
         return when {
             url.contains("generate_std_password") ->
-                "Invalid roll number, name, or password. Check your details or generate your password on the portal."
+                "The college did not accept your roll number, name or password. Check them, or create your password on the portal."
             html.contains("invalid", ignoreCase = true) || html.contains("incorrect", ignoreCase = true) ->
-                "Invalid roll number, name, or password."
+                "The college did not accept your roll number, name or password."
             html.contains("txtpassword", ignoreCase = true) ->
-                "Invalid roll number, name, or password."
+                "The college did not accept your roll number, name or password."
             else ->
-                "The college portal did not accept your login. Please verify your details and try again."
+                "The college did not accept your sign-in. Check your details and try again."
         }
     }
 
@@ -193,7 +193,7 @@ class PortalClient(private val http: NetworkClient = NetworkClient()) {
      */
     private fun studentAddress(path: String): String {
         val resolved = runCatching { URL(URL(URL_STUDENT), path).toString() }.getOrNull()
-            ?: throw PortalUnavailableException("The app could not build the address of that page.")
+            ?: throw PortalUnavailableException("The app could not open that page.")
         if (!ExamHosts.allows(resolved)) {
             throw PortalUnavailableException(
                 "The app stopped a request to a site it does not read from. Try again, and if it keeps happening, sign in again."

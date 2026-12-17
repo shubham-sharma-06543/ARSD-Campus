@@ -123,7 +123,7 @@ internal fun StudyAndPyqTab(
             }
             if (state.isOffline) {
                 StatusBanner(
-                    message = "You are offline — cached PDFs open normally, search needs internet",
+                    message = "You are offline. Saved PDFs open normally; search needs internet.",
                     isError = false,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )

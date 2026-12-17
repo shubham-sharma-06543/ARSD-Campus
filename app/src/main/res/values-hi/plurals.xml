@@ -51,10 +51,6 @@
         <item quantity="one">%1$d शीट</item>
         <item quantity="other">%1$d शीट</item>
     </plurals>
-    <plurals name="nep_sheets">
-        <item quantity="one">%1$d NEP शीट</item>
-        <item quantity="other">%1$d NEP शीट</item>
-    </plurals>
     <plurals name="pages">
         <item quantity="one">%1$d पेज</item>
         <item quantity="other">%1$d पेज</item>

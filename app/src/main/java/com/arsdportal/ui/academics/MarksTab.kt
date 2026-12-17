@@ -69,9 +69,9 @@ internal fun MarksTab(
                             else -> "No marks published yet"
                         },
                         body = when {
-                            neverRead -> "Read your record from the college portal to see internal assessment, tutorial and class test marks."
+                            neverRead -> "Refresh to read your marks from the college portal: internal marks, tutorials and class tests."
                             failed -> "The portal did not answer with your marks. The next read will try again, and nothing saved has been removed."
-                            else -> "Internal assessment, tutorial, and class test marks will appear here once uploaded by your department."
+                            else -> "Your internal marks, tutorials and class tests will appear here once your department uploads them."
                         },
                         actionLabel = "Refresh",
                         onAction = onRefresh
@@ -169,7 +169,7 @@ internal fun MarksTab(
                                 .padding(end = Spacing.insideCard)
                         ) {
                             Text(
-                                text = "$publishedCount of ${mergedRows.size} ${if (mergedRows.size == 1) "paper" else "papers"} ${if (publishedCount == 1) "has" else "have"} marks",
+                                text = "$publishedCount of ${mergedRows.size} ${if (mergedRows.size == 1) "subject" else "subjects"} ${if (publishedCount == 1) "has" else "have"} marks",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -181,14 +181,14 @@ internal fun MarksTab(
             // app: every mark is the college's own figure, read from the page.
             item(key = "marks_source") {
                 Text(
-                    text = "Marks are read from the college page. The app calculates none of them.",
+                    text = "These marks come from the college page. The app does not work any of them out.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
                         .fillMaxWidth()
                         .semantics(mergeDescendants = true) {
                             contentDescription =
-                                "Marks are read from the college page. The app calculates none of them."
+                                "These marks come from the college page. The app does not work any of them out."
                         }
                 )
             }
@@ -218,12 +218,12 @@ internal fun MarksTab(
                     }
                 }
             }
-            item(key = "marks_papers_hdr") { SectionHeader("Your papers") }
+            item(key = "marks_papers_hdr") { SectionHeader("Your subjects") }
             items(mergedRows, key = { it.first }) { (_, m) ->
                 CleanSurfaceCard {
                     Text(
                         text = m.paperName.ifBlank {
-                            if (m.paperCode.isNotBlank()) "Paper ${m.paperCode}" else "Paper"
+                            if (m.paperCode.isNotBlank()) "Subject ${m.paperCode}" else "Subject"
                         },
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface

@@ -80,7 +80,7 @@ internal val libraryAndStudyLinks = listOf(
 )
 
 private val portalAndExamLinks = listOf(
-    OfficialLink("Online Fee Payment", "Pay college fees via bank/UPI in browser tab", CollegeWebsiteClient.ARSD_FEE_PAYMENT_URL, externalBrowserOnly = true),
+    OfficialLink("Online Fee Payment", "Pay college fees by bank or UPI in your browser", CollegeWebsiteClient.ARSD_FEE_PAYMENT_URL, externalBrowserOnly = true),
     OfficialLink("DU Official Results", "Check semester statement of marks", CollegeWebsiteClient.DU_RESULTS_URL),
     OfficialLink("DU Samarth Student Portal", "Admit cards, exam forms & marksheets", CollegeWebsiteClient.DU_SAMARTH_URL),
     OfficialLink("DU Revaluation Portal", "Apply for re-evaluation or rechecking", CollegeWebsiteClient.DU_REVALUATION_URL),

@@ -225,8 +225,8 @@ fun InAppWebScreen(
                             if (url.equals("about:blank", ignoreCase = true)) return true
                             if (!url.startsWith("https://", ignoreCase = true)) {
                                 view?.stopLoading()
-                                onMessage("Blocked a redirect to an insecure page.")
-                                loadError = "That page tried to open an insecure address, so it was blocked."
+                                onMessage("Stopped: the page tried to open an unsafe address.")
+                                loadError = "That page tried to open an unsafe address, so it was stopped."
                                 return false
                             }
                             // Off the college's own sites the view does not go, however it got
@@ -282,7 +282,7 @@ fun InAppWebScreen(
                                 return true
                             }
                             if (scheme != "https") {
-                                onMessage("That link led to an unsecured page, so it was not opened.")
+                                onMessage("That link led to an unsafe page, so it was not opened.")
                                 return true
                             }
                             if (!PortalHosts.isAllowed(urlStr)) {
