@@ -54,6 +54,7 @@ import com.arsdportal.ui.feed.FeedPostDialog
 import com.arsdportal.ui.feed.NoticesWithChannel
 import com.arsdportal.ui.home.HomeScreen
 import com.arsdportal.ui.profile.ProfileScreen
+import com.arsdportal.ui.profile.WellbeingScreen
 import com.arsdportal.ui.navigation.BottomTabBar
 import com.arsdportal.ui.theme.ArsdCampusTheme
 import com.arsdportal.ui.theme.ArsdIcons
@@ -497,6 +498,23 @@ class RenderDirect {
                 onOpenDocument = {},
                 onOpenWebPortal = { _, _, _ -> }
             )
+        }
+    }
+
+    // The screens the earlier passes never looked at. Wellbeing first: it is reachable from the
+    // You tab and it is all cards and long prose, which is where a palette is most likely to go
+    // wrong without anyone noticing.
+    @Test
+    fun wellbeing() = render("wellbeing") {
+        AppFrame("Wellbeing", PrimaryTab.PROFILE) {
+            WellbeingScreen(onOpenWebPortal = { _, _, _ -> }, onMessage = {})
+        }
+    }
+
+    @Test
+    fun wellbeingDark() = render("wellbeing-dark", ThemeMode.DARK, family = ThemeFamily.MONSOON) {
+        AppFrame("Wellbeing", PrimaryTab.PROFILE) {
+            WellbeingScreen(onOpenWebPortal = { _, _, _ -> }, onMessage = {})
         }
     }
 
