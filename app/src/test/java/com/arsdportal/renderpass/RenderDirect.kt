@@ -44,6 +44,7 @@ import com.arsdportal.data.NoticeCategory
 import com.arsdportal.data.PaperAttendance
 import com.arsdportal.data.Profile
 import com.arsdportal.data.Snapshot
+import com.arsdportal.data.ThemeFamily
 import com.arsdportal.data.ThemeMode
 import com.arsdportal.ui.academics.ExamsTab
 import com.arsdportal.ui.academics.TimetableTab
@@ -54,6 +55,7 @@ import com.arsdportal.ui.feed.NoticesWithChannel
 import com.arsdportal.ui.home.HomeScreen
 import com.arsdportal.ui.profile.ProfileScreen
 import com.arsdportal.ui.theme.ArsdCampusTheme
+import com.arsdportal.ui.theme.ThemeGalleryScreen
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -117,6 +119,7 @@ class RenderDirect {
         name: String,
         theme: ThemeMode = ThemeMode.LIGHT,
         fontScale: Float = 1f,
+        family: ThemeFamily = ThemeFamily.DEFAULT,
         content: @Composable () -> Unit
     ) {
         // The app's own rule, mirrored here so the picture cannot flatter the layout: above 1.3
@@ -129,7 +132,7 @@ class RenderDirect {
                     androidx.compose.ui.platform.LocalDensity provides
                         androidx.compose.ui.unit.Density(base.density, fontScale = fontScale)
                 ) {
-                    ArsdCampusTheme(themeMode = theme) { content() }
+                    ArsdCampusTheme(themeMode = theme, family = family) { content() }
                 }
             }
             pump(400)
@@ -664,5 +667,186 @@ class RenderDirect {
         } catch (t: Throwable) {
             println("RENDER-FAIL|app-icon-512|${t.javaClass.simpleName}: ${t.message}")
         }
+    }
+
+    // ---------------------------------------------------------------- every theme, on the screen
+    //
+    // One render per theme, so a theme is looked at rather than assumed: the same Home screen in
+    // each look, plus the picker itself. These are the pictures the theme work was judged on.
+
+    @Test
+    fun themeCampusLight() = render("theme-campus-light") {
+        AppFrame("Home", PrimaryTab.HOME) {
+            HomeScreen(
+                state = demoState,
+                onRefresh = {},
+                onSelectTab = {},
+                onOpenUpdates = {},
+                onOpenAcademicsTab = {},
+                onOpenDocument = {},
+                onSignInAgain = {},
+                onDownloadBytes = null,
+                onOpenNotice = {},
+                onOpenUpdateDialog = {},
+                onDismissUpdateBanner = {},
+                onRefreshEvents = {}
+            )
+        }
+    }
+
+    @Test
+    fun themeMidnightDark() = render("theme-midnight-dark", ThemeMode.DARK, family = ThemeFamily.MIDNIGHT) {
+        AppFrame("Home", PrimaryTab.HOME) {
+            HomeScreen(
+                state = demoState,
+                onRefresh = {},
+                onSelectTab = {},
+                onOpenUpdates = {},
+                onOpenAcademicsTab = {},
+                onOpenDocument = {},
+                onSignInAgain = {},
+                onDownloadBytes = null,
+                onOpenNotice = {},
+                onOpenUpdateDialog = {},
+                onDismissUpdateBanner = {},
+                onRefreshEvents = {}
+            )
+        }
+    }
+
+    @Test
+    fun themeAuroraLight() = render("theme-aurora-light", family = ThemeFamily.AURORA) {
+        AppFrame("Home", PrimaryTab.HOME) {
+            HomeScreen(
+                state = demoState,
+                onRefresh = {},
+                onSelectTab = {},
+                onOpenUpdates = {},
+                onOpenAcademicsTab = {},
+                onOpenDocument = {},
+                onSignInAgain = {},
+                onDownloadBytes = null,
+                onOpenNotice = {},
+                onOpenUpdateDialog = {},
+                onDismissUpdateBanner = {},
+                onRefreshEvents = {}
+            )
+        }
+    }
+
+    @Test
+    fun themeSunriseLight() = render("theme-sunrise-light", family = ThemeFamily.SUNRISE) {
+        AppFrame("Home", PrimaryTab.HOME) {
+            HomeScreen(
+                state = demoState,
+                onRefresh = {},
+                onSelectTab = {},
+                onOpenUpdates = {},
+                onOpenAcademicsTab = {},
+                onOpenDocument = {},
+                onSignInAgain = {},
+                onDownloadBytes = null,
+                onOpenNotice = {},
+                onOpenUpdateDialog = {},
+                onDismissUpdateBanner = {},
+                onRefreshEvents = {}
+            )
+        }
+    }
+
+    @Test
+    fun themeGraphiteDark() = render("theme-graphite-dark", ThemeMode.DARK, family = ThemeFamily.GRAPHITE) {
+        AppFrame("Home", PrimaryTab.HOME) {
+            HomeScreen(
+                state = demoState,
+                onRefresh = {},
+                onSelectTab = {},
+                onOpenUpdates = {},
+                onOpenAcademicsTab = {},
+                onOpenDocument = {},
+                onSignInAgain = {},
+                onDownloadBytes = null,
+                onOpenNotice = {},
+                onOpenUpdateDialog = {},
+                onDismissUpdateBanner = {},
+                onRefreshEvents = {}
+            )
+        }
+    }
+
+    @Test
+    fun themeVerdantLight() = render("theme-verdant-light", family = ThemeFamily.VERDANT) {
+        AppFrame("Home", PrimaryTab.HOME) {
+            HomeScreen(
+                state = demoState,
+                onRefresh = {},
+                onSelectTab = {},
+                onOpenUpdates = {},
+                onOpenAcademicsTab = {},
+                onOpenDocument = {},
+                onSignInAgain = {},
+                onDownloadBytes = null,
+                onOpenNotice = {},
+                onOpenUpdateDialog = {},
+                onDismissUpdateBanner = {},
+                onRefreshEvents = {}
+            )
+        }
+    }
+
+    @Test
+    fun themeOrchidDark() = render("theme-orchid-dark", ThemeMode.DARK, family = ThemeFamily.ORCHID) {
+        AppFrame("Home", PrimaryTab.HOME) {
+            HomeScreen(
+                state = demoState,
+                onRefresh = {},
+                onSelectTab = {},
+                onOpenUpdates = {},
+                onOpenAcademicsTab = {},
+                onOpenDocument = {},
+                onSignInAgain = {},
+                onDownloadBytes = null,
+                onOpenNotice = {},
+                onOpenUpdateDialog = {},
+                onDismissUpdateBanner = {},
+                onRefreshEvents = {}
+            )
+        }
+    }
+
+    @Test
+    fun themeGallery() = render("theme-gallery") {
+        ThemeGalleryScreen(
+            currentFamily = ThemeFamily.CAMPUS,
+            themeMode = ThemeMode.LIGHT,
+            highContrast = false,
+            onSelectFamily = {},
+            onSelectThemeMode = {},
+            onSetHighContrast = {}
+        )
+    }
+
+    @Test
+    fun themeGalleryLargeTextDark() = render("theme-gallery-large-text-dark", ThemeMode.DARK, fontScale = 2f) {
+        ThemeGalleryScreen(
+            currentFamily = ThemeFamily.MIDNIGHT,
+            themeMode = ThemeMode.DARK,
+            highContrast = false,
+            onSelectFamily = {},
+            onSelectThemeMode = {},
+            onSetHighContrast = {}
+        )
+    }
+
+    @Test
+    fun themeGalleryHighContrast() = render("theme-gallery-high-contrast", family = ThemeFamily.GRAPHITE) {
+        ThemeGalleryScreen(
+            currentFamily = ThemeFamily.GRAPHITE,
+            themeMode = ThemeMode.LIGHT,
+            highContrast = true,
+            onSelectFamily = {},
+            onSelectThemeMode = {},
+            onSetHighContrast = {}
+        )
     }
 }

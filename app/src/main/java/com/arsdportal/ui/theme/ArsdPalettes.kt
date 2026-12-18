@@ -368,9 +368,9 @@ object ArsdThemes {
         val onSurfaceVariant = inkOn(surfaceVariant, preferLight = dark, minimum = BODY_TEXT)
 
         val accentTone = if (dark) seeds.darkAccent else seeds.lightAccent
-        val primary = ensureContrast(
+        val primary = ensureAcross(
             hsl(seeds.primary, seeds.primarySat * if (dark) 0.82f else 1f, accentTone),
-            surface,
+            listOf(surface, background),
             BODY_TEXT
         )
         val onPrimary = inkOn(primary, preferLight = luminance(primary) < 0.45, minimum = BODY_TEXT)
@@ -378,18 +378,18 @@ object ArsdThemes {
         val onPrimaryContainer = inkOn(primaryContainer, preferLight = dark, minimum = BODY_TEXT)
         val inversePrimary = hsl(seeds.primary, seeds.primarySat * 0.6f, if (dark) 0.78f else 0.30f)
 
-        val secondary = ensureContrast(
+        val secondary = ensureAcross(
             hsl(seeds.secondary, seeds.secondarySat * if (dark) 0.9f else 1f, if (dark) 0.74f else 0.42f),
-            surface,
+            listOf(surface, background),
             BODY_TEXT
         )
         val onSecondary = inkOn(secondary, preferLight = luminance(secondary) < 0.45, minimum = BODY_TEXT)
         val secondaryContainer = hsl(seeds.secondary, seeds.secondarySat * 0.5f, if (dark) 0.26f else 0.91f)
         val onSecondaryContainer = inkOn(secondaryContainer, preferLight = dark, minimum = BODY_TEXT)
 
-        val tertiary = ensureContrast(
+        val tertiary = ensureAcross(
             hsl(seeds.tertiary, seeds.tertiarySat * if (dark) 0.9f else 1f, if (dark) 0.74f else 0.37f),
-            surface,
+            listOf(surface, background),
             BODY_TEXT
         )
         val onTertiary = inkOn(tertiary, preferLight = luminance(tertiary) < 0.45, minimum = BODY_TEXT)
@@ -397,14 +397,14 @@ object ArsdThemes {
         val onTertiaryContainer = inkOn(tertiaryContainer, preferLight = dark, minimum = BODY_TEXT)
 
         val errorBase = hsl(6f, 0.70f, if (dark) 0.72f else 0.40f)
-        val error = ensureContrast(errorBase, surface, BODY_TEXT)
+        val error = ensureAcross(errorBase, listOf(surface, background), BODY_TEXT)
         val onError = inkOn(error, preferLight = luminance(error) < 0.45, minimum = BODY_TEXT)
         val errorContainer = hsl(6f, 0.50f, if (dark) 0.26f else 0.93f)
         val onErrorContainer = inkOn(errorContainer, preferLight = dark, minimum = BODY_TEXT)
 
-        val outline = ensureContrast(
+        val outline = ensureAcross(
             hsl(seeds.neutral, seeds.neutralSat * 1.6f, if (dark) 0.50f else 0.64f),
-            surface,
+            listOf(surface, background),
             LARGE_TEXT
         )
         val outlineVariant = hsl(seeds.neutral, seeds.neutralSat, if (dark) 0.24f else 0.86f)
@@ -475,13 +475,20 @@ object ArsdThemes {
         val surface = scheme.surface
         val successTone = if (dark) 0.70f else 0.34f
         val warningTone = if (dark) 0.76f else 0.35f
-        var success = ensureContrast(hsl(seeds.successHue, seeds.successSat, successTone), surface, BODY_TEXT)
-        var warning = ensureContrast(hsl(seeds.warningHue, seeds.warningSat, warningTone), surface, BODY_TEXT)
         val successContainer = hsl(seeds.successHue, seeds.successSat * 0.35f, if (dark) 0.24f else 0.92f)
         val warningContainer = hsl(seeds.warningHue, seeds.warningSat * 0.35f, if (dark) 0.24f else 0.93f)
-        // The badge in the app draws the colour on its own container, so that pair is checked too.
-        success = ensureContrast(success, successContainer, BODY_TEXT)
-        warning = ensureContrast(warning, warningContainer, BODY_TEXT)
+        // The badge in the app draws the colour on its own container, so that pair is checked too,
+        // alongside the page and a card, because all three are places this colour is used as text.
+        val success = ensureAcross(
+            hsl(seeds.successHue, seeds.successSat, successTone),
+            listOf(surface, scheme.background, successContainer),
+            BODY_TEXT
+        )
+        val warning = ensureAcross(
+            hsl(seeds.warningHue, seeds.warningSat, warningTone),
+            listOf(surface, scheme.background, warningContainer),
+            BODY_TEXT
+        )
         return ArsdSemanticColors(
             success = success,
             onSuccess = inkOn(success, preferLight = luminance(success) < 0.45, minimum = BODY_TEXT),
@@ -502,7 +509,7 @@ object ArsdThemes {
      * Each theme names its own two ends, and the text on it is chosen against the harder of the
      * two rather than tinted with alpha, so the words stay readable on both ends of the gradient.
      */
-    private fun heroFor(family: ThemeFamily, scheme: ColorScheme, dark: Boolean, seeds: Seeds): HeroStyle {
+    private fun heroFor(family: ThemeFamily, scheme: ColorScheme, dark: Boolean): HeroStyle {
         val pattern = traitsOf(family).heroPattern
         val start: Color
         val end: Color
@@ -566,6 +573,24 @@ object ArsdThemes {
             onHeroMuted = onHeroMuted,
             pattern = pattern
         )
+    }
+
+    /**
+     * [color] pushed until it passes on every one of [backgrounds].
+     *
+     * The page, a card and a container sit at different tones, so a colour checked against the
+     * card alone can be a hair short on the page behind it. This repeats the correction until the
+     * colour clears all of them, which matters most at the 3:1 edge of a control where the margin
+     * is thin by design.
+     */
+    private fun ensureAcross(color: Color, backgrounds: List<Color>, minimum: Double): Color {
+        var current = color
+        repeat(4) {
+            for (background in backgrounds) {
+                current = ensureContrast(current, background, minimum)
+            }
+        }
+        return current
     }
 
     /** One ink that passes on every one of [backgrounds]. */
@@ -659,7 +684,7 @@ object ArsdThemes {
         } else {
             semanticFor(base, dark, seeds, family)
         }
-        val hero = heroFor(family, colors, dark, seeds)
+        val hero = heroFor(family, colors, dark)
         return ArsdThemeSpec(
             family = family,
             dark = dark,
