@@ -109,7 +109,10 @@ import com.arsdportal.ui.profile.AboutScreen
 import com.arsdportal.ui.profile.LegalScreen
 import com.arsdportal.ui.profile.AcademicCalendarScreen
 import com.arsdportal.ui.profile.CampusLinksScreen
+import com.arsdportal.ui.profile.AdmissionsScreen
+import com.arsdportal.ui.profile.CollegeInfoScreen
 import com.arsdportal.ui.profile.CommitteesScreen
+import com.arsdportal.ui.profile.ResearchScreen
 import com.arsdportal.ui.profile.FacilitiesScreen
 import com.arsdportal.ui.profile.LibraryScreen
 import com.arsdportal.ui.profile.HelpDeskScreen
@@ -927,6 +930,9 @@ fun MainAppScaffold(
                     onOpenWellbeing = { navigateOnce(AppRoute.Wellbeing) },
                     onOpenLibrary = { navigateOnce(AppRoute.Library) },
                     onOpenAdmitCard = { navigateOnce(AppRoute.AdmitCard) },
+                    onOpenAdmissions = { navigateOnce(AppRoute.Admissions) },
+                    onOpenResearch = { navigateOnce(AppRoute.Research) },
+                    onOpenCollege = { navigateOnce(AppRoute.CollegeProfile) },
                     onOpenCommittees = { navigateOnce(AppRoute.Committees) },
                     onOpenFacilities = { navigateOnce(AppRoute.Facilities) },
                     onOpenResults = { navigateOnce(AppRoute.Results) },
@@ -936,6 +942,9 @@ fun MainAppScaffold(
                     onOpenUpdateDialog = onOpenUpdateDialog,
                     onOpenThemeGallery = onOpenThemeGallery
                 )
+                AppRoute.Admissions -> AdmissionsScreen(onOpenWebPortal = onOpenWebPortal)
+                AppRoute.Research -> ResearchScreen(onOpenWebPortal = onOpenWebPortal)
+                AppRoute.CollegeProfile -> CollegeInfoScreen(onOpenWebPortal = onOpenWebPortal)
                 AppRoute.AdmitCard -> AdmitCardScreen(onOpenWebPortal = onOpenWebPortal)
                 AppRoute.Library -> LibraryScreen(onOpenWebPortal = onOpenWebPortal)
                 AppRoute.Committees -> CommitteesScreen(onOpenWebPortal = onOpenWebPortal)

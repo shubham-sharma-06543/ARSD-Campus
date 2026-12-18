@@ -50,3 +50,36 @@ Verified against existing authorized portal client (`Portal.kt`) and public DOM 
 - `https://arsdcollege.ac.in/announcement-2/` -> **404 Not Found** (do NOT use; use `https://arsdcollege.ac.in/announcements.aspx`).
 - `https://www.arsdcollege.in/Modules/NoticeBoard/Notice_Board.aspx` -> Only contains a single 2023 document; keep `announcements.aspx` as primary notice source.
 - `GenericReader` arbitrary form scraping (`Every page the portal has`) -> Removed from primary UI because non-functional read-only ASP.NET controls confuse students.
+
+---
+
+## 4. Result Entry (SGPA and CGPA), `STD_Result_Entry.aspx`
+
+Read on 18 December 2026, signed in, read only. It is an entry form, not a published result: the
+student types the SGPA and CGPA from their marksheet and the portal keeps them.
+
+| Element | What it holds |
+| --- | --- |
+| `#lblexam_session`, `#lblcollrollno`, `#lblrollno`, `#lblcourse_code`, `#lblcourse_name`, `#lblpart`, `#lblsem` | The header the portal prints: session, both roll numbers, course, part and semester |
+| `#ddlpart` | Part (year), `I` to `IV` |
+| `#ddlsem` | Semester, filled only after the part dropdown is posted back |
+| `#txt_sgpa_max`, `#txt_sgpa_obt`, `#txt_cgpa_max`, `#txt_cgpa_obt` | The four figures; the obtained ones stay empty until a result exists |
+| `#btnsubmit` | "Save & Submit". The app never presses it. |
+
+The page fills its semester list, and then its figures, only after a postback that names the
+dropdown (`__EVENTTARGET=ddlpart`, then `__EVENTTARGET=ddlsem`). `PortalClient.studentPostBack`
+does exactly that. A blank figure is stored as blank, never as zero.
+
+## 5. Pages that answered with nothing for this account (18 December 2026)
+
+These are real gaps in the app, and a different student may see data in them. Do not write a
+parser for a table nobody has seen filled: a parser written against an imagined grid looks right
+and is wrong, which is worse than the gap. The rule for these pages is: honest empty state first,
+parser only after a read that actually returns rows.
+
+| Page | What it answered |
+| --- | --- |
+| `Attdendance_Report_Daily.aspx` | `ddlmonth`, `ddlyear`, `#btnsearch`. October 2026 and November 2026 both answered "Sorry! no record found." |
+| `Reprint_Fee_Slip.aspx` | `ddlfeetype` (Admission Fees, Examination Fees), `ddlexamsession`. Choosing Examination Fees returned a session list with only the placeholder. |
+| `IA_Details.aspx` | "IA details are not available or temporary blocked" |
+| `Marks_Entry_Report_Back_Papers.aspx` | Empty for this account |

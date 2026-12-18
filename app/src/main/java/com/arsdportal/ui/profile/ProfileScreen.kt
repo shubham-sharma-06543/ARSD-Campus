@@ -115,6 +115,9 @@ fun ProfileScreen(
     onOpenResults: () -> Unit = {},
     onOpenLibrary: () -> Unit = {},
     onOpenAdmitCard: () -> Unit = {},
+    onOpenAdmissions: () -> Unit = {},
+    onOpenResearch: () -> Unit = {},
+    onOpenCollege: () -> Unit = {},
     onOpenCommittees: () -> Unit = {},
     onOpenFacilities: () -> Unit = {},
     onRefresh: () -> Unit = {},
@@ -322,24 +325,12 @@ fun ProfileScreen(
                         icon = Icons.Filled.Groups,
                         onClick = onOpenSocieties
                     )
-                }
-            }
-
-            item {
-                SectionHeader("College and campus")
-                CleanSurfaceCard {
+                    SubtleDivider()
                     CompactActionRow(
                         title = "Library",
                         subtitle = "Hours, borrowing rules and the cabin for visually impaired students",
                         icon = Icons.Filled.MenuBook,
                         onClick = onOpenLibrary
-                    )
-                    SubtleDivider()
-                    CompactActionRow(
-                        title = "Committees and cells",
-                        subtitle = "Who convenes each cell, and who to tell when something is wrong",
-                        icon = Icons.Filled.Groups,
-                        onClick = onOpenCommittees
                     )
                     SubtleDivider()
                     CompactActionRow(
@@ -354,6 +345,39 @@ fun ProfileScreen(
                         subtitle = "What is on campus, including the accessibility facilities",
                         icon = Icons.Filled.Info,
                         onClick = onOpenFacilities
+                    )
+                }
+            }
+
+            item {
+                SectionHeader("The college")
+                CleanSurfaceCard {
+                    CompactActionRow(
+                        title = "Admissions",
+                        subtitle = "Bulletins, the grievance route and the college's own forms",
+                        icon = Icons.Filled.School,
+                        onClick = onOpenAdmissions
+                    )
+                    SubtleDivider()
+                    CompactActionRow(
+                        title = "Research",
+                        subtitle = "PRABODH, student publications and the research facilities",
+                        icon = Icons.Filled.Description,
+                        onClick = onOpenResearch
+                    )
+                    SubtleDivider()
+                    CompactActionRow(
+                        title = "How the college is run",
+                        subtitle = "Governing Body, administration, IQAC, NIRF and the alumni pages",
+                        icon = Icons.Filled.Info,
+                        onClick = onOpenCollege
+                    )
+                    SubtleDivider()
+                    CompactActionRow(
+                        title = "Committees and cells",
+                        subtitle = "Who convenes each cell, and who to tell when something is wrong",
+                        icon = Icons.Filled.Groups,
+                        onClick = onOpenCommittees
                     )
                 }
             }

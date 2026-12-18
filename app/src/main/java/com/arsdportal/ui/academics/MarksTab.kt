@@ -102,6 +102,13 @@ internal fun MarksTab(
                             icon = Icons.Outlined.School,
                             onClick = onOpenResults
                         )
+                        SubtleDivider()
+                        CompactActionRow(
+                            title = "IA and CA verification",
+                            subtitle = "Check your internal and continuous assessment marks on Samarth",
+                            icon = Icons.Outlined.PendingActions,
+                            onClick = onOpenIaVerification
+                        )
                     }
                 }
             }
@@ -195,6 +202,13 @@ internal fun MarksTab(
                         subtitle = "The result the college portal holds for you",
                         icon = Icons.Outlined.School,
                         onClick = onOpenResults
+                    )
+                    SubtleDivider()
+                    CompactActionRow(
+                        title = "IA and CA verification",
+                        subtitle = "Check your internal and continuous assessment marks on Samarth",
+                        icon = Icons.Outlined.PendingActions,
+                        onClick = onOpenIaVerification
                     )
                 }
             }
