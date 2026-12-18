@@ -13,7 +13,7 @@ object LegalContent {
     val credits = """
         Credits and testers
 
-        Ankit Pal suggested the campus photo idea, the idea of reading public sources outside the college, and the work on how the app starts. He reviewed the design and tested the app.
+        Ankit Pal suggested the campus photo idea, the idea of reading public sources outside the college, and the work on how the app starts — including spotting the app-opening splash logo framing and quality issue fixed in version 4.0.0. He reviewed the design and tested the app.
 
         Thank you, Ankit.
     """.trimIndent()

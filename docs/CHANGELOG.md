@@ -1,5 +1,22 @@
 # Changelog
 
+## [4.0.0] - 2026-12-18 (Complete Redesign, Faster Sync & Splash Fix)
+
+Tested and reviewed with Ankit Pal, who spotted the app-opening splash logo clipping and quality issue fixed in this release.
+
+### Added
+- **Redesigned welcome, sign-in, Home, Attendance, Academics, Notices and You screens** in clean plain English with clear visual hierarchy, progress rings, score progress bars, exam countdown badges and consistent 48 dp touch targets across the entire app.
+- **Full TalkBack custom actions across every tab**, including one-swipe actions to open/share notices, edit/delete timetable classes, import auto timetables, refresh marks, add exams to calendar and adjust what-if attendance counts without extra clicks.
+- **Rate-limit fallback and ETag caching for app updates**, so checking for new versions keeps working reliably even on shared college Wi-Fi.
+- **Crisp vector splash emblem for app opening**, paired with proper light and dark launch backgrounds so the opening logo never blurs or clips on any screen size (thanks to Ankit Pal for spotting this).
+
+### Fixed
+- **Sign-in stays responsive after offline checks or security certificate errors**, and saved session prompts prefill your remembered roll number and name cleanly.
+- **Exams tab no longer marks matched papers as missing or duplicates fallback rows**, and fixes singular/plural sheet count text.
+- **Background sync and notification warnings now honour the record-changes alert toggle**, and offline retries continue keeping saved exam reminders and widgets updated.
+- **Update dialog no longer loops layout measurement** and keeps download progress and Install controls reachable on small screens at 2x text sizes.
+- **Duplicate portal rows across Marks, Papers, Attendance, Notices and Campus directories** use stable composite keys so switching tabs or filtering never crashes.
+
 ## [2.5.35] - 2026-12-16 (Eight Things That Were Wrong)
 
 ### Fixed

@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <!-- Crisp resolution-independent splash emblem seated cleanly inside Android 12+ SplashScreen safe circle -->
+    <path
+        android:fillColor="@color/ic_launcher_background"
+        android:pathData="M 144,62 A 82,82 0 1,1 143.99,62 Z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#33FFFFFF"
+        android:strokeWidth="2"
+        android:pathData="M 144,66 A 78,78 0 1,1 143.99,66 Z" />
+
+    <!-- Graduation cap mortarboard, crown & tassel -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M 96,114 L 144,96 L 192,114 L 144,130 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M 118,123 L 144,132 L 170,123 L 166,138 L 122,138 Z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:pathData="M 184,116 L 184,133" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M 184,131 C 186.2,131 187.5,133.6 187.5,136.2 C 187.5,138.8 186.2,141 184,141 C 181.8,141 180.5,138.8 180.5,136.2 C 180.5,133.6 181.8,131 184,131 Z" />
+
+    <!-- Crisp vector ARSD wordmark centered inside circle -->
+    <!-- A -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M 101.8,147 L 107.2,147 L 99.6,171 L 94,171 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M 101.8,147 L 107.2,147 L 115,171 L 109.4,171 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M 98.5,161 L 110.5,161 L 110.5,165.4 L 98.5,165.4 Z" />
+
+    <!-- R -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M 120,147 H 125.2 V 171 H 120 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M 127.4,160.2 L 133,160.2 L 139.8,171 H 134 Z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4.6"
+        android:pathData="M 123,149.3 H 130.5 C 134.8,149.3 136.8,151.7 136.8,155 C 136.8,158.3 134.8,160.5 130.5,160.5 H 123" />
+
+    <!-- S -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4.8"
+        android:strokeLineCap="round"
+        android:pathData="M 162.8,152.2 C 161.2,149.8 158.5,149 155.4,149 C 151.4,149 148.6,151.2 148.6,153.8 C 148.6,156.8 151.5,157.8 155.6,158.8 C 160.2,159.9 163.6,161.2 163.6,164.8 C 163.6,168.1 160.1,169.5 155.6,169.5 C 151.8,169.5 148.8,168.3 147.2,165.8" />
+
+    <!-- D -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4.8"
+        android:strokeLineJoin="miter"
+        android:pathData="M 173.4,149.3 H 179.8 C 185.8,149.3 189.2,153.2 189.2,159 C 189.2,164.8 185.8,168.7 179.8,168.7 H 173.4 Z" />
+
+    <!-- Open book double chevron -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.0"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M 108,183 L 144,177.5 L 180,183" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.0"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M 108,188.8 L 144,183.3 L 180,188.8" />
+</vector>

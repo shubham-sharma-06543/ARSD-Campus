@@ -1193,6 +1193,20 @@ open class AuditTapTargets {
             foreground?.setBounds(0, 0, size, size)
             foreground?.draw(canvas)
             save("app-icon-512", bitmap)
+            val splashSize = 512
+            val splashBitmap = Bitmap.createBitmap(splashSize, splashSize, Bitmap.Config.ARGB_8888)
+            val splashCanvas = Canvas(splashBitmap)
+            val splashBg = androidx.core.content.ContextCompat.getDrawable(
+                context, com.arsdportal.R.color.window_background_light
+            )
+            splashBg?.setBounds(0, 0, splashSize, splashSize)
+            splashBg?.draw(splashCanvas)
+            val splashLogo = androidx.core.content.ContextCompat.getDrawable(
+                context, com.arsdportal.R.drawable.ic_splash_logo
+            )
+            splashLogo?.setBounds(0, 0, splashSize, splashSize)
+            splashLogo?.draw(splashCanvas)
+            save("splash-logo-512", splashBitmap)
         } catch (t: Throwable) {
             println("RENDER-FAIL|app-icon-512|${t.javaClass.simpleName}: ${t.message}")
         }
