@@ -115,6 +115,7 @@ internal fun labelOf(post: FeedPost): String {
  * whole set as a plain list of rows. One stop per picture, nothing advances on its own, and the
  * strip comes after everything else on the screen so it is never in the way of the record.
  */
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun HomePhotoStrip(
     banners: List<HomeBanner>,

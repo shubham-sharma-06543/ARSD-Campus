@@ -127,7 +127,11 @@ object ChannelPush {
             .setAutoCancel(true)
             .addAction(0, "Open", openIntent(context, note))
             .addAction(0, "Share", shareIntent(context, note))
-        if (count > 1) builder.setSubText("$count new posts")
+        if (count > 1) {
+            builder.setSubText(if (channelTitle.isNotBlank()) "$channelTitle · $count new posts" else "$count new posts")
+        } else if (channelTitle.isNotBlank()) {
+            builder.setSubText(channelTitle)
+        }
         if (note.channel == ChannelNotification.Channel.URGENT) {
             builder.setPriority(NotificationCompat.PRIORITY_HIGH)
         }

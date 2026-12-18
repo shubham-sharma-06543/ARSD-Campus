@@ -112,7 +112,6 @@ object PushRegistration {
 
     fun maybeRegister(context: Context, store: SecureStore, force: Boolean = false) {
         if (!notificationsGranted(context)) return
-        val app = context.applicationContext
         val token = store.pushToken
         val now = System.currentTimeMillis()
         if (!shouldAttempt(
@@ -181,6 +180,7 @@ object PushRegistration {
      * Drops the registration on a sign-out: the token is deleted from this phone and Firebase is
      * told to forget it, so a notification for this student cannot arrive after they left.
      */
+    @Suppress("UNUSED_PARAMETER")
     suspend fun forget(context: Context, store: SecureStore) {
         // The token is read before anything is cleared, and the server is told before the local
         // copy goes. Deleting it from Firebase alone is not enough: Firebase would forget it while
