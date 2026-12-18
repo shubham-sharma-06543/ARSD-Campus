@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.arsdportal.core.NetworkClient
+import com.arsdportal.core.RequestPolicy
 import com.arsdportal.data.DocumentKind
 import com.arsdportal.data.InAppDocument
 import com.arsdportal.ui.components.EmptyOrErrorState
@@ -144,10 +145,10 @@ fun InAppWebScreen(
         }
         SubtleDivider()
 
-        if (!initialUrl.startsWith("https://", ignoreCase = true)) {
+        if (!RequestPolicy.isCollegeOrUniversityUrl(initialUrl)) {
             EmptyOrErrorState(
                 title = "That page was not opened",
-                body = "ARSD Campus only opens the college own secure pages."
+                body = "ARSD Campus opens only official ARSD College and University of Delhi pages inside the portal viewer."
             )
             return
         }
@@ -191,13 +192,11 @@ fun InAppWebScreen(
                          * instead, before it is left on screen.
                          */
                         private fun guardLoadedUrl(view: WebView?, url: String?): Boolean {
-                            if (url.isNullOrBlank()) return true
-                            if (url.startsWith("https://", ignoreCase = true) ||
-                                url.equals("about:blank", ignoreCase = true)
-                            ) return true
+                            if (url.isNullOrBlank() || url.equals("about:blank", ignoreCase = true)) return true
+                            if (RequestPolicy.isCollegeOrUniversityUrl(url)) return true
                             view?.stopLoading()
-                            onMessage("Blocked an unencrypted redirect.")
-                            loadError = "This page tried to open an unencrypted address, so it was blocked."
+                            onMessage("Blocked an outside or unencrypted page inside the portal viewer.")
+                            loadError = "Only official ARSD College and University of Delhi pages can load inside this viewer."
                             return false
                         }
 
@@ -243,6 +242,10 @@ fun InAppWebScreen(
                             }
                             if (scheme != "https") {
                                 onMessage("That link led to an unsecured page, so it was not opened.")
+                                return true
+                            }
+                            if (!RequestPolicy.isCollegeOrUniversityUrl(urlStr)) {
+                                openInCustomTabOrBrowser(context, urlStr, toolbarColor, onMessage)
                                 return true
                             }
                             val pathLower = urlStr.substringBefore('?').lowercase()

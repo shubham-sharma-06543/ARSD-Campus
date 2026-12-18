@@ -20,3 +20,7 @@
 -dontwarn com.google.errorprone.annotations.RestrictedApi
 -dontwarn javax.annotation.Nullable
 -dontwarn javax.annotation.concurrent.GuardedBy
+
+# Explicitly preserve WorkManager workers by name for R8 release builds
+-keep class com.arsdportal.notifications.ArsdSyncWorker { <init>(...); }
+-keep class com.arsdportal.notifications.UpdateCheckWorker { <init>(...); }

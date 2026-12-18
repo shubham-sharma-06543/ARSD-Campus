@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,6 +21,7 @@ import androidx.compose.material.icons.outlined.PendingActions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,7 +50,8 @@ import kotlin.math.roundToInt
 internal fun MarksTab(
     state: AppUiState,
     onRefresh: () -> Unit,
-    onSignInAgain: () -> Unit = {}
+    onSignInAgain: () -> Unit = {},
+    onOpenWebPortal: (String, String, Boolean) -> Unit = { _, _, _ -> }
 ) {
     val snap = state.snapshot
     if (snap == null || (snap.marks.isEmpty() && snap.classTest.isEmpty())) {
@@ -275,10 +278,23 @@ internal fun MarksTab(
                                 if (!confirmed) {
                                     Spacer(Modifier.height(2.dp))
                                     Text(
-                                        text = "Confirm your marks on the college portal once your teachers finish entering them.",
+                                        text = "Confirm your marks on the college portal once your teachers finish entering them. ARSD Campus never submits confirmation on your behalf.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                androidx.compose.material3.OutlinedButton(
+                                    onClick = {
+                                        onOpenWebPortal(
+                                            "IA Confirmation",
+                                            "https://arsdcollege.in/Internet/Student/Submit_Confirmation_Of_IA_Marks.aspx",
+                                            true
+                                        )
+                                    },
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Text("Open IA confirmation on portal")
                                 }
                             }
                         }

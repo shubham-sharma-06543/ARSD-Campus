@@ -771,6 +771,26 @@ fun SubjectDetailScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (isShort) sem.warning else sem.success
                         )
+                        val iaMax = state.snapshot?.marks?.firstOrNull { markRow ->
+                            (paper.paperCode.isNotBlank() && markRow.paperCode.equals(paper.paperCode, ignoreCase = true)) ||
+                                markRow.paperName.equals(paper.paperName, ignoreCase = true)
+                        }?.maxIa?.trim()?.toDoubleOrNull()?.toInt()
+                        val markAward = if (iaMax != null && com.arsdportal.data.AttendanceMarks.carriesAttendanceMarks(paper.category)) {
+                            com.arsdportal.data.AttendanceMarks.award(paper.percentExact, iaMax)
+                        } else null
+                        if (markAward != null) {
+                            Spacer(Modifier.height(4.dp))
+                            val earnedStr = if (markAward.earned <= 0.0) {
+                                "0"
+                            } else {
+                                String.format(Locale.US, "%.1f", markAward.earned).trimEnd('0').trimEnd('.')
+                            }
+                            Text(
+                                text = "This counts as $earnedStr of ${markAward.outOf} IA attendance marks.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.height(12.dp))

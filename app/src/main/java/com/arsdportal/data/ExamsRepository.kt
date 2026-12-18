@@ -120,6 +120,10 @@ object ExamsRepository {
         for (sheet in scanList) {
             val foundCodes = found.values.mapTo(HashSet()) { it.code }
             if (targets.isNotEmpty() && foundCodes.containsAll(targets)) break
+            if (!com.arsdportal.core.RequestPolicy.isCollegeOrUniversityUrl(sheet.url)) {
+                skipped.add(sheet.label)
+                continue
+            }
             if (total >= MAX_TOTAL_BYTES) {
                 skipped.add(sheet.label)
                 continue

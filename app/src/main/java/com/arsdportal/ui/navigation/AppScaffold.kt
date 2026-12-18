@@ -3,8 +3,11 @@ package com.arsdportal.ui.navigation
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
@@ -24,6 +27,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -41,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -216,6 +222,7 @@ fun MainAppScaffold(
     }
     val activeTab = route.parentTab
     val showBack = state.isSecondaryRoute
+    val isTablet = LocalConfiguration.current.screenWidthDp >= 600
 
     Scaffold(
         topBar = {
@@ -273,37 +280,58 @@ fun MainAppScaffold(
             }
         },
         bottomBar = {
-            BottomTabBar(
-                activeTab = activeTab,
-                unreadCount = state.newNoticeIds.size,
-                onSelect = selectTabOnce
-            )
+            if (!showBack && !isTablet) {
+                BottomTabBar(
+                    activeTab = activeTab,
+                    unreadCount = state.newNoticeIds.size,
+                    onSelect = selectTabOnce
+                )
+            }
         },
     ) { innerPadding ->
-        Box(
+        Row(
             Modifier
+                .fillMaxSize()
                 .padding(innerPadding)
-                // No pane title here. It was read out as the screen's name on top of the visible
-                // heading, and it kept being announced inside a full-screen document, where the
-                // tab's name is not what the reader is looking at. The title Text above carries
-                // the heading semantics instead.
-                .semantics { }
-                // Where the finger went down, so the activation guard can tell a double tap on one
-                // row from two quick taps on two different ones. The initial pass runs before a
-                // row consumes the tap, so nothing hides it from here.
-                .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            event.changes.forEach { change ->
-                                if (change.changedToDown()) {
-                                    activation.notePointer(change.position.x, change.position.y)
+        ) {
+            if (isTablet && !showBack) {
+                SideNavRail(
+                    activeTab = activeTab,
+                    unreadCount = state.newNoticeIds.size,
+                    onSelect = selectTabOnce
+                )
+            }
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    // No pane title here. It was read out as the screen's name on top of the visible
+                    // heading, and it kept being announced inside a full-screen document, where the
+                    // tab's name is not what the reader is looking at. The title Text above carries
+                    // the heading semantics instead.
+                    .semantics { }
+                    // Where the finger went down, so the activation guard can tell a double tap on one
+                    // row from two quick taps on two different ones. The initial pass runs before a
+                    // row consumes the tap, so nothing hides it from here.
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                event.changes.forEach { change ->
+                                    if (change.changedToDown()) {
+                                        activation.notePointer(change.position.x, change.position.y)
+                                    }
                                 }
                             }
                         }
-                    }
-                }
-        ) {
+                    },
+                contentAlignment = Alignment.TopCenter
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxHeight()
+                        .widthIn(max = 840.dp)
+                ) {
             // One screen is composed at a time: a fade would draw the outgoing and incoming screens
             // together, so a tap or focus landing in that window would hit the screen
             // on its way out, and both screens would read as one.
@@ -468,11 +496,31 @@ fun MainAppScaffold(
                     onOpenPrivacy = { navigateOnce(AppRoute.Privacy) },
                     onOpenDisclaimer = { navigateOnce(AppRoute.Disclaimer) },
                     onOpenAboutUs = { navigateOnce(AppRoute.AboutUs) },
-                    onOpenPermissions = { navigateOnce(AppRoute.Permissions) }
+                    onOpenPermissions = { navigateOnce(AppRoute.Permissions) },
+                    onOpenGrievance = { navigateOnce(AppRoute.Grievance) },
+                    onOpenThirdParties = { navigateOnce(AppRoute.ThirdParties) },
+                    onOpenAccessibility = { navigateOnce(AppRoute.Accessibility) },
+                    onOpenCopyright = { navigateOnce(AppRoute.Copyright) }
                 )
                 AppRoute.Credits -> LegalScreen(
                     title = "Credits and testers",
                     body = com.arsdportal.data.LegalContent.credits
+                )
+                AppRoute.Grievance -> LegalScreen(
+                    title = "Grievance and contact",
+                    body = com.arsdportal.data.LegalContent.grievanceAndContact
+                )
+                AppRoute.ThirdParties -> LegalScreen(
+                    title = "Third-party services",
+                    body = com.arsdportal.data.LegalContent.thirdPartyServices
+                )
+                AppRoute.Accessibility -> LegalScreen(
+                    title = "Accessibility statement",
+                    body = com.arsdportal.data.LegalContent.accessibilityStatement
+                )
+                AppRoute.Copyright -> LegalScreen(
+                    title = "Copyright and trademark",
+                    body = com.arsdportal.data.LegalContent.copyrightAndTrademark
                 )
                 AppRoute.Terms -> LegalScreen(
                     title = "Terms and Conditions",
@@ -516,6 +564,61 @@ fun MainAppScaffold(
                     onMessage = onMessage
                 )
             }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SideNavRail(
+    activeTab: PrimaryTab,
+    unreadCount: Int,
+    onSelect: (PrimaryTab) -> Unit
+) {
+    NavigationRail(
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        PrimaryTab.entries.forEach { tab ->
+            val selected = tab == activeTab
+            val labelRes = when (tab) {
+                PrimaryTab.HOME -> R.string.tab_home
+                PrimaryTab.ATTENDANCE -> R.string.tab_attendance
+                PrimaryTab.ACADEMICS -> R.string.tab_academics
+                PrimaryTab.NOTICES -> R.string.tab_notices
+                PrimaryTab.PROFILE -> R.string.tab_profile
+            }
+            val label = stringResource(labelRes)
+            val count = if (tab == PrimaryTab.NOTICES) unreadCount else 0
+            NavigationRailItem(
+                selected = selected,
+                onClick = { onSelect(tab) },
+                icon = {
+                    BadgedBox(
+                        badge = {
+                            if (count > 0) {
+                                Badge(modifier = Modifier.clearAndSetSemantics {}) {
+                                    Text(if (count > 9) "9+" else count.toString())
+                                }
+                            }
+                        }
+                    ) {
+                        Icon(
+                            imageVector = when (tab) {
+                                PrimaryTab.HOME -> Icons.Filled.Home
+                                PrimaryTab.ATTENDANCE -> Icons.Filled.CheckCircle
+                                PrimaryTab.ACADEMICS -> Icons.Filled.DateRange
+                                PrimaryTab.NOTICES -> Icons.Filled.Notifications
+                                PrimaryTab.PROFILE -> Icons.Filled.Person
+                            },
+                            contentDescription = if (count > 0) {
+                                "$label, $count unread notice${if (count == 1) "" else "s"}"
+                            } else null
+                        )
+                    }
+                },
+                label = { Text(label, maxLines = 2, softWrap = true) }
+            )
         }
     }
 }

@@ -126,4 +126,46 @@ class PatchAuditRegressionTest {
         assertFalse(RequestPolicy.mayFollowRedirect("https://arsdcollege.in/a", "https://www.arsdcollege.in/b", carriesBody = true))
         assertNull(CollegeWebsiteClient.resolveSafeHttps("https://arsdcollege.ac.in/", "javascript:void(0)"))
     }
+
+    @Test
+    fun icsTextEscapesRfc5545SpecialCharactersAndNewlines() {
+        val raw = "Economics, Part I; Micro\nRoom 12\\Block B"
+        assertEquals("Economics\\, Part I\\; Micro Room 12\\\\Block B", IcsText.escape(raw))
+    }
+
+    @Test
+    fun clashDetectorFindsOverlapsWithoutFalsePositiveOnAdjacentSlots() {
+        val slots = listOf(
+            ClassSlot("s1", 1, "09:30", "10:30", "DSA", "", "", "Theory"),
+            ClassSlot("s2", 1, "10:30", "11:30", "OS", "", "", "Theory"),
+            ClassSlot("s3", 1, "10:00", "11:00", "GE Maths", "", "", "Theory"),
+            ClassSlot("s4", 2, "09:30", "10:30", "DBMS", "", "", "Theory")
+        )
+        val clashes = ClashDetector.clashingSlots(slots)
+        assertEquals(listOf("GE Maths"), clashes["s1"])
+        assertEquals(listOf("GE Maths"), clashes["s2"])
+        assertEquals(listOf("DSA", "OS"), clashes["s3"])
+        assertNull(clashes["s4"])
+    }
+
+    @Test
+    fun attendanceMarksFollowsDuOrdinanceBandsAccurately() {
+        assertTrue(AttendanceMarks.carriesAttendanceMarks(PaperCategory.THEORY))
+        assertFalse(AttendanceMarks.carriesAttendanceMarks(PaperCategory.PRACTICAL))
+        assertEquals(AttendanceMarkAward(6.0, 6), AttendanceMarks.award(85.0, 30))
+        assertEquals(AttendanceMarkAward(3.6, 6), AttendanceMarks.award(76.2, 30))
+        assertEquals(AttendanceMarkAward(0.0, 6), AttendanceMarks.award(66.5, 30))
+        assertEquals(AttendanceMarkAward(5.0, 5), AttendanceMarks.award(86.0, 25))
+        assertNull(AttendanceMarks.award(90.0, 40))
+    }
+
+    @Test
+    fun requestPolicyInstitutionalHostAllowlistRestrictsWebViewerAndExams() {
+        assertTrue(RequestPolicy.isCollegeOrUniversityUrl("https://arsdcollege.in/Internet/Student/Home.aspx"))
+        assertTrue(RequestPolicy.isCollegeOrUniversityUrl("https://exam.du.ac.in/exam/"))
+        assertTrue(RequestPolicy.isCollegeOrUniversityUrl("https://misc.exam.du.ac.in/qbank/"))
+        assertFalse(RequestPolicy.isCollegeOrUniversityUrl("http://arsdcollege.in/"))
+        assertFalse(RequestPolicy.isCollegeOrUniversityUrl("https://example.com/phishing.pdf"))
+        assertFalse(RequestPolicy.isCollegeOrUniversityUrl("https://fake-arsdcollege.in/"))
+    }
 }

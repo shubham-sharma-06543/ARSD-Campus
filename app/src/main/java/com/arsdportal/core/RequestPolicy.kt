@@ -13,6 +13,16 @@ import java.util.Locale
  */
 object RequestPolicy {
 
+    /** Hosts permitted for in-app portal views and university date sheets (HTTPS required). */
+    private val institutionalHosts = listOf("arsdcollege.ac.in", "arsdcollege.in", "du.ac.in", "uod.ac.in")
+
+    /** True when [url] is HTTPS and hosted on an official ARSD or DU domain/subdomain. */
+    fun isCollegeOrUniversityUrl(url: String): Boolean {
+        if (!url.startsWith("https://", ignoreCase = true)) return false
+        val host = hostOf(url) ?: return false
+        return institutionalHosts.any { h -> host == h || host.endsWith(".$h") }
+    }
+
     /** The only hosts that may ever receive a form post holding a password. */
     private val credentialHosts = listOf("arsdcollege.ac.in", "arsdcollege.in")
 

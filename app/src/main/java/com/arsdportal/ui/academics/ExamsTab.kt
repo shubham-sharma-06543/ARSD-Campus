@@ -305,7 +305,8 @@ internal fun ExamsTab(
                                                                     appendLine("UID:${e.code}-${e.whenMillis}@arsdcampus")
                                                                     appendLine("DTSTART:${fmtUtc.format(Date(e.whenMillis))}")
                                                                     appendLine("DTEND:${fmtUtc.format(Date(e.whenMillis + 3L * 3600_000L))}")
-                                                                    appendLine("SUMMARY:${e.paperName.ifBlank { "Exam paper" }} Exam")
+                                                                    val escapedPaper = com.arsdportal.data.IcsText.escape(e.paperName.ifBlank { "Exam paper" })
+                                                                    appendLine("SUMMARY:$escapedPaper Exam")
                                                                     appendLine("DESCRIPTION:ARSD / DU Exam")
                                                                     appendLine("END:VEVENT")
                                                                 }

@@ -111,7 +111,11 @@ fun AboutScreen(
     onOpenPrivacy: () -> Unit = {},
     onOpenDisclaimer: () -> Unit = {},
     onOpenAboutUs: () -> Unit = {},
-    onOpenPermissions: () -> Unit = {}
+    onOpenPermissions: () -> Unit = {},
+    onOpenGrievance: () -> Unit = {},
+    onOpenThirdParties: () -> Unit = {},
+    onOpenAccessibility: () -> Unit = {},
+    onOpenCopyright: () -> Unit = {}
 ) {
     val uriHandler = LocalUriHandler.current
     var showWhatsNew by rememberSaveable { mutableStateOf(false) }
@@ -265,6 +269,30 @@ fun AboutScreen(
                 title = "Data and permissions",
                 subtitle = "Every permission this app asks for, why, and what a refusal costs",
                 onClick = onOpenPermissions
+            )
+            SubtleDivider()
+            CompactActionRow(
+                title = "Grievance and contact",
+                subtitle = "What is kept, how to report an issue, and how to reach the developer",
+                onClick = onOpenGrievance
+            )
+            SubtleDivider()
+            CompactActionRow(
+                title = "Third-party services",
+                subtitle = "College sites, GitHub releases and notification delivery",
+                onClick = onOpenThirdParties
+            )
+            SubtleDivider()
+            CompactActionRow(
+                title = "Accessibility statement",
+                subtitle = "What works with TalkBack and large text, and honest limitations",
+                onClick = onOpenAccessibility
+            )
+            SubtleDivider()
+            CompactActionRow(
+                title = "Copyright and trademark",
+                subtitle = "ARSD College and DU ownership and student project notice",
+                onClick = onOpenCopyright
             )
             Spacer(Modifier.height(6.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

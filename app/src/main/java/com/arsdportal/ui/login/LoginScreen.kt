@@ -82,6 +82,8 @@ import com.arsdportal.ui.components.AccessibleSwitchRow
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.CompactActionRow
 import com.arsdportal.ui.components.CompactDropdownSelector
+import com.arsdportal.ui.components.EntryLegalPage
+import com.arsdportal.ui.components.EntryLegalReader
 import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.TappableIconButton
@@ -121,8 +123,7 @@ fun LoginScreen(
     var showHelp by rememberSaveable { mutableStateOf(false) }
     var showDisplayOptions by rememberSaveable { mutableStateOf(false) }
     var themeMenuOpen by rememberSaveable { mutableStateOf(false) }
-    var legalTitle by rememberSaveable { mutableStateOf<String?>(null) }
-    var legalBody by rememberSaveable { mutableStateOf<String?>(null) }
+    var entryLegalPage by rememberSaveable { mutableStateOf<EntryLegalPage?>(null) }
 
     var rollError by rememberSaveable { mutableStateOf<String?>(null) }
     var nameError by rememberSaveable { mutableStateOf<String?>(null) }
@@ -712,10 +713,19 @@ fun LoginScreen(
                     Text("arsdcollege.ac.in")
                 }
                 TextButton(
-                    onClick = {
-                        legalTitle = "About Developer"
-                        legalBody = LegalContent.aboutDeveloper
-                    },
+                    onClick = { entryLegalPage = EntryLegalPage.PRIVACY },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Privacy Policy")
+                }
+                TextButton(
+                    onClick = { entryLegalPage = EntryLegalPage.TERMS },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Terms")
+                }
+                TextButton(
+                    onClick = { entryLegalPage = EntryLegalPage.DEVELOPER },
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text("About")
@@ -730,34 +740,7 @@ fun LoginScreen(
         }
     }
 
-    if (legalTitle != null && legalBody != null) {
-        val title = legalTitle!!
-        val body = legalBody!!
-        AlertDialog(
-            onDismissRequest = { legalTitle = null; legalBody = null },
-            title = { Text(title) },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    body.split("\n\n", "\n").map { it.trim() }.filter { it.isNotEmpty() }.forEach { para ->
-                        Text(
-                            text = para,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = { legalTitle = null; legalBody = null },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text("Close")
-                }
-            }
-        )
+    entryLegalPage?.let { page ->
+        EntryLegalReader(page = page, onClose = { entryLegalPage = null })
     }
 }

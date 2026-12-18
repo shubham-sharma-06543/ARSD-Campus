@@ -108,6 +108,9 @@ internal fun AutoTimetableBetaTab(
         res?.classes?.filter { it.day == selectedDay }.orEmpty()
     }
     val visibleClasses = if (weekView) res?.classes.orEmpty() else dayClasses
+    val autoClashes = remember(visibleClasses) {
+        com.arsdportal.data.ClashDetector.clashingAutoIndices(visibleClasses)
+    }
 
     val keyedClasses = remember(visibleClasses) {
         val seen = HashMap<String, Int>()
@@ -436,7 +439,7 @@ internal fun AutoTimetableBetaTab(
                     }
                 } else {
                     var lastDay = -1
-                    keyedClasses.forEach { (itemKey, cls) ->
+                    keyedClasses.forEachIndexed { clsIdx, (itemKey, cls) ->
                         if (weekView && cls.day != lastDay) {
                             lastDay = cls.day
                             item(key = "beta_day_hdr_${cls.day}") {
@@ -447,7 +450,12 @@ internal fun AutoTimetableBetaTab(
                             val matchedElective = res.electives.firstOrNull { el ->
                                 cls.isElectivePlaceholder && cls.subject.contains(el.category, ignoreCase = true)
                             }
-                            AutoClassCard(cls = cls, is24Hour = is24Hour, matchedElective = matchedElective)
+                            AutoClassCard(
+                                cls = cls,
+                                is24Hour = is24Hour,
+                                matchedElective = matchedElective,
+                                clashesWith = autoClashes[clsIdx].orEmpty()
+                            )
                         }
                     }
                 }
@@ -516,7 +524,8 @@ internal fun AutoTimetableBetaTab(
 private fun AutoClassCard(
     cls: AutoTimetableClass,
     is24Hour: Boolean,
-    matchedElective: AutoElectiveSchedule?
+    matchedElective: AutoElectiveSchedule?,
+    clashesWith: List<String> = emptyList()
 ) {
     val startDisp = TimetableCodec.formatDisplay(cls.start, is24Hour)
     val endDisp = TimetableCodec.formatDisplay(cls.end, is24Hour)
@@ -553,6 +562,14 @@ private fun AutoClassCard(
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurface
         )
+        if (clashesWith.isNotEmpty()) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = "Same time as ${clashesWith.joinToString(", ")}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
         val details = listOfNotNull(
             cls.teacher.takeIf { it.isNotBlank() }?.let { "Faculty: $it" },
             cls.room.takeIf { it.isNotBlank() }?.let { "Room $it" }

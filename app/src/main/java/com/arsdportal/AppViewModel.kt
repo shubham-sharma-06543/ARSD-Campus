@@ -192,6 +192,22 @@ sealed interface AppRoute {
         override val parentTab = PrimaryTab.PROFILE
         override val title = "Credits and testers"
     }
+    data object Grievance : AppRoute {
+        override val parentTab = PrimaryTab.PROFILE
+        override val title = "Grievance and contact"
+    }
+    data object ThirdParties : AppRoute {
+        override val parentTab = PrimaryTab.PROFILE
+        override val title = "Third-party services"
+    }
+    data object Accessibility : AppRoute {
+        override val parentTab = PrimaryTab.PROFILE
+        override val title = "Accessibility statement"
+    }
+    data object Copyright : AppRoute {
+        override val parentTab = PrimaryTab.PROFILE
+        override val title = "Copyright and trademark"
+    }
     data class DocumentViewer(
         val document: InAppDocument,
         override val parentTab: PrimaryTab = PrimaryTab.NOTICES
@@ -314,6 +330,7 @@ data class AppUiState(
             AppRoute.AcademicCalendar, AppRoute.Societies, AppRoute.About,
             AppRoute.Terms, AppRoute.Privacy, AppRoute.Disclaimer,
             AppRoute.AboutUs, AppRoute.Permissions, AppRoute.Credits,
+            AppRoute.Grievance, AppRoute.ThirdParties, AppRoute.Accessibility, AppRoute.Copyright,
             is AppRoute.DocumentViewer, is AppRoute.WebPortal -> true
             else -> false
         }
@@ -2259,7 +2276,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val now = System.currentTimeMillis()
-        val minGap = if (manual) 0L else 15 * 60_000L
+        val minGap = if (manual) 0L else 6 * 60 * 60_000L
         val elapsed = now - store.lastUpdateCheckAt
         if (!manual && elapsed in 0 until minGap) {
             return

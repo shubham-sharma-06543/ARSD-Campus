@@ -1,6 +1,7 @@
 package com.arsdportal.data
 
 import com.arsdportal.core.NetworkClient
+import com.arsdportal.core.ReadGate
 import com.arsdportal.core.RequestCancelledException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -24,8 +25,8 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
      * anywhere in the app: a certificate the phone will not accept is reported as a problem with
      * the college's site, not worked around by sending the request in the open.
      */
-    private fun publicPage(url: String, retries: Int = 1): com.arsdportal.core.HttpResponse =
-        http.get(url, retries = retries)
+    private suspend fun publicPage(url: String, retries: Int = 1): com.arsdportal.core.HttpResponse =
+        ReadGate.turn { http.get(url, retries = retries) }
 
     suspend fun fetchNotices(): List<CollegeNotice> = withContext(Dispatchers.IO) {
         val res = publicPage(ANNOUNCEMENTS_URL, retries = 1)

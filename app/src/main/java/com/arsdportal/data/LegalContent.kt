@@ -22,7 +22,8 @@ object LegalContent {
     const val CURRENT_LEGAL_VERSION = 1
 
     const val TAGLINE = "Built by a student at ARSD · The college does not run this app"
-    const val DEVELOPER_EMAIL = "mailto:shubham.ss06543@gmail.com"
+    const val DEVELOPER_ADDRESS = "shubham.ss06543@gmail.com"
+    const val DEVELOPER_EMAIL = "mailto:$DEVELOPER_ADDRESS"
     const val OFFICIAL_WEBSITE = "https://arsdcollege.ac.in/"
     const val OFFICIAL_PORTAL = "https://arsdcollege.in/Internet/Student/Login.aspx"
 
@@ -46,21 +47,19 @@ object LegalContent {
 
     val privacyPolicy: String =
         "## What is stored on your phone\n\n" +
-            "Your roll number, name, portal password and session cookies, and your attendance, marks, timetable, exam dates, teacher list and saved question papers. Everything in this list is handled by one file: app/src/main/java/com/arsdportal/data/SecureStore.kt.\n\n" +
+            "Your roll number, name, portal password and session cookies, along with your attendance, marks, timetable, exam dates, teacher list and saved question papers, stay in the app's private encrypted storage on your device.\n\n" +
             "## How it is protected\n\n" +
-            "Those values are encrypted with a key generated inside the phone's keystore, which cannot be read out of it. The code is app/src/main/java/com/arsdportal/data/SecureStore.kt.\n\n" +
-            "Your photograph is encrypted with a second key of the same kind, in app/src/main/java/com/arsdportal/data/ProfileImages.kt. Saved portal documents are encrypted with a third, in the document cache part of SecureStore.kt.\n\n" +
-            "Your signature is not downloaded by this version, and anything left by an earlier version is deleted from the phone.\n\n" +
-            "The local crash note and ordinary display preferences are plain files inside the app's own storage, which another app cannot read. The crash note lives in app/src/main/java/com/arsdportal/data/CrashLog.kt.\n\n" +
+            "Your saved details, portal cookies, photograph and cached documents are encrypted on this phone using keys locked inside Android Keystore so other apps cannot read them.\n\n" +
+            "Display preferences (such as theme and contrast) and local diagnostic crash notes stay in private app files that only this app can access.\n\n" +
             "## What leaves your phone\n\n" +
-            "Requests to the college's own sites (arsdcollege.in, arsdcollege.ac.in) and to the University of Delhi (du.ac.in), made as your own signed-in session: app/src/main/java/com/arsdportal/core/NetworkClient.kt and data/PortalClient.kt.\n\n" +
-            "Requests to GitHub for the update check and for the college's public feed file: app/src/main/java/com/arsdportal/data/AppUpdater.kt and data/CollegeFeed.kt.\n\n" +
-            "The notification token is sent to the app's own notification server at divyaability.org, which the developer runs to deliver announcements, and only when the phone's notification permission is granted: app/src/main/java/com/arsdportal/notifications/PushRegistration.kt. What is sent is the token alone, a delivery address for this phone; it carries no name, no roll number and no record, and nothing is ever read back from it.\n\n" +
-            "Nothing else leaves the phone. There is no analytics, no advertising, no crash reporting service and no account with the developer. The build carries no analytics library at all; the dependency list is in app/build.gradle.kts.\n\n" +
+            "Requests to the college's own sites (arsdcollege.in, arsdcollege.ac.in) and to the University of Delhi (du.ac.in, exam.du.ac.in) go directly from your phone using HTTPS and your own signed-in session.\n\n" +
+            "Requests to GitHub check whether a newer release is available and read the college's public updates feed.\n\n" +
+            "If you allow notifications, your phone's Firebase notification delivery token alone is registered with the developer's notification relay at divyaability.org so announcements can reach your phone. No name, roll number or academic data is sent with it.\n\n" +
+            "Nothing else leaves your phone. There is no analytics SDK, no advertising tracker, no commercial crash-reporting server and no separate developer account.\n\n" +
             "## What is never collected\n\n" +
-            "Contacts, location, messages, call logs, the other apps on your phone, your files outside the app, and anything from the microphone or camera. None of these permissions is requested; the full list is in app/src/main/AndroidManifest.xml and on the Data and permissions page.\n\n" +
+            "Contacts, location, SMS, call logs, other installed apps, unrelated files on your phone, or anything from your camera or microphone.\n\n" +
             "## How long it is kept, and how to delete it\n\n" +
-            "Everything stays on your phone until you sign out or clear it. Signing out deletes your record, your photograph, your saved documents, the local crash note and the notification token, and asks Firebase to forget the token. Clearing the app's storage in the phone's Settings deletes the rest. There is no copy anywhere else to delete.\n\n"
+            "Everything stays on your phone until you sign out or clear app storage. Signing out deletes your portal credentials, saved record, photograph, cached documents, local crash notes and notification registration.\n\n"
 
     val termsOfUse: String =
         "## What this app is for\n\n" +
@@ -105,4 +104,33 @@ object LegalContent {
             "Storage, Android 9 and older only: to save a document you exported into your Downloads folder. Without it the export cannot be written.\n\n" +
             "## Deleting your data\n\n" +
             "Signing out deletes your record, your photograph, your saved documents, the local crash note and the notification token. To delete everything at once, clear the app's storage in the phone's Settings, or uninstall the app. There is no copy on any server run by the developer.\n\n"
+
+    val grievanceAndContact: String =
+        "## Questions, complaints or deletion requests\n\n" +
+            "If you are a student, parent or college official with a question, correction, takedown request or concern about your data, write directly to $DEVELOPER_ADDRESS.\n\n" +
+            "## What we can change vs what the college portal holds\n\n" +
+            "Because the app only displays records straight from ARSD College and University of Delhi websites, any error in your attendance, internal assessment marks or exam details must be corrected on the official ARSD portal by your teacher or college administration.\n\n" +
+            "If something in the app itself is broken, confusing or wrong, report it from You -> About ARSD Campus -> Help and feedback -> Report a problem, or email $DEVELOPER_ADDRESS.\n\n"
+
+    val thirdPartyServices: String =
+        "## College & University platforms\n\n" +
+            "ARSD Student Portal (arsdcollege.in), ARSD College website (arsdcollege.ac.in), and University of Delhi websites (du.ac.in, exam.du.ac.in, misc.exam.du.ac.in). Your sign-in session stays solely between your phone and these official hosts.\n\n" +
+            "## App updates & announcements\n\n" +
+            "GitHub (github.com) serves public app release notes and update APKs. Firebase Cloud Messaging (Google) and the app's notification relay at divyaability.org handle optional announcement push delivery using only your device push token when notifications are allowed.\n\n" +
+            "## No advertising or analytics partners\n\n" +
+            "This app includes zero third-party ad networks, tracking pixels or behavioural analytics services.\n\n"
+
+    val accessibilityStatement: String =
+        "## How this app is built for accessibility\n\n" +
+            "ARSD Campus is designed for both sighted students and screen-reader (TalkBack) users, large system fonts and high-contrast themes.\n\n" +
+            "Screens use explicit headings, grouped cards, custom TalkBack actions for quick open/share/refresh gestures, polite live-region announcements, minimum 48dp touch targets and text-readable views for PDFs.\n\n" +
+            "## Honest limitations\n\n" +
+            "Some official PDF notices and scanned question papers uploaded by the college do not contain selectable text. Most app screens are written in simple English, with partial Hindi labels.\n\n" +
+            "If you face any TalkBack focus trap, missing label or unreadable screen, please write to $DEVELOPER_ADDRESS with the screen name so it can be fixed.\n\n"
+
+    val copyrightAndTrademark: String =
+        "## College and University property\n\n" +
+            "Atma Ram Sanatan Dharma College, its name, crest, circulars, syllabi, timetables and campus notices belong to the college. University of Delhi date sheets and question banks belong to the University of Delhi.\n\n" +
+            "## Unofficial student app\n\n" +
+            "ARSD Campus is an independent student project created by Shubham Sharma and is not affiliated with, approved by or operated by ARSD College or the University of Delhi. Any college request to alter or remove content will be respected promptly.\n\n"
 }

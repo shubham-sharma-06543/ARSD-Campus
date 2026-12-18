@@ -118,6 +118,9 @@ internal fun TimetableTab(
     val daySlots = remember(state.classes, selectedDay) {
         TimetableCodec.forDay(state.classes, selectedDay)
     }
+    val clashingById = remember(state.classes) {
+        com.arsdportal.data.ClashDetector.clashingSlots(state.classes)
+    }
 
     val knownSubjects = remember(state.snapshot, state.classes) {
         val set = LinkedHashSet<String>()
@@ -328,24 +331,33 @@ internal fun TimetableTab(
                             Spacer(Modifier.height(6.dp))
                             slots.forEachIndexed { i, slot ->
                                 if (i > 0) SubtleDivider()
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 6.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = slot.subject,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Medium,
-                                        modifier = Modifier.weight(1f).padding(end = 8.dp)
-                                    )
-                                    Text(
-                                        text = TimetableCodec.formatRange(slot, is24Hour),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                val clashes = clashingById[slot.id].orEmpty()
+                                Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = slot.subject,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Medium,
+                                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                        )
+                                        Text(
+                                            text = TimetableCodec.formatRange(slot, is24Hour),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (clashes.isNotEmpty()) {
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            text = "Same time as ${clashes.joinToString(", ")}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -425,6 +437,15 @@ internal fun TimetableTab(
                                         text = meta,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                val clashes = clashingById[slot.id].orEmpty()
+                                if (clashes.isNotEmpty()) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = "Same time as ${clashes.joinToString(", ")}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error
                                     )
                                 }
                             }
@@ -718,12 +739,12 @@ private fun writeTimetableIcs(cacheDir: File, slots: List<ClassSlot>): File {
         val eCompact = slot.end.replace(":", "") + "00"
         sb.appendLine("BEGIN:VEVENT")
         sb.appendLine("UID:arsd-$idx-${slot.id}@arsdcampus.local")
-        sb.appendLine("SUMMARY:${slot.subject.replace("\n", " ")} (${slot.type})")
+        sb.appendLine("SUMMARY:${com.arsdportal.data.IcsText.escape(slot.subject)} (${com.arsdportal.data.IcsText.escape(slot.type)})")
         sb.appendLine("DTSTART;TZID=Asia/Kolkata:${ymd}T$sCompact")
         sb.appendLine("DTEND;TZID=Asia/Kolkata:${ymd}T$eCompact")
         sb.appendLine("RRULE:FREQ=WEEKLY;BYDAY=$dayCode")
-        if (slot.room.isNotBlank()) sb.appendLine("LOCATION:Room ${slot.room.replace("\n", " ")}")
-        if (slot.teacher.isNotBlank()) sb.appendLine("DESCRIPTION:Faculty: ${slot.teacher.replace("\n", " ")}")
+        if (slot.room.isNotBlank()) sb.appendLine("LOCATION:Room ${com.arsdportal.data.IcsText.escape(slot.room)}")
+        if (slot.teacher.isNotBlank()) sb.appendLine("DESCRIPTION:Faculty: ${com.arsdportal.data.IcsText.escape(slot.teacher)}")
         sb.appendLine("END:VEVENT")
     }
     sb.appendLine("END:VCALENDAR")

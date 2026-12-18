@@ -144,7 +144,12 @@ fun AcademicsScreen(
                 onImportToPersonal = onImportAutoTimetable,
                 onOpenDocument = onOpenDocument
             )
-            AcademicsTab.MARKS -> MarksTab(state, onRefreshPortal, onSignInAgain)
+            AcademicsTab.MARKS -> MarksTab(
+                state = state,
+                onRefresh = onRefreshPortal,
+                onSignInAgain = onSignInAgain,
+                onOpenWebPortal = onOpenWebPortal
+            )
             AcademicsTab.PAPERS -> PapersAndFacultyTab(
                 state = state,
                 onRefresh = onRefreshPortal,

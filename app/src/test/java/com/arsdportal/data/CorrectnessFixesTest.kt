@@ -142,23 +142,23 @@ class CorrectnessFixesTest {
     // ---------------------------------------------------------------- item 8: the privacy policy
 
     @Test
-    fun thePrivacyPolicyNamesTheFileThatReadsTheFeedAndEveryDestination() {
+    fun thePrivacyPolicyNamesDestinationsPlainlyWithoutLeakingSourcePaths() {
         val policy = LegalContent.privacyPolicy
-        assertTrue("the feed file is named wrongly", policy.contains("data/CollegeFeed.kt"))
-        assertFalse("a file that does not exist is named", policy.contains("CollegeFeedParser.kt"))
         assertTrue("the notification server's address is missing", policy.contains("divyaability.org"))
+        assertTrue("college hosts are missing", policy.contains("arsdcollege.in"))
+        assertTrue("university host is missing", policy.contains("du.ac.in"))
+        assertFalse(
+            "privacy policy should use plain student language instead of internal code paths",
+            Regex("""app/src/main/java/|\.kt\b|build\.gradle""").containsMatchIn(policy)
+        )
     }
 
     @Test
-    fun everyFileThePrivacyPolicyNamesExists() {
-        val root = repositoryRoot()
-        val named = Regex("""app/src/main/java/com/arsdportal/[A-Za-z0-9_/]+\.kt""")
-        val missing = named.findAll(LegalContent.privacyPolicy)
-            .map { it.value }
-            .distinct()
-            .filter { !File(root, it).isFile }
-            .toList()
-        assertTrue("the privacy policy names files that do not exist: $missing", missing.isEmpty())
+    fun supplementaryLegalSectionsExistAndCarryRealContent() {
+        assertTrue(LegalContent.grievanceAndContact.contains(LegalContent.DEVELOPER_ADDRESS))
+        assertTrue(LegalContent.thirdPartyServices.contains("divyaability.org"))
+        assertTrue(LegalContent.accessibilityStatement.contains("TalkBack"))
+        assertTrue(LegalContent.copyrightAndTrademark.contains("Shubham Sharma"))
     }
 
     // ---------------------------------------------------------------- helpers
