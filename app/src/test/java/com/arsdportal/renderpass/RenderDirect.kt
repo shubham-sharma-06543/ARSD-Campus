@@ -880,6 +880,69 @@ class RenderDirect {
             }
         }
 
+    // 1.5x in the same Monsoon dark, tall frames: the four screens he uses at night, at the text
+    // size a large-text setting produces.
+    @Test
+    fun homeLargeDark() =
+        render("home-large-dark", ThemeMode.DARK, fontScale = 1.5f, family = ThemeFamily.MONSOON, heightFactor = 3f) {
+            AppFrame("Home", PrimaryTab.HOME) {
+                HomeScreen(
+                    state = demoState,
+                    onRefresh = {},
+                    onSelectTab = {},
+                    onOpenAcademicsTab = {},
+                    onOpenDocument = {},
+                    onDownloadBytes = null
+                )
+            }
+        }
+
+    @Test
+    fun academicsLargeDark() =
+        render("academics-large-dark", ThemeMode.DARK, fontScale = 1.5f, family = ThemeFamily.MONSOON, heightFactor = 3f) {
+            AppFrame("Academics", PrimaryTab.ACADEMICS) {
+                AcademicsScreen(
+                    state = demoState.copy(academicsTab = AcademicsTab.EXAMS),
+                    onSelectSubTab = {},
+                    onUpsertSlot = { _, _, _, _, _, _, _, _ -> },
+                    onDeleteSlot = {},
+                    onImportTimetable = { false },
+                    onRefreshPortal = {},
+                    onRefreshExams = {},
+                    onRefreshDeptTimetables = {},
+                    onOpenDocument = {},
+                    onMessage = {}
+                )
+            }
+        }
+
+    @Test
+    fun settingsLargeDark() =
+        render("settings-large-dark", ThemeMode.DARK, fontScale = 1.5f, family = ThemeFamily.MONSOON, heightFactor = 4f) {
+            AppFrame("Settings", PrimaryTab.PROFILE) {
+                SettingsScreen(
+                    state = demoState,
+                    onSetThemeMode = {},
+                    onSetHighContrast = {},
+                    onSetBiometricLock = {},
+                    onSetAlerts = {},
+                    onSetExamReminders = {},
+                    onSetTargetPercent = {},
+                    onSetRememberIdentity = {},
+                    onRefreshNow = {},
+                    onClearPublicCache = {}
+                )
+            }
+        }
+
+    @Test
+    fun aboutLargeDark() =
+        render("about-large-dark", ThemeMode.DARK, fontScale = 1.5f, family = ThemeFamily.MONSOON, heightFactor = 4f) {
+            AppFrame("About", PrimaryTab.PROFILE) {
+                AboutScreen(state = demoState)
+            }
+        }
+
     @Test
     fun you() = render("you") {
         AppFrame("You", PrimaryTab.PROFILE) {
