@@ -102,6 +102,16 @@ internal fun AutoTimetableBetaTab(
         res?.section?.let { "Auto (Sec $it)" } ?: "Auto Sec"
     }
 
+    // Spoken forms of the two abbreviated labels, so TalkBack says "Semester 3" and not "Auto Sem".
+    val activeSemSpoken = state.autoTimetableSemOverride?.let { "Semester $it" }
+        ?: res?.semester?.let { "Semester $it, detected automatically" }
+        ?: "Semester not chosen"
+    val activeSecSpoken = if (state.autoTimetableSectionOverride.isNotBlank()) {
+        "Section ${state.autoTimetableSectionOverride}"
+    } else {
+        res?.section?.let { "Section $it, detected automatically" } ?: "Section not chosen"
+    }
+
     val dayClasses = remember(res?.classes, selectedDay) {
         res?.classes?.filter { it.day == selectedDay }.orEmpty()
     }
@@ -279,6 +289,7 @@ internal fun AutoTimetableBetaTab(
                                     onLoad(false, state.autoTimetableCourseOverride, if (sem == 0) null else sem, state.autoTimetableSectionOverride)
                                 },
                                 accessibilityLabel = "Select semester",
+                                spokenValue = activeSemSpoken,
                                 expanded = semMenuOpen,
                                 onExpandedChange = { semMenuOpen = it },
                                 modifier = Modifier.fillMaxWidth()
@@ -291,6 +302,7 @@ internal fun AutoTimetableBetaTab(
                                     onLoad(false, state.autoTimetableCourseOverride, state.autoTimetableSemOverride, sec)
                                 },
                                 accessibilityLabel = "Select section",
+                                spokenValue = activeSecSpoken,
                                 expanded = secMenuOpen,
                                 onExpandedChange = { secMenuOpen = it },
                                 modifier = Modifier.fillMaxWidth()
@@ -309,6 +321,7 @@ internal fun AutoTimetableBetaTab(
                                     onLoad(false, state.autoTimetableCourseOverride, if (sem == 0) null else sem, state.autoTimetableSectionOverride)
                                 },
                                 accessibilityLabel = "Select semester",
+                                spokenValue = activeSemSpoken,
                                 expanded = semMenuOpen,
                                 onExpandedChange = { semMenuOpen = it },
                                 modifier = Modifier.weight(1f)
@@ -321,6 +334,7 @@ internal fun AutoTimetableBetaTab(
                                     onLoad(false, state.autoTimetableCourseOverride, state.autoTimetableSemOverride, sec)
                                 },
                                 accessibilityLabel = "Select section",
+                                spokenValue = activeSecSpoken,
                                 expanded = secMenuOpen,
                                 onExpandedChange = { secMenuOpen = it },
                                 modifier = Modifier.weight(1f)

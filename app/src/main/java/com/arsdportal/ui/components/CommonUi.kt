@@ -769,7 +769,10 @@ fun <K> CompactDropdownSelector(
     accessibilityLabel: String,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // What the screen reader says for the current value. The label on screen may be abbreviated to
+    // fit ("Auto Sem"); the spoken form spells the word out.
+    spokenValue: String? = null
 ) {
     Box(modifier = modifier) {
         OutlinedButton(
@@ -778,7 +781,7 @@ fun <K> CompactDropdownSelector(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .semantics { contentDescription = "$accessibilityLabel: $activeLabel" }
+                .semantics { contentDescription = "$accessibilityLabel: ${spokenValue ?: activeLabel}" }
         ) {
             Text(
                 text = activeLabel,
