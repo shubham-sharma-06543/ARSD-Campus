@@ -80,6 +80,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.arsdportal.ui.theme.LocalArsdTheme
+import com.arsdportal.ui.theme.motionMillis
 import com.arsdportal.ui.theme.LocalSemanticColors
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
@@ -547,7 +548,7 @@ fun DecorativeProgressBar(fraction: Float, isWarning: Boolean) {
     val sem = LocalSemanticColors.current
     val animatedFraction by animateFloatAsState(
         targetValue = fraction.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 650),
+        animationSpec = tween(durationMillis = motionMillis(650)),
         label = "progress_bar"
     )
     LinearProgressIndicator(
@@ -674,7 +675,7 @@ fun RemoteThumbnailImage(
     LaunchedEffect(bmp) { visible = true }
     val fade by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(durationMillis = if (cached != null) 0 else 280),
+        animationSpec = tween(durationMillis = if (cached != null) 0 else motionMillis(280)),
         label = "thumb_fade"
     )
     Image(

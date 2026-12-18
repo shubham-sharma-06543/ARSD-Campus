@@ -51,3 +51,14 @@ fun reduceMotionEnabled(context: Context): Boolean {
     }.getOrDefault(1f)
     return animator == 0f || transition == 0f
 }
+
+/**
+ * How long an animation should take: the length it was designed at, or nothing at all.
+ *
+ * Every animation this app adds asks here, so "remove animations" in Android's accessibility
+ * settings really removes them rather than shortening them. Nothing is lost when it returns zero:
+ * no state, no content and no announcement depends on an animation finishing.
+ */
+@Composable
+fun motionMillis(designed: Int): Int = if (rememberReduceMotion()) 0 else designed
+

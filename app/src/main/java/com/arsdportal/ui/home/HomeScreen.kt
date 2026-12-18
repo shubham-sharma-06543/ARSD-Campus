@@ -42,6 +42,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -106,6 +110,7 @@ import com.arsdportal.ui.feed.FeedSection
 import com.arsdportal.ui.profile.rememberProfileBitmap
 import com.arsdportal.ui.theme.HeroPattern
 import com.arsdportal.ui.theme.LocalArsdTheme
+import com.arsdportal.ui.theme.motionMillis
 import com.arsdportal.ui.theme.LocalSemanticColors
 import com.arsdportal.ui.theme.Spacing
 import kotlinx.coroutines.delay
@@ -327,9 +332,26 @@ fun HomeScreen(
                     updatedClock.isNotBlank() -> "Updated $updatedClock"
                     else -> "Not synced yet"
                 }
+                // One short entrance, once, when Home opens. The nodes exist from the first
+                // frame, so a screen reader is not kept waiting by it, and with "remove
+                // animations" on it does not happen at all.
+                var settled by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) { settled = true }
+                val entrance by animateFloatAsState(
+                    targetValue = if (settled) 1f else 0f,
+                    animationSpec = tween(durationMillis = motionMillis(260)),
+                    label = "heroEntrance"
+                )
+                val rise by animateDpAsState(
+                    targetValue = if (settled) 0.dp else 8.dp,
+                    animationSpec = tween(durationMillis = motionMillis(260)),
+                    label = "heroRise"
+                )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .offset(y = rise)
+                        .alpha(entrance)
                         .clip(MaterialTheme.shapes.large)
                         .background(
                             when (hero.pattern) {

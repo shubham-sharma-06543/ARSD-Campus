@@ -214,7 +214,17 @@ class MainActivity : FragmentActivity() {
                     signedIn = state.signedIn && state.onboardingComplete && (!state.biometricLock || state.unlocked),
                     onAskNotifications = { askForNotificationsOnce(fromPrompt = true) }
                 )
-                Surface(color = MaterialTheme.colorScheme.background) {
+                // Switching theme fades the page from one colour to the next instead of
+                // snapping. One animated colour, no relayout, and nothing waits on it: with
+                // "remove animations" on, the duration is zero and the change is instant.
+                val pageColour by androidx.compose.animation.animateColorAsState(
+                    targetValue = MaterialTheme.colorScheme.background,
+                    animationSpec = androidx.compose.animation.core.tween(
+                        durationMillis = com.arsdportal.ui.theme.motionMillis(220)
+                    ),
+                    label = "pageColour"
+                )
+                Surface(color = pageColour) {
                     when {
                         state.signedIn && state.biometricLock && !state.unlocked -> {
                             AppLockScreen(
