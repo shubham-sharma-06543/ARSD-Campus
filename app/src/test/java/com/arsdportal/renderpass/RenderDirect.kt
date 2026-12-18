@@ -54,6 +54,8 @@ import com.arsdportal.ui.feed.FeedPostDialog
 import com.arsdportal.ui.feed.NoticesWithChannel
 import com.arsdportal.ui.home.HomeScreen
 import com.arsdportal.ui.profile.ProfileScreen
+import com.arsdportal.ui.profile.LibraryScreen
+import com.arsdportal.ui.profile.CommitteesScreen
 import com.arsdportal.ui.profile.WellbeingScreen
 import com.arsdportal.ui.navigation.BottomTabBar
 import com.arsdportal.ui.theme.ArsdCampusTheme
@@ -515,6 +517,20 @@ class RenderDirect {
     fun wellbeingDark() = render("wellbeing-dark", ThemeMode.DARK, family = ThemeFamily.MONSOON) {
         AppFrame("Wellbeing", PrimaryTab.PROFILE) {
             WellbeingScreen(onOpenWebPortal = { _, _, _ -> }, onMessage = {})
+        }
+    }
+
+    @Test
+    fun library() = render("library") {
+        AppFrame("Library", PrimaryTab.PROFILE) {
+            LibraryScreen(onOpenWebPortal = { _, _, _ -> })
+        }
+    }
+
+    @Test
+    fun committees() = render("committees") {
+        AppFrame("Committees", PrimaryTab.PROFILE) {
+            CommitteesScreen(onOpenWebPortal = { _, _, _ -> })
         }
     }
 

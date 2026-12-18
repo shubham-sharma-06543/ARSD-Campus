@@ -56,11 +56,11 @@ object LibraryInfo {
 
     /**
      * The computer cabin for visually impaired students, from the college's own page: ten
-     * desktops with NVDA installed.
+     * desktops with NVDA installed. The heading above it already says what the cabin is, so the
+     * sentence carries only what the heading does not.
      */
     const val DIVYANGJAN_CABIN =
-        "The library has a computer cabin for divyangjan students, for students who are visually " +
-            "impaired: ten desktop computers with the NVDA screen reader installed."
+        "Ten desktop computers with the NVDA screen reader installed."
 
     /** The reading links the college lists for visually impaired students. */
     val VISUALLY_IMPAIRED_RESOURCES: List<String> = listOf(

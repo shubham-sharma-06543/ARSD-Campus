@@ -59,7 +59,7 @@ fun LibraryScreen(
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "Ask at the library counter for the cabin.",
+                        text = "Ask at the library counter for the divyangjan cabin.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -96,7 +96,7 @@ fun LibraryScreen(
             }
         }
 
-        item(key = "library_access_header") { SectionHeader("Rules that name you") }
+        item(key = "library_access_header") { SectionHeader("Rules that apply to some students") }
         item(key = "library_access") {
             CleanSurfaceCard {
                 Column(Modifier.padding(16.dp)) {
