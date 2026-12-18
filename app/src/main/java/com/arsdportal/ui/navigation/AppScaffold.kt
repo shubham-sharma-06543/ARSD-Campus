@@ -1215,7 +1215,7 @@ private fun SyncStatusRow(
  * state and the tab role, so a screen reader still reads "Attendance, tab, selected".
  */
 @Composable
-private fun BottomTabBar(
+internal fun BottomTabBar(
     activeTab: PrimaryTab,
     unreadCount: Int,
     onSelect: (PrimaryTab) -> Unit

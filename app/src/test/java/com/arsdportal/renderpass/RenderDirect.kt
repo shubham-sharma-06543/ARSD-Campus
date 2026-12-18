@@ -54,6 +54,7 @@ import com.arsdportal.ui.feed.FeedPostDialog
 import com.arsdportal.ui.feed.NoticesWithChannel
 import com.arsdportal.ui.home.HomeScreen
 import com.arsdportal.ui.profile.ProfileScreen
+import com.arsdportal.ui.navigation.BottomTabBar
 import com.arsdportal.ui.theme.ArsdCampusTheme
 import com.arsdportal.ui.theme.ArsdIcons
 import com.arsdportal.ui.theme.ThemeGalleryScreen
@@ -275,41 +276,11 @@ class RenderDirect {
     private fun AppFrame(title: String, selected: PrimaryTab, content: @Composable () -> Unit) {
         Scaffold(
             topBar = { TopAppBar(title = { Text(title) }) },
+            // The app's own bar, not a copy of it: an earlier version of this harness drew its
+            // own NavigationBar with alwaysShowLabel, so every render showed a bar that hid the
+            // names above 1.3x - a rule the app does not have. What is drawn here is what ships.
             bottomBar = {
-                NavigationBar {
-                    PrimaryTab.entries.forEach { tab ->
-                        NavigationBarItem(
-                            selected = tab == selected,
-                            onClick = {},
-                            icon = {
-                                Icon(
-                                    contentDescription = tab.label,
-                                    imageVector = when (tab) {
-                                        PrimaryTab.HOME -> ArsdIcons.Home
-                                        PrimaryTab.ATTENDANCE -> ArsdIcons.CheckCircle
-                                        PrimaryTab.ACADEMICS -> ArsdIcons.DateRange
-                                        PrimaryTab.NOTICES -> ArsdIcons.Notifications
-                                        PrimaryTab.PROFILE -> ArsdIcons.Person
-                                    }
-                                )
-                            },
-                            alwaysShowLabel = androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.3f,
-                            label = {
-                                Text(
-                                    text = if (tab == PrimaryTab.NOTICES) {
-                                        androidx.compose.ui.platform.LocalContext.current
-                                            .getString(com.arsdportal.R.string.tab_notices)
-                                    } else {
-                                        tab.label
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        )
-                    }
-                }
+                BottomTabBar(activeTab = selected, unreadCount = 0, onSelect = {})
             }
         ) { innerPadding ->
             Box(Modifier.padding(innerPadding)) { content() }
