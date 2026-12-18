@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.arsdportal.data.CollegeInfo
 import com.arsdportal.data.CollegeLink
 import com.arsdportal.ui.components.CleanSurfaceCard
+import com.arsdportal.ui.components.HighlightCardAlpha
 import com.arsdportal.ui.components.CompactActionRow
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.SubtleDivider
@@ -90,7 +91,7 @@ fun ResearchScreen(
         modifier = Modifier.fillMaxSize()
     ) {
         item(key = "research_intro") {
-            CleanSurfaceCard(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.30f)) {
+            CleanSurfaceCard(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = HighlightCardAlpha)) {
                 Column(Modifier.padding(16.dp)) {
                     Text(
                         text = "Research you can join as a student",

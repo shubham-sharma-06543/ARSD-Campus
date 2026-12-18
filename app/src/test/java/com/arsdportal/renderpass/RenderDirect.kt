@@ -54,6 +54,8 @@ import com.arsdportal.ui.feed.FeedPostDialog
 import com.arsdportal.ui.feed.NoticesWithChannel
 import com.arsdportal.ui.home.HomeScreen
 import com.arsdportal.ui.profile.ProfileScreen
+import com.arsdportal.ui.profile.AdmissionsScreen
+import com.arsdportal.ui.profile.ResearchScreen
 import com.arsdportal.ui.profile.FacilitiesScreen
 import com.arsdportal.ui.profile.LibraryScreen
 import com.arsdportal.ui.profile.CommitteesScreen
@@ -576,6 +578,20 @@ class RenderDirect {
     fun facilitiesLargeText() = render("facilities-large-text", fontScale = 1.5f) {
         AppFrame("Facilities", PrimaryTab.PROFILE) {
             FacilitiesScreen(onOpenWebPortal = { _, _, _ -> })
+        }
+    }
+
+    @Test
+    fun admissions() = render("admissions") {
+        AppFrame("Admissions", PrimaryTab.PROFILE) {
+            AdmissionsScreen(onOpenWebPortal = { _, _, _ -> })
+        }
+    }
+
+    @Test
+    fun research() = render("research") {
+        AppFrame("Research", PrimaryTab.PROFILE) {
+            ResearchScreen(onOpenWebPortal = { _, _, _ -> })
         }
     }
 
