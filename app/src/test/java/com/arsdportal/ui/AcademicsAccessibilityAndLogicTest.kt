@@ -228,36 +228,46 @@ class AcademicsAccessibilityAndLogicTest {
         // card above the papers grew, and the row stopped being composed. Scroll to it, then
         // assert exactly what this test has always asserted. Do not remove the scroll, and do not
         // soften the assertion: the assertion is the guard, the scroll only gets it in view.
+        // Printed before anything moves, so the log says what the screen composed on its own,
+        // whatever happens next.
+        println("MARKS-ROWS-BEFORE-SCROLL:")
+        initialNodes.map { allTextIn(it) }.filter { it.isNotBlank() }.forEach { println("  | $it") }
+
         // Two things in this tree scroll: the row of Academics tabs across the top, which is a
-        // horizontal LazyRow, and the marks list below it. Both expose ScrollToIndex, so the
-        // first scrollable found is the tab strip, and scrolling that moves no marks at all. The
-        // marks list is the scrollable one whose axis is vertical.
+        // horizontal LazyRow, and the marks list below it. Both are scrollable, so the marks list
+        // is picked by its vertical axis.
         val listNode = initialNodes.firstOrNull {
-            it.config.getOrNull(SemanticsActions.ScrollToIndex) != null &&
+            it.config.getOrNull(SemanticsActions.ScrollBy) != null &&
                 it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null
         }
         assertTrue("Expected the marks list to scroll", listNode != null)
-        // The list reports how many rows it holds; scroll to the last one. A list that does not
-        // report a count is scrolled past its end, which the lazy list clamps to the last row.
-        val rows = listNode!!.config.getOrNull(SemanticsProperties.CollectionInfo)?.rowCount ?: 0
-        val scrollToIndex = listNode.config.getOrNull(SemanticsActions.ScrollToIndex)?.action
-        assertTrue("Expected the marks list to be scrollable", scrollToIndex != null)
-        scrollToIndex?.invoke(if (rows > 0) rows - 1 else 1000)
-        pump()
-        val nodes = collectNodes(activity.window.decorView)
+        val scrollBy = listNode!!.config.getOrNull(SemanticsActions.ScrollBy)?.action
+        assertTrue("Expected the marks list to be scrollable", scrollBy != null)
 
-        // Said out loud so a failing run reports what the list actually shows, in order, instead
-        // of only the one string that is missing.
-        println("MARKS-LIST-ROWS ($rows rows reported):")
-        nodes.map { allTextIn(it) }
-            .filter { it.isNotBlank() }
-            .forEach { println("  | $it") }
+        // Scrolled by distance, not by index: an index needs a row count this list does not
+        // report, and a guessed index throws. A positive vertical delta moves towards the end of
+        // a vertical list. The loop stops as soon as the row is composed, and the print below
+        // says what was on screen when it stopped.
+        var nodes = initialNodes
+        var step = 0
+        while (step < 12 && nodes.none { allTextIn(it).contains("Orphan Class Test") }) {
+            scrollBy?.invoke(0f, 400f)
+            pump()
+            nodes = collectNodes(activity.window.decorView)
+            step++
+        }
+        println("MARKS-ROWS-AFTER-SCROLL ($step scrolls of 400px):")
+        nodes.map { allTextIn(it) }.filter { it.isNotBlank() }.forEach { println("  | $it") }
 
         val allTexts = nodes.map { allTextIn(it) }.joinToString(" ")
         assertTrue("Expected Orphan Class Test row", allTexts.contains("Orphan Class Test"))
         assertTrue("Expected Overall IA percentage", allTexts.contains("53 / 75 IA"))
 
-        val refreshAction = nodes.flatMap { it.config.getOrNull(SemanticsActions.CustomActions).orEmpty() }
+        // The refresh action sits on the summary card at the top, which the scroll above may have
+        // moved out of the composed window, so both sets of nodes are searched: the ones from
+        // before the scroll and the ones after it.
+        val refreshAction = (initialNodes + nodes)
+            .flatMap { it.config.getOrNull(SemanticsActions.CustomActions).orEmpty() }
             .firstOrNull { it.label == "Refresh marks" }
         assertTrue("Expected Refresh marks custom action", refreshAction != null)
         assertTrue(refreshAction!!.action())
