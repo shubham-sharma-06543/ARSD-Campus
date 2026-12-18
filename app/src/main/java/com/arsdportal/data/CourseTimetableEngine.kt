@@ -90,7 +90,7 @@ object CourseTimetableEngine {
             return@withContext AutoTimetableResult(
                 sessionLabel = "${session.academicYear} · ${session.termLabel}",
                 courseLabel = desiredCourse,
-                problem = "Could not load department timetable index from arsdcollege.ac.in. Check internet and tap Refresh.",
+                problem = "Could not load the college timetable list right now. Check your connection and tap Refresh.",
                 fetchedAt = nowMillis
             )
         }

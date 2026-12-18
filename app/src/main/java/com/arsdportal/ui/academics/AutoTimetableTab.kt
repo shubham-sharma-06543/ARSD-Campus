@@ -8,15 +8,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.CalendarViewWeek
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -32,6 +34,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.arsdportal.AppUiState
@@ -48,10 +54,9 @@ import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.SubtleDivider
+import com.arsdportal.ui.components.TappableIconButton
 import com.arsdportal.ui.components.formatRelativeSyncTime
 import java.util.Locale
-import com.arsdportal.ui.components.TappableIconButton
-import androidx.compose.foundation.layout.heightIn
 
 @Composable
 internal fun AutoTimetableBetaTab(
@@ -139,27 +144,77 @@ internal fun AutoTimetableBetaTab(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.weight(1f)
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp)
+                                .semantics(mergeDescendants = true) {
+                                    customActions = buildList {
+                                        add(
+                                            CustomAccessibilityAction("Refresh course timetable") {
+                                                onLoad(true, state.autoTimetableCourseOverride, state.autoTimetableSemOverride, state.autoTimetableSectionOverride)
+                                                true
+                                            }
+                                        )
+                                        if (res != null && res.classes.isNotEmpty()) {
+                                            add(
+                                                CustomAccessibilityAction("Import all classes to timetable") {
+                                                    onImportToPersonal()
+                                                    true
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
                         ) {
-                            Surface(
-                                shape = MaterialTheme.shapes.extraSmall,
-                                color = MaterialTheme.colorScheme.tertiaryContainer
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
+                                Surface(
+                                    shape = MaterialTheme.shapes.extraSmall,
+                                    color = MaterialTheme.colorScheme.primaryContainer
+                                ) {
+                                    Text(
+                                        text = "AUTO",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
                                 Text(
-                                    text = "BETA",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    text = "Course Timetable",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.semantics { heading() }
                                 )
                             }
+                            Spacer(Modifier.height(4.dp))
                             Text(
-                                text = "Course Timetable",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface
+                                text = res?.sessionLabel?.ifBlank { activeSession } ?: activeSession,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            val sheetDesc = listOfNotNull(
+                                res?.coreWorkbookTitle?.takeIf { it.isNotBlank() },
+                                res?.coreSheetName?.takeIf { it.isNotBlank() }?.let { "Sheet: $it" },
+                                res?.fetchedAt?.takeIf { it > 0L }?.let { formatRelativeSyncTime(it) }
+                            ).joinToString(" · ")
+                            if (sheetDesc.isNotBlank()) {
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = sheetDesc,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "Reads your department sheet for your course, semester, and section. Cross-check with the official sheet when updated.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         TappableIconButton(
@@ -168,33 +223,9 @@ internal fun AutoTimetableBetaTab(
                             },
                             enabled = !state.autoTimetableLoading
                         ) {
-                            Icon(Icons.Filled.Refresh, contentDescription = "Refresh auto timetable")
+                            Icon(Icons.Filled.Refresh, contentDescription = "Refresh course timetable")
                         }
                     }
-                    Text(
-                        text = res?.sessionLabel?.ifBlank { activeSession } ?: activeSession,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    val sheetDesc = listOfNotNull(
-                        res?.coreWorkbookTitle?.takeIf { it.isNotBlank() },
-                        res?.coreSheetName?.takeIf { it.isNotBlank() }?.let { "Sheet: $it" },
-                        res?.fetchedAt?.takeIf { it > 0L }?.let { formatRelativeSyncTime(it) }
-                    ).joinToString(" · ")
-                    if (sheetDesc.isNotBlank()) {
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = sheetDesc,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "Read from the college timetable page for your course, semester and section. It is refreshed each July and January, so cross-check it against the official sheet.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
             }
 
@@ -264,7 +295,7 @@ internal fun AutoTimetableBetaTab(
 
             if (state.isOffline) {
                 item(key = "beta_offline") {
-                    StatusBanner(message = "You are offline — showing saved Beta timetable", isError = false)
+                    StatusBanner(message = "You are offline — showing saved course timetable", isError = false)
                 }
             }
             res?.warnings?.forEachIndexed { idx, warn ->
@@ -278,7 +309,7 @@ internal fun AutoTimetableBetaTab(
                 item(key = "beta_problem") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         EmptyOrErrorState(
-                            title = if (state.autoTimetableLoading) "Building your schedule..." else "Could not auto-build timetable",
+                            title = if (state.autoTimetableLoading) "Building your schedule..." else "Could not build timetable",
                             body = problem,
                             actionLabel = if (!state.autoTimetableLoading) "Retry" else null,
                             onAction = {
@@ -292,12 +323,14 @@ internal fun AutoTimetableBetaTab(
                                         InAppDocument(
                                             title = res.coreWorkbookTitle.ifBlank { "Department Timetable" },
                                             url = res.coreWorkbookUrl,
-                                            sourceLabel = "arsdcollege.ac.in",
+                                            sourceLabel = "College Timetable",
                                             kind = DocumentKind.XLSX
                                         )
                                     )
                                 },
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
                             ) {
                                 Text("Open the college sheet")
                             }
@@ -346,6 +379,13 @@ internal fun AutoTimetableBetaTab(
                             modifier = Modifier.heightIn(min = 48.dp),
                             selected = weekView,
                             onClick = { weekView = !weekView },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.CalendarViewWeek,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
                             label = { Text("Week") }
                         )
                     }
@@ -380,7 +420,7 @@ internal fun AutoTimetableBetaTab(
                     item(key = "beta_elec_hdr") {
                         SectionHeader("Your GE / SEC / VAC electives (${res.electives.size})")
                     }
-                    items(res.electives, key = { "beta_elec_${it.category}|${it.paperCode}|${it.paperName}" }) { elec ->
+                    itemsIndexed(res.electives, key = { idx, it -> "beta_elec_${idx}_${it.category}|${it.paperCode}|${it.paperName}" }) { _, elec ->
                         AutoElectiveCard(elec = elec, onOpenDocument = onOpenDocument)
                     }
                 }
@@ -391,7 +431,9 @@ internal fun AutoTimetableBetaTab(
                             if (res.classes.isNotEmpty()) {
                                 Button(
                                     onClick = onImportToPersonal,
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
                                 ) {
                                     Text("Import all ${res.classes.size} classes to Timetable")
                                 }
@@ -403,12 +445,14 @@ internal fun AutoTimetableBetaTab(
                                             InAppDocument(
                                                 title = res.coreWorkbookTitle.ifBlank { "Official Department Excel" },
                                                 url = res.coreWorkbookUrl,
-                                                sourceLabel = "arsdcollege.ac.in",
+                                                sourceLabel = "College Timetable",
                                                 kind = DocumentKind.XLSX
                                             )
                                         )
                                     },
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
                                 ) {
                                     Text("Open the college sheet")
                                 }
@@ -508,20 +552,31 @@ private fun AutoElectiveCard(
     elec: AutoElectiveSchedule,
     onOpenDocument: (InAppDocument) -> Unit
 ) {
+    val openSheet = if (elec.sheetUrl.isNotBlank()) {
+        {
+            onOpenDocument(
+                InAppDocument(
+                    title = "${elec.category} Official Sheet",
+                    url = elec.sheetUrl,
+                    sourceLabel = "College Timetable",
+                    kind = DocumentKind.XLSX
+                )
+            )
+        }
+    } else null
     CleanSurfaceCard(
-        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-        onClick = if (elec.sheetUrl.isNotBlank()) {
-            {
-                onOpenDocument(
-                    InAppDocument(
-                        title = "${elec.category} Official Sheet",
-                        url = elec.sheetUrl,
-                        sourceLabel = "arsdcollege.ac.in",
-                        kind = DocumentKind.XLSX
-                    )
+        modifier = Modifier.semantics(mergeDescendants = true) {
+            if (openSheet != null) {
+                customActions = listOf(
+                    CustomAccessibilityAction("Open ${elec.category} official sheet") {
+                        openSheet()
+                        true
+                    }
                 )
             }
-        } else null
+        },
+        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+        onClick = openSheet
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

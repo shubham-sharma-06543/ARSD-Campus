@@ -1,21 +1,35 @@
 package com.arsdportal.ui.academics
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,6 +39,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.arsdportal.AppUiState
 import com.arsdportal.data.CollegeWebsiteClient
@@ -41,6 +59,7 @@ import com.arsdportal.ui.components.SearchBarField
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.StatusBanner
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun StudyAndPyqTab(
     state: AppUiState,
@@ -88,8 +107,18 @@ internal fun StudyAndPyqTab(
                     clearDescription = "Clear notes search",
                     modifier = Modifier.weight(1f)
                 )
-                Spacer(Modifier.width(6.dp))
-                Button(onClick = { onSearchNotes(query) }, enabled = !state.studyNotesLoading) {
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    onClick = { onSearchNotes(query) },
+                    enabled = !state.studyNotesLoading,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Search,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
                     Text("Find")
                 }
             }
@@ -122,7 +151,7 @@ internal fun StudyAndPyqTab(
             }
             if (state.isOffline) {
                 StatusBanner(
-                    message = "You are offline — cached PDFs open normally, search needs internet",
+                    message = "You are offline — saved PDFs still open, while search needs internet",
                     isError = false,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
@@ -130,30 +159,68 @@ internal fun StudyAndPyqTab(
 
             LazyColumn(
                 contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
                 if (state.pyqPapers.isNotEmpty()) {
                     item(key = "pyq_hdr") {
-                        SectionHeader("Past papers for your papers (${state.pyqPapers.size})")
+                        SectionHeader("Past papers for your subjects (${state.pyqPapers.size})")
                     }
-                    items(state.pyqPapers, key = { paper -> "pyq_${paper.pdfUrl}" }) { paper ->
+                    itemsIndexed(state.pyqPapers, key = { idx, paper -> "pyq_${idx}_${paper.pdfUrl}" }) { _, paper ->
+                        val openPaper = {
+                            onOpenDocument(
+                                InAppDocument(
+                                    title = paper.title,
+                                    url = paper.pdfUrl,
+                                    kind = DocumentKind.PDF
+                                )
+                            )
+                        }
                         CleanSurfaceCard(
-                            onClick = {
-                                onOpenDocument(
-                                    InAppDocument(
-                                        title = paper.title,
-                                        url = paper.pdfUrl,
-                                        kind = DocumentKind.PDF
+                            modifier = Modifier
+                                .heightIn(min = 56.dp)
+                                .semantics(mergeDescendants = true) {
+                                    customActions = listOf(
+                                        CustomAccessibilityAction("Open past paper PDF") {
+                                            openPaper()
+                                            true
+                                        }
                                     )
+                                },
+                            onClick = openPaper
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    shape = MaterialTheme.shapes.small,
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.PictureAsPdf,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    text = PyqSource.sentence(paper),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                        ) {
-                            Text(
-                                text = PyqSource.sentence(paper),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
                         }
                     }
                 }
@@ -167,11 +234,13 @@ internal fun StudyAndPyqTab(
                 }
                 if (state.pyqLoading && state.pyqPapers.isEmpty()) {
                     item(key = "pyq_loading") {
-                        Text(
-                            text = "Looking for past papers for your course.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        CleanSurfaceCard {
+                            Text(
+                                text = "Looking for past papers matching your subjects.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
 
@@ -179,32 +248,93 @@ internal fun StudyAndPyqTab(
                     item(key = "qbank_hdr") {
                         SectionHeader("DU Question Bank matches (${state.qbankItems.size})")
                     }
-                    items(state.qbankItems, key = { "qb_${it.detailUrl}" }) { qb ->
-                        CleanSurfaceCard(onClick = { onOpenQBankPaper(qb) }) {
-                            Text(
-                                text = qb.title,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "DU Official Question Bank PDF",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                    itemsIndexed(state.qbankItems, key = { idx, it -> "qb_${idx}_${it.detailUrl}" }) { _, qb ->
+                        CleanSurfaceCard(
+                            modifier = Modifier
+                                .heightIn(min = 56.dp)
+                                .semantics(mergeDescendants = true) {
+                                    customActions = listOf(
+                                        CustomAccessibilityAction("Open question bank PDF") {
+                                            onOpenQBankPaper(qb)
+                                            true
+                                        }
+                                    )
+                                },
+                            onClick = { onOpenQBankPaper(qb) }
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    shape = MaterialTheme.shapes.small,
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Description,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = qb.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "DU Official Question Bank PDF",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                Spacer(Modifier.width(6.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
 
                 item(key = "qbank_search_row") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = {
-                            onOpenWebPortal("DU Official Question Bank", CollegeWebsiteClient.DU_QBANK_URL, false)
-                        }) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                onOpenWebPortal("DU Official Question Bank", CollegeWebsiteClient.DU_QBANK_URL, false)
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
                             Text("Browse DU QBank")
                         }
-                        OutlinedButton(onClick = {
-                            onOpenWebPortal("ARSD Question Papers", CollegeWebsiteClient.QUESTION_PAPERS_URL, false)
-                        }) {
+                        OutlinedButton(
+                            onClick = {
+                                onOpenWebPortal("ARSD Question Papers", CollegeWebsiteClient.QUESTION_PAPERS_URL, false)
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
                             Text("ARSD PYQs")
                         }
                     }
@@ -217,7 +347,7 @@ internal fun StudyAndPyqTab(
                     item(key = "notes_empty") {
                         EmptyOrErrorState(
                             title = "No study notes loaded yet",
-                            body = "Tap one of your subjects above or search a topic to open free PDF study units inside the app.",
+                            body = "Choose a subject above or search any topic to open study material in the app.",
                             // A Search button with an empty box would do nothing when tapped.
                             actionLabel = if (query.isBlank()) null else "Search notes",
                             onAction = if (query.isBlank()) null else {
@@ -226,19 +356,63 @@ internal fun StudyAndPyqTab(
                         )
                     }
                 } else {
-                    items(state.studyNotes, key = { "note_${it.detailUrl}" }) { note ->
-                        CleanSurfaceCard(onClick = { onOpenStudyNote(note) }) {
-                            Text(
-                                text = note.title,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = listOf(note.source, note.year).filter { it.isNotBlank() }.joinToString(" · ") + " · Opens PDF in app",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                    itemsIndexed(state.studyNotes, key = { idx, it -> "note_${idx}_${it.detailUrl}" }) { _, note ->
+                        CleanSurfaceCard(
+                            modifier = Modifier
+                                .heightIn(min = 56.dp)
+                                .semantics(mergeDescendants = true) {
+                                    customActions = listOf(
+                                        CustomAccessibilityAction("Open study note PDF") {
+                                            onOpenStudyNote(note)
+                                            true
+                                        }
+                                    )
+                                },
+                            onClick = { onOpenStudyNote(note) }
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    shape = MaterialTheme.shapes.small,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Outlined.MenuBook,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = note.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    val sub = listOf(note.source, note.year)
+                                        .filter { it.isNotBlank() }
+                                        .joinToString(" · ")
+                                    Text(
+                                        text = if (sub.isNotBlank()) "$sub · Open PDF" else "Open PDF",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                Spacer(Modifier.width(6.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }

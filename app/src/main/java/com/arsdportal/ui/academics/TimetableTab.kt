@@ -5,6 +5,8 @@ import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,21 +15,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.CalendarViewWeek
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -47,7 +51,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -216,6 +222,13 @@ internal fun TimetableTab(
                         modifier = Modifier.heightIn(min = 48.dp),
                         selected = weekView,
                         onClick = { weekView = !weekView },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.CalendarViewWeek,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
                         label = { Text("Week") }
                     )
                 }
@@ -224,13 +237,16 @@ internal fun TimetableTab(
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Button(
                         onClick = { editingSlotId = null; showEditDialog = true },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
                     ) {
-                        Icon(Icons.Filled.Add, contentDescription = null)
+                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Add class")
                     }
@@ -238,11 +254,13 @@ internal fun TimetableTab(
                         onClick = {
                             if (state.classes.isEmpty()) showImportDialog = true
                             else showShareDialog = true
-                        }
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.QrCode2,
-                            contentDescription = null
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(if (state.classes.isEmpty()) "Import" else "Share / QR")
@@ -263,18 +281,48 @@ internal fun TimetableTab(
                         CleanSurfaceCard {
                             EmptyOrErrorState(
                                 title = "Your weekly timetable is empty",
-                                body = "Tap Add class to put one in, or open the college department timetable below and add a whole day at once."
+                                body = "Tap Add class above or open an official department timetable below."
                             )
                         }
                     }
                 } else {
                     items(activeDays, key = { "day_${it.first}" }) { (dayNum, slots) ->
-                        CleanSurfaceCard(onClick = { weekView = false; selectedDay = dayNum }) {
-                            Text(
-                                text = "${TimetableCodec.dayNames[dayNum - 1]} (${slots.size})",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                        CleanSurfaceCard(
+                            modifier = Modifier.semantics(mergeDescendants = true) {
+                                customActions = listOf(
+                                    CustomAccessibilityAction("Open ${TimetableCodec.dayNames[dayNum - 1]}") {
+                                        weekView = false
+                                        selectedDay = dayNum
+                                        true
+                                    }
+                                )
+                            },
+                            onClick = { weekView = false; selectedDay = dayNum }
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = TimetableCodec.dayNames[dayNum - 1],
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.semantics { heading() }
+                                )
+                                Surface(
+                                    shape = MaterialTheme.shapes.extraSmall,
+                                    color = MaterialTheme.colorScheme.primaryContainer
+                                ) {
+                                    Text(
+                                        text = "${slots.size} ${if (slots.size == 1) "class" else "classes"}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
                             Spacer(Modifier.height(6.dp))
                             slots.forEachIndexed { i, slot ->
                                 if (i > 0) SubtleDivider()
@@ -282,7 +330,8 @@ internal fun TimetableTab(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(vertical = 6.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
                                         text = slot.subject,
@@ -305,12 +354,12 @@ internal fun TimetableTab(
                     CleanSurfaceCard {
                         EmptyOrErrorState(
                             title = "No classes on ${TimetableCodec.dayNames[selectedDay - 1]}",
-                            body = "Add classes for your own schedule, import from a classmate, or open an official department sheet below."
+                            body = "Tap Add class, import from a classmate, or open your department sheet below."
                         )
                     }
                 }
             } else {
-                items(daySlots, key = { it.id }) { slot ->
+                itemsIndexed(daySlots, key = { idx, it -> "${it.id}_$idx" }) { _, slot ->
                     CleanSurfaceCard {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -321,29 +370,61 @@ internal fun TimetableTab(
                                 Modifier
                                     .weight(1f)
                                     .padding(end = 8.dp)
-                                    .semantics(mergeDescendants = true) {}
+                                    .semantics(mergeDescendants = true) {
+                                        customActions = listOf(
+                                            CustomAccessibilityAction("Edit ${slot.subject}") {
+                                                editingSlotId = slot.id
+                                                showEditDialog = true
+                                                true
+                                            },
+                                            CustomAccessibilityAction("Delete ${slot.subject}") {
+                                                onDeleteSlot(slot.id)
+                                                true
+                                            }
+                                        )
+                                    }
                             ) {
-                                Text(
-                                    text = TimetableCodec.formatRange(slot, is24Hour),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(Modifier.height(2.dp))
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = TimetableCodec.formatRange(slot, is24Hour),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Surface(
+                                        shape = MaterialTheme.shapes.extraSmall,
+                                        color = MaterialTheme.colorScheme.secondaryContainer
+                                    ) {
+                                        Text(
+                                            text = slot.type,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(4.dp))
                                 Text(
                                     text = slot.subject,
                                     style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 val meta = listOfNotNull(
-                                    slot.type,
                                     slot.room.takeIf { it.isNotBlank() }?.let { "Room $it" },
                                     slot.teacher.takeIf { it.isNotBlank() }
                                 ).joinToString(" · ")
-                                Text(
-                                    text = meta,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                if (meta.isNotBlank()) {
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = meta,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                             Row {
                                 TappableIconButton(onClick = { editingSlotId = slot.id; showEditDialog = true }) {
@@ -362,25 +443,32 @@ internal fun TimetableTab(
                 SectionHeader("Official department timetables")
                 CleanSurfaceCard {
                     Text(
-                        text = "Open your department spreadsheet inside the app and tap + to add classes directly to your schedule.",
+                        text = "View your department sheet inside the app and tap + on any period to save it here.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(10.dp))
                     // Two long labels side by side do not fit a narrow screen at large text, and a
                     // Row squeezed the second button to nothing: it was laid out zero wide, so it
                     // could not be seen or tapped. FlowRow lets it drop to its own line instead.
-                    androidx.compose.foundation.layout.FlowRow(
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OutlinedButton(onClick = {
-                            if (!showOfficialSheets && state.deptTimetables.isEmpty()) onRefreshDeptTimetables()
-                            showOfficialSheets = !showOfficialSheets
-                        }) {
+                        OutlinedButton(
+                            onClick = {
+                                if (!showOfficialSheets && state.deptTimetables.isEmpty()) onRefreshDeptTimetables()
+                                showOfficialSheets = !showOfficialSheets
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
                             Text(if (showOfficialSheets) "Hide sheets" else "Open department sheets")
                         }
-                        TextButton(onClick = onRefreshDeptTimetables, enabled = !state.deptTimetablesLoading) {
+                        TextButton(
+                            onClick = onRefreshDeptTimetables,
+                            enabled = !state.deptTimetablesLoading,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
                             Text("Refresh")
                         }
                     }
@@ -396,7 +484,7 @@ internal fun TimetableTab(
                         Spacer(Modifier.height(8.dp))
                         if (state.deptTimetables.isEmpty() && !state.deptTimetablesLoading) {
                             Text(
-                                text = "No department spreadsheets cached yet. Tap Refresh or check your connection.",
+                                text = "No department sheets saved yet. Tap Refresh to load them.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -416,13 +504,13 @@ internal fun TimetableTab(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .heightIn(min = 48.dp)
+                                        .heightIn(min = 52.dp)
                                         .clickable {
                                             onOpenDocument(
                                                 InAppDocument(
                                                     title = link.title,
                                                     url = link.url,
-                                                    sourceLabel = "ARSD Timetable",
+                                                    sourceLabel = "College Timetable",
                                                     kind = if (link.url.endsWith(".xlsx", true)) DocumentKind.XLSX else DocumentKind.AUTO
                                                 )
                                             )
@@ -449,7 +537,13 @@ internal fun TimetableTab(
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                             )
                                         }
+                                        Spacer(Modifier.width(4.dp))
                                     }
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                             }
                         }
@@ -496,18 +590,22 @@ internal fun TimetableTab(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    val send = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, "My ARSD Campus timetable:\n$shareUri")
-                    }
-                    runCatching { context.startActivity(Intent.createChooser(send, "Share timetable")) }
-                }) { Text("Share link") }
+                TextButton(
+                    onClick = {
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, "My ARSD Campus timetable:\n$shareUri")
+                        }
+                        runCatching { context.startActivity(Intent.createChooser(send, "Share timetable")) }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Share link") }
             },
             dismissButton = {
-                Row {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(
                         enabled = !exportingIcs,
+                        modifier = Modifier.heightIn(min = 48.dp),
                         onClick = {
                             scope.launch {
                                 exportingIcs = true
@@ -525,17 +623,23 @@ internal fun TimetableTab(
                                     runCatching { context.startActivity(Intent.createChooser(send, "Export .ics calendar")) }
                                     showShareDialog = false
                                 } else {
-                                    onMessage("Could not export .ics file.")
+                                    onMessage("Could not export calendar file.")
                                 }
                             }
                         }
                     ) { Text(if (exportingIcs) "Exporting..." else ".ics") }
-                    TextButton(onClick = {
-                        clipboard.setText(AnnotatedString(shareUri))
-                        onMessage("Timetable link copied.")
-                        showShareDialog = false
-                    }) { Text("Copy") }
-                    TextButton(onClick = { showShareDialog = false }) { Text("Close") }
+                    TextButton(
+                        onClick = {
+                            clipboard.setText(AnnotatedString(shareUri))
+                            onMessage("Timetable link copied.")
+                            showShareDialog = false
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text("Copy") }
+                    TextButton(
+                        onClick = { showShareDialog = false },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text("Close") }
                 }
             }
         )
@@ -552,7 +656,7 @@ internal fun TimetableTab(
                     OutlinedTextField(
                         value = importText,
                         onValueChange = { importText = it; importError = null },
-                        label = { Text("Paste timetable link or code") },
+                        label = { Text("Paste shared timetable link or text") },
                         isError = importError != null,
                         supportingText = importError?.let { msg -> { Text(msg) } },
                         maxLines = 4,
@@ -561,16 +665,22 @@ internal fun TimetableTab(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    if (onImportTimetable(importText)) {
-                        showImportDialog = false
-                    } else {
-                        importError = "Invalid or corrupted timetable code."
-                    }
-                }) { Text("Import") }
+                TextButton(
+                    onClick = {
+                        if (onImportTimetable(importText)) {
+                            showImportDialog = false
+                        } else {
+                            importError = "That timetable link does not look valid."
+                        }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Import") }
             },
             dismissButton = {
-                TextButton(onClick = { showImportDialog = false }) { Text("Cancel") }
+                TextButton(
+                    onClick = { showImportDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Cancel") }
             }
         )
     }

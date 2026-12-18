@@ -118,7 +118,8 @@ object ExamsRepository {
         var total = 0
 
         for (sheet in scanList) {
-            if (targets.isNotEmpty() && found.keys.containsAll(targets)) break
+            val foundCodes = found.values.mapTo(HashSet()) { it.code }
+            if (targets.isNotEmpty() && foundCodes.containsAll(targets)) break
             if (total >= MAX_TOTAL_BYTES) {
                 skipped.add(sheet.label)
                 continue
@@ -160,14 +161,15 @@ object ExamsRepository {
         }
 
         // Exact digit normalization fallback (never borrow another paper's date by name)
-        val missingTargets = targets.filter { !found.containsKey(it) }
+        val alreadyFoundCodes = found.values.mapTo(HashSet()) { it.code }
+        val missingTargets = targets.filter { it !in alreadyFoundCodes }
         if (missingTargets.isNotEmpty() && catalog.isNotEmpty()) {
             val byCode = catalog.values
                 .filter { it.code.isNotBlank() }
                 .groupBy { digitsOnly(it.code) }
             for (code in missingTargets) {
                 val same = byCode[digitsOnly(code)]?.firstOrNull() ?: continue
-                found[code] = same.copy(
+                found["${code}|${same.dateText}"] = same.copy(
                     code = code,
                     paperName = normalizedPapers[code]?.ifBlank { same.paperName } ?: same.paperName
                 )
@@ -189,9 +191,10 @@ object ExamsRepository {
             else -> "Your paper codes were not found in the scanned sheets; try searching below."
         }
 
+        val finalFoundCodes = found.values.mapTo(HashSet()) { it.code }
         ExamResult(
             entries = entries,
-            missing = targets.filter { !found.containsKey(it) },
+            missing = targets.filter { it !in finalFoundCodes },
             sheetsRead = read,
             skippedSheets = skipped,
             allSheets = browsableSheets,

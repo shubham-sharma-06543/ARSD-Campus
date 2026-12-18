@@ -500,7 +500,10 @@ fun EmptyOrErrorState(
         )
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(4.dp))
-            TextButton(onClick = onAction) {
+            TextButton(
+                onClick = onAction,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
                 Text(actionLabel)
             }
         }

@@ -1,6 +1,7 @@
 package com.arsdportal.ui.academics
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,15 +10,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.PendingActions
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -26,10 +37,12 @@ import com.arsdportal.data.DataFreshness
 import com.arsdportal.data.MarksRow
 import com.arsdportal.data.PortalParser
 import com.arsdportal.ui.components.CleanSurfaceCard
+import com.arsdportal.ui.components.DecorativeProgressBar
 import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.PortalStatusBanners
 import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.SubtleDivider
+import kotlin.math.roundToInt
 
 @Composable
 internal fun MarksTab(
@@ -45,7 +58,7 @@ internal fun MarksTab(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                item {
+                item(key = "marks_empty_banners") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         PortalStatusBanners(
                             sessionExpired = state.sessionExpired,
@@ -56,7 +69,7 @@ internal fun MarksTab(
                         )
                     }
                 }
-                item {
+                item(key = "marks_empty_card") {
                     val neverRead = snap == null
                     val failed = state.syncError != null || state.sessionExpired
                     EmptyOrErrorState(
@@ -66,8 +79,8 @@ internal fun MarksTab(
                             else -> "No marks published yet"
                         },
                         body = when {
-                            neverRead -> "Read your record from the college portal to see internal assessment, tutorial and class test marks."
-                            failed -> "The portal did not answer with your marks. The next read will try again, and nothing saved has been removed."
+                            neverRead -> "Refresh to load your internal assessment, tutorial and class test marks from the college portal."
+                            failed -> "The portal could not return your marks right now. Your saved marks are still kept here."
                             else -> "Internal assessment, tutorial, and class test marks will appear here once uploaded by your department."
                         },
                         actionLabel = "Refresh",
@@ -130,7 +143,9 @@ internal fun MarksTab(
                 count++
             }
         }
-        if (count > 0 && max > 0.0) PortalParser.formatMark(got) to PortalParser.formatMark(max) else null
+        if (count > 0 && max > 0.0) {
+            Triple(PortalParser.formatMark(got), PortalParser.formatMark(max), (got / max).toFloat().coerceIn(0f, 1f))
+        } else null
     }
 
     PullRefreshHost(isRefreshing = state.syncing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
@@ -140,10 +155,10 @@ internal fun MarksTab(
             modifier = Modifier.fillMaxSize()
         ) {
             if (state.syncing) {
-                item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                item(key = "marks_progress") { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             }
             if (state.sessionExpired || state.isOffline || state.freshness == DataFreshness.OFFLINE || !state.syncError.isNullOrBlank() || snap.partialWarnings.isNotEmpty()) {
-                item {
+                item(key = "marks_banners") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         PortalStatusBanners(
                             sessionExpired = state.sessionExpired,
@@ -156,11 +171,20 @@ internal fun MarksTab(
                     }
                 }
             }
-            item {
+            item(key = "marks_summary") {
                 val publishedCount = mergedRows.count { (_, it) ->
-                    it.ia.isNotBlank() || it.classTest.isNotBlank() || it.tu.isNotBlank()
+                    it.ia.isNotBlank() || it.classTest.isNotBlank() || it.tu.isNotBlank() || it.assignment.isNotBlank()
                 }
-                CleanSurfaceCard(modifier = Modifier.semantics(mergeDescendants = true) {}) {
+                CleanSurfaceCard(
+                    modifier = Modifier.semantics(mergeDescendants = true) {
+                        customActions = listOf(
+                            CustomAccessibilityAction("Refresh marks") {
+                                onRefresh()
+                                true
+                            }
+                        )
+                    }
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -169,26 +193,49 @@ internal fun MarksTab(
                         Column(
                             Modifier
                                 .weight(1f)
-                                .padding(end = 8.dp)
+                                .padding(end = 10.dp)
                         ) {
                             Text(
                                 text = "Assessment summary",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.semantics { heading() }
                             )
+                            Spacer(Modifier.height(2.dp))
                             Text(
                                 text = "$publishedCount of ${mergedRows.size} papers have marks",
-                                style = MaterialTheme.typography.titleSmall,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                         if (iaScoredTotal != null) {
-                            Text(
-                                text = "${iaScoredTotal.first} / ${iaScoredTotal.second} IA",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = MaterialTheme.colorScheme.primaryContainer
+                            ) {
+                                Text(
+                                    text = "${iaScoredTotal.first} / ${iaScoredTotal.second} IA",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
                         }
+                    }
+                    if (iaScoredTotal != null) {
+                        Spacer(Modifier.height(10.dp))
+                        DecorativeProgressBar(
+                            fraction = iaScoredTotal.third,
+                            isWarning = iaScoredTotal.third < 0.4f
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Overall internal assessment: ${(iaScoredTotal.third * 100).roundToInt()}%",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -197,42 +244,79 @@ internal fun MarksTab(
             if (confirmStatus.isNotBlank() || confirmDate.isNotBlank()) {
                 val confirmed = confirmStatus.isNotBlank() && !confirmStatus.equals("nil", ignoreCase = true)
                 item(key = "ia_confirm") {
-                    CleanSurfaceCard {
-                        Text(
-                            text = if (confirmed) {
-                                "Marks confirmed" + if (confirmDate.isNotBlank()) " on $confirmDate" else ""
-                            } else {
-                                "Marks not confirmed yet"
-                            },
-                            style = MaterialTheme.typography.titleSmall,
-                            color = if (confirmed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        if (!confirmed) {
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = "Open the college page to confirm them once your teachers have entered the marks.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                    CleanSurfaceCard(
+                        containerColor = if (confirmed) {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Icon(
+                                imageVector = if (confirmed) Icons.Outlined.CheckCircle else Icons.Outlined.PendingActions,
+                                contentDescription = null,
+                                tint = if (confirmed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
                             )
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = if (confirmed) {
+                                        "Marks confirmed" + if (confirmDate.isNotBlank()) " on $confirmDate" else ""
+                                    } else {
+                                        "Marks not confirmed yet"
+                                    },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = if (confirmed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                )
+                                if (!confirmed) {
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = "Confirm your marks on the college portal once your teachers finish entering them.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
             items(mergedRows, key = { it.first }) { (_, m) ->
                 CleanSurfaceCard {
+                    if (m.paperCode.isNotBlank()) {
+                        Surface(
+                            shape = MaterialTheme.shapes.extraSmall,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
+                            Text(
+                                text = m.paperCode,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
+                    }
                     Text(
                         text = m.paperName,
                         style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(Modifier.height(10.dp))
                     MarkMetricRow("Internal assessment", m.ia, m.maxIa, componentExists = m.maxIa.isNotBlank() || m.ia.isNotBlank())
                     SubtleDivider()
                     MarkMetricRow("Tutorial", m.tu, m.maxTu, componentExists = m.maxTu.isNotBlank() || m.tu.isNotBlank())
-                    if (m.classTest.isNotBlank() || m.assignment.isNotBlank()) {
-                        SubtleDivider()
-                        MarkMetricRow("Class test", m.classTest, m.maxClassTest, componentExists = m.maxClassTest.isNotBlank() || m.classTest.isNotBlank())
-                        if (m.assignment.isNotBlank()) {
+                    if (m.classTest.isNotBlank() || m.maxClassTest.isNotBlank() || m.assignment.isNotBlank() || m.maxAssignment.isNotBlank()) {
+                        if (m.classTest.isNotBlank() || m.maxClassTest.isNotBlank()) {
+                            SubtleDivider()
+                            MarkMetricRow("Class test", m.classTest, m.maxClassTest, componentExists = m.maxClassTest.isNotBlank() || m.classTest.isNotBlank())
+                        }
+                        if (m.assignment.isNotBlank() || m.maxAssignment.isNotBlank()) {
                             SubtleDivider()
                             MarkMetricRow("Assignment", m.assignment, m.maxAssignment, componentExists = m.maxAssignment.isNotBlank() || m.assignment.isNotBlank())
                         }
@@ -253,31 +337,71 @@ private fun MarkMetricRow(
     // him the college is late with marks that will never exist.
     componentExists: Boolean = true
 ) {
-    Row(
+    val numVal = PortalParser.strictDecimal(value)
+    val numMax = PortalParser.strictDecimal(max)
+    val formattedVal = numVal?.let { PortalParser.formatMark(it) } ?: value.trim()
+    val formattedMax = numMax?.let { PortalParser.formatMark(it) } ?: max.trim()
+    val shown = when {
+        value.isBlank() && !componentExists -> "No ${label.lowercase()} component"
+        value.isBlank() -> "Not published"
+        formattedMax.isNotBlank() -> "$formattedVal / $formattedMax"
+        else -> formattedVal
+    }
+    val ratio = if (numVal != null && numMax != null && numMax > 0.0) {
+        (numVal / numMax).toFloat().coerceIn(0f, 1f)
+    } else null
+
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {}
-            .padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
+            .padding(vertical = 6.dp)
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        val formattedVal = PortalParser.strictDecimal(value)?.let { PortalParser.formatMark(it) } ?: value.trim()
-        val formattedMax = PortalParser.strictDecimal(max)?.let { PortalParser.formatMark(it) } ?: max.trim()
-        val shown = when {
-            value.isBlank() && !componentExists -> "No ${label.lowercase()} component for this paper"
-            value.isBlank() -> "Not published"
-            formattedMax.isNotBlank() -> "$formattedVal / $formattedMax"
-            else -> formattedVal
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val stacked = maxWidth < 300.dp
+            if (stacked) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = shown,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (value.isNotBlank()) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (value.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp)
+                    )
+                    Text(
+                        text = shown,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (value.isNotBlank()) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (value.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
-        Text(
-            text = shown,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (value.isNotBlank()) FontWeight.Medium else FontWeight.Normal,
-            color = if (value.isNotBlank()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        if (ratio != null) {
+            Spacer(Modifier.height(5.dp))
+            DecorativeProgressBar(
+                fraction = ratio,
+                isWarning = ratio < 0.4f
+            )
+        }
     }
 }

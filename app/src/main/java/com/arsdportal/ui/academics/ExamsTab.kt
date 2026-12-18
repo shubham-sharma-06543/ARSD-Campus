@@ -2,7 +2,6 @@ package com.arsdportal.ui.academics
 
 import com.arsdportal.data.ExportCache
 import android.content.Intent
-import android.provider.CalendarContract
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,20 +10,24 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,8 +38,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import android.provider.CalendarContract
 import androidx.core.content.FileProvider
 import com.arsdportal.AppUiState
 import com.arsdportal.data.DocumentKind
@@ -136,16 +144,28 @@ internal fun ExamsTab(
                             Modifier
                                 .weight(1f)
                                 .padding(end = 8.dp)
-                                .semantics(mergeDescendants = true) {}
+                                .semantics(mergeDescendants = true) {
+                                    customActions = listOf(
+                                        CustomAccessibilityAction("Refresh exam dates") {
+                                            onRefreshExams()
+                                            true
+                                        }
+                                    )
+                                }
                         ) {
                             Text(
                                 text = "DU Exam Date Sheets",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onBackground
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.semantics { heading() }
                             )
                             val meta = buildList {
                                 if (exams != null && exams.fetchedAt > 0L) add(formatRelativeSyncTime(exams.fetchedAt))
-                                if (exams != null && exams.sheetsRead.isNotEmpty()) add("${exams.sheetsRead.size} NEP sheets scanned")
+                                if (exams != null && exams.sheetsRead.isNotEmpty()) {
+                                    val count = exams.sheetsRead.size
+                                    add("$count ${if (count == 1) "sheet" else "sheets"} checked")
+                                }
                             }.joinToString(" · ")
                             if (meta.isNotBlank()) {
                                 Text(
@@ -186,7 +206,7 @@ internal fun ExamsTab(
                         item(key = "sec_catalog_hits") {
                             SectionHeader("Extracted papers matching \"$trimmed\" (${matchedCatalog.size})")
                         }
-                        items(matchedCatalog, key = { "cat_${it.code}|${it.dateText}|${it.sheetUrl}" }) { entry ->
+                        itemsIndexed(matchedCatalog, key = { idx, it -> "cat_${idx}_${it.code}|${it.dateText}|${it.sheetUrl}" }) { _, entry ->
                             ExamEntryCard(
                                 entry = entry,
                                 dateFormatter = examDateFormatter,
@@ -212,8 +232,8 @@ internal fun ExamsTab(
                 if (exams == null || exams.entries.isEmpty()) {
                     item(key = "exams_empty") {
                         EmptyOrErrorState(
-                            title = if (state.examBusy) "Reading DU date sheets..." else "No matched exam dates",
-                            body = state.examProblem ?: "Tap Refresh to check exam.du.ac.in for your registered paper codes.",
+                            title = if (state.examBusy) "Checking DU date sheets..." else "No matched exam dates",
+                            body = state.examProblem ?: "Tap Check date sheets to match your subjects against DU's official schedules.",
                             actionLabel = if (!state.examBusy) "Check date sheets" else null,
                             onAction = onRefreshExams
                         )
@@ -278,14 +298,22 @@ internal fun ExamsTab(
                                                 }
                                             }
                                         },
-                                        modifier = Modifier.weight(1f)
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
                                     ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.EventAvailable,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(Modifier.width(8.dp))
                                         Text("Add all to calendar")
                                     }
                                 }
                             }
                         }
-                        items(upcoming, key = { "up_${it.code}|${it.dateText}|${it.sheetUrl}" }) { entry ->
+                        itemsIndexed(upcoming, key = { idx, it -> "up_${idx}_${it.code}|${it.dateText}|${it.sheetUrl}" }) { _, entry ->
                             ExamEntryCard(
                                 entry = entry,
                                 dateFormatter = examDateFormatter,
@@ -309,7 +337,7 @@ internal fun ExamsTab(
 
                     if (past.isNotEmpty()) {
                         item(key = "sec_past") { SectionHeader("Completed exams") }
-                        items(past, key = { "past_${it.code}|${it.dateText}|${it.sheetUrl}" }) { entry ->
+                        itemsIndexed(past, key = { idx, it -> "past_${idx}_${it.code}|${it.dateText}|${it.sheetUrl}" }) { _, entry ->
                             ExamEntryCard(
                                 entry = entry,
                                 dateFormatter = examDateFormatter,
@@ -353,21 +381,20 @@ internal fun ExamsTab(
                 val allSheetsList = exams?.allSheets.orEmpty()
                 if (allSheetsList.isNotEmpty()) {
                     item(key = "sec_all_sheets") {
-                        Row(
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             SectionHeader("Official DU date sheets (${allSheetsList.size})")
                             CompactDropdownSelector(
-                                activeLabel = activeSheetTypeLabel,
+                                activeLabel = "Category: $activeSheetTypeLabel",
                                 options = sheetTypeOptions,
                                 selectedKey = sheetType,
                                 onSelect = { sheetType = it },
                                 accessibilityLabel = "Filter date sheet category",
                                 expanded = sheetTypeMenuOpen,
                                 onExpandedChange = { sheetTypeMenuOpen = it },
-                                modifier = Modifier.width(156.dp)
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
                     }
@@ -410,29 +437,54 @@ internal fun ExamsTab(
                             )
                         }
                     } else {
-                        items(filteredSheets, key = { "sheet_${it.url}" }) { sheet ->
-                            CleanSurfaceCard(
-                                onClick = {
-                                    onOpenDocument(
-                                        InAppDocument(
-                                            title = sheet.label,
-                                            url = sheet.url,
-                                            sourceLabel = "exam.du.ac.in",
-                                            kind = DocumentKind.PDF
-                                        )
+                        itemsIndexed(filteredSheets, key = { idx, it -> "sheet_${idx}_${it.url}" }) { _, sheet ->
+                            val openSheet = {
+                                onOpenDocument(
+                                    InAppDocument(
+                                        title = sheet.label,
+                                        url = sheet.url,
+                                        sourceLabel = "DU Exam Date Sheet",
+                                        kind = DocumentKind.PDF
                                     )
-                                }
+                                )
+                            }
+                            CleanSurfaceCard(
+                                modifier = Modifier
+                                    .heightIn(min = 56.dp)
+                                    .semantics(mergeDescendants = true) {
+                                        customActions = listOf(
+                                            CustomAccessibilityAction("Open date sheet PDF") {
+                                                openSheet()
+                                                true
+                                            }
+                                        )
+                                    },
+                                onClick = openSheet
                             ) {
-                                Text(
-                                    text = sheet.label,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "DU Date Sheet PDF",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.PictureAsPdf,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            text = sheet.label,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "DU Date Sheet PDF",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -443,7 +495,7 @@ internal fun ExamsTab(
                     item(key = "sec_tentative_hdr") {
                         SectionHeader("Tentative exam form selections (${tentative.size})")
                     }
-                    items(tentative, key = { "tent_${it.paperCode}|${it.preference}|${it.paperName}" }) { t ->
+                    itemsIndexed(tentative, key = { idx, it -> "tent_${idx}_${it.paperCode}|${it.preference}|${it.paperName}" }) { _, t ->
                         CleanSurfaceCard(modifier = Modifier.semantics(mergeDescendants = true) {}) {
                             Text(t.paperName, style = MaterialTheme.typography.titleSmall)
                             val meta = listOfNotNull(
@@ -460,13 +512,24 @@ internal fun ExamsTab(
 
                 if (state.signedIn) {
                     item(key = "exam_form_btn") {
-                        TextButton(onClick = {
-                            onOpenWebPortal(
-                                "Tentative Exam Form",
-                                PortalClient.URL_STUDENT + "Std_Tentative_Exam_Form_New.aspx",
-                                true
+                        OutlinedButton(
+                            onClick = {
+                                onOpenWebPortal(
+                                    "Tentative Exam Form",
+                                    PortalClient.URL_STUDENT + "Std_Tentative_Exam_Form_New.aspx",
+                                    true
+                                )
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
                             )
-                        }) {
+                            Spacer(Modifier.width(8.dp))
                             Text("Open the college exam form")
                         }
                     }
@@ -487,12 +550,17 @@ private fun ExamEntryCard(
     val dateLabel = if (entry.whenMillis > 0L) dateFormatter.format(Date(entry.whenMillis)) else entry.dateText
     val daysLeft = ExamsRepository.istDaysUntil(entry.whenMillis)
     val countdown = when {
-        isPast || entry.whenMillis <= 0L -> ""
+        isPast -> "Completed"
+        entry.whenMillis <= 0L -> ""
         daysLeft <= 0 -> "Today"
         daysLeft == 1 -> "Tomorrow"
         else -> "In $daysLeft days"
     }
-    CleanSurfaceCard(onClick = if (entry.sheetUrl.isNotBlank()) onOpenPdf else null) {
+    val urgent = !isPast && entry.whenMillis > 0L && daysLeft <= 2
+    CleanSurfaceCard(
+        borderColor = if (urgent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+        onClick = if (entry.sheetUrl.isNotBlank()) onOpenPdf else null
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -501,23 +569,71 @@ private fun ExamEntryCard(
                 Modifier
                     .weight(1f)
                     .padding(end = 8.dp)
-                    .semantics(mergeDescendants = true) {}
+                    .semantics(mergeDescendants = true) {
+                        val actions = buildList {
+                            if (entry.sheetUrl.isNotBlank()) {
+                                add(
+                                    CustomAccessibilityAction("Open exam date sheet") {
+                                        onOpenPdf()
+                                        true
+                                    }
+                                )
+                            }
+                            if (onAddToCalendar != null && !entry.unsettled) {
+                                add(
+                                    CustomAccessibilityAction("Add to calendar") {
+                                        onAddToCalendar()
+                                        true
+                                    }
+                                )
+                            }
+                        }
+                        if (actions.isNotEmpty()) customActions = actions
+                    }
             ) {
-                Text(
-                    text = entry.paperName.ifBlank { "Exam paper" },
-                    style = MaterialTheme.typography.titleSmall,
-                    color = if (isPast) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = entry.paperName.ifBlank { "Exam paper" },
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isPast) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (countdown.isNotBlank()) {
+                        Surface(
+                            shape = MaterialTheme.shapes.extraSmall,
+                            color = when {
+                                urgent -> MaterialTheme.colorScheme.primaryContainer
+                                isPast -> MaterialTheme.colorScheme.surfaceContainerHigh
+                                else -> MaterialTheme.colorScheme.secondaryContainer
+                            }
+                        ) {
+                            Text(
+                                text = countdown,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = when {
+                                    urgent -> MaterialTheme.colorScheme.onPrimaryContainer
+                                    isPast -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    else -> MaterialTheme.colorScheme.onSecondaryContainer
+                                },
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = listOf(dateLabel, entry.timeText, countdown).filter { it.isNotBlank() }.joinToString(" · "),
+                    text = listOf(dateLabel, entry.timeText).filter { it.isNotBlank() }.joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (isPast) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
                 )
                 if (entry.unsettled) {
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "This row does not print a semester, so it may belong to another semester.",
+                        text = "Semester not shown on this date sheet row; double check before scheduling.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

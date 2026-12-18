@@ -591,6 +591,51 @@ open class AuditTapTargets {
         }
     }
 
+    @Test
+    fun marks() = render("marks") {
+        val snap = demoState.snapshot?.copy(
+            marks = listOf(
+                com.arsdportal.data.MarksRow("1234", "Political Theory", ia = "22", maxIa = "25", tu = "9", maxTu = "10"),
+                com.arsdportal.data.MarksRow("1235", "Indian Government and Politics", ia = "18", maxIa = "25", tu = "7", maxTu = "10", classTest = "8", maxClassTest = "10")
+            ),
+            iaConfirmStatus = "Confirmed",
+            iaConfirmDate = "14 Dec 2026"
+        )
+        AppFrame("Academics", PrimaryTab.ACADEMICS) {
+            com.arsdportal.ui.academics.MarksTab(
+                state = demoState.copy(snapshot = snap),
+                onRefresh = {}
+            )
+        }
+    }
+
+    @Test
+    fun papers() = render("papers") {
+        val snap = demoState.snapshot?.copy(
+            mentor = com.arsdportal.data.Mentor("Dr. Ananya Rao", "Political Science", "arao@example.edu"),
+            papers = listOf(
+                com.arsdportal.data.PaperDetail(
+                    paperCode = "1234",
+                    paperName = "Political Theory",
+                    paperType = "Core",
+                    maxTheory = "90",
+                    maxIa = "30",
+                    faculty = "Dr. Meera Nair",
+                    section = "A"
+                )
+            )
+        )
+        AppFrame("Academics", PrimaryTab.ACADEMICS) {
+            com.arsdportal.ui.academics.PapersAndFacultyTab(
+                state = demoState.copy(snapshot = snap),
+                onRefresh = {},
+                onOpenSubjectStudy = {},
+                onOpenSyllabus = {},
+                onMessage = {}
+            )
+        }
+    }
+
     /** The achievements strip as the Updates tab draws it. Pictures are not on that tab. */
     @Test
     fun updatesAchievements() = render("updates-achievements") {

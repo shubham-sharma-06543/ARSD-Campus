@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
@@ -19,21 +20,23 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.arsdportal.data.ClassSlot
 import com.arsdportal.data.TimetableCodec
 import com.arsdportal.ui.components.CompactDropdownSelector
 import java.util.Locale
-import androidx.compose.foundation.layout.heightIn
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -176,7 +179,9 @@ internal fun SlotEditorDialog(
                                 is24Hour
                             ).show()
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
                     ) {
                         Text("Start: ${TimetableCodec.formatDisplay(start, is24Hour)}")
                     }
@@ -194,20 +199,27 @@ internal fun SlotEditorDialog(
                                 is24Hour
                             ).show()
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
                     ) {
                         Text("End: ${TimetableCodec.formatDisplay(end, is24Hour)}")
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     listOf(60 to "+1 hr", 90 to "+1.5 hr", 120 to "+2 hr").forEach { (mins, label) ->
                         OutlinedButton(
                             onClick = {
                                 val sMin = TimetableCodec.minutes(start)
                                 if (sMin >= 0) end = TimetableCodec.format24(sMin + mins)
                             },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                         ) { Text(label, style = MaterialTheme.typography.labelMedium) }
                     }
                 }
