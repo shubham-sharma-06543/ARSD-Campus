@@ -750,7 +750,9 @@ fun PortalStatusBanners(
 }
 
 fun formatPercent(value: Double): String =
-    String.format(Locale.US, "%.1f%%", value)
+    // Two decimals, the college's own precision, so a paper row and the type figure above it
+    // can never be read as the same number disagreeing with itself.
+    String.format(Locale.US, "%.2f%%", value)
 
 /**
  * The sentence that says a saved list is being shown. Placed above the list so it is read

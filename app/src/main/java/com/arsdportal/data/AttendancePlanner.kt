@@ -102,6 +102,14 @@ object AttendancePlanner {
         return (nextAttended * 100.0) / nextHeld
     }
 
+    /**
+     * The 67% plan for the app's own sum of every paper type.
+     *
+     * It runs on [Snapshot.overallAttended] and [Snapshot.overallHeld] - the counts behind the
+     * figure the app adds up itself - and never on the college's printed percentage, whose
+     * counts the college does not print. Every screen prints this plan under the app's own
+     * figure for that reason, so the arithmetic and the number above it are the same base.
+     */
     fun overallPlan(snapshot: Snapshot, targetPercent: Double = DEFAULT_TARGET): PaperPlan =
         calculatePlan(
             paperId = "OVERALL",

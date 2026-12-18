@@ -1,5 +1,15 @@
 # Changelog
 
+## [4.0.1] - 2026-12-18 (The College's Own Attendance Number)
+
+### Fixed
+- **The big attendance number is now the college's own.** The college prints one percentage at the top of its attendance page and counts with that one. The app used to add every paper type together and divide, which is a different sum: on one real record the app showed 46.88% where the college shows 53.91% for Theory. The large number is now the college's figure, and the line under it says in words what it covers, so it can never be mistaken for the app's own working.
+- **The app's own sum is still there, with its name on it.** "Theory plus practical, added up by the app" sits under the college's figure with the classes it covers. Nothing the app worked out has been thrown away, and nothing is presented as the college's when it is not.
+- **The 67% line is worked out on the number it sits under.** "Attend the next 98 classes" was arithmetic on the added-up figure, so it now sits under that figure and names it, instead of hanging under the college's percentage as if it belonged to it.
+- **Every percentage prints two decimals,** the way the college prints them, on the type figures and on each paper row alike, so 46.88 and 46.9 stop disagreeing and no row looks like a different number for the same thing.
+- **When the college's figure cannot be read, the app says so.** It shows its own sum, labelled as its own, and says the college's figure was not available this time. It never quietly stands in for the college's number.
+- **The same figure everywhere it appears:** Home, the Attendance tab, the home-screen widget, the exported PDF and the weekly digest all read it the same way.
+
 ## [4.0.0] - 2026-12-18 (Complete Redesign, Faster Sync & Splash Fix)
 
 Tested and reviewed with Ankit Pal, who spotted the app-opening splash logo clipping and quality issue fixed in this release.

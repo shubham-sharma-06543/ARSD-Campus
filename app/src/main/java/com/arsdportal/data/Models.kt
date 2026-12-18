@@ -104,6 +104,26 @@ data class PaperAttendance(
         effectiveHeld > 0 && percentExact < threshold
 }
 
+/**
+ * One paper type on the college's attendance page, with the college's own figure for it.
+ *
+ * The college prints a percentage per paper type, and each one covers only that type: theory
+ * is not practical and neither is the other. They are therefore kept apart, never added into
+ * one number for display, because that is how the college shows them and how it counts them.
+ * On one real record the college printed 69 of 128 for Theory (53.91%) while every row the app
+ * could see added up to 75 of 160 (46.88%).
+ */
+data class AttendanceTypeFigure(
+    /** The type as the college's own dropdown gave it, e.g. "TE". */
+    val paperType: String,
+    /** The same type in the app's words: "Theory". */
+    val label: String,
+    /** The college's percentage for this type alone, or null when its label was not readable. */
+    val collegePercent: Double?,
+    /** False when the college's page had no row at all for this type. */
+    val hasRows: Boolean
+)
+
 /** Internal assessment, tutorial, class test and assignment marks for one paper. */
 data class MarksRow(
     val paperCode: String,
@@ -255,12 +275,30 @@ data class Snapshot(
     // The portal's own words about whether the marks have been confirmed, printed on the
     // marks page the app already downloads. It says Nil until the college confirms them.
     val iaConfirmStatus: String = "",
-    val iaConfirmDate: String = ""
+    val iaConfirmDate: String = "",
+    // One entry per paper type the college offers, in the order its page lists them, each with
+    // the college's own percentage for that type alone. A type the app could not read at all is
+    // absent rather than shown as zero, and a type with no row is marked as having none.
+    val attendanceTypes: List<AttendanceTypeFigure> = emptyList()
 ) {
     val overallHeld: Int get() = attendance.sumOf { it.effectiveHeld }
     val overallAttended: Int get() = attendance.sumOf { it.effectiveAttended }
+
+    /** The app's own sum of every paper type, divided out. Not the college's figure. */
     val overallPercentExact: Double
         get() = if (overallHeld <= 0) 0.0 else (overallAttended.coerceIn(0, overallHeld) * 100.0) / overallHeld
+
+    /** The types the college offered that actually carried a row, in the college's own order. */
+    val attendanceTypesWithRows: List<AttendanceTypeFigure>
+        get() = attendanceTypes.filter { it.hasRows }
+
+    /** The app's own held count for one type, from the rows it read. */
+    fun heldFor(category: PaperCategory): Int =
+        attendance.filter { it.category == category }.sumOf { it.effectiveHeld }
+
+    /** The app's own attended count for one type, from the rows it read. */
+    fun attendedFor(category: PaperCategory): Int =
+        attendance.filter { it.category == category }.sumOf { it.effectiveAttended }
 }
 
 enum class ThemeMode(val label: String) {

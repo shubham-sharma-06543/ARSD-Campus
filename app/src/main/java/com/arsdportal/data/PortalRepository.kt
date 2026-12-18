@@ -139,6 +139,7 @@ class PortalRepository(
 
         onStage("Syncing attendance records...")
         val attendanceRows = ArrayList<AttendanceRow>()
+        val typeFigures = ArrayList<AttendanceTypeFigure>()
         val attLandingDoc = runCatching { portal.studentGet("Attendance_Report_Monthly.aspx") }.getOrNull()
         val optionTypes = if (attLandingDoc != null) {
             PortalParser.attendanceTypeOptions(attLandingDoc)
@@ -172,15 +173,29 @@ class PortalRepository(
                         initialDoc = null
                     )
                 }
-                PortalParser.attendance(doc, fallbackType = opt.replace("'", ""))
+                val rows = PortalParser.attendance(doc, fallbackType = opt.replace("'", ""))
+                doc to rows
             }
             val err = res.exceptionOrNull()
             if (err is SessionExpiredException) throw err
             if (err is RequestCancelledException) throw err
             if (err is CancellationException) throw err
-            res.onSuccess {
+            res.onSuccess { (doc, rows) ->
                 attSuccess = true
-                attendanceRows.addAll(it)
+                attendanceRows.addAll(rows)
+                // The college prints one percentage per paper type, and each covers only that
+                // type, so each is kept as its own figure. A type whose page carried no row is
+                // recorded as having none: a bare 0.00% would look like a college figure for a
+                // paper that has no record at all.
+                val type = opt.replace("'", "")
+                typeFigures.add(
+                    AttendanceTypeFigure(
+                        paperType = type,
+                        label = PaperCategory.fromCode(type).label,
+                        collegePercent = if (rows.isNotEmpty()) PortalParser.attendancePercentage(doc) else null,
+                        hasRows = rows.isNotEmpty()
+                    )
+                )
             }
             if (res.isFailure) failedTypes.add(attendanceTypeLabel(opt))
         }
@@ -196,6 +211,14 @@ class PortalRepository(
         } else {
             warnings.add("Attendance page could not be refreshed.")
             previous?.attendance ?: emptyList()
+        }
+
+        // A refresh that read nothing keeps the figures saved with the rows it also kept, so the
+        // screen never goes blank on a page that could not be reached.
+        val attendanceTypes = if (typeFigures.isNotEmpty()) {
+            typeFigures.distinctBy { it.label }
+        } else {
+            previous?.attendanceTypes ?: emptyList()
         }
 
         onStage("Syncing IA & class test marks...")
@@ -305,7 +328,8 @@ class PortalRepository(
             partialWarnings = warnings,
             portalLinks = portalLinks,
             iaConfirmStatus = iaConfirmStatus,
-            iaConfirmDate = iaConfirmDate
+            iaConfirmDate = iaConfirmDate,
+            attendanceTypes = attendanceTypes
         )
     }
 

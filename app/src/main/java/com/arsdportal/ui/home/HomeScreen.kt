@@ -74,6 +74,7 @@ import com.arsdportal.AcademicsTab
 import com.arsdportal.AppUiState
 import com.arsdportal.PrimaryTab
 import com.arsdportal.data.AttendancePlanner
+import com.arsdportal.data.AttendanceSummary
 import com.arsdportal.data.CampusEventItem
 import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.CollegeWebsiteClient
@@ -161,9 +162,6 @@ fun HomeScreen(
     val target = state.targetAttendancePercent.toDouble()
     val shortPapers = remember(snap, target) {
         if (snap != null) AttendancePlanner.shortPapers(snap, target) else emptyList()
-    }
-    val overallPlan = remember(snap, target) {
-        if (snap != null) AttendancePlanner.overallPlan(snap, target) else null
     }
     val nextExams = remember(state.exams) {
         state.exams?.entries?.let { ExamsRepository.upcomingExams(it).take(2) }.orEmpty()
@@ -465,22 +463,16 @@ fun HomeScreen(
 
             // 4. Overall Attendance Summary Card with actionable projection
             item {
-                val hasClasses = snap.overallHeld > 0
-                val isShortOverall = hasClasses && snap.overallPercentExact < target
-                val targetProgress = if (hasClasses) {
-                    (snap.overallPercentExact / 100.0).toFloat().coerceIn(0f, 1f)
-                } else 0f
-                val animatedProgress by animateFloatAsState(
-                    targetValue = targetProgress,
-                    animationSpec = tween(durationMillis = 650),
-                    label = "home_attendance_ring"
-                )
+                // Each paper type keeps its own figure: theory is not practical, and the
+                // college prints them apart. Nothing here is added into one headline number.
+                val board = remember(snap) { AttendanceSummary.board(snap) }
+                val hasClasses = board.hasAnyClasses
+                val isShortOverall = hasClasses && (board.statusPercent ?: 0.0) < target
                 val short = hasClasses && (isShortOverall || shortPapers.isNotEmpty())
-                val planHint = when {
-                    !hasClasses || overallPlan == null -> null
-                    !overallPlan.safe -> "Attend next ${overallPlan.mustAttend} in a row to reach ${state.targetAttendancePercent}%"
-                    overallPlan.canMiss > 0 -> "Safe to miss ${overallPlan.canMiss} class${if (overallPlan.canMiss == 1) "" else "es"} above ${state.targetAttendancePercent}%"
-                    else -> "Right at your ${state.targetAttendancePercent}% target"
+                // The projection is arithmetic on the app's own counts, so it is printed under
+                // the app's own figure and names it, never under the college's percentage.
+                val planHint = remember(snap, state.targetAttendancePercent) {
+                    AttendanceSummary.projectionLine(snap, state.targetAttendancePercent).ifBlank { null }
                 }
 
                 CleanSurfaceCard(
@@ -507,80 +499,112 @@ fun HomeScreen(
                             )
                         }
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(68.dp)
-                                .clearAndSetSemantics { },
-                            contentAlignment = Alignment.Center
+                    Column(Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            CircularProgressIndicator(
-                                progress = { animatedProgress },
-                                color = if (isShortOverall) sem.warning else MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                                strokeWidth = 7.dp,
-                                strokeCap = StrokeCap.Round,
-                                modifier = Modifier.fillMaxSize()
+                            Text(
+                                text = "Attendance",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                modifier = Modifier.weight(1f)
                             )
-                        }
-                        Spacer(Modifier.width(16.dp))
-                        Column(Modifier.weight(1f)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Overall attendance",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Spacer(Modifier.width(Spacing.insideCard))
-                                if (hasClasses) {
-                                    Surface(
-                                        shape = MaterialTheme.shapes.extraSmall,
-                                        color = if (short) sem.warningContainer else sem.successContainer
-                                    ) {
-                                        Text(
-                                            text = if (short) "Shortage" else "On track",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (short) sem.warning else sem.success,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                        )
-                                    }
+                            Spacer(Modifier.width(Spacing.insideCard))
+                            if (hasClasses) {
+                                Surface(
+                                    shape = MaterialTheme.shapes.extraSmall,
+                                    color = if (short) sem.warningContainer else sem.successContainer
+                                ) {
+                                    Text(
+                                        text = if (short) "Shortage" else "On track",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (short) sem.warning else sem.success,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
                                 }
                             }
-                            Spacer(Modifier.height(2.dp))
+                        }
+                        if (hasClasses) {
+                            Spacer(Modifier.height(6.dp))
                             Text(
-                                text = if (hasClasses) formatPercent(snap.overallPercentExact) else "No classes yet",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isShortOverall) sem.warning else MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = if (hasClasses) {
-                                    "${snap.overallAttended} of ${snap.overallHeld} lectures · Target ${state.targetAttendancePercent}%"
-                                } else {
-                                    "Attendance appears once classes are recorded"
-                                },
+                                text = board.caption,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            if (!planHint.isNullOrBlank()) {
-                                Spacer(Modifier.height(3.dp))
+                            board.lines.forEach { line ->
+                                Spacer(Modifier.height(5.dp))
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .semantics(mergeDescendants = true) {},
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            text = line.label,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                        if (line.countText.isNotBlank()) {
+                                            Text(
+                                                text = line.countText,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = line.percentText,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                            board.emptyLines.forEach { line ->
+                                Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = planHint,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (isShortOverall) sem.warning else MaterialTheme.colorScheme.primary
+                                    text = "${line.label}: nothing recorded yet",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                            if (board.secondaryText.isNotBlank()) {
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = board.secondaryText,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (board.note.isNotBlank()) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = board.note,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = sem.warning
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = "Attendance appears once classes are recorded",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (!planHint.isNullOrBlank()) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = planHint,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (isShortOverall) sem.warning else MaterialTheme.colorScheme.primary
+                            )
                         }
                     }
                     if (shortPapers.isNotEmpty()) {

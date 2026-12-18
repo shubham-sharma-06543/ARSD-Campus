@@ -392,6 +392,27 @@ object PortalParser {
         return if (options.isNotEmpty()) options else listOf("'TE'", "'PE'", "'TU'")
     }
 
+    /**
+     * The college's own attendance percentage for the paper type the page is showing, read from
+     * the label the college prints beside its rows (#lbl_percentage).
+     *
+     * This is the college's arithmetic, not the app's. The rows under the label do not always
+     * add up to it, which is the whole reason it is read: the college counts attendance with
+     * this number. Null means the label was missing, blank, carried no number, or printed
+     * something outside 0-100, so the caller can say the college's figure was not available
+     * instead of quietly standing in for it.
+     */
+    fun attendancePercentage(doc: Document): Double? {
+        val raw = clean(doc.selectFirst("#lbl_percentage")?.text())
+        if (raw.isBlank()) return null
+        // Printed as "53.91 %", and some builds print "69 / 128 = 53.91%". The figure the
+        // college means is the last number in the label in every shape seen so far.
+        val value = Regex("""\d+(?:\.\d+)?""").findAll(raw).lastOrNull()?.value?.toDoubleOrNull()
+            ?: return null
+        if (value.isNaN() || value < 0.0 || value > 100.0) return null
+        return value
+    }
+
     fun hasNoAttendanceRecordMessage(doc: Document): Boolean {
         val msg = clean(doc.selectFirst("#lblmsg")?.text()).lowercase(Locale.US)
         return msg.contains("no record") || msg.contains("not found")

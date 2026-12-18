@@ -15,6 +15,7 @@ import com.arsdportal.MainActivity
 import com.arsdportal.PrimaryTab
 import com.arsdportal.R
 import com.arsdportal.data.AttendancePlanner
+import com.arsdportal.data.AttendanceSummary
 import com.arsdportal.data.ExamResult
 import com.arsdportal.data.ExamsRepository
 import com.arsdportal.data.SecureStore
@@ -231,23 +232,32 @@ object ArsdAlerts {
                 .filter { it.second.safe }
                 .minByOrNull { it.second.canMiss }
             val overallPlan = AttendancePlanner.overallPlan(snapshot, target)
-            val digestText = if (minSafePaper != null) {
+            // One figure per paper type, the college's own, then the app's own sum under its own
+            // name. The margin that follows is worked out on the app's counts, which is the
+            // figure it is attached to.
+            val board = AttendanceSummary.board(snapshot)
+            val lead = if (board.lines.isEmpty()) {
+                "Attendance"
+            } else {
+                board.lines.joinToString(", ") { "${it.label} ${it.percentText}" } + " (${board.caption.lowercase(Locale.US)})"
+            }
+            val own = AttendanceSummary.ownSumShort(snapshot).let { if (it.isBlank()) "" else " · $it" }
+            val marginText = if (minSafePaper != null) {
                 val (paper, plan) = minSafePaper
                 String.format(
                     Locale.US,
-                    "Overall %.1f%% · Safe across subjects. Tightest margin: %s (can miss %d).",
-                    snapshot.overallPercentExact,
+                    " · Safe across subjects. Tightest margin: %s (can miss %d).",
                     paper.paperName,
                     plan.canMiss
                 )
             } else {
                 String.format(
                     Locale.US,
-                    "Overall %.1f%% · Can miss up to %d lectures overall.",
-                    snapshot.overallPercentExact,
+                    " · Can miss up to %d classes on that figure.",
                     overallPlan.canMiss
                 )
             }
+            val digestText = lead + own + marginText
             val digestNotif = NotificationCompat.Builder(context, CHANNEL_ATTENDANCE)
                 .setSmallIcon(R.drawable.ic_school)
                 .setContentTitle(context.getString(R.string.notif_attendance_digest_title))
