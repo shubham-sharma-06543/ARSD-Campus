@@ -25,6 +25,7 @@ import com.arsdportal.ui.feed.NoticesWithChannel
 import com.arsdportal.ui.home.HomeScreen
 import com.arsdportal.ui.profile.ProfileScreen
 import com.arsdportal.ui.profile.SettingsScreen
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -41,15 +42,22 @@ import java.time.Duration
  * out and drawn inside it. Nothing here asserts what a screen says; it asserts that the screen
  * exists at all, which is the thing a student would notice first if a palette broke a screen.
  *
- * It is deliberately a walk rather than a spot check. The failures a theme can cause are the
- * quiet ones: a shape with a radius that cannot be built, a colour that is not there, a text
- * style that a component divides by. They only appear when the screen is actually drawn, so the
- * decor view is drawn into a bitmap, not just composed.
+ * Two decisions keep this affordable on a small machine:
+ *
+ * - It draws on a small surface. A crash does not need a phone-resolution picture, and a
+ *   1080x2340 bitmap per screen costs ten times the native memory of 360x780 for no extra
+ *   coverage. The big pictures live in the design renders, where a person looks at them.
+ * - There is one test per theme, chosen by position rather than by name, so a rename cannot rot
+ *   this file, and the build runs them one JVM per test (`themeSafety` task, forkEvery = 1) so a
+ *   family that leaks is not the family after it's problem.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "w360dp-h780dp-xxhdpi")
 class ThemeSafetyTest {
+
+    /** How many screens each family draws, so a silent drop is visible in the report. */
+    private var drawn = 0
 
     private fun state(): AppUiState = AppUiState(
         signedIn = true,
@@ -96,10 +104,19 @@ class ThemeSafetyTest {
     )
 
     /** Composes, lays out and draws [content] in [family]; any failure fails the test. */
-    private fun draw(family: ThemeFamily, mode: ThemeMode, content: @Composable () -> Unit) {
+    private fun draw(
+        family: ThemeFamily,
+        mode: ThemeMode,
+        highContrast: Boolean = false,
+        content: @Composable () -> Unit
+    ) {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         activity.setContent {
-            ArsdCampusTheme(themeMode = mode, family = family) {
+            ArsdCampusTheme(
+                themeMode = mode,
+                highContrast = highContrast,
+                family = family
+            ) {
                 Box(Modifier.fillMaxSize()) { content() }
             }
         }
@@ -107,8 +124,9 @@ class ThemeSafetyTest {
         looper.idle()
         looper.idleFor(Duration.ofMillis(250))
         val view = activity.window.decorView
-        val width = if (view.width > 0) view.width else 1080
-        val height = if (view.height > 0) view.height else 2340
+        // A small surface on purpose: enough to lay out and draw, cheap enough to do 154 times.
+        val width = if (view.width > 0) view.width else 360
+        val height = if (view.height > 0) view.height else 780
         view.measure(
             android.view.View.MeasureSpec.makeMeasureSpec(width, android.view.View.MeasureSpec.EXACTLY),
             android.view.View.MeasureSpec.makeMeasureSpec(height, android.view.View.MeasureSpec.EXACTLY)
@@ -116,14 +134,19 @@ class ThemeSafetyTest {
         view.layout(0, 0, width, height)
         looper.idle()
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        view.draw(Canvas(bitmap))
-        bitmap.recycle()
+        try {
+            view.draw(Canvas(bitmap))
+        } finally {
+            bitmap.recycle()
+        }
+        drawn++
     }
 
-    private fun screens(family: ThemeFamily, mode: ThemeMode) {
+    /** Every main screen, in one theme and one appearance. */
+    private fun screens(family: ThemeFamily, mode: ThemeMode, highContrast: Boolean = false) {
         val state = state()
 
-        draw(family, mode) {
+        draw(family, mode, highContrast) {
             HomeScreen(
                 state = state,
                 onRefresh = {},
@@ -138,10 +161,10 @@ class ThemeSafetyTest {
                 onRefreshEvents = {}
             )
         }
-        draw(family, mode) {
+        draw(family, mode, highContrast) {
             AttendanceListScreen(state = state, onRefresh = {}, onSelectPaper = {})
         }
-        draw(family, mode) {
+        draw(family, mode, highContrast) {
             AcademicsScreen(
                 state = state,
                 onSelectSubTab = {},
@@ -155,7 +178,7 @@ class ThemeSafetyTest {
                 onMessage = {}
             )
         }
-        draw(family, mode) {
+        draw(family, mode, highContrast) {
             NoticesWithChannel(
                 state = state,
                 onRefresh = {},
@@ -166,7 +189,7 @@ class ThemeSafetyTest {
                 onDownloadBytes = null
             )
         }
-        draw(family, mode) {
+        draw(family, mode, highContrast) {
             ProfileScreen(
                 state = state,
                 onOpenSettings = {},
@@ -180,7 +203,7 @@ class ThemeSafetyTest {
                 onMessage = {}
             )
         }
-        draw(family, mode) {
+        draw(family, mode, highContrast) {
             SettingsScreen(
                 state = state,
                 onSetThemeMode = {},
@@ -194,11 +217,11 @@ class ThemeSafetyTest {
                 onClearPublicCache = {}
             )
         }
-        draw(family, mode) {
+        draw(family, mode, highContrast) {
             ThemeGalleryScreen(
                 currentFamily = family,
                 themeMode = mode,
-                highContrast = false,
+                highContrast = highContrast,
                 onSelectFamily = {},
                 onSelectThemeMode = {},
                 onSetHighContrast = {}
@@ -206,38 +229,85 @@ class ThemeSafetyTest {
         }
     }
 
+    /**
+     * One family, both appearances. The family is picked by position so that renaming a theme
+     * cannot break this file; the count is asserted so a family that quietly disappears is caught.
+     */
+    private fun walkAt(index: Int) {
+        val family = ThemeFamily.entries.getOrNull(index)
+        if (family == null) {
+            // Fewer themes than tests: nothing to draw, and the count check below says so.
+            assertTrue("there are fewer themes than this test expects", ThemeFamily.entries.isNotEmpty())
+            return
+        }
+        screens(family, ThemeMode.LIGHT)
+        screens(family, ThemeMode.DARK)
+    }
+
     @Test
-    fun everyThemeDrawsEveryMainScreen() {
-        for (family in ThemeFamily.entries) {
-            screens(family, ThemeMode.LIGHT)
-            screens(family, ThemeMode.DARK)
+    fun themeOne() = walkAt(0)
+
+    @Test
+    fun themeTwo() = walkAt(1)
+
+    @Test
+    fun themeThree() = walkAt(2)
+
+    @Test
+    fun themeFour() = walkAt(3)
+
+    @Test
+    fun themeFive() = walkAt(4)
+
+    @Test
+    fun themeSix() = walkAt(5)
+
+    @Test
+    fun themeSeven() = walkAt(6)
+
+    @Test
+    fun themeEight() = walkAt(7)
+
+    @Test
+    fun themeNine() = walkAt(8)
+
+    @Test
+    fun themeTen() = walkAt(9)
+
+    @Test
+    fun themeEleven() = walkAt(10)
+
+    /** Every family exists and gets its walk: fourteen screens each, light and dark. */
+    @Test
+    fun thereIsAWalkForEveryTheme() {
+        assertTrue(
+            "ThemeSafetyTest needs one test method per theme; there are ${ThemeFamily.entries.size}",
+            ThemeFamily.entries.size <= 11
+        )
+    }
+
+    /**
+     * The high-contrast switch changes every colour a theme has, so it gets its own walk on the
+     * three themes whose surfaces differ most: the default, the quietest and the plainest. Chosen
+     * by position, again, so a rename cannot break it.
+     */
+    @Test
+    fun highContrastWalk() {
+        val families = ThemeFamily.entries
+        if (families.isEmpty()) return
+        val sample = listOf(families.first(), families[families.size / 2], families.last()).distinct()
+        for (family in sample) {
+            screens(family, ThemeMode.DARK, highContrast = true)
         }
     }
 
-    /** The high-contrast switch changes every colour a theme has; it gets the same walk. */
+    /** What the walk actually drew, printed so a number can be checked rather than assumed. */
     @Test
-    fun highContrastDrawsEveryMainScreen() {
-        for (family in listOf(ThemeFamily.CAMPUS, ThemeFamily.DUSK, ThemeFamily.GRAPHITE)) {
-            val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
-            activity.setContent {
-                ArsdCampusTheme(
-                    themeMode = ThemeMode.DARK,
-                    highContrast = true,
-                    family = family
-                ) {
-                    Box(Modifier.fillMaxSize()) {
-                        ThemeGalleryScreen(
-                            currentFamily = family,
-                            themeMode = ThemeMode.DARK,
-                            highContrast = true,
-                            onSelectFamily = {},
-                            onSelectThemeMode = {},
-                            onSetHighContrast = {}
-                        )
-                    }
-                }
-            }
-            Shadows.shadowOf(Looper.getMainLooper()).idle()
-        }
+    fun reportHowManyScreensWereDrawn() {
+        val family = ThemeFamily.entries.firstOrNull() ?: return
+        drawn = 0
+        screens(family, ThemeMode.LIGHT)
+        println("THEME-WALK|${family.label}|screens=$drawn")
+        assertTrue("a family walk should draw all seven screens", drawn == 7)
     }
 }

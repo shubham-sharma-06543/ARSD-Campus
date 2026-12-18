@@ -106,6 +106,11 @@ android {
                 if (name != "renderScreens") {
                     test.filter { excludeTestsMatching("com.arsdportal.screenshots.*") }
                 }
+                // The theme crash walk draws a family's worth of screens per test and needs a
+                // process to itself; it runs as its own task, from `check`.
+                if (name != "themeSafety") {
+                    test.filter { excludeTestsMatching("com.arsdportal.ui.theme.ThemeSafetyTest") }
+                }
             }
         }
     }
@@ -134,6 +139,25 @@ tasks.register<Test>("renderScreens") {
     filter { includeTestsMatching("com.arsdportal.screenshots.*") }
     outputs.upToDateWhen { false }
 }
+
+// The theme crash walk: every main screen, inside every theme, drawn. One JVM per test, because
+// each test draws a family's worth of screens and a small machine cannot hold them all at once.
+// The pictures are small on purpose; the big ones are the design renders.
+tasks.register<Test>("themeSafety") {
+    group = "verification"
+    description = "Draws every main screen inside every theme, one JVM per theme."
+    val debugUnitTest = tasks.named<Test>("testDebugUnitTest")
+    testClassesDirs = debugUnitTest.get().testClassesDirs
+    classpath = debugUnitTest.get().classpath
+    systemProperty("robolectric.graphicsMode", "NATIVE")
+    filter { includeTestsMatching("com.arsdportal.ui.theme.ThemeSafetyTest") }
+    forkEvery = 1
+    maxHeapSize = "640m"
+    outputs.upToDateWhen { false }
+}
+
+// A theme that breaks a screen is a failed build, not a bug report.
+tasks.named("check") { dependsOn("themeSafety") }
 
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
