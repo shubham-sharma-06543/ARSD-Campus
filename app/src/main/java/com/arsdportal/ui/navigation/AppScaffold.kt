@@ -108,6 +108,9 @@ import com.arsdportal.ui.profile.AboutScreen
 import com.arsdportal.ui.profile.LegalScreen
 import com.arsdportal.ui.profile.AcademicCalendarScreen
 import com.arsdportal.ui.profile.CampusLinksScreen
+import com.arsdportal.ui.profile.CommitteesScreen
+import com.arsdportal.ui.profile.FacilitiesScreen
+import com.arsdportal.ui.profile.LibraryScreen
 import com.arsdportal.ui.profile.HelpDeskScreen
 import com.arsdportal.ui.profile.ProfileScreen
 import com.arsdportal.ui.profile.ScholarshipsScreen
@@ -921,6 +924,9 @@ fun MainAppScaffold(
                     onMessage = onMessage,
                     onOpenSocieties = { navigateOnce(AppRoute.Societies) },
                     onOpenWellbeing = { navigateOnce(AppRoute.Wellbeing) },
+                    onOpenLibrary = { navigateOnce(AppRoute.Library) },
+                    onOpenCommittees = { navigateOnce(AppRoute.Committees) },
+                    onOpenFacilities = { navigateOnce(AppRoute.Facilities) },
                     onOpenResults = { navigateOnce(AppRoute.Results) },
                     onRefresh = onRefreshPortal,
                     onSignInAgain = onSignInAgain,
@@ -928,6 +934,9 @@ fun MainAppScaffold(
                     onOpenUpdateDialog = onOpenUpdateDialog,
                     onOpenThemeGallery = onOpenThemeGallery
                 )
+                AppRoute.Library -> LibraryScreen(onOpenWebPortal = onOpenWebPortal)
+                AppRoute.Committees -> CommitteesScreen(onOpenWebPortal = onOpenWebPortal)
+                AppRoute.Facilities -> FacilitiesScreen(onOpenWebPortal = onOpenWebPortal)
                 AppRoute.Wellbeing -> WellbeingScreen(
                     onOpenWebPortal = onOpenWebPortal,
                     onMessage = onMessage

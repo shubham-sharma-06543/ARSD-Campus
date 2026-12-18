@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material3.AlertDialog
@@ -112,6 +113,9 @@ fun ProfileScreen(
     onOpenSocieties: () -> Unit = {},
     onOpenWellbeing: () -> Unit = {},
     onOpenResults: () -> Unit = {},
+    onOpenLibrary: () -> Unit = {},
+    onOpenCommittees: () -> Unit = {},
+    onOpenFacilities: () -> Unit = {},
     onRefresh: () -> Unit = {},
     onSignInAgain: () -> Unit = {},
     onCheckForUpdates: () -> Unit = {},
@@ -316,6 +320,32 @@ fun ProfileScreen(
                         subtitle = stringResource(R.string.you_societies_subtitle),
                         icon = Icons.Filled.Groups,
                         onClick = onOpenSocieties
+                    )
+                }
+            }
+
+            item {
+                SectionHeader("College and campus")
+                CleanSurfaceCard {
+                    CompactActionRow(
+                        title = "Library",
+                        subtitle = "Hours, borrowing rules and the cabin for visually impaired students",
+                        icon = Icons.Filled.MenuBook,
+                        onClick = onOpenLibrary
+                    )
+                    SubtleDivider()
+                    CompactActionRow(
+                        title = "Committees and cells",
+                        subtitle = "Who convenes each cell, and who to tell when something is wrong",
+                        icon = Icons.Filled.Groups,
+                        onClick = onOpenCommittees
+                    )
+                    SubtleDivider()
+                    CompactActionRow(
+                        title = "Campus and facilities",
+                        subtitle = "What is on campus, including the accessibility facilities",
+                        icon = Icons.Filled.Info,
+                        onClick = onOpenFacilities
                     )
                 }
             }
