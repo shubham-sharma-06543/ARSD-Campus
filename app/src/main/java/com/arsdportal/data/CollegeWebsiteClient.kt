@@ -187,6 +187,7 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
             return@withContext PyqResult.Failed("The question paper library did not list any sessions.")
         }
         var matchedCourse: PyqSource.Course? = null
+        var hadAnySessionSuccess = false
         var hadMatchedCourseNetworkFailure = false
         val collected = LinkedHashMap<String, PyqSource.Paper>()
         val usedSessions = ArrayList<String>()
@@ -195,6 +196,7 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
             val sessionPage = runCatching { publicPage(session.url, retries = 1).body }
                 .onFailure { if (it is CancellationException || it is RequestCancelledException) throw it }
                 .getOrNull() ?: continue
+            hadAnySessionSuccess = true
             val course = PyqSource.matchCourse(
                 PyqSource.parseCourses(sessionPage, session.url),
                 courseName
@@ -215,7 +217,8 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
         val course = matchedCourse
         when {
             course != null -> PyqResult.Papers(collected.values.toList(), course.label, usedSessions)
-            hadMatchedCourseNetworkFailure -> PyqResult.Failed("Found your course in the PYQ archive, but could not download its papers right now.")
+            !hadAnySessionSuccess || hadMatchedCourseNetworkFailure ->
+                PyqResult.Failed("Found your course in the PYQ archive, but could not download its papers right now.")
             else -> PyqResult.CourseNotCarried
         }
     }
@@ -919,8 +922,10 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
             val fixed = href.replace('\\', '/').trim()
             if (fixed.isBlank() || fixed.startsWith("#") || fixed.startsWith("javascript:", true)) return null
             val qIdx = fixed.indexOf('?')
-            val rawPathPart = if (qIdx >= 0) fixed.substring(0, qIdx) else fixed
-            val queryPart = if (qIdx >= 0) fixed.substring(qIdx) else ""
+            val hIdx = fixed.indexOf('#')
+            val splitIdx = listOf(qIdx, hIdx).filter { it >= 0 }.minOrNull() ?: -1
+            val rawPathPart = if (splitIdx >= 0) fixed.substring(0, splitIdx) else fixed
+            val suffixPart = if (splitIdx >= 0) fixed.substring(splitIdx) else ""
             val normalizedProto = if (rawPathPart.startsWith("//")) "https:$rawPathPart" else rawPathPart
             val absPrefixMatch = Regex("^(https?://[^/]+)(/.*)?$", RegexOption.IGNORE_CASE).matchEntire(normalizedProto)
             val encodedPath = if (absPrefixMatch != null) {
@@ -930,7 +935,7 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
             } else {
                 encodePathSegments(normalizedProto)
             }
-            val resolved = runCatching { URL(URL(base), encodedPath + queryPart).toString() }.getOrNull() ?: return null
+            val resolved = runCatching { URL(URL(base), encodedPath + suffixPart).toString() }.getOrNull() ?: return null
             return if (resolved.startsWith("https://", ignoreCase = true)) resolved else null
         }
 

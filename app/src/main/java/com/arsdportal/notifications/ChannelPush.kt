@@ -72,6 +72,9 @@ object ChannelPush {
         else -> R.drawable.ic_post_normal
     }
 
+    private fun stableRequestKey(note: ChannelNotification): Int =
+        (note.postId.ifBlank { "${note.title}|${note.tapUrl.orEmpty()}" }).hashCode()
+
     /** Where a tap goes: the post's own link, or the app on the channel tab when it has none. */
     private fun openIntent(context: Context, note: ChannelNotification): PendingIntent {
         val intent = note.tapUrl?.let { url ->
@@ -80,9 +83,10 @@ object ChannelPush {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(ArsdAlerts.EXTRA_OPEN_TAB, PrimaryTab.NOTICES.name)
         }
+        val reqCode = (stableRequestKey(note) * 31) and 0x3FFFFFFF
         return PendingIntent.getActivity(
             context,
-            note.postId.hashCode() and 0xFFFF,
+            reqCode,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -94,12 +98,22 @@ object ChannelPush {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, if (note.tapUrl != null) "$shared" else note.title)
         }
+        val reqCode = ((stableRequestKey(note) * 31) and 0x3FFFFFFF) or 0x40000000
         return PendingIntent.getActivity(
             context,
-            (note.postId.hashCode() and 0xFFFF) + 1,
+            reqCode,
             Intent.createChooser(send, "Share this post"),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+    }
+
+    fun resetUnreadCount(context: Context) {
+        runCatching {
+            context.getSharedPreferences("channel_push", Context.MODE_PRIVATE)
+                .edit()
+                .putInt(KEY_COUNT, 0)
+                .apply()
+        }
     }
 
     fun notify(context: Context, note: ChannelNotification, channelTitle: String) {
@@ -135,7 +149,8 @@ object ChannelPush {
         if (note.channel == ChannelNotification.Channel.URGENT) {
             builder.setPriority(NotificationCompat.PRIORITY_HIGH)
         }
-        runCatching { manager.notify(note.postId.ifBlank { "post" }.hashCode(), builder.build()) }
+        val notifId = note.postId.ifBlank { "${note.title}|${note.body.take(40)}" }.hashCode()
+        runCatching { manager.notify(notifId, builder.build()) }
     }
 
     private fun channelOf(note: ChannelNotification): String =

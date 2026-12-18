@@ -76,7 +76,8 @@ fun NoticesWithChannel(
     onMarkAllRead: () -> Unit,
     onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)? = null,
     startSection: UpdatesSection? = null,
-    onSectionConsumed: () -> Unit = {}
+    onSectionConsumed: () -> Unit = {},
+    onMessage: (String) -> Unit = {}
 ) {
     val profile = state.snapshot?.profile
     val feed = state.feed
@@ -100,11 +101,16 @@ fun NoticesWithChannel(
     // The request is honoured once, then cleared, so the next visit opens on the default section.
     LaunchedEffect(startSection) { if (startSection != null) onSectionConsumed() }
     val swipeThreshold = with(LocalDensity.current) { 72.dp.toPx() }
-    // An open post is kept by id, so a rotation does not close what the student was reading.
-    var openPostId by rememberSaveable { mutableStateOf<String?>(null) }
-    val openPost = remember(openPostId, feed) {
-        openPostId?.let { id ->
-            feed?.posts?.firstOrNull { it.id == id } ?: feed?.own?.posts?.firstOrNull { it.id == id }
+    // Composite key ("OWN|id" / "COLLEGE|id") avoids ID collisions across channels.
+    var openPostKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val openPost = remember(openPostKey, feed) {
+        val key = openPostKey ?: return@remember null
+        val source = key.substringBefore('|', "")
+        val id = key.substringAfter('|', key)
+        when (source) {
+            "OWN" -> feed?.own?.posts?.firstOrNull { it.id == id }
+            "COLLEGE" -> feed?.posts?.firstOrNull { it.id == id }
+            else -> feed?.own?.posts?.firstOrNull { it.id == id } ?: feed?.posts?.firstOrNull { it.id == id }
         }
     }
     var openPostChannel by rememberSaveable { mutableStateOf("") }
@@ -206,7 +212,10 @@ fun NoticesWithChannel(
                     onRetry = onRefresh,
                     emptyLine = "The app's own channel has not posted anything yet.",
                     feedNote = "Posts from the app itself. Every student sees this channel.",
-                    onOpenPost = { openPostChannel = own?.channel?.title.orEmpty(); openPostId = it.id },
+                    onOpenPost = {
+                        openPostChannel = own?.channel?.title.orEmpty().ifBlank { "Updates" }
+                        openPostKey = "OWN|${it.id}"
+                    },
                     onDownloadBytes = onDownloadBytes,
                     // Only achievements sit above the posts here. The pictures moved to Home, so
                     // this tab is notices and posts from the first swipe: nothing has to be walked
@@ -217,7 +226,9 @@ fun NoticesWithChannel(
                         {
                             UpdateAchievementsStrip(
                                 posts = achievements,
-                                channelTitle = own?.channel?.title ?: "Updates"
+                                channelTitle = own?.channel?.title.orEmpty().ifBlank { "Updates" },
+                                onDownloadBytes = onDownloadBytes,
+                                onMessage = onMessage
                             )
                         }
                     }
@@ -231,8 +242,8 @@ fun NoticesWithChannel(
                     emptyLine = "The college's channel has not posted anything yet.",
                     feedNote = "The college's own channel for your batch.",
                     onOpenPost = {
-                        openPostChannel = feed?.channel?.title.orEmpty()
-                        openPostId = it.id
+                        openPostChannel = feed?.channel?.title.orEmpty().ifBlank { "College channel" }
+                        openPostKey = "COLLEGE|${it.id}"
                     },
                     onDownloadBytes = onDownloadBytes
                 )
@@ -251,8 +262,9 @@ fun NoticesWithChannel(
         FeedPostDialog(
             post = post,
             channelTitle = openPostChannel,
-            onClose = { openPostId = null },
-            onDownloadBytes = onDownloadBytes
+            onClose = { openPostKey = null },
+            onDownloadBytes = onDownloadBytes,
+            onMessage = onMessage
         )
     }
 }

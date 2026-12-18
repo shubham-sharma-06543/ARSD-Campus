@@ -105,7 +105,8 @@ internal fun StudyAndPyqTab(
                     onQueryChange = { query = it },
                     placeholder = "Search topic or subject notes",
                     clearDescription = "Clear notes search",
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    onSubmit = { onSearchNotes(query) }
                 )
                 Spacer(Modifier.width(8.dp))
                 Button(

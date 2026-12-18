@@ -1,11 +1,14 @@
 package com.arsdportal.data
 
+import com.arsdportal.core.CertificateProblemException
 import com.arsdportal.core.RequestCancelledException
 import com.arsdportal.core.SessionExpiredException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -48,8 +51,8 @@ class PortalRepository(
         onStage: (String) -> Unit = {}
     ): Snapshot =
         withContext(Dispatchers.IO) {
-            portal.beginOperation()
             syncMutex.withLock {
+                portal.beginOperation()
                 val epoch = sessionEpoch.get()
                 onStage("Signing in to ARSD portal...")
                 portal.login(roll, name, password)
@@ -78,8 +81,8 @@ class PortalRepository(
             if (!store.hasLogin()) return@withContext null
             if (!force && !isSyncNeeded()) return@withContext store.loadSnapshot()
 
-            portal.beginOperation()
             syncMutex.withLock {
+                portal.beginOperation()
                 val epoch = sessionEpoch.get()
                 if (!store.hasLogin()) return@withLock null
                 val snap = try {
@@ -116,6 +119,14 @@ class PortalRepository(
             else FacultyDirectory.Teacher(name = parts[0], code = parts[1])
         }.toList()
 
+    private fun Throwable.rethrowCritical() {
+        if (this is SessionExpiredException ||
+            this is RequestCancelledException ||
+            this is CancellationException ||
+            this is CertificateProblemException
+        ) throw this
+    }
+
     private fun fetchSnapshot(onStage: (String) -> Unit = {}): Snapshot {
         val warnings = ArrayList<String>()
         val previous = store.loadSnapshot()
@@ -127,7 +138,7 @@ class PortalRepository(
         // read best effort, so a page that refuses can never empty a record that is already there.
         val mandatoryProfile = runCatching {
             PortalParser.mandatoryDetails(portal.studentGet("Update_Mandatory_Basic_Details.aspx"))
-        }.getOrElse { Profile() }
+        }.onFailure { it.rethrowCritical() }.getOrElse { Profile() }
         val parsedProfile = PortalParser.mergeProfile(
             PortalParser.profile(profileDoc),
             mandatoryProfile
@@ -139,7 +150,9 @@ class PortalRepository(
 
         onStage("Syncing attendance records...")
         val attendanceRows = ArrayList<AttendanceRow>()
-        val attLandingDoc = runCatching { portal.studentGet("Attendance_Report_Monthly.aspx") }.getOrNull()
+        val attLandingDoc = runCatching { portal.studentGet("Attendance_Report_Monthly.aspx") }
+            .onFailure { it.rethrowCritical() }
+            .getOrNull()
         val optionTypes = if (attLandingDoc != null) {
             PortalParser.attendanceTypeOptions(attLandingDoc)
         } else {
@@ -163,6 +176,8 @@ class PortalRepository(
                     throw e
                 } catch (e: CancellationException) {
                     throw e
+                } catch (e: CertificateProblemException) {
+                    throw e
                 } catch (_: Exception) {
                     portal.studentPost(
                         "Attendance_Report_Monthly.aspx",
@@ -174,10 +189,7 @@ class PortalRepository(
                 }
                 PortalParser.attendance(doc, fallbackType = opt.replace("'", ""))
             }
-            val err = res.exceptionOrNull()
-            if (err is SessionExpiredException) throw err
-            if (err is RequestCancelledException) throw err
-            if (err is CancellationException) throw err
+            res.exceptionOrNull()?.rethrowCritical()
             res.onSuccess {
                 attSuccess = true
                 attendanceRows.addAll(it)
@@ -208,7 +220,7 @@ class PortalRepository(
             iaConfirmDate = confirmation.second
             PortalParser.marks(marksPage)
         }.getOrElse {
-            if (it is SessionExpiredException) throw it
+            it.rethrowCritical()
             warnings.add("Internal assessment marks could not be refreshed.")
             previous?.marks ?: emptyList()
         }
@@ -216,7 +228,7 @@ class PortalRepository(
         val classTest = runCatching {
             PortalParser.classTest(portal.studentGet("CT_ASSI_CA_Marks_Details.aspx"))
         }.getOrElse {
-            if (it is SessionExpiredException) throw it
+            it.rethrowCritical()
             previous?.classTest ?: emptyList()
         }
 
@@ -225,15 +237,11 @@ class PortalRepository(
         val papersDocResult = runCatching {
             PortalParser.papers(portal.studentGet("PaperDetails.aspx"))
         }
-        if (papersDocResult.exceptionOrNull() is SessionExpiredException) {
-            throw papersDocResult.exceptionOrNull()!!
-        }
+        papersDocResult.exceptionOrNull()?.rethrowCritical()
         val facultyDocResult = runCatching {
             PortalParser.facultyDetails(portal.studentGet("Check_Student_Faculty_Details.aspx"))
         }
-        if (facultyDocResult.exceptionOrNull() is SessionExpiredException) {
-            throw facultyDocResult.exceptionOrNull()!!
-        }
+        facultyDocResult.exceptionOrNull()?.rethrowCritical()
         var papers = if (papersDocResult.isSuccess || facultyDocResult.isSuccess) {
             PortalParser.mergePapersAndFaculty(
                 papersDocResult.getOrElse { emptyList() },
@@ -259,7 +267,7 @@ class PortalRepository(
                 cachedTeachers()
             }
         }.getOrElse {
-            if (it is SessionExpiredException) throw it
+            it.rethrowCritical()
             cachedTeachers()
         }
         if (teachers.isNotEmpty()) {
@@ -272,7 +280,7 @@ class PortalRepository(
         val mentor = runCatching {
             PortalParser.mentor(portal.studentGet("Mentor_Details.aspx"))
         }.getOrElse {
-            if (it is SessionExpiredException) throw it
+            it.rethrowCritical()
             previous?.mentor ?: Mentor()
         }.let { resolved ->
             if (resolved.name.isBlank() || teachers.isEmpty()) resolved
@@ -282,14 +290,14 @@ class PortalRepository(
         val tentative = runCatching {
             PortalParser.tentative(portal.studentGet("Std_Tentative_Exam_Form_New.aspx"))
         }.getOrElse {
-            if (it is SessionExpiredException) throw it
+            it.rethrowCritical()
             previous?.tentative ?: emptyList()
         }
 
         val portalLinks = runCatching {
             PortalParser.portalLinks(portal.studentGet("Home.aspx"))
         }.getOrElse {
-            if (it is SessionExpiredException) throw it
+            it.rethrowCritical()
             previous?.portalLinks ?: emptyList()
         }
 
@@ -513,7 +521,9 @@ class PortalRepository(
     ): ByteArray? = withContext(Dispatchers.IO) {
         val cached = if (!bypassCache) store.loadCachedDocBytes(url) else null
         if (cached != null) return@withContext cached
-        val fresh = website.downloadBytes(url, maxBytes)
+        val fresh = runCatching { website.downloadBytes(url, maxBytes) }
+            .onFailure { if (it is CancellationException || it is RequestCancelledException) throw it }
+            .getOrNull()
         if (fresh != null) {
             store.saveCachedDocBytes(url, fresh)
             fresh
@@ -543,14 +553,17 @@ class PortalRepository(
                 android.webkit.CookieManager.getInstance().removeAllCookies(null)
                 android.webkit.CookieManager.getInstance().flush()
             }
+            portal.clearSession()
             if (savedCookies.isNotBlank()) {
-                withTimeoutOrNull(3_000L) {
-                    val tempPortal = PortalClient()
-                    tempPortal.restoreCookies(savedCookies)
-                    tempPortal.signOutBestEffort()
+                // Best-effort remote logout runs detached so slow/hanging sockets never stall sign-out.
+                CoroutineScope(Dispatchers.IO).launch {
+                    withTimeoutOrNull(3_000L) {
+                        val tempPortal = PortalClient()
+                        tempPortal.restoreCookies(savedCookies)
+                        tempPortal.signOutBestEffort()
+                    }
                 }
             }
-            portal.clearSession()
         }
     }
 

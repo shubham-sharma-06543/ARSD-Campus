@@ -41,7 +41,7 @@ enum class PaperCategory(val label: String) {
 
     companion object {
         fun fromCode(raw: String): PaperCategory {
-            val u = raw.trim().uppercase()
+            val u = raw.trim().trim('\'').uppercase()
             return when {
                 u.contains("PR") || u == "PE" || u.contains("PRACT") -> PRACTICAL
                 u.contains("TU") || u.contains("TUT") -> TUTORIAL

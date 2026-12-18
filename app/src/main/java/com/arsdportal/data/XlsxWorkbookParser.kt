@@ -283,9 +283,11 @@ object XlsxWorkbookParser {
             colMergeSpan[m.r1 to m.c1] = m.c2
         }
 
+        val periodRowNum = periodRowEntry?.key ?: -1
+        val headerFloor = maxOf(timeRowNum, periodRowNum) + 1
         val daySchedules = ArrayList<XlsxDaySchedule>()
         dayPositions.forEachIndexed { idx, (startRow, dayUpper) ->
-            val blockMinRow = minOf(startRow, if (idx == 0) timeRowNum + 1 else startRow)
+            val blockMinRow = if (idx == 0) minOf(startRow, headerFloor) else startRow
             val nextStartRow = dayPositions.getOrNull(idx + 1)?.first ?: footerStartRow
 
             val bucket = sortedMapOf<Int, MutableList<String>>()

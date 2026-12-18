@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
@@ -67,7 +68,9 @@ internal fun AutoTimetableBetaTab(
 ) {
     val context = LocalContext.current
     val is24Hour = android.text.format.DateFormat.is24HourFormat(context)
-    val initialDay = TimetableCodec.todayIndex().coerceIn(1, 6)
+    val rawToday = TimetableCodec.todayIndex()
+    val hasCollegeToday = rawToday in 1..6
+    val initialDay = rawToday.coerceIn(1, 6)
     var selectedDay by rememberSaveable { mutableIntStateOf(initialDay) }
     var weekView by rememberSaveable { mutableStateOf(false) }
 
@@ -261,34 +264,67 @@ internal fun AutoTimetableBetaTab(
                         onExpandedChange = { courseMenuOpen = it }
                     )
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        CompactDropdownSelector(
-                            activeLabel = activeSemLabel,
-                            options = semOptions,
-                            selectedKey = state.autoTimetableSemOverride ?: 0,
-                            onSelect = { sem ->
-                                onLoad(false, state.autoTimetableCourseOverride, if (sem == 0) null else sem, state.autoTimetableSectionOverride)
-                            },
-                            accessibilityLabel = "Select semester",
-                            expanded = semMenuOpen,
-                            onExpandedChange = { semMenuOpen = it },
-                            modifier = Modifier.weight(1f)
-                        )
-                        CompactDropdownSelector(
-                            activeLabel = activeSecLabel,
-                            options = secOptions,
-                            selectedKey = state.autoTimetableSectionOverride,
-                            onSelect = { sec ->
-                                onLoad(false, state.autoTimetableCourseOverride, state.autoTimetableSemOverride, sec)
-                            },
-                            accessibilityLabel = "Select section",
-                            expanded = secMenuOpen,
-                            onExpandedChange = { secMenuOpen = it },
-                            modifier = Modifier.weight(1f)
-                        )
+                    val stackControls = LocalDensity.current.fontScale >= 1.4f
+                    if (stackControls) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CompactDropdownSelector(
+                                activeLabel = activeSemLabel,
+                                options = semOptions,
+                                selectedKey = state.autoTimetableSemOverride ?: 0,
+                                onSelect = { sem ->
+                                    onLoad(false, state.autoTimetableCourseOverride, if (sem == 0) null else sem, state.autoTimetableSectionOverride)
+                                },
+                                accessibilityLabel = "Select semester",
+                                expanded = semMenuOpen,
+                                onExpandedChange = { semMenuOpen = it },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            CompactDropdownSelector(
+                                activeLabel = activeSecLabel,
+                                options = secOptions,
+                                selectedKey = state.autoTimetableSectionOverride,
+                                onSelect = { sec ->
+                                    onLoad(false, state.autoTimetableCourseOverride, state.autoTimetableSemOverride, sec)
+                                },
+                                accessibilityLabel = "Select section",
+                                expanded = secMenuOpen,
+                                onExpandedChange = { secMenuOpen = it },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CompactDropdownSelector(
+                                activeLabel = activeSemLabel,
+                                options = semOptions,
+                                selectedKey = state.autoTimetableSemOverride ?: 0,
+                                onSelect = { sem ->
+                                    onLoad(false, state.autoTimetableCourseOverride, if (sem == 0) null else sem, state.autoTimetableSectionOverride)
+                                },
+                                accessibilityLabel = "Select semester",
+                                expanded = semMenuOpen,
+                                onExpandedChange = { semMenuOpen = it },
+                                modifier = Modifier.weight(1f)
+                            )
+                            CompactDropdownSelector(
+                                activeLabel = activeSecLabel,
+                                options = secOptions,
+                                selectedKey = state.autoTimetableSectionOverride,
+                                onSelect = { sec ->
+                                    onLoad(false, state.autoTimetableCourseOverride, state.autoTimetableSemOverride, sec)
+                                },
+                                accessibilityLabel = "Select section",
+                                expanded = secMenuOpen,
+                                onExpandedChange = { secMenuOpen = it },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
             }
@@ -342,15 +378,15 @@ internal fun AutoTimetableBetaTab(
                     val dayLabel = if (weekView) {
                         "Full week (${res.classes.size} classes)"
                     } else {
-                        val todayTag = if (selectedDay == initialDay) " · Today" else ""
+                        val todayTag = if (hasCollegeToday && selectedDay == rawToday) " · Today" else ""
                         "${TimetableCodec.dayNames[selectedDay - 1]}$todayTag (${dayClasses.size})"
                     }
-                    val dayOptions = remember(res.classes, initialDay) {
+                    val dayOptions = remember(res.classes, hasCollegeToday, rawToday) {
                         buildList {
                             add(0 to "Full week (${res.classes.size})")
                             (1..6).forEach { dayNum ->
                                 val cnt = res.classes.count { it.day == dayNum }
-                                val tTag = if (dayNum == initialDay) " (Today)" else ""
+                                val tTag = if (hasCollegeToday && dayNum == rawToday) " (Today)" else ""
                                 add(dayNum to "${TimetableCodec.dayNames[dayNum - 1]}$tTag · $cnt")
                             }
                         }
@@ -487,7 +523,7 @@ private fun AutoClassCard(
     CleanSurfaceCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -496,7 +532,8 @@ private fun AutoClassCard(
                     cls.periodLabel.takeIf { it.isNotBlank() }?.let { "Period $it" }
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f)
             )
             Surface(
                 shape = MaterialTheme.shapes.extraSmall,

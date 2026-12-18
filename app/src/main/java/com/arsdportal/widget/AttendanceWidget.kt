@@ -45,15 +45,9 @@ class AttendanceWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         if (ids.isEmpty()) return
         val appCtx = context.applicationContext
-        val open = openAttendanceIntent(appCtx)
-        // Immediate non-blocking first render placeholder
-        ids.forEach { id ->
-            manager.updateAppWidget(id, buildRemoteViews(appCtx, open, loadingPlaceholder()))
-        }
         val pending = goAsync()
         widgetScope.launch {
-            // A widget that cannot be drawn leaves the old one in place. It must never take the
-            // app down with it.
+            // Paint straight from background; if anything fails, any existing widget stays intact.
             try {
                 runCatching { paintAllOffMain(appCtx, manager, ids) }
             } finally {
@@ -118,14 +112,12 @@ class AttendanceWidget : AppWidgetProvider() {
                     "No lectures recorded yet"
                 }
                 val short = AttendancePlanner.shortPapers(snapshot, target).firstOrNull()
-                val detailPair = if (short != null) {
+                val detailPair: Pair<String?, Boolean> = if (short != null) {
                     String.format(Locale.US, "Short: %s (%.1f%%)", short.paperName, short.percent) to true
                 } else {
                     val lowest = snapshot.attendance.filter { it.hasClasses }.minByOrNull { it.percentExact }
-                    val txt = if (lowest != null) {
-                        String.format(Locale.US, "Lowest: %s (%.1f%%)", lowest.paperName, lowest.percentExact)
-                    } else {
-                        "No lectures recorded yet"
+                    val txt = lowest?.let {
+                        String.format(Locale.US, "Lowest: %s (%.1f%%)", it.paperName, it.percentExact)
                     }
                     txt to false
                 }
@@ -133,6 +125,7 @@ class AttendanceWidget : AppWidgetProvider() {
                     timeZone = TimeZone.getTimeZone("Asia/Kolkata")
                 }
                 val stamp = if (snapshot.fetchedAt > 0) fmt.format(Date(snapshot.fetchedAt)) else null
+                val spokenDetail = detailPair.first?.let { "$it. " } ?: ""
                 AttendanceWidgetUiModel(
                     label = "ATTENDANCE",
                     percent = percent,
@@ -140,7 +133,7 @@ class AttendanceWidget : AppWidgetProvider() {
                     detail = detailPair.first,
                     detailIsWarning = detailPair.second,
                     stamp = stamp,
-                    contentDescription = "Attendance $percent, $countText. ${detailPair.first}. Tap to open attendance."
+                    contentDescription = "Attendance $percent, $countText. ${spokenDetail}Tap to open attendance."
                 )
             }
         }

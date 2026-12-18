@@ -1,5 +1,6 @@
 package com.arsdportal.data
 
+import android.app.ActivityManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -49,7 +50,8 @@ class InstallResultReceiver : BroadcastReceiver() {
                 }
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 UpdateInstallState.reportPending()
-                val opened = runCatching {
+                val allowDirectLaunch = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || isAppInForeground(context)
+                val opened = allowDirectLaunch && runCatching {
                     context.startActivity(confirm)
                     true
                 }.getOrDefault(false)
@@ -104,6 +106,14 @@ class InstallResultReceiver : BroadcastReceiver() {
             }
         }
     }
+
+    private fun isAppInForeground(context: Context): Boolean = runCatching {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return false
+        am.runningAppProcesses.orEmpty().any {
+            it.processName == context.packageName &&
+                it.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+        }
+    }.getOrDefault(false)
 }
 
 /** Shared observable status for PackageInstaller sessions. */

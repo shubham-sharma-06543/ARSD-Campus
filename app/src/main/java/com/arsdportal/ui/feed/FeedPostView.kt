@@ -20,6 +20,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -44,7 +45,9 @@ import com.arsdportal.data.ChannelPostParser
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.RemoteThumbnailImage
 import com.arsdportal.ui.components.openInCustomTabOrBrowser
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
@@ -185,8 +188,9 @@ fun FeedPostDialog(
                         }
                     }
                     item {
+                        val source = channelTitle.trim().ifBlank { "the channel" }
                         Text(
-                            text = "This post comes from $channelTitle. It is shown as it was published.",
+                            text = "This post comes from $source. It is shown as it was published.",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -288,7 +292,9 @@ private fun FeedMediaRow(
         FeedMediaKind.DOCUMENT -> {
             CleanSurfaceCard(onClick = {
                 val read = onDownloadBytes
-                if (!busy && read != null) {
+                if (read == null) {
+                    onMessage("Opening documents is unavailable right now.")
+                } else if (!busy) {
                     busy = true
                     scope.launch {
                         val bytes = runCatching { read(mediaUrl, false) }.getOrNull()
@@ -320,7 +326,9 @@ private fun FeedMediaRow(
             // document is handed to the app that reads it. The app does not play it itself.
             CleanSurfaceCard(onClick = {
                 val read = onDownloadBytes
-                if (!busy && read != null) {
+                if (read == null) {
+                    onMessage("Opening media is unavailable right now.")
+                } else if (!busy) {
                     busy = true
                     scope.launch {
                         val bytes = runCatching { read(mediaUrl, false) }.getOrNull()
@@ -404,26 +412,35 @@ private fun PhotoDialog(
     onClose: () -> Unit,
     onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)? = null
 ) {
-    val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, url) {
-        value = if (onDownloadBytes == null) {
-            null
-        } else {
-            val bytes = runCatching { onDownloadBytes(url, false) }.getOrNull()
-            if (bytes == null) {
-                null
-            } else {
-                runCatching {
-                    val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
-                    var sample = 1
-                    while (opts.outWidth / sample > 1600 || opts.outHeight / sample > 1600) sample *= 2
-                    BitmapFactory.decodeByteArray(
-                        bytes, 0, bytes.size,
-                        BitmapFactory.Options().apply { inSampleSize = sample }
-                    )
-                }.getOrNull()
-            }
+    var bitmap by remember(url) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var loading by remember(url) { mutableStateOf(true) }
+    var failed by remember(url) { mutableStateOf(false) }
+
+    LaunchedEffect(url, onDownloadBytes) {
+        loading = true
+        failed = false
+        val reader = onDownloadBytes
+        if (reader == null) {
+            loading = false
+            failed = true
+            return@LaunchedEffect
         }
+        val decoded = runCatching {
+            val bytes = reader(url, false) ?: return@runCatching null
+            withContext(Dispatchers.IO) {
+                val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+                var sample = 1
+                while (opts.outWidth / sample > 1600 || opts.outHeight / sample > 1600) sample *= 2
+                BitmapFactory.decodeByteArray(
+                    bytes, 0, bytes.size,
+                    BitmapFactory.Options().apply { inSampleSize = sample }
+                )
+            }
+        }.getOrNull()
+        bitmap = decoded
+        failed = decoded == null
+        loading = false
     }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
@@ -435,20 +452,31 @@ private fun PhotoDialog(
                     ) { Text("Close") }
                 }
                 val bmp = bitmap
-                if (bmp == null) {
-                    Text(
-                        text = "Reading the photo.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                } else {
-                    Image(
-                        bitmap = bmp.asImageBitmap(),
-                        contentDescription = description,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxWidth().padding(8.dp)
-                    )
+                when {
+                    loading -> {
+                        Text(
+                            text = "Reading the photo.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
+                    failed || bmp == null -> {
+                        Text(
+                            text = "Could not load photo. Check your connection and try again.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    }
+                    else -> {
+                        Image(
+                            bitmap = bmp.asImageBitmap(),
+                            contentDescription = description,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxWidth().padding(8.dp)
+                        )
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
             }

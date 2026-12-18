@@ -23,7 +23,10 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -330,6 +333,7 @@ fun DocumentViewerScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ViewerActionBar(
     document: InAppDocument,
@@ -339,53 +343,76 @@ private fun ViewerActionBar(
     onOpenExternal: () -> Unit,
     onReload: () -> Unit
 ) {
-    Row(
+    val subtitle = when (payload) {
+        is ViewerPayload.PdfReady -> "${payload.pageCount} page${if (payload.pageCount == 1) "" else "s"} · PDF"
+        is ViewerPayload.ImageReady -> "Image preview · Pinch or tap zoom"
+        is ViewerPayload.XlsxReady -> "${payload.workbook.sheets.size} sheets · Spreadsheet"
+        is ViewerPayload.ArticleReady -> payload.article.dateText.ifBlank { "Official update" }
+        ViewerPayload.Loading -> "Loading..."
+        is ViewerPayload.Failed -> "Unavailable offline"
+    }
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = document.sourceLabel,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-            val subtitle = when (payload) {
-                is ViewerPayload.PdfReady -> "${payload.pageCount} page${if (payload.pageCount == 1) "" else "s"} · PDF"
-                is ViewerPayload.ImageReady -> "Image preview · Pinch or tap zoom"
-                is ViewerPayload.XlsxReady -> "${payload.workbook.sheets.size} sheets · Spreadsheet"
-                is ViewerPayload.ArticleReady -> payload.article.dateText.ifBlank { "Official update" }
-                ViewerPayload.Loading -> "Loading..."
-                is ViewerPayload.Failed -> "Unavailable offline"
+        val compact = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f || maxWidth < 400.dp
+        val meta = @Composable { m: Modifier ->
+            Column(m) {
+                Text(
+                    text = document.sourceLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
         }
-        if (payload is ViewerPayload.PdfReady || payload is ViewerPayload.ImageReady || payload is ViewerPayload.XlsxReady) {
+        val actions = @Composable {
+            if (payload is ViewerPayload.PdfReady || payload is ViewerPayload.ImageReady || payload is ViewerPayload.XlsxReady) {
+                TextButton(
+                    onClick = onSaveToDownloads,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Save", maxLines = 1)
+                }
+            }
+            TappableIconButton(onClick = onReload) {
+                Icon(Icons.Filled.Refresh, contentDescription = "Reload document")
+            }
+            TappableIconButton(onClick = onShare) {
+                Icon(Icons.Filled.Share, contentDescription = "Share document")
+            }
             TextButton(
-                onClick = onSaveToDownloads,
+                onClick = onOpenExternal,
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Save")
+                Text("Web", maxLines = 1)
             }
         }
-        TappableIconButton(onClick = onReload) {
-            Icon(Icons.Filled.Refresh, contentDescription = "Reload document")
-        }
-        TappableIconButton(onClick = onShare) {
-            Icon(Icons.Filled.Share, contentDescription = "Share document")
-        }
-        TextButton(
-            onClick = onOpenExternal,
-            modifier = Modifier.heightIn(min = 48.dp)
-        ) {
-            Text("Web")
+        if (compact) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                meta(Modifier.fillMaxWidth())
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    actions()
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                meta(Modifier.weight(1f))
+                actions()
+            }
         }
     }
 }
@@ -414,7 +441,9 @@ private fun PdfContentView(
         mutableStateOf(defaultTextMode)
     }
     var zoom by rememberSaveable(state.file.absolutePath) { mutableFloatStateOf(1f) }
-    var textQuery by rememberSaveable(state.file.absolutePath) { mutableStateOf("") }
+    var textQuery by rememberSaveable(state.file.absolutePath, initialSearchQuery) {
+        mutableStateOf(initialSearchQuery)
+    }
 
     var handle by remember(state.file) { mutableStateOf<SafePdfHandle?>(null) }
     var opening by remember(state.file) { mutableStateOf(true) }
@@ -427,14 +456,33 @@ private fun PdfContentView(
 
     LaunchedEffect(state.file) {
         opening = true
-        val opened = withContext(Dispatchers.IO) {
-            runCatching {
-                val fd = ParcelFileDescriptor.open(state.file, ParcelFileDescriptor.MODE_READ_ONLY)
-                SafePdfHandle(fd, PdfRenderer(fd))
-            }.getOrNull()
+        var openedInIo: SafePdfHandle? = null
+        try {
+            val opened = withContext(Dispatchers.IO) {
+                var fd: ParcelFileDescriptor? = null
+                runCatching {
+                    fd = ParcelFileDescriptor.open(state.file, ParcelFileDescriptor.MODE_READ_ONLY)
+                    val h = SafePdfHandle(fd!!, PdfRenderer(fd!!))
+                    openedInIo = h
+                    h
+                }.getOrElse {
+                    runCatching { fd?.close() }
+                    null
+                }
+            }
+            handle = opened
+            openedInIo = null
+        } finally {
+            val leftover = openedInIo
+            if (leftover != null && leftover != handle) {
+                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
+                    leftover.closed = true
+                    runCatching { leftover.renderer.close() }
+                    runCatching { leftover.fd.close() }
+                }
+            }
+            opening = false
         }
-        handle = opened
-        opening = false
     }
 
     DisposableEffect(handle) {
@@ -480,7 +528,7 @@ private fun PdfContentView(
                     )
                 }
             }
-            if (!textMode && initialSearchQuery.isNotBlank() && hasReadableText) {
+            if (initialSearchQuery.isNotBlank() && hasReadableText && (!textMode || textQuery != initialSearchQuery)) {
                 FilterChip(
                     modifier = Modifier.heightIn(min = 48.dp),
                     selected = false,
@@ -647,28 +695,33 @@ private fun PdfContentView(
             // null handle and take the app down.
             val openHandle = handle ?: return@Column
             val horizScroll = rememberScrollState()
-            val listModifier = if (zoom > 1.05f) {
-                Modifier
+            BoxWithConstraints(
+                modifier = Modifier
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .horizontalScroll(horizScroll)
-            } else {
-                Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-            }
-            LazyColumn(
-                modifier = listModifier,
-                contentPadding = PaddingValues(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(state.pageCount, key = { it }) { pageIndex ->
-                    PdfPageCard(
-                        handle = openHandle,
-                        pageIndex = pageIndex,
-                        zoom = zoom,
-                        cache = pageCache
-                    )
+                val basePageWidth = (maxWidth - 24.dp).coerceAtLeast(320.dp)
+                val listModifier = if (zoom > 1.05f) {
+                    Modifier
+                        .fillMaxSize()
+                        .horizontalScroll(horizScroll)
+                } else {
+                    Modifier.fillMaxSize()
+                }
+                LazyColumn(
+                    modifier = listModifier,
+                    contentPadding = PaddingValues(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(state.pageCount, key = { it }) { pageIndex ->
+                        PdfPageCard(
+                            handle = openHandle,
+                            pageIndex = pageIndex,
+                            zoom = zoom,
+                            baseWidth = basePageWidth,
+                            cache = pageCache
+                        )
+                    }
                 }
             }
         }
@@ -680,6 +733,7 @@ private fun PdfPageCard(
     handle: SafePdfHandle,
     pageIndex: Int,
     zoom: Float,
+    baseWidth: androidx.compose.ui.unit.Dp,
     cache: LruCache<Int, Bitmap>
 ) {
     val bmp by produceState<Bitmap?>(initialValue = cache.get(pageIndex), pageIndex, handle) {
@@ -710,7 +764,7 @@ private fun PdfPageCard(
     }
 
     Surface(
-        modifier = if (zoom > 1.05f) Modifier.width(360.dp * zoom) else Modifier.fillMaxWidth(),
+        modifier = if (zoom > 1.05f) Modifier.width(baseWidth * zoom) else Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.small,
         color = Color.White,
         tonalElevation = 1.dp

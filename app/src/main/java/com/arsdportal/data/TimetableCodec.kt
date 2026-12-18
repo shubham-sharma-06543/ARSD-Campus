@@ -47,7 +47,8 @@ object TimetableCodec {
                 if (startMin < 0) continue
                 val legacyDuration = o.optInt("duration", 60).coerceIn(15, 360)
                 val rawEnd = o.optString("end").trim()
-                val end = if (minutes(rawEnd) > startMin) rawEnd else format24(startMin + legacyDuration)
+                val endMin = minutes(rawEnd)
+                val end = if (endMin > startMin) format24(endMin) else format24(startMin + legacyDuration)
                 val subject = o.optString("subject").trim()
                 if (subject.isBlank()) continue
                 list.add(
@@ -140,10 +141,7 @@ object TimetableCodec {
     fun decodeShareUri(input: String): List<ClassSlot>? {
         val trimmed = input.trim()
         if (trimmed.isBlank()) return null
-        val token = when {
-            trimmed.contains("d=") -> trimmed.substringAfter("d=").substringBefore('&')
-            else -> trimmed
-        }
+        val token = Regex("(?:^|[?&])d=([^&#]+)").find(trimmed)?.groupValues?.get(1) ?: trimmed
         return runCatching {
             val compressed = base64UrlDecode(token) ?: return null
             val inflater = Inflater()

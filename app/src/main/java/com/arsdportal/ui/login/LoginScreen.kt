@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -48,8 +49,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
@@ -124,21 +128,29 @@ fun LoginScreen(
     var nameError by rememberSaveable { mutableStateOf<String?>(null) }
     var passError by rememberSaveable { mutableStateOf<String?>(null) }
 
-    // Keep text fields synchronized when saved identity changes externally (e.g. reauth or sign-out).
+    // Keep text fields synchronized when saved identity changes externally, without wiping typed input
+    // if the student simply toggles "Remember roll number & name" OFF before signing in.
     LaunchedEffect(savedRoll) {
         if (savedRoll != lastSyncedRoll) {
+            val prev = lastSyncedRoll
             lastSyncedRoll = savedRoll
-            roll = savedRoll
-            rollError = null
+            if (savedRoll.isNotEmpty() || roll == prev) {
+                roll = savedRoll
+                rollError = null
+            }
         }
     }
     LaunchedEffect(savedName) {
         if (savedName != lastSyncedName) {
+            val prev = lastSyncedName
             lastSyncedName = savedName
-            name = savedName
-            nameError = null
+            if (savedName.isNotEmpty() || name == prev) {
+                name = savedName
+                nameError = null
+            }
         }
     }
+    val focusManager = LocalFocusManager.current
 
     fun openExternal(url: String) {
         openInCustomTabOrBrowser(context, url, primaryColorArgb) {
@@ -336,7 +348,7 @@ fun LoginScreen(
                             accessibilityLabel = "Theme",
                             expanded = themeMenuOpen,
                             onExpandedChange = { themeMenuOpen = it },
-                            modifier = Modifier.width(136.dp)
+                            modifier = Modifier.widthIn(min = 136.dp)
                         )
                     }
                     Spacer(Modifier.height(6.dp))
@@ -378,7 +390,10 @@ fun LoginScreen(
                         },
                         trailingIcon = if (roll.isNotEmpty() && !busy) {
                             {
-                                TappableIconButton(onClick = { roll = ""; rollError = null }) {
+                                TappableIconButton(
+                                    onClick = { roll = ""; rollError = null },
+                                    modifier = Modifier.focusProperties { canFocus = false }
+                                ) {
                                     Icon(
                                         imageVector = Icons.Filled.Clear,
                                         contentDescription = "Clear roll number"
@@ -394,6 +409,9 @@ fun LoginScreen(
                             keyboardType = KeyboardType.Text,
                             imeAction = ImeAction.Next,
                             autoCorrect = false
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onNext = { focusManager.moveFocus(FocusDirection.Down) }
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -431,7 +449,10 @@ fun LoginScreen(
                         },
                         trailingIcon = if (name.isNotEmpty() && !busy) {
                             {
-                                TappableIconButton(onClick = { name = ""; nameError = null }) {
+                                TappableIconButton(
+                                    onClick = { name = ""; nameError = null },
+                                    modifier = Modifier.focusProperties { canFocus = false }
+                                ) {
                                     Icon(
                                         imageVector = Icons.Filled.Clear,
                                         contentDescription = "Clear student name"
@@ -448,6 +469,9 @@ fun LoginScreen(
                             keyboardType = KeyboardType.Text,
                             imeAction = ImeAction.Next,
                             autoCorrect = false
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onNext = { focusManager.moveFocus(FocusDirection.Down) }
                         ),
                         modifier = Modifier
                             .fillMaxWidth()

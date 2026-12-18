@@ -27,17 +27,23 @@ class UpdateCheckWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
-        val store = SecureStore(applicationContext)
+        val store = runCatching { SecureStore(applicationContext) }.getOrNull() ?: return Result.success()
         if (!store.updateAlerts) return Result.success()
         // A refused notification permission is not a failure: there is simply nothing to say.
         if (!ArsdAlerts.canPostNotifications(applicationContext)) return Result.success()
         return when (val result = AppUpdater.checkForUpdate()) {
             is UpdateCheckResult.Available -> {
-                ArsdAlerts.notifyUpdateAvailable(
-                    context = applicationContext,
-                    versionName = result.info.versionName,
-                    tagName = result.info.tagName
-                )
+                val tag = result.info.tagName
+                val alreadyHandled = tag.equals(store.dismissedUpdateTag, ignoreCase = true) ||
+                    tag.equals(store.lastNotifiedUpdateTag, ignoreCase = true)
+                if (!alreadyHandled) {
+                    ArsdAlerts.notifyUpdateAvailable(
+                        context = applicationContext,
+                        versionName = result.info.versionName,
+                        tagName = tag
+                    )
+                    store.lastNotifiedUpdateTag = tag
+                }
                 Result.success()
             }
             // Every other answer means there is nothing worth a notification. A failed check is
@@ -58,15 +64,17 @@ class UpdateCheckWorker(
                         .build()
                 )
                 .build()
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-                UNIQUE_WORK,
-                ExistingPeriodicWorkPolicy.KEEP,
-                request
-            )
+            runCatching {
+                WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                    UNIQUE_WORK,
+                    ExistingPeriodicWorkPolicy.KEEP,
+                    request
+                )
+            }
         }
 
         fun cancel(context: Context) {
-            WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_WORK)
+            runCatching { WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_WORK) }
         }
     }
 }

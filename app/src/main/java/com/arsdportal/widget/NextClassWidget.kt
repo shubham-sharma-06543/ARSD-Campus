@@ -22,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.util.Calendar
+import java.util.Locale
 
 internal data class NextClassWidgetUiModel(
     val tag: String,
@@ -40,14 +41,9 @@ class NextClassWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         if (ids.isEmpty()) return
         val appCtx = context.applicationContext
-        val open = openTimetableIntent(appCtx)
-        ids.forEach { id ->
-            manager.updateAppWidget(id, buildRemoteViews(appCtx, open, loadingPlaceholder()))
-        }
         val pending = goAsync()
         widgetScope.launch {
-            // A widget that cannot be drawn leaves the old one in place. It must never take the
-            // app down with it.
+            // Paint straight from background; if anything fails, any existing widget stays intact.
             try {
                 runCatching { paintAllOffMain(appCtx, manager, ids) }
             } finally {
@@ -138,7 +134,7 @@ class NextClassWidget : AppWidgetProvider() {
                         val checkIdx = ((todayIdx - 1 + offset) % 7) + 1
                         val dayList = TimetableCodec.forDay(slots, checkIdx)
                         if (dayList.isNotEmpty()) {
-                            val lbl = if (offset == 1) "TOMORROW" else TimetableCodec.dayNames[checkIdx - 1].uppercase()
+                            val lbl = if (offset == 1) "TOMORROW" else TimetableCodec.dayNames[checkIdx - 1].uppercase(Locale.US)
                             nextSlot = lbl to dayList.first()
                             break
                         }

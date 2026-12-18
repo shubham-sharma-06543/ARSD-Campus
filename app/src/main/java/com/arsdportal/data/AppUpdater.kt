@@ -400,11 +400,12 @@ object AppUpdater {
         }
         onStage(UpdateStage.Downloading)
 
-        // Remove unrelated files from earlier releases while keeping this release's .part for resume.
+        // Remove unrelated files from earlier releases while keeping this release's .part and .part.meta for resume.
         dir.listFiles()?.forEach { old ->
             if (old.isFile &&
                 !old.name.equals(safeName, ignoreCase = true) &&
-                !old.name.equals("$safeName.part", ignoreCase = true)
+                !old.name.equals("$safeName.part", ignoreCase = true) &&
+                !old.name.equals("$safeName.part.meta", ignoreCase = true)
             ) {
                 old.delete()
             }
@@ -668,7 +669,7 @@ object AppUpdater {
             }
             val installedCerts = extractSignerDigests(installedInfo)
             val archiveCerts = extractSignerDigests(archiveInfo)
-            if (installedCerts.isNotEmpty() && archiveCerts.isNotEmpty() && installedCerts != archiveCerts) {
+            if (installedCerts.isNotEmpty() && (archiveCerts.isEmpty() || installedCerts != archiveCerts)) {
                 throw SecurityException(
                     "Update signing certificate does not match the installed app. Install via GitHub Releases if switching build types."
                 )
@@ -966,16 +967,20 @@ object AppUpdater {
         try {
             if (conn.responseCode !in 200..299) return@runCatching null
             val text = conn.inputStream.use { BufferedReader(InputStreamReader(it, Charsets.UTF_8)).readText() }
-            text.lineSequence().mapNotNull { line ->
+            val parsed = text.lineSequence().mapNotNull { line ->
                 val parts = line.trim().split(Regex("\\s+"))
                 if (parts.size >= 2) {
                     val hash = parts[0].trim().lowercase(Locale.US)
                     val file = parts[1].trim().removePrefix("*")
-                    if (hash.matches(Regex("[0-9a-f]{64}")) &&
-                        (file.equals(apkFileName, ignoreCase = true) || file.endsWith(".apk", ignoreCase = true))
-                    ) hash else null
+                    if (hash.matches(Regex("[0-9a-f]{64}"))) hash to file else null
                 } else null
-            }.firstOrNull()
+            }.toList()
+            parsed.firstOrNull { (_, file) ->
+                file.equals(apkFileName, ignoreCase = true) ||
+                    file.substringAfterLast('/').equals(apkFileName, ignoreCase = true)
+            }?.first ?: parsed.singleOrNull { (_, file) ->
+                file.endsWith(".apk", ignoreCase = true)
+            }?.first
         } finally {
             conn.disconnect()
         }

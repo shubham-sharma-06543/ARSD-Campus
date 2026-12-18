@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -94,7 +96,7 @@ fun HelpAndFeedbackCard() {
             onDismissRequest = { showReport = false },
             title = { Text("Report a problem") },
             text = {
-                Column {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text(
                         text = "Say what happened. The app adds its version and the last crash record, if there is one. Nothing leaves the phone until you send it.",
                         style = MaterialTheme.typography.bodySmall,
@@ -128,7 +130,8 @@ fun HelpAndFeedbackCard() {
                         } else {
                             "No email app opened on this phone. Use Copy and send it any way you like."
                         }
-                    }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) { Text("Open email") }
             },
             dismissButton = {
@@ -137,7 +140,8 @@ fun HelpAndFeedbackCard() {
                         clipboard.setText(AnnotatedString(report))
                         showReport = false
                         note = "Report copied."
-                    }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) { Text("Copy") }
             }
         )

@@ -1,0 +1,129 @@
+package com.arsdportal.data
+
+import com.arsdportal.core.RequestPolicy
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PatchAuditRegressionTest {
+
+    @Test
+    fun recordDiffSeparatesTheoryAndPracticalSharingSamePaperCode() {
+        val before = Snapshot(
+            profile = Profile(name = "Student", collegeRoll = "24/1"),
+            attendance = listOf(
+                PaperAttendance(paperCode = "DSC101", paperName = "Algorithms", paperType = "TE", held = 10, attended = 8, faculty = "A", months = emptyList()),
+                PaperAttendance(paperCode = "DSC101", paperName = "Algorithms Lab", paperType = "PE", held = 6, attended = 6, faculty = "B", months = emptyList())
+            ),
+            marks = emptyList(),
+            papers = emptyList()
+        )
+        val changes = RecordDiff.between(previous = before, fresh = before)
+        assertTrue("Identical theory + practical rows must not trigger false attendance diff", changes.isEmpty)
+    }
+
+    @Test
+    fun snapshotJsonPreservesPaperTeachersSectionAndBenefitTotal() {
+        val snap = Snapshot(
+            profile = Profile(name = "Student", collegeRoll = "24/1"),
+            attendance = listOf(
+                PaperAttendance(
+                    paperCode = "DSC101",
+                    paperName = "Algorithms",
+                    paperType = "'TE'",
+                    held = 10,
+                    attended = 8,
+                    faculty = "Dr. A",
+                    months = listOf(
+                        AttendanceRow(
+                            paperCode = "DSC101",
+                            paperName = "Algorithms",
+                            paperType = "'TE'",
+                            month = "Nov",
+                            held = 10,
+                            attended = 8,
+                            finalHeld = 10,
+                            finalAttended = 8,
+                            faculty = "Dr. A",
+                            totalAttendedWithBenefit = 9
+                        )
+                    )
+                )
+            ),
+            marks = emptyList(),
+            papers = listOf(
+                PaperDetail(
+                    paperCode = "DSC101",
+                    paperName = "Algorithms",
+                    paperType = "Core",
+                    maxTheory = "90",
+                    maxIa = "30",
+                    maxPractical = "40",
+                    faculty = "Dr. A",
+                    facultyCode = "FA",
+                    section = "A",
+                    paperSection = "P-B",
+                    discipline = "Computer Science",
+                    teachers = listOf(PaperTeacher("Dr. A", "P-A", "FA"), PaperTeacher("Dr. B", "P-B", "FB"))
+                )
+            )
+        )
+        val decoded = SnapshotJson.decode(SnapshotJson.encode(snap))
+        assertEquals(9, decoded.attendance.single().months.single().totalAttendedWithBenefit)
+        val paper = decoded.papers.single()
+        assertEquals("40", paper.maxPractical)
+        assertEquals("P-B", paper.paperSection)
+        assertEquals("Computer Science", paper.discipline)
+        assertEquals(2, paper.teachers.size)
+        assertEquals("Dr. B", paper.teachers[1].name)
+    }
+
+    @Test
+    fun courseTimetableEnginePicksSemester3ForFourSemesterPgWorkbook() {
+        val pgTabs = listOf(
+            XlsxSheetContent(name = "I", subtitle = "M.A. English Sem I", daySchedules = emptyList(), fallbackRows = emptyList()),
+            XlsxSheetContent(name = "II", subtitle = "M.A. English Sem II", daySchedules = emptyList(), fallbackRows = emptyList()),
+            XlsxSheetContent(name = "III", subtitle = "M.A. English Sem III", daySchedules = emptyList(), fallbackRows = emptyList()),
+            XlsxSheetContent(name = "IV", subtitle = "M.A. English Sem IV", daySchedules = emptyList(), fallbackRows = emptyList())
+        )
+        assertEquals("III", CourseTimetableEngine.pickBestSheet(pgTabs, targetSem = 3, section = "")?.name)
+    }
+
+    @Test
+    fun timetableCodecIgnoresEarlierIdParamEndingInDAndPadsEndTime() {
+        val link = TimetableCodec.encodeShareUri(
+            listOf(ClassSlot("1", 1, "09:30", "10:30", "DSA", "Dr. A", "12", "Theory"))
+        )
+        val token = link.substringAfter("d=")
+        val uriWithIdParam = "arsdcampus://timetable?id=999&v=2&d=$token#top"
+        val decoded = TimetableCodec.decodeShareUri(uriWithIdParam)
+        assertNotNull(decoded)
+        assertEquals(1, decoded!!.size)
+        assertEquals("DSA", decoded.single().subject)
+
+        val legacy = TimetableCodec.decodeJson(
+            """[{"day":1,"start":"9:05","end":"9:55","subject":"OS"}]"""
+        )
+        assertEquals("09:05", legacy.single().start)
+        assertEquals("09:55", legacy.single().end)
+    }
+
+    @Test
+    fun resolveSafeHttpsPreservesFragmentWithoutPercentEncodingHash() {
+        val url = CollegeWebsiteClient.resolveSafeHttps(
+            "https://arsdcollege.ac.in/",
+            "uploads/My File.pdf#page=2"
+        )
+        assertEquals("https://arsdcollege.ac.in/uploads/My%20File.pdf#page=2", url)
+    }
+
+    @Test
+    fun requestPolicyAllowsGetDowngradedRedirectAcrossHostsWhenNoBodyRemains() {
+        assertTrue(RequestPolicy.mayFollowRedirect("https://arsdcollege.in/a", "https://www.arsdcollege.in/b", carriesBody = false))
+        assertFalse(RequestPolicy.mayFollowRedirect("https://arsdcollege.in/a", "https://www.arsdcollege.in/b", carriesBody = true))
+        assertNull(CollegeWebsiteClient.resolveSafeHttps("https://arsdcollege.ac.in/", "javascript:void(0)"))
+    }
+}

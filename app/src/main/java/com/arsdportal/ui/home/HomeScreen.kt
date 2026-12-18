@@ -119,7 +119,8 @@ fun HomeScreen(
     onOpenNotice: ((CollegeNotice) -> Unit)? = null,
     onOpenUpdateDialog: () -> Unit = {},
     onDismissUpdateBanner: () -> Unit = {},
-    onRefreshEvents: () -> Unit = {}
+    onRefreshEvents: () -> Unit = {},
+    onMessage: (String) -> Unit = {}
 ) {
     val snap = state.snapshot
     val sem = LocalSemanticColors.current
@@ -1046,7 +1047,8 @@ fun HomeScreen(
                         loading = state.feedLoading,
                         onViewAll = { onOpenUpdates("OWN") },
                         onDownloadBytes = onDownloadBytes,
-                        onRetry = onRefresh
+                        onRetry = onRefresh,
+                        onMessage = onMessage
                     )
                 }
             }
@@ -1200,7 +1202,7 @@ private fun AllEventsDialog(
                         modifier = Modifier.fillMaxSize()
                     ) {
                         items(events, key = { it.id.ifBlank { it.url } }) { ev ->
-                            CleanSurfaceCard(onClick = { onOpenEvent(ev) }) {
+                            CleanSurfaceCard {
                                 EventRow(
                                     event = ev,
                                     onDownloadBytes = onDownloadBytes,

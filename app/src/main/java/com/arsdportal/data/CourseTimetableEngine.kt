@@ -457,6 +457,24 @@ object CourseTimetableEngine {
         }.maxByOrNull { it.first }?.second
     }
 
+    private fun isYearBasedWorkbook(valid: List<XlsxSheetContent>): Boolean {
+        val hasSem5to8OrExplicitSem = valid.any { s ->
+            val u = s.name.uppercase(Locale.US)
+            val sub = s.subtitle.uppercase(Locale.US)
+            Regex("\\b(?:V|VI|VII|VIII|5TH|6TH|7TH|8TH|5|6|7|8)\\b").containsMatchIn(u) ||
+                Regex("\\b(?:SEM|SEMESTER)\\b|\\b[1-8](?:ST|ND|RD|TH)\\b").containsMatchIn("$u $sub") ||
+                Regex("\\b(?:M\\.?\\s*A|M\\.?\\s*SC|M\\.?\\s*COM|MASTER)\\b").containsMatchIn(sub)
+        }
+        if (hasSem5to8OrExplicitSem) return false
+        val hasSem4Tabs = valid.any { Regex("\\b(?:IV|4)\\b").containsMatchIn(it.name.uppercase(Locale.US)) }
+        val hasYearSignals = valid.any {
+            val u = it.name.uppercase(Locale.US)
+            u.contains("(H)") || u.contains("YEAR") || u.contains("YR") ||
+                Regex("(?:^|\\b)(?:I|II|III|IV)\\s*[-–]\\s*[A-Z]\\b").containsMatchIn(u)
+        }
+        return !(hasSem4Tabs && !hasYearSignals)
+    }
+
     internal fun pickBestSheet(
         sheets: List<XlsxSheetContent>,
         targetSem: Int,
@@ -467,10 +485,7 @@ object CourseTimetableEngine {
         if (valid.isEmpty()) return null
 
         val romanSem = arrayOf("", "I", "II", "III", "IV", "V", "VI", "VII", "VIII")[targetSem.coerceIn(1, 8)]
-        val yearBasedWorkbook = valid.none { s ->
-            val u = s.name.uppercase(Locale.US)
-            Regex("\\b(?:V|VI|VII|VIII|5TH|6TH|7TH|8TH|5|6|7|8)\\b").containsMatchIn(u)
-        }
+        val yearBasedWorkbook = isYearBasedWorkbook(valid)
         val yearNum = ((targetSem - 1) / 2 + 1).coerceIn(1, 4)
         val romanYear = arrayOf("", "I", "II", "III", "IV")[yearNum]
         val secUpper = section.trim().uppercase(Locale.US)
@@ -518,9 +533,7 @@ object CourseTimetableEngine {
     internal fun extractAvailableSections(sheets: List<XlsxSheetContent>, targetSem: Int): List<String> {
         val valid = sheets.filterNot { it.name.trim().matches(Regex("Sheet\\d+", RegexOption.IGNORE_CASE)) }
         val romanSem = arrayOf("", "I", "II", "III", "IV", "V", "VI", "VII", "VIII")[targetSem.coerceIn(1, 8)]
-        val yearBased = valid.none { s ->
-            Regex("\\b(?:V|VI|VII|VIII|5TH|6TH|7TH|8TH|5|6|7|8)\\b").containsMatchIn(s.name.uppercase(Locale.US))
-        }
+        val yearBased = isYearBasedWorkbook(valid)
         val romanYear = arrayOf("", "I", "II", "III", "IV")[((targetSem - 1) / 2 + 1).coerceIn(1, 4)]
 
         val sections = LinkedHashSet<String>()

@@ -75,12 +75,11 @@ class MainActivity : FragmentActivity() {
 
         /** Request code for the one notification question the update prompt asks. */
         private const val NOTIFICATION_REQUEST_CODE = 4101
+        private val startupRecorded = java.util.concurrent.atomic.AtomicBoolean(false)
     }
 
     private val vm: AppViewModel by viewModels()
     private var ignoreNextStopLock = false
-    /** What to do once the student has proved it is their device, for a security setting change. */
-    private var pendingBiometricAction: (() -> Unit)? = null
     private lateinit var biometricPrompt: BiometricPrompt
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -92,54 +91,46 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
 
         // How long this launch took, timed by the app itself: from the moment the phone started
-        // this process to the first frame it can draw. One read of the platform's own clock, kept
-        // on this phone, and it goes nowhere.
-        // Android 7 and later can say when the process itself started; Android 6 has no such
-        // clock, so there the measurement begins here instead and reads slightly short.
-        val processStartedAt = if (android.os.Build.VERSION.SDK_INT >= 24) {
-            android.os.Process.getStartUptimeMillis()
-        } else {
-            android.os.SystemClock.uptimeMillis()
-        }
-        val decor = window.decorView
-        decor.viewTreeObserver.addOnPreDrawListener(
-            object : android.view.ViewTreeObserver.OnPreDrawListener {
-                override fun onPreDraw(): Boolean {
-                    decor.viewTreeObserver.removeOnPreDrawListener(this)
-                    val taken = android.os.SystemClock.uptimeMillis() - processStartedAt
-                    if (taken > 0L) vm.recordLaunch(taken)
-                    return true
-                }
+        // this process to the first frame it can draw. Recorded once per cold process launch so
+        // rotations and warm relaunches never skew it.
+        if (savedInstanceState == null && startupRecorded.compareAndSet(false, true)) {
+            val processStartedAt = if (android.os.Build.VERSION.SDK_INT >= 24) {
+                android.os.Process.getStartUptimeMillis()
+            } else {
+                android.os.SystemClock.uptimeMillis()
             }
-        )
+            val decor = window.decorView
+            decor.viewTreeObserver.addOnPreDrawListener(
+                object : android.view.ViewTreeObserver.OnPreDrawListener {
+                    override fun onPreDraw(): Boolean {
+                        decor.viewTreeObserver.removeOnPreDrawListener(this)
+                        val taken = android.os.SystemClock.uptimeMillis() - processStartedAt
+                        if (taken > 0L) vm.recordLaunch(taken)
+                        return true
+                    }
+                }
+            )
+        }
         biometricPrompt = BiometricPrompt(
             this,
             ContextCompat.getMainExecutor(this),
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     ignoreNextStopLock = false
-                    val pending = pendingBiometricAction
-                    pendingBiometricAction = null
-                    if (pending != null) pending() else vm.unlockApp()
+                    vm.completePendingBiometricAuth()
                 }
 
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     ignoreNextStopLock = false
-                    val pending = pendingBiometricAction
-                    pendingBiometricAction = null
                     val message = errString.toString().ifBlank { "Authentication cancelled." }
                     // A setting that was not confirmed must not change, and a failed check must not
                     // lock the student out of the app they are already using.
-                    if (pending != null) vm.showTransient(message) else vm.reportLockFailure(message)
+                    vm.failPendingBiometricAuth(message, retryHintOnly = false)
                 }
 
                 override fun onAuthenticationFailed() {
                     ignoreNextStopLock = false
-                    if (pendingBiometricAction != null) {
-                        vm.showTransient("Not recognized. Try again.")
-                    } else {
-                        vm.reportLockFailure("Authentication not recognized. Try again.")
-                    }
+                    vm.failPendingBiometricAuth("Authentication not recognized. Try again.", retryHintOnly = true)
                 }
             }
         )
@@ -282,7 +273,7 @@ class MainActivity : FragmentActivity() {
                                     vm.openDocument(
                                         title = notice.title,
                                         url = notice.url,
-                                        parentTab = PrimaryTab.NOTICES,
+                                        parentTab = state.currentRoute.parentTab,
                                         sourceLabel = notice.source
                                     )
                                 },
@@ -340,7 +331,8 @@ class MainActivity : FragmentActivity() {
                                 onSignInAgain = vm::requestReSignIn,
                                 onCheckForUpdates = { vm.checkForUpdates(manual = true) },
                                 onOpenUpdateDialog = vm::openUpdateDialog,
-                                onDismissUpdateBanner = vm::dismissUpdateBanner
+                                onDismissUpdateBanner = vm::dismissUpdateBanner,
+                                onOpenAcademicsSubTab = vm::openAcademicsSubTab
                             )
 
                             if (state.showFirstLoginWelcome) {
@@ -354,12 +346,18 @@ class MainActivity : FragmentActivity() {
                                         )
                                     },
                                     confirmButton = {
-                                        TextButton(onClick = { vm.dismissFirstLoginWelcome(openAbout = false) }) {
+                                        TextButton(
+                                            onClick = { vm.dismissFirstLoginWelcome(openAbout = false) },
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                        ) {
                                             Text("Continue to dashboard")
                                         }
                                     },
                                     dismissButton = {
-                                        TextButton(onClick = { vm.dismissFirstLoginWelcome(openAbout = true) }) {
+                                        TextButton(
+                                            onClick = { vm.dismissFirstLoginWelcome(openAbout = true) },
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                        ) {
                                             Text("About this app")
                                         }
                                     }
@@ -452,19 +450,24 @@ class MainActivity : FragmentActivity() {
         if (!tabName.isNullOrBlank()) {
             val targetTab = runCatching { PrimaryTab.valueOf(tabName) }.getOrNull()
             if (targetTab != null) {
-                vm.selectPrimaryTab(targetTab)
                 val subName = intent.getStringExtra(ArsdAlerts.EXTRA_ACADEMICS_SUBTAB)
-                if (targetTab == PrimaryTab.ACADEMICS && !subName.isNullOrBlank()) {
-                    runCatching { AcademicsTab.valueOf(subName) }.getOrNull()?.let { vm.selectAcademicsTab(it) }
+                val subTab = if (targetTab == PrimaryTab.ACADEMICS && !subName.isNullOrBlank()) {
+                    runCatching { AcademicsTab.valueOf(subName) }.getOrNull()
+                } else null
+                if (subTab != null) {
+                    vm.openAcademicsSubTab(subTab)
+                } else {
+                    vm.selectPrimaryTab(targetTab)
                 }
             }
         }
         val data: Uri = intent.data ?: return
         if (data.scheme == "arsdcampus" && data.host == "timetable") {
             val encoded = data.toString()
-            if (vm.importTimetable(encoded)) {
-                vm.selectPrimaryTab(PrimaryTab.ACADEMICS)
-                vm.selectAcademicsTab(AcademicsTab.TIMETABLE)
+            if (vm.state.value.biometricLock && !vm.state.value.unlocked) {
+                vm.queueTimetableImport(encoded)
+            } else if (vm.importTimetable(encoded)) {
+                vm.openAcademicsSubTab(AcademicsTab.TIMETABLE)
             }
         }
     }
@@ -498,13 +501,7 @@ class MainActivity : FragmentActivity() {
         // Security invariant: NEVER unlock on BiometricPrompt failure.
         result.onFailure {
             ignoreNextStopLock = false
-            val pending = pendingBiometricAction
-            pendingBiometricAction = null
-            if (pending != null) {
-                vm.showTransient("Could not start the verification prompt.")
-            } else {
-                vm.reportLockFailure("Could not start authentication prompt. Try again.")
-            }
+            vm.failPendingBiometricAuth("Could not start authentication prompt. Try again.", retryHintOnly = false)
         }
     }
 
@@ -518,10 +515,7 @@ class MainActivity : FragmentActivity() {
             vm.showTransient("Set up a screen lock or fingerprint in Android Settings first.")
             return
         }
-        pendingBiometricAction = {
-            vm.setBiometricLock(enabled)
-            if (enabled) vm.lockNow()
-        }
+        vm.preparePendingBiometricToggle(enabled)
         promptAuthentication()
     }
 }

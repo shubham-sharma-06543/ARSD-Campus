@@ -2,6 +2,7 @@ package com.arsdportal.ui.components
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.util.LruCache
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -22,6 +23,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -461,6 +465,7 @@ fun StatusBanner(
             if (actionLabel != null && onAction != null) {
                 TextButton(
                     onClick = onAction,
+                    modifier = Modifier.heightIn(min = 48.dp),
                     colors = ButtonDefaults.textButtonColors(
                         contentColor = if (isError) MaterialTheme.colorScheme.error else sem.warning
                     )
@@ -584,6 +589,17 @@ fun formatRelativeSyncTime(millis: Long): String {
     }
 }
 
+private object RemoteThumbnailCache {
+    private val cache = object : LruCache<String, Bitmap>(10 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
+    fun key(url: String, maxSizePx: Int): String = "$maxSizePx|$url"
+    fun get(url: String, maxSizePx: Int): Bitmap? = cache.get(key(url, maxSizePx))
+    fun put(url: String, maxSizePx: Int, bitmap: Bitmap) {
+        cache.put(key(url, maxSizePx), bitmap)
+    }
+}
+
 @Composable
 fun RemoteThumbnailImage(
     url: String,
@@ -596,7 +612,9 @@ fun RemoteThumbnailImage(
     contentScale: ContentScale = ContentScale.Crop
 ) {
     if (url.isBlank() || onDownloadBytes == null) return
-    val bmpState = produceState<Bitmap?>(initialValue = null, url) {
+    val cached = remember(url, maxSizePx) { RemoteThumbnailCache.get(url, maxSizePx) }
+    val bmpState = produceState<Bitmap?>(initialValue = cached, url, maxSizePx) {
+        if (value != null) return@produceState
         value = withContext(Dispatchers.IO) {
             val bytes = runCatching { onDownloadBytes(url, false) }.getOrNull() ?: return@withContext null
             runCatching {
@@ -608,16 +626,18 @@ fun RemoteThumbnailImage(
                     sample *= 2
                 }
                 val dec = BitmapFactory.Options().apply { inSampleSize = sample }
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, dec)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, dec)?.also {
+                    RemoteThumbnailCache.put(url, maxSizePx, it)
+                }
             }.getOrNull()
         }
     }
     val bmp = bmpState.value ?: return
-    var visible by remember(url) { mutableStateOf(false) }
+    var visible by remember(url, maxSizePx) { mutableStateOf(cached != null) }
     LaunchedEffect(bmp) { visible = true }
     val fade by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(durationMillis = 320),
+        animationSpec = tween(durationMillis = if (cached != null) 0 else 280),
         label = "thumb_fade"
     )
     Image(
@@ -634,7 +654,8 @@ fun SearchBarField(
     onQueryChange: (String) -> Unit,
     placeholder: String,
     clearDescription: String = "Clear search",
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSubmit: (() -> Unit)? = null
 ) {
     OutlinedTextField(
         value = query,
@@ -644,11 +665,21 @@ fun SearchBarField(
         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
         trailingIcon = if (query.isNotEmpty()) {
             {
-                IconButton(onClick = { onQueryChange("") }) {
+                TappableIconButton(onClick = { onQueryChange("") }) {
                     Icon(Icons.Filled.Clear, contentDescription = clearDescription)
                 }
             }
         } else null,
+        keyboardOptions = if (onSubmit != null) {
+            KeyboardOptions(imeAction = ImeAction.Search)
+        } else {
+            KeyboardOptions.Default
+        },
+        keyboardActions = if (onSubmit != null) {
+            KeyboardActions(onSearch = { onSubmit() })
+        } else {
+            KeyboardActions.Default
+        },
         shape = MaterialTheme.shapes.medium,
         modifier = modifier
     )
@@ -774,7 +805,10 @@ fun SavedListNotice(notice: PublicLoadNotice, onRetry: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer
             )
-            TextButton(onClick = onRetry) { Text(notice.actionLabel) }
+            TextButton(
+                onClick = onRetry,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) { Text(notice.actionLabel) }
         }
     }
 }
@@ -800,10 +834,11 @@ fun publicEmptyTitle(notice: PublicLoadNotice?, fallback: String): String = when
 fun TappableIconButton(
     onClick: () -> Unit,
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(48.dp)
             .clip(RoundedCornerShape(percent = 50))
             .clickable(

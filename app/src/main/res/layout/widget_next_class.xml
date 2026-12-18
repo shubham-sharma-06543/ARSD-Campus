@@ -9,6 +9,7 @@
 
     <TextView
         android:id="@+id/next_widget_tag"
+        android:importantForAccessibility="no"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="TIMETABLE"
@@ -18,6 +19,7 @@
 
     <TextView
         android:id="@+id/next_widget_subject"
+        android:importantForAccessibility="no"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
@@ -29,6 +31,7 @@
 
     <TextView
         android:id="@+id/next_widget_time"
+        android:importantForAccessibility="no"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
@@ -39,6 +42,7 @@
 
     <TextView
         android:id="@+id/next_widget_meta"
+        android:importantForAccessibility="no"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"

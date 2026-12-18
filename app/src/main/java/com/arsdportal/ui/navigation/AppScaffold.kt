@@ -44,6 +44,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -157,7 +158,11 @@ fun MainAppScaffold(
     onImportAutoTimetable: () -> Unit = {},
     onCheckForUpdates: () -> Unit = {},
     onOpenUpdateDialog: () -> Unit = {},
-    onDismissUpdateBanner: () -> Unit = {}
+    onDismissUpdateBanner: () -> Unit = {},
+    onOpenAcademicsSubTab: (AcademicsTab) -> Unit = { tab ->
+        onSelectPrimaryTab(PrimaryTab.ACADEMICS)
+        onSelectAcademicsTab(tab)
+    }
 ) {
     // One tap is one screen change. A second tap on the same spot lands on the screen that
     // replaced the one it was aimed at, so a quick double tap opens the tapped row and then
@@ -312,10 +317,8 @@ fun MainAppScaffold(
                         selectTabOnce(PrimaryTab.NOTICES)
                     },
                     onOpenAcademicsTab = { tab ->
-                        // One tap that moves tab and sub-tab is one screen change, not two.
                         if (activation.allow()) {
-                            onSelectPrimaryTab(PrimaryTab.ACADEMICS)
-                            onSelectAcademicsTab(tab)
+                            onOpenAcademicsSubTab(tab)
                         }
                     },
                     onOpenDocument = openDocumentOnce,
@@ -324,7 +327,8 @@ fun MainAppScaffold(
                     onOpenNotice = openNoticeOnce,
                     onOpenUpdateDialog = onOpenUpdateDialog,
                     onDismissUpdateBanner = onDismissUpdateBanner,
-                    onRefreshEvents = onRefreshEvents
+                    onRefreshEvents = onRefreshEvents,
+                    onMessage = onMessage
                 )
                 AppRoute.Attendance -> AttendanceListScreen(
                     state = state,
@@ -338,8 +342,7 @@ fun MainAppScaffold(
                     onOpenStudy = onOpenSubjectStudy,
                     onOpenSyllabus = {
                         if (activation.allow()) {
-                            onSelectPrimaryTab(PrimaryTab.ACADEMICS)
-                            onSelectAcademicsTab(AcademicsTab.SYLLABI)
+                            onOpenAcademicsSubTab(AcademicsTab.SYLLABI)
                         }
                     }
                 )
@@ -378,7 +381,8 @@ fun MainAppScaffold(
                             com.arsdportal.ui.feed.UpdatesSection.valueOf(name)
                         }.getOrNull()
                     },
-                    onSectionConsumed = { requestedUpdatesSection = null }
+                    onSectionConsumed = { requestedUpdatesSection = null },
+                    onMessage = onMessage
                 )
                 AppRoute.Profile -> ProfileScreen(
                     state = state,
@@ -600,11 +604,26 @@ private fun BottomTabBar(
                             role = Role.Tab,
                             onClick = { onSelect(tab) }
                         )
+                        .semantics(mergeDescendants = true) {
+                            if (count > 0) {
+                                contentDescription = "$label, $count unread notice${if (count == 1) "" else "s"}"
+                            }
+                        }
                         .padding(horizontal = 2.dp, vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Box(contentAlignment = Alignment.TopEnd) {
+                    BadgedBox(
+                        badge = {
+                            if (count > 0) {
+                                Badge(
+                                    modifier = Modifier.clearAndSetSemantics {}
+                                ) {
+                                    Text(if (count > 9) "9+" else count.toString())
+                                }
+                            }
+                        }
+                    ) {
                         Icon(
                             imageVector = when (tab) {
                                 PrimaryTab.HOME -> Icons.Filled.Home
@@ -620,15 +639,6 @@ private fun BottomTabBar(
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             }
                         )
-                        if (count > 0) {
-                            Badge(
-                                modifier = Modifier.semantics {
-                                    contentDescription = "$count unread notices"
-                                }
-                            ) {
-                                Text(if (count > 9) "9+" else count.toString())
-                            }
-                        }
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(

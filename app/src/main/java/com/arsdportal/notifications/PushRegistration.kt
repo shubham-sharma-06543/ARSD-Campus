@@ -34,6 +34,8 @@ object PushRegistration {
 
     /** One attempt at a time: a second caller waits for the next start rather than piling on. */
     private val inFlight = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val queuedRetry = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val queuedForce = java.util.concurrent.atomic.AtomicBoolean(false)
 
     /**
      * Whether this run should try. Kept as a plain function so the rule is tested without a
@@ -126,7 +128,12 @@ object PushRegistration {
         ) {
             return
         }
-        if (!inFlight.compareAndSet(false, true)) return
+        if (!inFlight.compareAndSet(false, true)) {
+            if (force) queuedForce.set(true)
+            queuedRetry.set(true)
+            return
+        }
+        val appCtx = context.applicationContext
         store.pushAttemptedAt = now
         scope.launch {
             try {
@@ -157,6 +164,10 @@ object PushRegistration {
                 }
             } finally {
                 inFlight.set(false)
+                if (queuedRetry.getAndSet(false)) {
+                    val followForce = queuedForce.getAndSet(false)
+                    maybeRegister(appCtx, store, force = followForce)
+                }
             }
         }
     }

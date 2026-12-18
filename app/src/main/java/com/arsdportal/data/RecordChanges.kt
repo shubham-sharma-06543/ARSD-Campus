@@ -69,11 +69,14 @@ object RecordDiff {
     }
 
     private fun changedAttendance(before: List<PaperAttendance>, after: List<PaperAttendance>): List<String> {
-        val old = before.associateBy { it.paperCode.ifBlank { it.paperName } }
+        val old = before.associateBy { it.id }
         return after.mapNotNull { now ->
-            val key = now.paperCode.ifBlank { now.paperName }
-            val was = old[key] ?: return@mapNotNull null
-            if (was.held == now.held && was.attended == now.attended) null else now.paperName
+            val was = old[now.id] ?: return@mapNotNull null
+            if (was.effectiveHeld == now.effectiveHeld && was.effectiveAttended == now.effectiveAttended) {
+                null
+            } else {
+                now.paperName
+            }
         }.distinct()
     }
 

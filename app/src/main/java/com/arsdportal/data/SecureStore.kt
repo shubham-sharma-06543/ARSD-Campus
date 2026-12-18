@@ -18,7 +18,7 @@ class SecureStore(context: Context) {
 
     private val appCtx = context.applicationContext
     private val docCacheDir = File(appCtx.filesDir, "doc_cache")
-    private val docCacheLock = Any()
+    private val docCacheLock get() = sharedDocCacheLock
     private val prefs: SharedPreferences = createEncryptedPrefs(appCtx)
 
     private fun createEncryptedPrefs(appCtx: Context): SharedPreferences {
@@ -146,6 +146,10 @@ class SecureStore(context: Context) {
     var dismissedUpdateTag: String
         get() = prefs.getString("dismissedUpdateTag", "") ?: ""
         set(v) = prefs.edit().putString("dismissedUpdateTag", v).apply()
+
+    var lastNotifiedUpdateTag: String
+        get() = prefs.getString("lastNotifiedUpdateTag", "") ?: ""
+        set(v) = prefs.edit().putString("lastNotifiedUpdateTag", v).apply()
 
     /** Persisted pending update metadata so granting Unknown App Sources survives process restart. */
     var pendingUpdateJson: String
@@ -760,6 +764,7 @@ class SecureStore(context: Context) {
         private const val MAX_CACHED_DOCS = 25
         private const val MAX_CACHED_DOC_BYTES = 10_000_000
         private const val MAX_DOC_CACHE_TOTAL_BYTES = 40_000_000L
+        private val sharedDocCacheLock = Any()
     }
 
     /** Clears active credentials/cookies when a portal session expires while preserving cached academic snapshot & timetable. */
@@ -864,6 +869,7 @@ object SnapshotJson {
                                 put("sports", m.sports)
                                 put("ncc", m.ncc)
                                 put("nss", m.nss)
+                                put("totalAttendedWithBenefit", m.totalAttendedWithBenefit)
                             })
                         }
                     })
@@ -898,9 +904,21 @@ object SnapshotJson {
                     put("paperType", p.paperType)
                     put("maxTheory", p.maxTheory)
                     put("maxIa", p.maxIa)
+                    put("maxPractical", p.maxPractical)
                     put("faculty", p.faculty)
                     put("facultyCode", p.facultyCode)
                     put("section", p.section)
+                    put("paperSection", p.paperSection)
+                    put("discipline", p.discipline)
+                    put("teachers", JSONArray().apply {
+                        p.teachers.forEach { t ->
+                            put(JSONObject().apply {
+                                put("name", t.name)
+                                put("section", t.section)
+                                put("code", t.code)
+                            })
+                        }
+                    })
                 })
             }
         })
@@ -991,7 +1009,8 @@ object SnapshotJson {
                                 eca = r.optInt("eca"),
                                 sports = r.optInt("sports"),
                                 ncc = r.optInt("ncc"),
-                                nss = r.optInt("nss")
+                                nss = r.optInt("nss"),
+                                totalAttendedWithBenefit = r.optInt("totalAttendedWithBenefit")
                             )
                         )
                     }
@@ -1019,6 +1038,22 @@ object SnapshotJson {
         o.optJSONArray("papers")?.let { arr ->
             for (i in 0 until arr.length()) {
                 val p = arr.optJSONObject(i) ?: continue
+                val teachersList = ArrayList<PaperTeacher>()
+                p.optJSONArray("teachers")?.let { tArr ->
+                    for (j in 0 until tArr.length()) {
+                        val tObj = tArr.optJSONObject(j) ?: continue
+                        val name = tObj.optString("name")
+                        if (name.isNotBlank()) {
+                            teachersList.add(
+                                PaperTeacher(
+                                    name = name,
+                                    section = tObj.optString("section"),
+                                    code = tObj.optString("code")
+                                )
+                            )
+                        }
+                    }
+                }
                 papers.add(
                     PaperDetail(
                         paperCode = p.optString("paperCode"),
@@ -1026,9 +1061,13 @@ object SnapshotJson {
                         paperType = p.optString("paperType"),
                         maxTheory = p.optString("maxTheory"),
                         maxIa = p.optString("maxIa"),
+                        maxPractical = p.optString("maxPractical"),
                         faculty = p.optString("faculty"),
                         facultyCode = p.optString("facultyCode"),
-                        section = p.optString("section")
+                        section = p.optString("section"),
+                        paperSection = p.optString("paperSection"),
+                        discipline = p.optString("discipline"),
+                        teachers = teachersList
                     )
                 )
             }

@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -175,31 +176,59 @@ fun NoticesScreen(
                     }
                 }
                 val activeCatLabel = "${state.noticeCategory.label} (${categoryCounts[state.noticeCategory] ?: 0})"
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CompactDropdownSelector(
-                        activeLabel = activeCatLabel,
-                        options = categoryOptions,
-                        selectedKey = state.noticeCategory,
-                        onSelect = onCategoryChange,
-                        accessibilityLabel = "Filter notices by category",
-                        expanded = categoryMenuOpen,
-                        onExpandedChange = { categoryMenuOpen = it },
-                        modifier = Modifier.weight(1f)
-                    )
-                    CompactDropdownSelector(
-                        activeLabel = activeSourceLabel,
-                        options = sourceOptions,
-                        selectedKey = sourceFilter,
-                        onSelect = { sourceFilter = it },
-                        accessibilityLabel = "Filter notices by source",
-                        expanded = sourceMenuOpen,
-                        onExpandedChange = { sourceMenuOpen = it },
-                        modifier = Modifier.weight(1f)
-                    )
+                if (LocalDensity.current.fontScale >= 1.4f) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CompactDropdownSelector(
+                            activeLabel = activeCatLabel,
+                            options = categoryOptions,
+                            selectedKey = state.noticeCategory,
+                            onSelect = onCategoryChange,
+                            accessibilityLabel = "Filter notices by category",
+                            expanded = categoryMenuOpen,
+                            onExpandedChange = { categoryMenuOpen = it },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        CompactDropdownSelector(
+                            activeLabel = activeSourceLabel,
+                            options = sourceOptions,
+                            selectedKey = sourceFilter,
+                            onSelect = { sourceFilter = it },
+                            accessibilityLabel = "Filter notices by source",
+                            expanded = sourceMenuOpen,
+                            onExpandedChange = { sourceMenuOpen = it },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CompactDropdownSelector(
+                            activeLabel = activeCatLabel,
+                            options = categoryOptions,
+                            selectedKey = state.noticeCategory,
+                            onSelect = onCategoryChange,
+                            accessibilityLabel = "Filter notices by category",
+                            expanded = categoryMenuOpen,
+                            onExpandedChange = { categoryMenuOpen = it },
+                            modifier = Modifier.weight(1f)
+                        )
+                        CompactDropdownSelector(
+                            activeLabel = activeSourceLabel,
+                            options = sourceOptions,
+                            selectedKey = sourceFilter,
+                            onSelect = { sourceFilter = it },
+                            accessibilityLabel = "Filter notices by source",
+                            expanded = sourceMenuOpen,
+                            onExpandedChange = { sourceMenuOpen = it },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
 

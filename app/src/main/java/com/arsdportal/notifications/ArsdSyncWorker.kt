@@ -82,11 +82,17 @@ class ArsdSyncWorker(
             } catch (_: NetworkUnavailableException) {
                 ArsdAlerts.notifyUpcomingExams(ctx, store, store.loadExams())
                 NextClassWidget.refresh(ctx)
-                return Result.retry()
+                return if (runAttemptCount < 2) Result.retry() else {
+                    SyncLog.record(ctx, "background sync stopped after retries (network offline)")
+                    Result.success()
+                }
             } catch (_: PortalUnavailableException) {
                 ArsdAlerts.notifyUpcomingExams(ctx, store, store.loadExams())
                 NextClassWidget.refresh(ctx)
-                return Result.retry()
+                return if (runAttemptCount < 2) Result.retry() else {
+                    SyncLog.record(ctx, "background sync stopped after retries (portal unavailable)")
+                    Result.success()
+                }
             } catch (_: Exception) {
                 store.loadSnapshot()
             }

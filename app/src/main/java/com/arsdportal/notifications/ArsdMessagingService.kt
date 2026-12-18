@@ -30,7 +30,7 @@ class ArsdMessagingService : FirebaseMessagingService() {
             },
             title = title.ifEmpty { body.lineSequence().first().take(ChannelNotification.TITLE_LIMIT) },
             body = body,
-            tapUrl = data["link"]?.trim()?.takeIf { it.startsWith("http") },
+            tapUrl = data["link"]?.trim()?.takeIf { it.startsWith("https://", ignoreCase = true) },
             postId = data["post_id"].orEmpty(),
             type = type,
             pinned = data["pinned"] == "true"

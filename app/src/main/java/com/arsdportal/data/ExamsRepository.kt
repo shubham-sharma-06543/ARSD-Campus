@@ -160,22 +160,6 @@ object ExamsRepository {
             }
         }
 
-        // Exact digit normalization fallback (never borrow another paper's date by name)
-        val alreadyFoundCodes = found.values.mapTo(HashSet()) { it.code }
-        val missingTargets = targets.filter { it !in alreadyFoundCodes }
-        if (missingTargets.isNotEmpty() && catalog.isNotEmpty()) {
-            val byCode = catalog.values
-                .filter { it.code.isNotBlank() }
-                .groupBy { digitsOnly(it.code) }
-            for (code in missingTargets) {
-                val same = byCode[digitsOnly(code)]?.firstOrNull() ?: continue
-                found["${code}|${same.dateText}"] = same.copy(
-                    code = code,
-                    paperName = normalizedPapers[code]?.ifBlank { same.paperName } ?: same.paperName
-                )
-            }
-        }
-
         val entries = found.values
             .map { it.copy(paperName = normalizedPapers[it.code]?.ifBlank { it.paperName } ?: it.paperName) }
             .sortedBy { if (it.whenMillis == 0L) Long.MAX_VALUE else it.whenMillis }

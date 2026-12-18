@@ -28,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,6 +77,9 @@ fun SocietiesScreen(
 
     val categories = remember(items) {
         listOf("ALL") + items.map { it.category }.filter { it.isNotBlank() }.distinct().sorted()
+    }
+    LaunchedEffect(categories) {
+        if (categoryFilter !in categories) categoryFilter = "ALL"
     }
     val categoryOptions = remember(categories, items.size) {
         categories.map { cat -> cat to if (cat == "ALL") "All categories (${items.size})" else cat }

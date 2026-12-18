@@ -42,6 +42,7 @@ object SealedBytes {
         cipher.doFinal(sealed, NONCE_BYTES, sealed.size - NONCE_BYTES)
     }.getOrNull()
 
+    @Synchronized
     private fun key(alias: String): SecretKey {
         val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         (store.getKey(alias, null) as? SecretKey)?.let { return it }

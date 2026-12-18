@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -138,7 +139,10 @@ fun HomePhotoStrip(
         // its words in the middle, so the cards are wider there and the strip scrolls further.
         val wide = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(banners.take(3), key = { it.asset ?: it.photoUrl ?: it.caption }) { banner ->
+            itemsIndexed(
+                items = banners.take(3),
+                key = { idx, item -> "$idx|${item.asset ?: item.photoUrl ?: item.caption}" }
+            ) { _, banner ->
                 Box(Modifier.width(if (wide) 240.dp else 150.dp)) {
                     // Tapping a picture opens the list it belongs to. It used to be a card that
                     // answered a tap with nothing at all.
@@ -151,13 +155,21 @@ fun HomePhotoStrip(
     }
 
     if (showAll) {
-        PhotoListDialog(banners = banners, onClose = { showAll = false })
+        PhotoListDialog(
+            banners = banners,
+            onDownloadBytes = onDownloadBytes,
+            onClose = { showAll = false }
+        )
     }
 }
 
 /** Every picture as its own row, with the words written for it. Not a grid: one picture, one row. */
 @Composable
-private fun PhotoListDialog(banners: List<HomeBanner>, onClose: () -> Unit) {
+private fun PhotoListDialog(
+    banners: List<HomeBanner>,
+    onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)? = null,
+    onClose: () -> Unit
+) {
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
@@ -182,7 +194,7 @@ private fun PhotoListDialog(banners: List<HomeBanner>, onClose: () -> Unit) {
                 }
                 PhotoListContent(
                     banners = banners,
-                    onDownloadBytes = null,
+                    onDownloadBytes = onDownloadBytes,
                     modifier = Modifier.fillMaxWidth().weight(1f)
                 )
             }
@@ -202,7 +214,10 @@ fun PhotoListContent(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = modifier
     ) {
-        items(banners, key = { it.asset ?: it.photoUrl ?: it.caption }) { banner ->
+        itemsIndexed(
+            items = banners,
+            key = { idx, item -> "$idx|${item.asset ?: item.photoUrl ?: item.caption}" }
+        ) { _, banner ->
             Column(Modifier.fillMaxWidth()) {
                 PhotoWindow(banner = banner, onDownloadBytes = onDownloadBytes)
                 Spacer(Modifier.height(8.dp))
@@ -336,7 +351,9 @@ private fun BundledPicture(asset: String) {
 fun UpdateAchievementsStrip(
     posts: List<FeedPost>,
     channelTitle: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)? = null,
+    onMessage: (String) -> Unit = {}
 ) {
     if (posts.isEmpty()) return
     // Kept by id, so an open post survives a rotation like the list it came from.
@@ -381,7 +398,9 @@ fun UpdateAchievementsStrip(
         FeedPostDialog(
             post = post,
             channelTitle = channelTitle,
-            onClose = { openPostId = null }
+            onClose = { openPostId = null },
+            onDownloadBytes = onDownloadBytes,
+            onMessage = onMessage
         )
     }
 }

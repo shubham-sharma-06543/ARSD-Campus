@@ -15,6 +15,7 @@
 
         <TextView
             android:id="@+id/widget_label"
+            android:importantForAccessibility="no"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -25,6 +26,7 @@
 
         <TextView
             android:id="@+id/widget_stamp"
+            android:importantForAccessibility="no"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text=""
@@ -34,6 +36,7 @@
 
     <TextView
         android:id="@+id/widget_percent"
+        android:importantForAccessibility="no"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
@@ -44,6 +47,7 @@
 
     <TextView
         android:id="@+id/widget_count"
+        android:importantForAccessibility="no"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text=""
@@ -52,6 +56,7 @@
 
     <TextView
         android:id="@+id/widget_weak"
+        android:importantForAccessibility="no"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"

@@ -226,6 +226,9 @@ class NetworkClient(
             val bytes = result.getOrNull()
             if (bytes != null) return bytes
             val err = result.exceptionOrNull()
+            if (err is javax.net.ssl.SSLException || err is java.security.cert.CertificateException) {
+                throw CertificateProblemException("The college site's certificate has a problem.", err)
+            }
             if (err is RequestCancelledException || err is DocumentTooLargeException) throw err
             // Don't waste retries on permanent 404/403 HTTP client errors.
             if (err is PortalUnavailableException && err.httpCode in 400..499 && err.httpCode != 429) {
@@ -363,7 +366,8 @@ class NetworkClient(
             )
                     // A 307 or a 308 keeps the method and the body, so a redirect to another host
                     // would post the password there. That hop is refused, not followed.
-                    if (!RequestPolicy.mayFollowRedirect(url, next, currentBody != null)) {
+                    val nextCarriesBody = currentBody != null && code != 301 && code != 302 && code != 303
+                    if (!RequestPolicy.mayFollowRedirect(url, next, nextCarriesBody)) {
                         throw PortalUnavailableException(
                             "Blocked a redirect that would have sent your details to another site.",
                             code,
@@ -479,7 +483,7 @@ class NetworkClient(
         val host = runCatching { URL(resolved).host.lowercase(Locale.US) }.getOrNull() ?: return null
         // Upgrade same-host IIS/proxy HTTP redirects on approved ARSD domains to HTTPS.
         return if (resolved.startsWith("http://", ignoreCase = true) && isApprovedHost(host)) {
-            "https://" + resolved.removePrefix("http://").removePrefix("HTTP://")
+            "https://" + resolved.substring(7)
         } else null
     }
 

@@ -56,7 +56,8 @@ fun FeedSection(
     onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)? = null,
     /** What a failed read offers: one tap that tries again. */
     onRetry: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onMessage: (String) -> Unit = {}
 ) {
     if (feed == null && problem == null && !loading) return
     // The opened post is remembered by its id: the post itself is not something a rotation can
@@ -146,9 +147,10 @@ fun FeedSection(
     openPost?.let { post ->
         FeedPostDialog(
             post = post,
-            channelTitle = feed?.channel?.title ?: "College channel",
+            channelTitle = feed?.channel?.title.orEmpty().ifBlank { "College channel" },
             onClose = { openPostId = null },
-            onDownloadBytes = onDownloadBytes
+            onDownloadBytes = onDownloadBytes,
+            onMessage = onMessage
         )
     }
 }

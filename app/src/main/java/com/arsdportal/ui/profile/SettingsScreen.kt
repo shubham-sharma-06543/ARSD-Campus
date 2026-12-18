@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,11 +36,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.arsdportal.AppUiState
 import com.arsdportal.BuildConfig
 import com.arsdportal.data.ThemeMode
@@ -84,11 +88,38 @@ fun SettingsScreen(
     var permissionDenied by rememberSaveable { mutableStateOf(false) }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
 
-    val notificationsGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-        ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.POST_NOTIFICATIONS
-        ) == PackageManager.PERMISSION_GRANTED
+    var notificationsGranted by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var notificationsOn by remember {
+        mutableStateOf(
+            com.arsdportal.notifications.PushRegistration.notificationsGranted(context) &&
+                androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+        )
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                notificationsGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                    ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) == PackageManager.PERMISSION_GRANTED
+                notificationsOn = com.arsdportal.notifications.PushRegistration.notificationsGranted(context) &&
+                    androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+                if (notificationsGranted) permissionDenied = false
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val notificationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -204,8 +235,6 @@ fun SettingsScreen(
             // The notification state belongs with the other settings, not on the You tab. What it
             // shows is the phone's own permission, because that is what actually decides.
             val ctx = LocalContext.current
-            val notificationsOn = com.arsdportal.notifications.PushRegistration.notificationsGranted(ctx) &&
-                androidx.core.app.NotificationManagerCompat.from(ctx).areNotificationsEnabled()
             CompactActionRow(
                 title = "Notifications",
                 subtitle = if (notificationsOn) {
@@ -266,7 +295,7 @@ fun SettingsScreen(
             // otherwise three switches read on and nothing can ever arrive.
             val anyNotificationOn = state.alertsEnabled || state.examRemindersEnabled ||
                 state.updateAlertsEnabled || state.recordNotifications
-            if (!notificationsGranted && anyNotificationOn) {
+            if (permissionDenied || (!notificationsGranted && anyNotificationOn)) {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                     Text(
                         text = "Android did not allow notifications, so these switches cannot send anything. You can allow them in your phone settings.",
@@ -283,7 +312,7 @@ fun SettingsScreen(
                 }
             }
             Text(
-                text = "With both off, the background check below off and no widget on your home screen, the app does not sign in to the portal in the background.",
+                text = "With notifications off, the background check below off and no widget on your home screen, the app does not sign in to the portal in the background.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)

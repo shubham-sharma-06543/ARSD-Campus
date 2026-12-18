@@ -2,6 +2,8 @@ package com.arsdportal.ui.profile
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -30,6 +33,7 @@ import com.arsdportal.data.LaunchTimes
 import com.arsdportal.ui.components.CompactActionRow
 import com.arsdportal.ui.components.SubtleDivider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -38,9 +42,11 @@ import kotlinx.coroutines.withContext
  * It lives behind its own row on the About page: it is the first thing to ask for when the app
  * misbehaves, and the last thing anyone wants to read on a normal day.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DiagnosticsSection() {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var crashText by remember { mutableStateOf<String?>(null) }
     var crashSummary by remember { mutableStateOf<String?>(null) }
     var stepText by remember { mutableStateOf<String?>(null) }
@@ -110,31 +116,45 @@ fun DiagnosticsSection() {
                 color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = {
-                    showCrashDetails = !showCrashDetails
-                    crashNote = if (showCrashDetails) "Crash details shown." else "Crash details hidden."
-                }) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                TextButton(
+                    onClick = {
+                        showCrashDetails = !showCrashDetails
+                        crashNote = if (showCrashDetails) "Crash details shown." else "Crash details hidden."
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text(if (showCrashDetails) "Hide details" else "Show details")
                 }
-                TextButton(onClick = {
-                    crashNote = if (copyDiagnostics(context, crashText.orEmpty())) {
-                        "Crash details copied."
-                    } else {
-                        "Could not copy the crash details."
-                    }
-                }) {
+                TextButton(
+                    onClick = {
+                        crashNote = if (copyDiagnostics(context, crashText.orEmpty())) {
+                            "Crash details copied."
+                        } else {
+                            "Could not copy the crash details."
+                        }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text("Copy")
                 }
-                TextButton(onClick = {
-                    CrashLog.clear(context)
-                    crashText = null
-                    crashSummary = null
-                    stepText = null
-                    showCrashDetails = false
-                    showSteps = false
-                    crashNote = "Crash record cleared."
-                }) {
+                TextButton(
+                    onClick = {
+                        scope.launch {
+                            withContext(Dispatchers.IO) { CrashLog.clear(context) }
+                            crashText = null
+                            crashSummary = null
+                            stepText = null
+                            showCrashDetails = false
+                            showSteps = false
+                            crashNote = "Crash record cleared."
+                        }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text("Clear")
                 }
             }

@@ -29,7 +29,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -133,7 +136,12 @@ internal fun SlotEditorDialog(
                     onValueChange = { subject = it; error = null },
                     label = { Text("Subject name") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    isError = error != null && subject.isBlank(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics {
+                            if (error != null && subject.isBlank()) error(error!!)
+                        }
                 )
 
                 val periodKey = "$start|$end"
@@ -160,7 +168,11 @@ internal fun SlotEditorDialog(
                     onExpandedChange = { periodMenuOpen = it }
                 )
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     OutlinedButton(
                         onClick = {
                             val curMin = TimetableCodec.minutes(start).takeIf { it >= 0 } ?: (9 * 60 + 30)
@@ -180,7 +192,7 @@ internal fun SlotEditorDialog(
                             ).show()
                         },
                         modifier = Modifier
-                            .weight(1f)
+                            .weight(1f, fill = true)
                             .heightIn(min = 48.dp)
                     ) {
                         Text("Start: ${TimetableCodec.formatDisplay(start, is24Hour)}")
@@ -200,7 +212,7 @@ internal fun SlotEditorDialog(
                             ).show()
                         },
                         modifier = Modifier
-                            .weight(1f)
+                            .weight(1f, fill = true)
                             .heightIn(min = 48.dp)
                     ) {
                         Text("End: ${TimetableCodec.formatDisplay(end, is24Hour)}")
@@ -289,7 +301,8 @@ internal fun SlotEditorDialog(
                     Text(
                         text = message,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     )
                 }
             }

@@ -2,6 +2,7 @@ package com.arsdportal.ui.academics
 
 import com.arsdportal.data.ExportCache
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -104,6 +105,50 @@ internal fun ExamsTab(
     }
     val activeSheetTypeLabel = sheetTypeOptions.firstOrNull { it.first == sheetType }?.second ?: "All sheets"
 
+    val catalog = exams?.catalog.orEmpty()
+    val allSheets = exams?.allSheets.orEmpty()
+    val trimmed = sheetFilter.trim()
+    val matchedCatalog = remember(catalog, trimmed) {
+        if (trimmed.isEmpty() || catalog.isEmpty()) emptyList()
+        else catalog.filter {
+            it.code.contains(trimmed, ignoreCase = true) ||
+                it.paperName.contains(trimmed, ignoreCase = true) ||
+                it.sheet.contains(trimmed, ignoreCase = true)
+        }.take(35)
+    }
+    val examsFetchedAt = exams?.fetchedAt ?: 0L
+    val examsEntries = exams?.entries.orEmpty()
+    val now = remember(examsFetchedAt) { System.currentTimeMillis() }
+    val upcoming = remember(examsEntries, now) { ExamsRepository.upcomingExams(examsEntries, now) }
+    val past = remember(examsEntries, now) { examsEntries.filter { it.whenMillis in 1 until now } }
+    val filteredSheets = remember(allSheets, sheetType, trimmed, studentCourse) {
+        val byType = when (sheetType) {
+            "MY" -> if (studentCourse.isBlank()) allSheets else {
+                allSheets.filter { ExamsRepository.scoreSheet(it.label, studentCourse) > 0 }
+            }
+            "NEP_CORE" -> allSheets.filter {
+                it.url.contains("/NEP/", true) &&
+                    !it.label.contains("Elective", true) &&
+                    !it.label.contains("Enhancement", true) &&
+                    !it.label.contains("Value Addition", true) &&
+                    !it.label.contains("Skill Based", true)
+            }
+            "NEP_ELEC" -> allSheets.filter {
+                it.label.contains("Elective", true) ||
+                    it.label.contains("Enhancement", true) ||
+                    it.label.contains("Value Addition", true) ||
+                    it.label.contains("Skill Based", true)
+            }
+            "CBCS" -> allSheets.filter { it.url.contains("CBCS", true) }
+            else -> allSheets
+        }
+        val matched = if (trimmed.isEmpty()) byType else {
+            byType.filter { it.label.contains(trimmed, ignoreCase = true) }
+        }
+        if (studentCourse.isBlank()) matched
+        else matched.sortedByDescending { ExamsRepository.scoreSheet(it.label, studentCourse) }
+    }
+
     fun openExamCalendar(entry: ExamEntry) {
         val calIntent = Intent(Intent.ACTION_INSERT).apply {
             data = CalendarContract.Events.CONTENT_URI
@@ -114,7 +159,9 @@ internal fun ExamsTab(
                 putExtra(CalendarContract.EXTRA_EVENT_END_TIME, entry.whenMillis + 3L * 60 * 60 * 1000L)
             }
         }
-        runCatching { context.startActivity(calIntent) }
+        runCatching { context.startActivity(calIntent) }.onFailure {
+            Toast.makeText(context, "No calendar app found on this phone.", Toast.LENGTH_SHORT).show()
+        }
     }
 
     PullRefreshHost(isRefreshing = state.examBusy, onRefresh = onRefreshExams, modifier = Modifier.fillMaxSize()) {
@@ -181,8 +228,6 @@ internal fun ExamsTab(
                     }
                 }
 
-                val catalog = exams?.catalog.orEmpty()
-                val allSheets = exams?.allSheets.orEmpty()
                 if (catalog.isNotEmpty() || allSheets.isNotEmpty()) {
                     item(key = "all_sheets_search") {
                         SearchBarField(
@@ -195,14 +240,7 @@ internal fun ExamsTab(
                     }
                 }
 
-                val trimmed = sheetFilter.trim()
-                if (trimmed.isNotEmpty() && catalog.isNotEmpty()) {
-                    val matchedCatalog = catalog.filter {
-                        it.code.contains(trimmed, ignoreCase = true) ||
-                            it.paperName.contains(trimmed, ignoreCase = true) ||
-                            it.sheet.contains(trimmed, ignoreCase = true)
-                    }.take(35)
-                    if (matchedCatalog.isNotEmpty()) {
+                if (matchedCatalog.isNotEmpty()) {
                         item(key = "sec_catalog_hits") {
                             SectionHeader("Extracted papers matching \"$trimmed\" (${matchedCatalog.size})")
                         }
@@ -226,7 +264,6 @@ internal fun ExamsTab(
                                 onAddToCalendar = { openExamCalendar(entry) }
                             )
                         }
-                    }
                 }
 
                 if (exams == null || exams.entries.isEmpty()) {
@@ -239,9 +276,6 @@ internal fun ExamsTab(
                         )
                     }
                 } else {
-                    val now = System.currentTimeMillis()
-                    val upcoming = ExamsRepository.upcomingExams(exams.entries, now)
-                    val past = exams.entries.filter { it.whenMillis in 1 until now }
 
                     if (upcoming.isNotEmpty()) {
                         item(key = "sec_upcoming") {
@@ -378,7 +412,7 @@ internal fun ExamsTab(
                     }
                 }
 
-                val allSheetsList = exams?.allSheets.orEmpty()
+                val allSheetsList = allSheets
                 if (allSheetsList.isNotEmpty()) {
                     item(key = "sec_all_sheets") {
                         Column(
@@ -397,32 +431,6 @@ internal fun ExamsTab(
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
-                    }
-                    val byType = when (sheetType) {
-                        "MY" -> if (studentCourse.isBlank()) allSheetsList else {
-                            allSheetsList.filter { ExamsRepository.scoreSheet(it.label, studentCourse) > 0 }
-                        }
-                        "NEP_CORE" -> allSheetsList.filter {
-                            it.url.contains("/NEP/", true) &&
-                                !it.label.contains("Elective", true) &&
-                                !it.label.contains("Enhancement", true) &&
-                                !it.label.contains("Value Addition", true) &&
-                                !it.label.contains("Skill Based", true)
-                        }
-                        "NEP_ELEC" -> allSheetsList.filter {
-                            it.label.contains("Elective", true) ||
-                                it.label.contains("Enhancement", true) ||
-                                it.label.contains("Value Addition", true) ||
-                                it.label.contains("Skill Based", true)
-                        }
-                        "CBCS" -> allSheetsList.filter { it.url.contains("CBCS", true) }
-                        else -> allSheetsList
-                    }
-                    val filteredSheets = (if (trimmed.isEmpty()) byType else {
-                        byType.filter { it.label.contains(trimmed, ignoreCase = true) }
-                    }).let { list ->
-                        if (studentCourse.isBlank()) list
-                        else list.sortedByDescending { ExamsRepository.scoreSheet(it.label, studentCourse) }
                     }
                     if (filteredSheets.isEmpty()) {
                         item(key = "sec_no_sheets_match") {

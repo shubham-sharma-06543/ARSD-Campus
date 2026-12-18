@@ -14,6 +14,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -79,12 +80,16 @@ fun InAppWebScreen(
 
     DisposableEffect(initialUrl) {
         onDispose {
-            runCatching {
-                webViewRef?.stopLoading()
-                webViewRef?.removeAllViews()
-                webViewRef?.destroy()
-            }
+            val w = webViewRef
             webViewRef = null
+            if (w != null) {
+                runCatching {
+                    w.stopLoading()
+                    (w.parent as? ViewGroup)?.removeView(w)
+                    w.removeAllViews()
+                    w.destroy()
+                }
+            }
         }
     }
 
@@ -147,37 +152,15 @@ fun InAppWebScreen(
             return
         }
 
-        if (loadError != null) {
-            Column(Modifier.fillMaxWidth()) {
-                EmptyOrErrorState(
-                    title = "Could not load page",
-                    body = loadError ?: "Check your internet connection and try again.",
-                    actionLabel = "Retry",
-                    onAction = {
-                        loadError = null
-                        val existing = webViewRef
-                        if (existing != null) existing.reload() else webViewRef = null
-                    }
-                )
-                TextButton(
-                    onClick = { openInCustomTabOrBrowser(context, currentUrl, toolbarColor, onMessage) },
-                    modifier = Modifier
-                        .padding(horizontal = 24.dp)
-                        .heightIn(min = 48.dp)
-                ) {
-                    Text("Open in Chrome tab")
-                }
-            }
-        }
-
-        if (loadError == null) AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { ctx ->
-                WebView(ctx).apply {
-                    layoutParams = ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                    )
+        Box(modifier = Modifier.fillMaxSize()) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
                     settings.useWideViewPort = true
@@ -324,6 +307,34 @@ fun InAppWebScreen(
                 }
             }
         )
+
+            if (loadError != null) {
+                androidx.compose.material3.Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    Column(Modifier.fillMaxWidth()) {
+                        EmptyOrErrorState(
+                            title = "Could not load page",
+                            body = loadError ?: "Check your internet connection and try again.",
+                            actionLabel = "Retry",
+                            onAction = {
+                                loadError = null
+                                webViewRef?.reload()
+                            }
+                        )
+                        TextButton(
+                            onClick = { openInCustomTabOrBrowser(context, currentUrl, toolbarColor, onMessage) },
+                            modifier = Modifier
+                                .padding(horizontal = 24.dp)
+                                .heightIn(min = 48.dp)
+                        ) {
+                            Text("Open in Chrome tab")
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

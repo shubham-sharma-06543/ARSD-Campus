@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -467,14 +468,16 @@ fun AttendanceListScreen(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = "${filteredPapers.size} subject${if (filteredPapers.size == 1) "" else "s"}",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.semantics { heading() }
+                            modifier = Modifier
+                                .weight(1f)
+                                .semantics { heading() }
                         )
                         CompactDropdownSelector(
                             activeLabel = sortOption.label,
@@ -484,7 +487,7 @@ fun AttendanceListScreen(
                             accessibilityLabel = "Sort subjects",
                             expanded = sortMenuOpen,
                             onExpandedChange = { sortMenuOpen = it },
-                            modifier = Modifier.width(172.dp)
+                            modifier = Modifier.widthIn(min = 172.dp)
                         )
                     }
 
@@ -731,13 +734,14 @@ fun SubjectDetailScreen(
                     Spacer(Modifier.height(12.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.Bottom
                     ) {
                         Text(
                             text = if (paper.hasClasses) formatPercent(paper.percentExact) else "No classes yet",
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
                             color = when {
                                 !paper.hasClasses -> MaterialTheme.colorScheme.onSurfaceVariant
                                 isShort -> sem.warning
@@ -970,13 +974,14 @@ fun SubjectDetailScreen(
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = m.month.ifBlank { "Month ${idx + 1}" },
                                     style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Medium
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.weight(1f)
                                 )
                                 val monthPct = if (m.effectiveHeld > 0) {
                                     formatPercent(m.effectiveAttended * 100.0 / m.effectiveHeld)
