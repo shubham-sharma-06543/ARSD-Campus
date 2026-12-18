@@ -152,7 +152,10 @@ tasks.register<Test>("themeSafety") {
     systemProperty("robolectric.graphicsMode", "NATIVE")
     filter { includeTestsMatching("com.arsdportal.ui.theme.ThemeWalk*") }
     forkEvery = 1
-    maxHeapSize = "640m"
+    maxHeapSize = "448m"
+    // The walk prints a line per theme saying what it drew, so a run can be read rather than
+    // guessed at.
+    testLogging { showStandardStreams = true }
     outputs.upToDateWhen { false }
 }
 

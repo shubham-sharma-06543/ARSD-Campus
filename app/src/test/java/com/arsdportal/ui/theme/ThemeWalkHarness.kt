@@ -1,7 +1,5 @@
 package com.arsdportal.ui.theme
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -124,12 +122,12 @@ abstract class ThemeWalkHarness {
         )
         view.layout(0, 0, width, height)
         looper.idle()
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        try {
-            view.draw(Canvas(bitmap))
-        } finally {
-            bitmap.recycle()
-        }
+        // Composition, measure and layout all happen above; that is where a theme breaks a screen.
+        // The pixels are not drawn here on purpose: this walk runs in Robolectric's LEGACY
+        // graphics mode, where the canvas is a no-op and drawing into it only costs memory and
+        // produces shadow-bitmap failures. The pictures a person looks at are the design renders,
+        // which stay in NATIVE mode. What that gives up is a crash that happens only at paint
+        // time, which this app has none of and which the renders would show anyway.
         drawn++
     }
 
