@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -123,7 +124,10 @@ fun InAppWebScreen(
             }) {
                 Icon(Icons.Filled.Refresh, contentDescription = "Reload page")
             }
-            TextButton(onClick = { openInCustomTabOrBrowser(context, currentUrl, toolbarColor, onMessage) }) {
+            TextButton(
+                onClick = { openInCustomTabOrBrowser(context, currentUrl, toolbarColor, onMessage) },
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
                 Text("Chrome")
             }
         }
@@ -157,7 +161,9 @@ fun InAppWebScreen(
                 )
                 TextButton(
                     onClick = { openInCustomTabOrBrowser(context, currentUrl, toolbarColor, onMessage) },
-                    modifier = Modifier.padding(horizontal = 24.dp)
+                    modifier = Modifier
+                        .padding(horizontal = 24.dp)
+                        .heightIn(min = 48.dp)
                 ) {
                     Text("Open in Chrome tab")
                 }

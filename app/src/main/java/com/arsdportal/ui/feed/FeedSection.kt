@@ -23,6 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -125,7 +127,10 @@ fun FeedSection(
             }
             else -> {
                 feed.posts.take(3).forEach { post ->
-                    FeedPostRow(post = post, onClick = { openPostId = post.id })
+                    FeedPostRow(post = post, onClick = {
+                        openPostId = post.id
+                        onOpenPost(post)
+                    })
                 }
                 if (fetchedAt > 0L) {
                     Spacer(Modifier.height(2.dp))
@@ -151,7 +156,17 @@ fun FeedSection(
 /** One post as it appears in a list: when it was posted, what it says, and what came with it. */
 @Composable
 fun FeedPostRow(post: FeedPost, onClick: () -> Unit) {
-    CleanSurfaceCard(onClick = onClick) {
+    CleanSurfaceCard(
+        modifier = Modifier.semantics {
+            customActions = listOf(
+                CustomAccessibilityAction("Open post") {
+                    onClick()
+                    true
+                }
+            )
+        },
+        onClick = onClick
+    ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = postedLine(post),

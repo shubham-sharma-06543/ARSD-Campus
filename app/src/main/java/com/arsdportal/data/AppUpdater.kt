@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import org.jsoup.Jsoup
 import java.io.BufferedInputStream
 import java.io.BufferedReader
 import java.io.File
@@ -190,6 +191,9 @@ object AppUpdater {
     private const val READ_TIMEOUT_MS = 25_000
     private const val MAX_APK_BYTES = 120L * 1024L * 1024L
 
+    @Volatile private var cachedReleaseEtag: String? = null
+    @Volatile private var cachedReleaseJson: String? = null
+
     suspend fun checkForUpdate(
         currentVersion: String = BuildConfig.VERSION_NAME
     ): UpdateCheckResult = withContext(Dispatchers.IO) {
@@ -203,11 +207,25 @@ object AppUpdater {
                     setRequestProperty("Accept", "application/vnd.github+json")
                     setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
                     setRequestProperty("User-Agent", "ARSD-Campus/${BuildConfig.VERSION_NAME}")
+                    val etag = cachedReleaseEtag
+                    if (!etag.isNullOrBlank() && !cachedReleaseJson.isNullOrBlank()) {
+                        setRequestProperty("If-None-Match", etag)
+                    }
                 }
                 try {
                     val code = conn.responseCode
+                    if (code == 304) {
+                        val cached = cachedReleaseJson
+                        if (!cached.isNullOrBlank()) {
+                            return@withContext evaluateReleaseJson(cached, currentVersion)
+                        }
+                    }
                     if (code == 404) return@withContext UpdateCheckResult.NoReleaseYet
                     if (code == 403 || code == 429) {
+                        // Campus Wi-Fi shares one IP across students and can hit GitHub API limits;
+                        // fall back to GitHub's non-API release redirect & asset list.
+                        val webFallback = checkViaReleasesRedirect(currentVersion)
+                        if (webFallback != null) return@withContext webFallback
                         return@withContext UpdateCheckResult.Failed(
                             "Could not check for updates right now. Try again later."
                         )
@@ -225,22 +243,11 @@ object AppUpdater {
                     if (!raw.trimStart().startsWith("{")) {
                         return@withContext UpdateCheckResult.Failed("Could not check for updates. Try again later.")
                     }
-                    var info = parseReleaseJson(raw)
-                        ?: return@withContext UpdateCheckResult.Failed("The newest version has nothing to download yet.")
-                    if (info.apkSha256.isNullOrBlank()) {
-                        val shaUrl = findChecksumAssetUrl(raw)
-                        if (!shaUrl.isNullOrBlank()) {
-                            val fetchedSha = fetchSha256ForAsset(shaUrl, info.apkFileName)
-                            if (!fetchedSha.isNullOrBlank()) {
-                                info = info.copy(apkSha256 = fetchedSha)
-                            }
-                        }
+                    conn.getHeaderField("ETag")?.trim()?.takeIf { it.isNotBlank() }?.let { etag ->
+                        cachedReleaseEtag = etag
+                        cachedReleaseJson = raw
                     }
-                    return@withContext if (compareVersions(info.versionName, currentVersion) > 0) {
-                        UpdateCheckResult.Available(info)
-                    } else {
-                        UpdateCheckResult.UpToDate(info.tagName)
-                    }
+                    return@withContext evaluateReleaseJson(raw, currentVersion)
                 } finally {
                     conn.disconnect()
                 }
@@ -251,8 +258,116 @@ object AppUpdater {
                 if (attempt == 0) delay(500L)
             }
         }
+        checkViaReleasesRedirect(currentVersion)?.let { return@withContext it }
         UpdateCheckResult.Failed(lastError ?: "Could not check for updates. Try again later.")
     }
+
+    private fun evaluateReleaseJson(raw: String, currentVersion: String): UpdateCheckResult {
+        var info = parseReleaseJson(raw)
+            ?: return UpdateCheckResult.Failed("The newest version has nothing to download yet.")
+        if (info.apkSha256.isNullOrBlank()) {
+            val shaUrl = findChecksumAssetUrl(raw)
+            if (!shaUrl.isNullOrBlank()) {
+                val fetchedSha = fetchSha256ForAsset(shaUrl, info.apkFileName)
+                if (!fetchedSha.isNullOrBlank()) {
+                    info = info.copy(apkSha256 = fetchedSha)
+                }
+            }
+        }
+        return if (compareVersions(info.versionName, currentVersion) > 0) {
+            UpdateCheckResult.Available(info)
+        } else {
+            UpdateCheckResult.UpToDate(info.tagName)
+        }
+    }
+
+    /**
+     * Fallback when GitHub's REST API is rate-limited on shared campus Wi-Fi: reads the latest
+     * release tag from `releases/latest` HTTP redirect and parses its expanded asset fragment.
+     */
+    internal fun checkViaReleasesRedirect(currentVersion: String): UpdateCheckResult? = runCatching {
+        val conn = (URL("$RELEASES_URL/latest").openConnection() as HttpURLConnection).apply {
+            instanceFollowRedirects = false
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            requestMethod = "GET"
+            setRequestProperty("User-Agent", "ARSD-Campus/${BuildConfig.VERSION_NAME}")
+        }
+        val location = try {
+            val code = conn.responseCode
+            if (code !in 300..399) return@runCatching null
+            conn.getHeaderField("Location")?.trim().orEmpty()
+        } finally {
+            conn.disconnect()
+        }
+        if (!location.contains("/releases/tag/")) return@runCatching null
+        val tagName = location.substringAfterLast("/releases/tag/").substringBefore('?').trim('/')
+        val versionName = normalizeVersionString(tagName)
+        if (tagName.isBlank() || versionName.isBlank()) return@runCatching null
+        if (compareVersions(versionName, currentVersion) <= 0) {
+            return@runCatching UpdateCheckResult.UpToDate(tagName)
+        }
+        val expandedUrl = "$RELEASES_URL/expanded_assets/$tagName"
+        val expandedHtml = fetchSmallText(expandedUrl) ?: return@runCatching null
+        val info = parseExpandedAssetsHtml(tagName, versionName, expandedHtml) ?: return@runCatching null
+        UpdateCheckResult.Available(info)
+    }.getOrNull()
+
+    internal fun parseExpandedAssetsHtml(
+        tagName: String,
+        versionName: String,
+        html: String
+    ): AppUpdateInfo? {
+        val doc = Jsoup.parse(html, REPO_URL)
+        val links = doc.select("a[href]").mapNotNull { el ->
+            val href = el.attr("href").trim()
+            val abs = when {
+                href.startsWith("https://", ignoreCase = true) -> href
+                href.startsWith("/") -> "https://github.com$href"
+                else -> return@mapNotNull null
+            }
+            val fileName = abs.substringAfterLast('/').substringBefore('?')
+            abs to fileName
+        }
+        val apkCandidates = links.filter { (_, name) -> name.endsWith(".apk", ignoreCase = true) }
+        val chosen = apkCandidates.maxByOrNull { (_, name) ->
+            when {
+                name.contains("unsigned", ignoreCase = true) -> 0
+                name.contains("debug", ignoreCase = true) -> 1
+                name.contains("release", ignoreCase = true) -> 3
+                else -> 2
+            }
+        } ?: return null
+        val shaAssetUrl = links.firstOrNull { (_, name) -> name.equals("SHA256SUMS.txt", ignoreCase = true) }?.first
+        val sha = if (!shaAssetUrl.isNullOrBlank()) fetchSha256ForAsset(shaAssetUrl, chosen.second) else null
+        return AppUpdateInfo(
+            tagName = tagName,
+            versionName = versionName,
+            releaseTitle = "ARSD Campus $tagName",
+            changelog = "Bug fixes, stability improvements, and latest campus enhancements.",
+            publishedDate = "",
+            htmlUrl = "$RELEASES_URL/tag/$tagName",
+            apkDownloadUrl = chosen.first,
+            apkFileName = chosen.second,
+            apkSizeBytes = 0L,
+            apkSha256 = sha
+        )
+    }
+
+    private fun fetchSmallText(url: String): String? = runCatching {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            requestMethod = "GET"
+            setRequestProperty("User-Agent", "ARSD-Campus/${BuildConfig.VERSION_NAME}")
+        }
+        try {
+            if (conn.responseCode !in 200..299) null
+            else conn.inputStream.use { BufferedReader(InputStreamReader(it, Charsets.UTF_8)).readText() }
+        } finally {
+            conn.disconnect()
+        }
+    }.getOrNull()
 
     /**
      * Downloads the release APK into [cacheDir]/updates/ with HTTP Range resume support,
@@ -416,13 +531,14 @@ object AppUpdater {
                     )
                 }
                 if (code !in 200..299) {
-                    throw IllegalStateException(com.arsdportal.core.PlainLanguage.portalUnavailable(code))
+                    throw IllegalStateException("Could not download the update right now. Try again in a moment.")
                 }
 
                 // A 200 answer to a ranged request means the file changed on the server, so the
-                // old part is dropped and this attempt starts from the beginning.
+                // old part and its ETag are dropped and this attempt starts from the beginning.
                 if (code == 200 && existingBytes > 0L) {
                     partFile.delete()
+                    metaFile.delete()
                     existingBytes = 0L
                 }
                 val isResumed = code == 206 && existingBytes > 0L
@@ -948,7 +1064,9 @@ object AppUpdater {
     }
 
     /** What the prompt says it checks before installing, worded for what the release published. */
-    fun checksumSentence(published: Boolean): String =
-        "The app checks the download before installing it, so a file that arrived broken or " +
-            "was changed on the way will not install."
+    fun checksumSentence(published: Boolean): String = if (published) {
+        "The app checks the download against the published release file check before installing it, so a file that arrived broken or was changed on the way will not install."
+    } else {
+        "The app checks the download before installing it, so a file that arrived broken or was changed on the way will not install."
+    }
 }

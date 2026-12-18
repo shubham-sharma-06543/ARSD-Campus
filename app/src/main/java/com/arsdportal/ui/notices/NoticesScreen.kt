@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -38,6 +39,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -227,7 +231,7 @@ fun NoticesScreen(
                             if (state.isOffline) {
                                 "You are offline and no notices are cached yet. Connect to refresh."
                             } else {
-                                "Pull down or tap Refresh to fetch announcements from arsdcollege.ac.in."
+                                "Pull down or tap Refresh to fetch official college and DU notices."
                             }
                         } else {
                             "Try clearing your search or switching Category / Source."
@@ -268,14 +272,15 @@ fun NoticesScreen(
                             if (state.newNoticeIds.isNotEmpty()) {
                                 TextButton(
                                     onClick = onMarkAllRead,
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                                 ) {
                                     Text("Mark ${state.newNoticeIds.size} read")
                                 }
                             }
                         }
                     }
-                    itemsIndexed(filtered, key = { _, it -> "${it.source}|${it.title}|${it.url}" }) { _, notice ->
+                    itemsIndexed(filtered, key = { idx, it -> "${idx}_${it.source}|${it.title}|${it.url}" }) { _, notice ->
                         val isNew = notice.id in state.newNoticeIds
                         val isForCourse = remember(notice.title, courseTokens) {
                             if (courseTokens.isEmpty()) false else {
@@ -283,9 +288,21 @@ fun NoticesScreen(
                                 courseTokens.count { norm.contains(it) } >= courseTokens.size.coerceAtMost(2)
                             }
                         }
+                        val shareNotice = {
+                            val share = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, "${notice.title}\n${notice.url}")
+                            }
+                            runCatching { context.startActivity(Intent.createChooser(share, "Share notice")) }
+                            Unit
+                        }
                         CleanSurfaceCard(
                             onClick = { onOpenNotice(notice) },
-                            borderColor = if (isForCourse) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                            borderColor = when {
+                                isForCourse -> MaterialTheme.colorScheme.primary
+                                isNew -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                                else -> MaterialTheme.colorScheme.outlineVariant
+                            },
                             modifier = Modifier.animateContentSize()
                         ) {
                             Row(
@@ -307,6 +324,7 @@ fun NoticesScreen(
                                             Text(
                                                 text = "NEW",
                                                 style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                             )
@@ -347,13 +365,7 @@ fun NoticesScreen(
                                     )
                                 }
                                 TappableIconButton(
-                                    onClick = {
-                                        val share = Intent(Intent.ACTION_SEND).apply {
-                                            type = "text/plain"
-                                            putExtra(Intent.EXTRA_TEXT, "${notice.title}\n${notice.url}")
-                                        }
-                                        runCatching { context.startActivity(Intent.createChooser(share, "Share notice")) }
-                                    }
+                                    onClick = shareNotice
                                 ) {
                                     Icon(
                                         imageVector = Icons.Filled.Share,
@@ -362,18 +374,33 @@ fun NoticesScreen(
                                     )
                                 }
                             }
-                            Text(
-                                text = notice.title,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = if (notice.source.contains("exam.du", true)) "DU Examination Branch" else "ARSD College",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                            Column(
+                                modifier = Modifier.semantics(mergeDescendants = true) {
+                                    customActions = listOf(
+                                        CustomAccessibilityAction("Open notice") {
+                                            onOpenNotice(notice)
+                                            true
+                                        },
+                                        CustomAccessibilityAction("Share notice") {
+                                            shareNotice()
+                                            true
+                                        }
+                                    )
+                                }
+                            ) {
+                                Text(
+                                    text = notice.title,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = if (notice.source.contains("exam.du", true)) "DU Examination Branch" else "ARSD College",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
                     }
                 }

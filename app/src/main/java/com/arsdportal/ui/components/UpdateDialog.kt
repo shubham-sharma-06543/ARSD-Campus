@@ -96,8 +96,8 @@ fun UpdateBannerCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Button(onClick = onOpenDialog) { Text("Update") }
-                TextButton(onClick = onDismiss) { Text("Later") }
+                Button(onClick = onOpenDialog, modifier = Modifier.heightIn(min = 48.dp)) { Text("Update") }
+                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Later") }
             }
         }
     }
@@ -219,25 +219,8 @@ fun UpdateDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (!updateState.manualInstallNeeded && readyFile == null &&
-                    !updateState.installing
-                ) {
-                    Text(
-                        text = "The app closes to install the update and comes back on its own. " +
-                            "If it does not come back, open it from your home screen.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (!updateState.downloading) {
-                        Text(
-                            text = AppUpdater.checksumSentence(updateState.checksumPublished),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                // Kept outside the scrolling body: at a large text setting the way out has to be
-                // the first thing in reach, not something below a long explanation.
+                // Kept outside the scrolling body: at a large text setting the copy/retry action has
+                // to be the first thing in reach, not buried under the changelog.
                 if (releasePageFailed) {
                     StatusBanner(
                         message = "No browser opened on this phone. Copy the address, " +
@@ -251,7 +234,8 @@ fun UpdateDialog(
                             val copied = copyToClipboard(context, info.htmlUrl)
                             addressCopied = copied
                             copyFailed = !copied
-                        }
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Text("Copy the address")
                     }
@@ -285,21 +269,33 @@ fun UpdateDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .animateContentSize(),
+                        .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    if (!updateState.manualInstallNeeded && readyFile == null &&
+                        !updateState.installing
+                    ) {
+                        Text(
+                            text = "The app closes to install the update and comes back on its own. " +
+                                "If it does not come back, open it from your home screen.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (!updateState.downloading) {
+                            Text(
+                                text = AppUpdater.checksumSentence(updateState.checksumPublished),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                     Surface(
                         shape = MaterialTheme.shapes.small,
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 220.dp)
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier
-                                .verticalScroll(rememberScrollState())
-                                .padding(12.dp),
+                            modifier = Modifier.padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
@@ -463,48 +459,51 @@ fun UpdateDialog(
                 )
             ) {
                 UpdatePrimaryAction.Downloading -> {
-                    Button(onClick = {}, enabled = false) {
+                    Button(onClick = {}, enabled = false, modifier = Modifier.heightIn(min = 48.dp)) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
                         Text("Downloading")
                     }
                 }
                 UpdatePrimaryAction.Installing -> {
-                    Button(onClick = {}, enabled = false) {
+                    Button(onClick = {}, enabled = false, modifier = Modifier.heightIn(min = 48.dp)) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
                         Text("Installing")
                     }
                 }
                 UpdatePrimaryAction.Install -> {
-                    Button(onClick = installReady) {
+                    Button(onClick = installReady, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text(if (updateState.needsInstallPermission) "Allow and install" else "Install")
                     }
                 }
                 UpdatePrimaryAction.RetryDownload -> {
-                    Button(onClick = startDownload) { Text("Try again") }
+                    Button(onClick = startDownload, modifier = Modifier.heightIn(min = 48.dp)) { Text("Try again") }
                 }
                 UpdatePrimaryAction.OpenReleasePage -> {
                     val uriHandler = LocalUriHandler.current
-                    Button(onClick = {
-                        releasePageFailed = runCatching { uriHandler.openUri(info.htmlUrl) }.isFailure
-                        if (releasePageFailed) {
-                            CrashLog.recordStep(context, "open-release-page", info.htmlUrl)
-                        }
-                    }) {
+                    Button(
+                        onClick = {
+                            releasePageFailed = runCatching { uriHandler.openUri(info.htmlUrl) }.isFailure
+                            if (releasePageFailed) {
+                                CrashLog.recordStep(context, "open-release-page", info.htmlUrl)
+                            }
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
                         Text("Open the download page")
                     }
                 }
                 UpdatePrimaryAction.Update -> {
-                    Button(onClick = startDownload) { Text("Update") }
+                    Button(onClick = startDownload, modifier = Modifier.heightIn(min = 48.dp)) { Text("Update") }
                 }
             }
         },
         dismissButton = {
             if (updateState.downloading) {
-                OutlinedButton(onClick = cancelDownload) { Text("Cancel") }
+                OutlinedButton(onClick = cancelDownload, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
             } else if (!updateState.installing) {
-                TextButton(onClick = dismissDialog) { Text("Later") }
+                TextButton(onClick = dismissDialog, modifier = Modifier.heightIn(min = 48.dp)) { Text("Later") }
             }
         }
     )

@@ -165,4 +165,22 @@ class AppUpdaterTest {
             assertTrue("unpublished text mentions $word", !unpublished.contains(word, ignoreCase = true))
         }
     }
+
+    @Test
+    fun expandedAssetsFallbackPrefersReleaseApkAndBuildsUrls() {
+        val html = """
+            <div>
+              <a href="/shubham-sharma-06543/ARSD-Campus/releases/download/v2.5.36/app-debug.apk">debug</a>
+              <a href="/shubham-sharma-06543/ARSD-Campus/releases/download/v2.5.36/ARSD-Campus-v2.5.36-release.apk">release</a>
+            </div>
+        """.trimIndent()
+        val info = AppUpdater.parseExpandedAssetsHtml("v2.5.36", "2.5.36", html)
+        assertNotNull(info)
+        assertEquals("ARSD-Campus-v2.5.36-release.apk", info!!.apkFileName)
+        assertEquals(
+            "https://github.com/shubham-sharma-06543/ARSD-Campus/releases/download/v2.5.36/ARSD-Campus-v2.5.36-release.apk",
+            info.apkDownloadUrl
+        )
+        assertEquals("https://github.com/shubham-sharma-06543/ARSD-Campus/releases/tag/v2.5.36", info.htmlUrl)
+    }
 }

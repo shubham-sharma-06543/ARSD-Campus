@@ -57,7 +57,8 @@ class ArsdSyncWorker(
         // asked for it: one of the two notification switches is on, or a widget is on the home
         // screen. With both switches off and no widget placed, this run does nothing at all.
         if (!shouldRefreshInBackground(
-                alertsOn = store.shortageAlerts || store.examReminders || store.recordSyncMinutes > 0,
+                alertsOn = store.shortageAlerts || store.examReminders ||
+                    store.recordNotifications || store.recordSyncMinutes > 0,
                 widgetPlaced = hasHomeScreenWidget(ctx)
             )
         ) {
@@ -79,8 +80,12 @@ class ArsdSyncWorker(
                 repo.clearAuthOnly()
                 store.loadSnapshot()
             } catch (_: NetworkUnavailableException) {
+                ArsdAlerts.notifyUpcomingExams(ctx, store, store.loadExams())
+                NextClassWidget.refresh(ctx)
                 return Result.retry()
             } catch (_: PortalUnavailableException) {
+                ArsdAlerts.notifyUpcomingExams(ctx, store, store.loadExams())
+                NextClassWidget.refresh(ctx)
                 return Result.retry()
             } catch (_: Exception) {
                 store.loadSnapshot()
@@ -129,10 +134,11 @@ class ArsdSyncWorker(
         internal fun intervalMinutes(
             recordSyncMinutes: Int,
             shortageAlerts: Boolean,
-            examReminders: Boolean
+            examReminders: Boolean,
+            recordNotifications: Boolean = false
         ): Int? = when {
             recordSyncMinutes > 0 -> recordSyncMinutes
-            shortageAlerts || examReminders -> ALERT_CHECK_MINUTES
+            shortageAlerts || examReminders || recordNotifications -> ALERT_CHECK_MINUTES
             else -> null
         }
 
@@ -144,7 +150,8 @@ class ArsdSyncWorker(
             val minutes = intervalMinutes(
                 recordSyncMinutes = store?.recordSyncMinutes ?: 0,
                 shortageAlerts = store?.shortageAlerts ?: false,
-                examReminders = store?.examReminders ?: false
+                examReminders = store?.examReminders ?: false,
+                recordNotifications = store?.recordNotifications ?: false
             )
             if (minutes == null) {
                 runCatching { wm.cancelUniqueWork(WORK_NAME) }

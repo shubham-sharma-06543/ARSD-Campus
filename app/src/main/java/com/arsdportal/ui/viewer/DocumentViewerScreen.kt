@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -277,7 +278,9 @@ fun DocumentViewerScreen(
                     )
                     OutlinedButton(
                         onClick = { openInCustomTabOrBrowser(context, document.url, toolbarColor, onMessage) },
-                        modifier = Modifier.padding(horizontal = 24.dp)
+                        modifier = Modifier
+                            .padding(horizontal = 24.dp)
+                            .heightIn(min = 48.dp)
                     ) {
                         Text("Open in Chrome tab")
                     }
@@ -365,7 +368,10 @@ private fun ViewerActionBar(
             )
         }
         if (payload is ViewerPayload.PdfReady || payload is ViewerPayload.ImageReady || payload is ViewerPayload.XlsxReady) {
-            TextButton(onClick = onSaveToDownloads) {
+            TextButton(
+                onClick = onSaveToDownloads,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
                 Text("Save")
             }
         }
@@ -375,7 +381,10 @@ private fun ViewerActionBar(
         TappableIconButton(onClick = onShare) {
             Icon(Icons.Filled.Share, contentDescription = "Share document")
         }
-        TextButton(onClick = onOpenExternal) {
+        TextButton(
+            onClick = onOpenExternal,
+            modifier = Modifier.heightIn(min = 48.dp)
+        ) {
             Text("Web")
         }
     }
@@ -490,7 +499,8 @@ private fun PdfContentView(
                             zoom < 1.7f -> 1.9f
                             else -> 1f
                         }
-                    }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text(
                         when {
@@ -743,15 +753,18 @@ private fun ImageContentView(bitmap: Bitmap, title: String) {
                 .padding(horizontal = 16.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.End
         ) {
-            TextButton(onClick = {
-                if (scale > 1.1f) {
-                    scale = 1f
-                    offsetX = 0f
-                    offsetY = 0f
-                } else {
-                    scale = 2f
-                }
-            }) {
+            TextButton(
+                onClick = {
+                    if (scale > 1.1f) {
+                        scale = 1f
+                        offsetX = 0f
+                        offsetY = 0f
+                    } else {
+                        scale = 2f
+                    }
+                },
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
                 Text(if (scale > 1.1f) "Reset zoom" else "Zoom 2x")
             }
         }

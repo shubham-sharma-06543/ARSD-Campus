@@ -10,9 +10,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -71,7 +73,10 @@ fun FeedPostDialog(
                         .padding(start = 8.dp, end = 8.dp, top = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = onClose) { Text("Close") }
+                    TextButton(
+                        onClick = onClose,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text("Close") }
                     Text(
                         text = channelTitle,
                         style = MaterialTheme.typography.labelMedium,
@@ -148,14 +153,14 @@ fun FeedPostDialog(
                                 modifier = Modifier.semantics { heading() }
                             )
                         }
-                        items(links, key = { "link_$it" }) { url ->
+                        itemsIndexed(links, key = { idx, url -> "link_${idx}_$url" }) { _, url ->
                             FeedLinkRow(url = url, onMessage = onMessage)
                         }
                     }
                     if (post.media.isNotEmpty()) {
                         item {
                             Text(
-                                text = if (post.media.size == 1) "What came with it" else "What came with it",
+                                text = if (post.media.size == 1) "Attachment" else "Attachments",
                                 style = MaterialTheme.typography.titleSmall,
                                 modifier = Modifier.semantics { heading() }
                             )
@@ -424,7 +429,10 @@ private fun PhotoDialog(
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onClose) { Text("Close") }
+                    TextButton(
+                        onClick = onClose,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text("Close") }
                 }
                 val bmp = bitmap
                 if (bmp == null) {

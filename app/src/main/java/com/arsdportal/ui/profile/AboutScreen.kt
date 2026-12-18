@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -81,7 +82,10 @@ private fun CollapsibleCard(
                     .weight(1f)
                     .semantics { heading() }
             )
-            TextButton(onClick = onToggle) {
+            TextButton(
+                onClick = onToggle,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
                 Text(if (expanded) "Hide" else "Show")
             }
         }
@@ -190,20 +194,24 @@ fun AboutScreen(
             Spacer(Modifier.height(10.dp))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedButton(onClick = { runCatching { uriHandler.openUri("https://github.com/shubham-sharma-06543") } }) {
-                    Text("GitHub")
-                }
-                OutlinedButton(onClick = { runCatching { uriHandler.openUri("https://www.linkedin.com/in/shubham-sharma-fullstack/") } }) {
-                    Text("LinkedIn")
-                }
-                OutlinedButton(onClick = { runCatching { uriHandler.openUri("https://shubham-sharma-06543.github.io/") } }) {
-                    Text("Portfolio")
-                }
-                OutlinedButton(onClick = { runCatching { uriHandler.openUri(LegalContent.DEVELOPER_EMAIL) } }) {
-                    Text("Email")
-                }
+                OutlinedButton(
+                    onClick = { runCatching { uriHandler.openUri("https://github.com/shubham-sharma-06543") } },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("GitHub") }
+                OutlinedButton(
+                    onClick = { runCatching { uriHandler.openUri("https://www.linkedin.com/in/shubham-sharma-fullstack/") } },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("LinkedIn") }
+                OutlinedButton(
+                    onClick = { runCatching { uriHandler.openUri("https://shubham-sharma-06543.github.io/") } },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Portfolio") }
+                OutlinedButton(
+                    onClick = { runCatching { uriHandler.openUri(LegalContent.DEVELOPER_EMAIL) } },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Email") }
             }
         }
 
@@ -259,13 +267,15 @@ fun AboutScreen(
                 onClick = onOpenPermissions
             )
             Spacer(Modifier.height(6.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { onOpenWebPortal("ARSD Official Website", LegalContent.OFFICIAL_WEBSITE, false) }) {
-                    Text("Official Website")
-                }
-                TextButton(onClick = { onOpenWebPortal("ARSD Student Portal", LegalContent.OFFICIAL_PORTAL, true) }) {
-                    Text("Official Portal")
-                }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(
+                    onClick = { onOpenWebPortal("ARSD Official Website", LegalContent.OFFICIAL_WEBSITE, false) },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Official Website") }
+                TextButton(
+                    onClick = { onOpenWebPortal("ARSD Student Portal", LegalContent.OFFICIAL_PORTAL, true) },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Official Portal") }
             }
         }
 
@@ -277,7 +287,10 @@ fun AboutScreen(
         ) {
             MultiParagraphBody(LegalContent.noticeToAdministration)
             Spacer(Modifier.height(8.dp))
-            TextButton(onClick = { runCatching { uriHandler.openUri(LegalContent.DEVELOPER_EMAIL) } }) {
+            TextButton(
+                onClick = { runCatching { uriHandler.openUri(LegalContent.DEVELOPER_EMAIL) } },
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
                 Text("Email the developer")
             }
         }

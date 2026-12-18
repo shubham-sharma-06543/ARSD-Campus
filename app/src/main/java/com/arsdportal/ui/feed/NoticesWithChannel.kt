@@ -10,18 +10,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -38,6 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.arsdportal.AppUiState
 import com.arsdportal.data.CollegeFeed
@@ -134,11 +136,13 @@ fun NoticesWithChannel(
             itemsIndexed(sections, key = { _, section -> section.name }) { index, section ->
                 val isSelected = safeCurrent == index
                 Surface(
-                    modifier = Modifier.selectable(
-                        selected = isSelected,
-                        role = Role.Tab,
-                        onClick = { current = index }
-                    ),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .selectable(
+                            selected = isSelected,
+                            role = Role.Tab,
+                            onClick = { current = index }
+                        ),
                     shape = MaterialTheme.shapes.small,
                     color = if (isSelected) {
                         MaterialTheme.colorScheme.primaryContainer
@@ -154,16 +158,21 @@ fun NoticesWithChannel(
                         }
                     )
                 ) {
-                    Text(
-                        text = labelOf(section, feed),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)
-                    )
+                    Box(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = labelOf(section),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -303,7 +312,7 @@ internal fun channelTabState(
  * The tab label: one short word, so it reads as the feed's name rather than as a sentence. The
  * full channel name is the heading of the section itself, where there is room for it.
  */
-private fun labelOf(section: UpdatesSection, feed: CollegeFeed?): String = when (section) {
+private fun labelOf(section: UpdatesSection): String = when (section) {
     UpdatesSection.OWN -> "Updates"
     UpdatesSection.WEBSITE -> "Notices"
     UpdatesSection.COLLEGE -> "College"
@@ -314,6 +323,7 @@ private fun labelOf(section: UpdatesSection, feed: CollegeFeed?): String = when 
  * carries the channel's whole history in one document, so the list is complete as it stands and
  * there is nothing left to fetch at the end of it.
  */
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun ChannelTab(
     feed: CollegeFeed?,
@@ -348,7 +358,10 @@ fun ChannelTab(
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     )
                     if (onRetry != null) {
-                        TextButton(onClick = onRetry) { Text("Try again") }
+                        OutlinedButton(
+                            onClick = onRetry,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Try again") }
                     }
                 }
                 ChannelTabState.Waiting -> LoadingLine("Reading the channel.")
@@ -418,7 +431,7 @@ fun ChannelTab(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        items(shown.posts, key = { it.id }) { post ->
+        itemsIndexed(shown.posts, key = { idx, it -> "${idx}_${it.id}" }) { _, post ->
             FeedPostRow(post = post, onClick = { onOpenPost(post) })
         }
         item {

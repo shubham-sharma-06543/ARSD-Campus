@@ -58,13 +58,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -117,7 +115,6 @@ fun ProfileScreen(
     val context = LocalContext.current
     val shareTitle = stringResource(R.string.you_share_summary)
     val openRecordLabel = stringResource(R.string.you_open_record)
-    val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     var exporting by rememberSaveable { mutableStateOf(false) }
     var confirmLogout by rememberSaveable { mutableStateOf(false) }
@@ -396,6 +393,11 @@ fun ProfileScreen(
             sections = recordSections(p),
             hasPhoto = state.hasPhoto,
             hasSignature = state.hasSignature,
+            sessionExpired = state.sessionExpired,
+            onSignInAgain = {
+                showRecord = false
+                onSignInAgain()
+            },
             onDismiss = { showRecord = false }
         )
     }
@@ -406,12 +408,18 @@ fun ProfileScreen(
             title = { Text(stringResource(R.string.you_logout_confirm_title)) },
             text = { Text(stringResource(R.string.you_logout_confirm_body)) },
             confirmButton = {
-                TextButton(onClick = { confirmLogout = false; onSignOut() }) {
+                TextButton(
+                    onClick = { confirmLogout = false; onSignOut() },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text(stringResource(R.string.you_logout_title), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmLogout = false }) { Text(stringResource(R.string.you_cancel)) }
+                TextButton(
+                    onClick = { confirmLogout = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text(stringResource(R.string.you_cancel)) }
             }
         )
     }
@@ -520,6 +528,8 @@ internal fun RecordDialog(
     sections: List<RecordSection>,
     hasPhoto: Boolean,
     hasSignature: Boolean,
+    sessionExpired: Boolean = false,
+    onSignInAgain: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     AlertDialog(
@@ -540,7 +550,17 @@ internal fun RecordDialog(
         },
         text = {
             if (sections.isEmpty() && !hasPhoto && !hasSignature) {
-                Text(stringResource(R.string.you_record_empty))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.you_record_empty))
+                    if (sessionExpired && onSignInAgain != null) {
+                        TextButton(
+                            onClick = onSignInAgain,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text("Sign in again")
+                        }
+                    }
+                }
             } else {
                 Column(
                     modifier = Modifier
@@ -612,7 +632,10 @@ internal fun RecordContent(sections: List<RecordSection>) {
         if (section.more.isNotEmpty()) {
             var open by rememberSaveable { mutableStateOf(false) }
             Spacer(Modifier.height(6.dp))
-            TextButton(onClick = { open = !open }) {
+            TextButton(
+                onClick = { open = !open },
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
                 Text(
                     if (open) stringResource(R.string.you_hide_more)
                     else stringResource(R.string.you_show_more, section.more.size)

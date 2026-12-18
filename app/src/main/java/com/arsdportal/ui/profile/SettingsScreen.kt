@@ -9,12 +9,14 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -33,6 +35,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.arsdportal.AppUiState
@@ -133,34 +138,23 @@ fun SettingsScreen(
     ) {
         SectionHeader("Appearance")
         CleanSurfaceCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(Modifier.weight(1f).padding(end = 10.dp)) {
-                    Text(
-                        text = "Theme",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
+            SettingsDropdownRow(
+                title = "Theme",
+                subtitle = "Light, dark, or follow your phone",
+                selector = { widthModifier ->
+                    CompactDropdownSelector(
+                        activeLabel = state.themeMode.label,
+                        options = ThemeMode.entries.map { it to it.label },
+                        selectedKey = state.themeMode,
+                        onSelect = onSetThemeMode,
+                        accessibilityLabel = "Theme",
+                        expanded = themeMenuOpen,
+                        onExpandedChange = { themeMenuOpen = it },
+                        modifier = widthModifier
                     )
-                    Text(
-                        text = "Light, dark, or follow the phone",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                CompactDropdownSelector(
-                    activeLabel = state.themeMode.label,
-                    options = ThemeMode.entries.map { it to it.label },
-                    selectedKey = state.themeMode,
-                    onSelect = onSetThemeMode,
-                    accessibilityLabel = "Theme",
-                    expanded = themeMenuOpen,
-                    onExpandedChange = { themeMenuOpen = it },
-                    modifier = Modifier.width(136.dp)
-                )
-            }
+                },
+                compactWidth = 140.dp
+            )
             Spacer(Modifier.height(6.dp))
             SubtleDivider()
             AccessibleSwitchRow(
@@ -270,15 +264,20 @@ fun SettingsScreen(
             // Android can take the permission back at any time, not only when a switch is flipped.
             // While it is missing and any of these switches is on, the card says so, because
             // otherwise three switches read on and nothing can ever arrive.
-            val anyNotificationOn = state.alertsEnabled || state.examRemindersEnabled || state.updateAlertsEnabled
+            val anyNotificationOn = state.alertsEnabled || state.examRemindersEnabled ||
+                state.updateAlertsEnabled || state.recordNotifications
             if (!notificationsGranted && anyNotificationOn) {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                     Text(
-                        text = "Android did not allow notifications, so these switches cannot send anything. You can allow them in the phone's app settings.",
+                        text = "Android did not allow notifications, so these switches cannot send anything. You can allow them in your phone settings.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     )
-                    TextButton(onClick = { openAppSettings() }) {
+                    TextButton(
+                        onClick = { openAppSettings() },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
                         Text("Open app settings")
                     }
                 }
@@ -293,34 +292,23 @@ fun SettingsScreen(
 
         SectionHeader("Background check")
         CleanSurfaceCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(Modifier.weight(1f).padding(end = 10.dp)) {
-                    Text(
-                        text = "Check my record",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
+            SettingsDropdownRow(
+                title = "Check my record",
+                subtitle = "While the app is closed, how often the phone signs in to look for changes in attendance, marks, or exams.",
+                selector = { widthModifier ->
+                    CompactDropdownSelector(
+                        activeLabel = syncIntervalLabel(state.recordSyncMinutes),
+                        options = listOf(0, 30, 60, 120, 240).map { it to syncIntervalLabel(it) },
+                        selectedKey = state.recordSyncMinutes,
+                        onSelect = onSetRecordSyncMinutes,
+                        accessibilityLabel = "How often my record is checked in the background",
+                        expanded = syncMenuOpen,
+                        onExpandedChange = { syncMenuOpen = it },
+                        modifier = widthModifier
                     )
-                    Text(
-                        text = "While the app is closed, how often the phone signs in to the portal to look for a change in your attendance, marks or exams. Every check is a sign-in.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                CompactDropdownSelector(
-                    activeLabel = syncIntervalLabel(state.recordSyncMinutes),
-                    options = listOf(0, 30, 60, 120, 240).map { it to syncIntervalLabel(it) },
-                    selectedKey = state.recordSyncMinutes,
-                    onSelect = onSetRecordSyncMinutes,
-                    accessibilityLabel = "How often my record is checked in the background",
-                    expanded = syncMenuOpen,
-                    onExpandedChange = { syncMenuOpen = it },
-                    modifier = Modifier.width(112.dp)
-                )
-            }
+                },
+                compactWidth = 120.dp
+            )
             // Off here does not mean the phone never checks: a notification switch that is on
             // still needs a check to fire, and it runs twice a day. Saying so here is what keeps
             // "Off" from reading as a promise the app does not keep.
@@ -333,7 +321,7 @@ fun SettingsScreen(
                 )
             }
             Text(
-                text = "Android decides when a background check actually runs. It can be late, and a phone that has been idle for a long time may skip one. Opening the app always checks, whatever this is set to.",
+                text = "Android decides when a background check actually runs. Opening the app always checks when needed.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
@@ -342,34 +330,23 @@ fun SettingsScreen(
 
         SectionHeader("Attendance target")
         CleanSurfaceCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(Modifier.weight(1f).padding(end = 10.dp)) {
-                    Text(
-                        text = "Minimum attendance target",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
+            SettingsDropdownRow(
+                title = "Minimum attendance target",
+                subtitle = "Used for shortage warnings and the attendance calculator",
+                selector = { widthModifier ->
+                    CompactDropdownSelector(
+                        activeLabel = "${state.targetAttendancePercent}%",
+                        options = listOf(67, 75, 85).map { it to "$it%" },
+                        selectedKey = state.targetAttendancePercent,
+                        onSelect = onSetTargetPercent,
+                        accessibilityLabel = "Minimum attendance target",
+                        expanded = targetMenuOpen,
+                        onExpandedChange = { targetMenuOpen = it },
+                        modifier = widthModifier
                     )
-                    Text(
-                        text = "Used for shortage warnings and the what-if sums",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                CompactDropdownSelector(
-                    activeLabel = "${state.targetAttendancePercent}%",
-                    options = listOf(67, 75, 85).map { it to "$it%" },
-                    selectedKey = state.targetAttendancePercent,
-                    onSelect = onSetTargetPercent,
-                    accessibilityLabel = "Minimum attendance target",
-                    expanded = targetMenuOpen,
-                    onExpandedChange = { targetMenuOpen = it },
-                    modifier = Modifier.width(112.dp)
-                )
-            }
+                },
+                compactWidth = 112.dp
+            )
         }
 
         SectionHeader("Privacy & security")
@@ -433,7 +410,9 @@ fun SettingsScreen(
             Button(
                 onClick = onRefreshNow,
                 enabled = !state.syncing && !state.sessionExpired,
-                modifier = Modifier.padding(horizontal = 16.dp)
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .heightIn(min = 48.dp)
             ) {
                 Text(
                     when {
@@ -468,15 +447,70 @@ fun SettingsScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmClear = false
-                    onClearPublicCache()
-                }) { Text("Clear") }
+                TextButton(
+                    onClick = {
+                        confirmClear = false
+                        onClearPublicCache()
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Clear") }
             },
             dismissButton = {
-                TextButton(onClick = { confirmClear = false }) { Text("Cancel") }
+                TextButton(
+                    onClick = { confirmClear = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Cancel") }
             }
         )
+    }
+}
+
+@Composable
+private fun SettingsDropdownRow(
+    title: String,
+    subtitle: String,
+    compactWidth: androidx.compose.ui.unit.Dp,
+    selector: @Composable (Modifier) -> Unit
+) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val stacked = maxWidth < 330.dp
+        if (stacked) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                selector(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                selector(Modifier.width(compactWidth))
+            }
+        }
     }
 }
 

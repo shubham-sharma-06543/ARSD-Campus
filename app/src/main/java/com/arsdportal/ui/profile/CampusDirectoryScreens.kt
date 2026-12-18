@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -36,7 +36,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -129,7 +132,7 @@ fun SocietiesScreen(
                         title = if (items.isEmpty()) publicEmptyTitle(notice, "No societies loaded") else "No matching societies",
                         body = if (items.isEmpty()) {
                             notice?.message
-                                ?: "Pull down or tap Refresh to fetch active student societies from arsdcollege.ac.in."
+                                ?: "Pull down or tap Refresh to fetch active student societies from the college website."
                         } else {
                             "Try clearing your filter."
                         },
@@ -154,18 +157,27 @@ fun SocietiesScreen(
                     if (notice != null && items.isNotEmpty()) {
                         item(key = "soc_notice") { SavedListNotice(notice, onRefresh) }
                     }
-                    items(filtered, key = { s -> "${s.name}|${s.url}" }) { soc ->
-                        CleanSurfaceCard(
-                            onClick = {
-                                onOpenDocument(
-                                    InAppDocument(
-                                        title = soc.name,
-                                        url = soc.url,
-                                        sourceLabel = "arsdcollege.ac.in",
-                                        kind = DocumentKind.ARTICLE
-                                    )
+                    itemsIndexed(filtered, key = { idx, s -> "soc_${idx}_${s.name}|${s.url}" }) { _, soc ->
+                        val openSociety = {
+                            onOpenDocument(
+                                InAppDocument(
+                                    title = soc.name,
+                                    url = soc.url,
+                                    sourceLabel = "College Website",
+                                    kind = DocumentKind.ARTICLE
                                 )
-                            }
+                            )
+                        }
+                        CleanSurfaceCard(
+                            modifier = Modifier.semantics(mergeDescendants = true) {
+                                customActions = listOf(
+                                    CustomAccessibilityAction("Open society page") {
+                                        openSociety()
+                                        true
+                                    }
+                                )
+                            },
+                            onClick = openSociety
                         ) {
                             Text(
                                 text = soc.name,
@@ -202,7 +214,7 @@ fun AcademicCalendarScreen(
                     EmptyOrErrorState(
                         title = publicEmptyTitle(notice, "No calendar PDFs loaded"),
                         body = notice?.message
-                            ?: "Pull down or tap Refresh to fetch official academic calendars and holiday lists from arsdcollege.ac.in.",
+                            ?: "Pull down or tap Refresh to load official academic calendars and holiday lists.",
                         actionLabel = notice?.actionLabel ?: "Refresh",
                         onAction = onRefresh
                     )
@@ -222,7 +234,9 @@ fun AcademicCalendarScreen(
                             Text(
                                 text = "ARSD & DU session calendars",
                                 style = MaterialTheme.typography.titleSmall,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .semantics { heading() }
                             )
                             TappableIconButton(onClick = onRefresh, enabled = !loading) {
                                 Icon(Icons.Filled.Refresh, contentDescription = "Refresh calendar")
@@ -232,18 +246,27 @@ fun AcademicCalendarScreen(
                     if (notice != null) {
                         item(key = "cal_notice") { SavedListNotice(notice, onRefresh) }
                     }
-                    items(items, key = { it.url }) { cal ->
-                        CleanSurfaceCard(
-                            onClick = {
-                                onOpenDocument(
-                                    InAppDocument(
-                                        title = cal.title,
-                                        url = cal.url,
-                                        sourceLabel = "Academic Calendar",
-                                        kind = DocumentKind.PDF
-                                    )
+                    itemsIndexed(items, key = { idx, it -> "cal_${idx}_${it.url}" }) { _, cal ->
+                        val openCal = {
+                            onOpenDocument(
+                                InAppDocument(
+                                    title = cal.title,
+                                    url = cal.url,
+                                    sourceLabel = "Academic Calendar",
+                                    kind = DocumentKind.PDF
                                 )
-                            }
+                            )
+                        }
+                        CleanSurfaceCard(
+                            modifier = Modifier.semantics(mergeDescendants = true) {
+                                customActions = listOf(
+                                    CustomAccessibilityAction("Open calendar PDF") {
+                                        openCal()
+                                        true
+                                    }
+                                )
+                            },
+                            onClick = openCal
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -301,7 +324,7 @@ fun HelpDeskScreen(
                     EmptyOrErrorState(
                         title = publicEmptyTitle(notice, "Help desk directory unavailable"),
                         body = notice?.message
-                            ?: "Live help desk contacts could not be fetched from arsdcollege.ac.in right now.",
+                            ?: "Live help desk contacts could not be loaded right now.",
                         actionLabel = notice?.actionLabel ?: "Refresh",
                         onAction = onRefresh
                     )
@@ -312,12 +335,12 @@ fun HelpDeskScreen(
                 }
                 item {
                     Text(
-                        text = "Live help desk contacts from arsdcollege.ac.in.",
+                        text = "Official help desk contacts from the college website.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                items(liveContacts, key = { "${it.stream}|${it.email}|${it.officerName}" }) { contact ->
+                itemsIndexed(liveContacts, key = { idx, it -> "hd_${idx}_${it.stream}|${it.email}|${it.officerName}" }) { _, contact ->
                 CleanSurfaceCard {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -328,7 +351,31 @@ fun HelpDeskScreen(
                             Modifier
                                 .weight(1f)
                                 .padding(end = 8.dp)
-                                .semantics(mergeDescendants = true) {}
+                                .semantics(mergeDescendants = true) {
+                                    val actions = buildList {
+                                        if (contact.phone.isNotBlank()) {
+                                            add(
+                                                CustomAccessibilityAction("Call ${contact.officerName}") {
+                                                    runCatching {
+                                                        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${contact.phone}")))
+                                                    }
+                                                    true
+                                                }
+                                            )
+                                        }
+                                        if (contact.email.isNotBlank()) {
+                                            add(
+                                                CustomAccessibilityAction("Email ${contact.officerName}") {
+                                                    runCatching {
+                                                        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${contact.email}")))
+                                                    }
+                                                    true
+                                                }
+                                            )
+                                        }
+                                    }
+                                    if (actions.isNotEmpty()) customActions = actions
+                                }
                         ) {
                             Text(
                                 text = contact.stream,
@@ -415,7 +462,9 @@ fun ScholarshipsScreen(
                         Text(
                             text = "ARSD College scholarships & prizes",
                             style = MaterialTheme.typography.titleSmall,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .semantics { heading() }
                         )
                         TappableIconButton(onClick = onRefresh, enabled = !loading) {
                             Icon(Icons.Filled.Refresh, contentDescription = "Refresh scholarships")
@@ -431,21 +480,21 @@ fun ScholarshipsScreen(
                             EmptyOrErrorState(
                                 title = publicEmptyTitle(notice, "College scholarships list unavailable"),
                                 body = notice?.message
-                                    ?: "Live scholarship details could not be loaded from arsdcollege.ac.in right now.",
+                                    ?: "Live scholarship details could not be loaded right now.",
                                 actionLabel = notice?.actionLabel ?: "Refresh",
                                 onAction = onRefresh
                             )
                         } else {
                             EmptyOrErrorState(
                                 title = "No matching scholarships",
-                                body = "No scholarships match your course in the list from arsdcollege.ac.in right now.",
+                                body = "No scholarships match your course in the college list right now.",
                                 actionLabel = "Refresh",
                                 onAction = onRefresh
                             )
                         }
                     }
                 }
-                items(shown, key = { "${it.name}|${it.course}|${it.criteria}" }) { item ->
+                itemsIndexed(shown, key = { idx, it -> "sch_${idx}_${it.name}|${it.course}|${it.criteria}" }) { _, item ->
                     val isForCourse = courseTokens.isNotEmpty() && courseTokens.any {
                         CollegeWebsiteClient.normalizeCourseText(item.course).contains(it)
                     }

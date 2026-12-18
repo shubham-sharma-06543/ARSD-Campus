@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -174,7 +174,7 @@ fun CampusLinksScreen(
                 InAppDocument(
                     title = link.title,
                     url = link.url,
-                    sourceLabel = "arsdcollege.ac.in",
+                    sourceLabel = "College Document",
                     kind = DocumentKind.PDF
                 )
             )
@@ -182,7 +182,7 @@ fun CampusLinksScreen(
                 InAppDocument(
                     title = link.title,
                     url = link.url,
-                    sourceLabel = "arsdcollege.ac.in",
+                    sourceLabel = "College Website",
                     kind = DocumentKind.ARTICLE
                 )
             )
@@ -218,7 +218,7 @@ fun CampusLinksScreen(
 
         if ((selectedSection == "ALL" || selectedSection == "FORMS") && filteredForms.isNotEmpty()) {
             item { SectionHeader("Forms, fees & results") }
-            items(filteredForms, key = { "pe_${it.url}" }) { link ->
+            itemsIndexed(filteredForms, key = { idx, it -> "pe_${idx}_${it.url}" }) { _, link ->
                 CleanSurfaceCard {
                     CompactActionRow(
                         title = link.title,
@@ -232,7 +232,7 @@ fun CampusLinksScreen(
 
         if ((selectedSection == "ALL" || selectedSection == "LIBRARY") && filteredLib.isNotEmpty()) {
             item { SectionHeader("Library, question papers & handbooks") }
-            items(filteredLib, key = { "ls_${it.url}" }) { link ->
+            itemsIndexed(filteredLib, key = { idx, it -> "ls_${idx}_${it.url}" }) { _, link ->
                 CleanSurfaceCard {
                     CompactActionRow(
                         title = link.title,
@@ -246,7 +246,7 @@ fun CampusLinksScreen(
 
         if ((selectedSection == "ALL" || selectedSection == "SUPPORT") && filteredSupport.isNotEmpty()) {
             item { SectionHeader("Student support, FAQs & grievances") }
-            items(filteredSupport, key = { "sg_${it.url}" }) { link ->
+            itemsIndexed(filteredSupport, key = { idx, it -> "sg_${idx}_${it.url}" }) { _, link ->
                 CleanSurfaceCard {
                     CompactActionRow(
                         title = link.title,
@@ -304,7 +304,7 @@ fun CampusLinksScreen(
                 if (departmentsNotice != null) {
                     item(key = "dept_notice") { SavedListNotice(departmentsNotice, onRefreshDepartments) }
                 }
-                items(filteredDepts, key = { d -> "dept_${d.url}|${d.name}" }) { dept ->
+                itemsIndexed(filteredDepts, key = { idx, d -> "dept_${idx}_${d.url}|${d.name}" }) { _, dept ->
                     val isMine = courseTokens.isNotEmpty() && courseTokens.any {
                         CollegeWebsiteClient.normalizeCourseText(dept.name).contains(it)
                     }
@@ -320,7 +320,7 @@ fun CampusLinksScreen(
                                     InAppDocument(
                                         title = "Department of ${dept.name}",
                                         url = dept.url,
-                                        sourceLabel = "arsdcollege.ac.in",
+                                        sourceLabel = "College Website",
                                         kind = DocumentKind.ARTICLE
                                     )
                                 )
@@ -333,7 +333,7 @@ fun CampusLinksScreen(
 
         if ((selectedSection == "ALL" || selectedSection == "PORTAL") && filteredPortal.isNotEmpty()) {
             item { SectionHeader("Additional portal pages") }
-            items(filteredPortal, key = { "pl_${it.path}" }) { link ->
+            itemsIndexed(filteredPortal, key = { idx, it -> "pl_${idx}_${it.path}" }) { _, link ->
                 CleanSurfaceCard {
                     CompactActionRow(
                         title = link.title,
