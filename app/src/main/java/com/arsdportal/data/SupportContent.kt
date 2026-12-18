@@ -15,12 +15,12 @@ object SupportContent {
 
     // The medical room, as the college describes it.
     const val MEDICAL_ROOM_WHERE = "Ground floor, beside the Administrative Block"
-    const val MEDICAL_ROOM_HOURS = "9:00 AM to 5:00 PM, on all working days"
+    const val MEDICAL_ROOM_HOURS = "9:00 am to 5:00 pm, on all working days"
     const val MEDICAL_ROOM_STAFF = "The nursing officer on duty"
 
     // Confidential counselling, as the college describes it.
     const val COUNSELLING_DAYS = "Monday, Wednesday and Friday"
-    const val COUNSELLING_TIME = "12:30 PM to 2:30 PM"
+    const val COUNSELLING_TIME = "12:30 pm to 2:30 pm"
     const val COUNSELLING_ROOM = "NSS Room 61"
     const val COUNSELLOR_NAME = "the college counsellor"
     const val COUNSELLOR_EMAIL = "counsellor@arsd.du.ac.in"

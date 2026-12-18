@@ -14,8 +14,8 @@ object LibraryInfo {
     const val E_RESOURCES_PAGE = "https://arsdcollege.ac.in/library-e-resources/"
 
     /** The library's circulation counter hours, from its own services page. */
-    const val CIRCULATION_HOURS = "9:30 AM to 4:30 PM"
-    const val READING_ROOM_HOURS = "9:30 AM to 5:30 PM"
+    const val CIRCULATION_HOURS = "9:30 am to 4:30 pm"
+    const val READING_ROOM_HOURS = "9:30 am to 5:30 pm"
 
     /** Two counters, split by subject, as the library's own page describes them. */
     const val GROUND_FLOOR_COUNTER =
