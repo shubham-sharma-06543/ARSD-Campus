@@ -127,6 +127,8 @@ fun HomeScreen(
 ) {
     val snap = state.snapshot
     val sem = LocalSemanticColors.current
+    // At large text the card titles get a third line instead of an ellipsis.
+    val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
     // The header card's own colours come from the theme, not from alpha over the accent, so a
     // new palette cannot quietly push the words on it below a readable contrast.
     val hero = LocalArsdTheme.current.hero
@@ -862,7 +864,9 @@ fun HomeScreen(
                                             style = MaterialTheme.typography.bodyLarge,
                                             fontWeight = FontWeight.Medium,
                                             color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 2,
+                                            // Three lines at large text: a paper's name cut to
+                                            // "Indian Government a..." identifies nothing.
+                                            maxLines = if (largeText) 3 else 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
@@ -1010,7 +1014,9 @@ fun HomeScreen(
                                         style = MaterialTheme.typography.bodyLarge,
                                         fontWeight = FontWeight.Medium,
                                         color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 2,
+                                        // Three lines at large text, for the same reason as the
+                                        // exam name above.
+                                        maxLines = if (largeText) 3 else 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     val sub = listOf(notice.dateText, notice.attachmentType, notice.source)
