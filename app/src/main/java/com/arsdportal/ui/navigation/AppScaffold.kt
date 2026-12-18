@@ -1151,6 +1151,11 @@ private fun SideNavRail(
                     ) {
                         Icon(
                             imageVector = tabIcon(tab, LocalArsdTheme.current.iconStyle),
+                            // 22dp, not Material's 24: the row icons on the screens above are
+                            // 18 to 20dp, and at 24 a rounded glyph reads a full weight heavier
+                            // than the list it sits under. The touch target is the bar item's,
+                            // still 48dp or more, so nothing gets harder to hit.
+                            modifier = Modifier.size(22.dp),
                             contentDescription = if (count > 0) {
                                 "$label, $count unread notice${if (count == 1) "" else "s"}"
                             } else null
@@ -1269,6 +1274,7 @@ private fun BottomTabBar(
                     ) {
                         Icon(
                             imageVector = tabIcon(tab, LocalArsdTheme.current.iconStyle),
+                            modifier = Modifier.size(22.dp),
                             contentDescription = null,
                             tint = if (selected) {
                                 MaterialTheme.colorScheme.primary
