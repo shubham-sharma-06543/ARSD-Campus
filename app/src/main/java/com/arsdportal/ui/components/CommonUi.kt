@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -309,6 +310,7 @@ fun CompactActionRow(
     subtitle: String? = null,
     icon: ImageVector? = null,
     painter: Painter? = null,
+    tintPainter: Boolean = false,
     trailingText: String? = null,
     /** True when the row opens a screen. Rows that only act pass false and show no chevron. */
     showsChevron: Boolean = true,
@@ -333,12 +335,23 @@ fun CompactActionRow(
             )
             Spacer(Modifier.width(14.dp))
         } else if (painter != null) {
-            Icon(
-                painter = painter,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
-            )
+            if (tintPainter) {
+                Icon(
+                    painter = painter,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+            } else {
+                Image(
+                    painter = painter,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                )
+            }
             Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {
@@ -588,6 +601,16 @@ fun formatRelativeSyncTime(millis: Long): String {
         mins < 24 * 60 -> "Synced ${mins / 60} h ago"
         else -> "Synced " + SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date(millis))
     }
+}
+
+fun formatClockUpdateTime(millis: Long): String {
+    if (millis <= 0L) return ""
+    val now = java.util.Calendar.getInstance()
+    val then = java.util.Calendar.getInstance().apply { timeInMillis = millis }
+    val sameDay = now.get(java.util.Calendar.YEAR) == then.get(java.util.Calendar.YEAR) &&
+        now.get(java.util.Calendar.DAY_OF_YEAR) == then.get(java.util.Calendar.DAY_OF_YEAR)
+    val pattern = if (sameDay) "h:mm a" else "d MMM, h:mm a"
+    return SimpleDateFormat(pattern, Locale.US).format(Date(millis)).lowercase(Locale.US)
 }
 
 private object RemoteThumbnailCache {

@@ -19,12 +19,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Badge
-import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.automirrored.outlined.ContactSupport
+import androidx.compose.material.icons.outlined.AccessibilityNew
+import androidx.compose.material.icons.outlined.CloudQueue
+import androidx.compose.material.icons.outlined.Copyright
 import androidx.compose.material.icons.outlined.Email
-import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.Gavel
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -281,7 +287,7 @@ fun AboutScreen(
             CompactActionRow(
                 title = "Instagram",
                 subtitle = "@btw.shub.544",
-                icon = Icons.Outlined.PhotoCamera,
+                painter = painterResource(id = com.arsdportal.R.drawable.ic_brand_instagram),
                 showsChevron = false,
                 trailingText = "Open",
                 onClick = { openExternalUrl("Instagram", LegalContent.DEVELOPER_INSTAGRAM) }
@@ -290,7 +296,7 @@ fun AboutScreen(
             CompactActionRow(
                 title = "LinkedIn",
                 subtitle = "linkedin.com/in/shubham-sharma-fullstack",
-                icon = Icons.Outlined.Badge,
+                painter = painterResource(id = com.arsdportal.R.drawable.ic_brand_linkedin),
                 showsChevron = false,
                 trailingText = "Open",
                 onClick = { openExternalUrl("LinkedIn", LegalContent.DEVELOPER_LINKEDIN) }
@@ -299,7 +305,7 @@ fun AboutScreen(
             CompactActionRow(
                 title = "GitHub",
                 subtitle = "github.com/shubham-sharma-06543",
-                icon = Icons.Outlined.Code,
+                painter = painterResource(id = com.arsdportal.R.drawable.ic_brand_github),
                 showsChevron = false,
                 trailingText = "Open",
                 onClick = { openExternalUrl("GitHub", LegalContent.DEVELOPER_GITHUB) }
@@ -308,7 +314,7 @@ fun AboutScreen(
             CompactActionRow(
                 title = "Telegram",
                 subtitle = "@shubham-sharma-06543",
-                icon = Icons.Outlined.Forum,
+                painter = painterResource(id = com.arsdportal.R.drawable.ic_brand_telegram),
                 showsChevron = false,
                 trailingText = "Open",
                 onClick = { openExternalUrl("Telegram", LegalContent.DEVELOPER_TELEGRAM) }
@@ -367,54 +373,63 @@ fun AboutScreen(
             CompactActionRow(
                 title = "Terms and Conditions",
                 subtitle = "What this app is, what it does not promise, and your account",
+                icon = Icons.Outlined.Gavel,
                 onClick = onOpenTerms
             )
             SubtleDivider()
             CompactActionRow(
                 title = "Privacy Policy",
                 subtitle = "What stays on your phone, what leaves it, and how to delete it",
+                icon = Icons.Outlined.Lock,
                 onClick = onOpenPrivacy
             )
             SubtleDivider()
             CompactActionRow(
                 title = "Disclaimer",
                 subtitle = "Not an official college app, and where the official record is",
+                icon = Icons.Outlined.Info,
                 onClick = onOpenDisclaimer
             )
             SubtleDivider()
             CompactActionRow(
                 title = "About Us",
                 subtitle = "Who made it, why, and how to reach him",
+                icon = Icons.Outlined.Person,
                 onClick = onOpenAboutUs
             )
             SubtleDivider()
             CompactActionRow(
                 title = "Data and permissions",
                 subtitle = "Every permission this app asks for, why, and what a refusal costs",
+                icon = Icons.Outlined.Security,
                 onClick = onOpenPermissions
             )
             SubtleDivider()
             CompactActionRow(
                 title = "Grievance and contact",
                 subtitle = "What is kept, how to report an issue, and how to reach the developer",
+                icon = Icons.AutoMirrored.Outlined.ContactSupport,
                 onClick = onOpenGrievance
             )
             SubtleDivider()
             CompactActionRow(
                 title = "Third-party services",
                 subtitle = "College sites, GitHub releases and notification delivery",
+                icon = Icons.Outlined.CloudQueue,
                 onClick = onOpenThirdParties
             )
             SubtleDivider()
             CompactActionRow(
                 title = "Accessibility statement",
                 subtitle = "What works with TalkBack and large text, and honest limitations",
+                icon = Icons.Outlined.AccessibilityNew,
                 onClick = onOpenAccessibility
             )
             SubtleDivider()
             CompactActionRow(
                 title = "Copyright and trademark",
                 subtitle = "ARSD College and DU ownership and student project notice",
+                icon = Icons.Outlined.Copyright,
                 onClick = onOpenCopyright
             )
             Spacer(Modifier.height(6.dp))

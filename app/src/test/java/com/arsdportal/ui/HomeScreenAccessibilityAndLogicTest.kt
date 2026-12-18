@@ -17,6 +17,7 @@ import com.arsdportal.data.NoticeCategory
 import com.arsdportal.data.PaperAttendance
 import com.arsdportal.data.Profile
 import com.arsdportal.data.Snapshot
+import com.arsdportal.ui.components.formatClockUpdateTime
 import com.arsdportal.ui.home.HomeScreen
 import com.arsdportal.ui.theme.ArsdCampusTheme
 import org.junit.Assert.assertEquals
@@ -194,5 +195,74 @@ class HomeScreenAccessibilityAndLogicTest {
         }
         avatarNode.config[SemanticsActions.OnClick].action?.invoke()
         assertTrue(openedProfile)
+    }
+
+    @Test
+    fun hiddenHeroRefreshExposesFreshnessDescriptionAndTriggersRefresh() {
+        val syncedAt = System.currentTimeMillis() - 60_000L
+        val expectedSyncedLabel = "Refresh, last updated ${formatClockUpdateTime(syncedAt)}"
+        var syncedRefreshCount = 0
+
+        val syncedActivity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        syncedActivity.setContent {
+            ArsdCampusTheme {
+                HomeScreen(
+                    state = AppUiState(
+                        signedIn = true,
+                        snapshot = Snapshot(
+                            profile = Profile(name = "Aarav"),
+                            fetchedAt = syncedAt
+                        )
+                    ),
+                    onRefresh = { syncedRefreshCount++ },
+                    onSelectTab = {},
+                    onOpenAcademicsTab = {},
+                    onOpenDocument = {}
+                )
+            }
+        }
+        pump()
+
+        val syncedNodes = collectNodes(syncedActivity.window.decorView)
+        val hiddenSyncedRefresh = syncedNodes.first { node ->
+            node.config.contains(SemanticsActions.OnClick) &&
+                node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+                    .any { it == expectedSyncedLabel }
+        }
+        assertFalse(
+            syncedNodes.flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }
+                .any { it.text.startsWith("Updated ") }
+        )
+        hiddenSyncedRefresh.config[SemanticsActions.OnClick].action?.invoke()
+        assertEquals(1, syncedRefreshCount)
+
+        val unsyncedActivity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        unsyncedActivity.setContent {
+            ArsdCampusTheme {
+                HomeScreen(
+                    state = AppUiState(
+                        signedIn = true,
+                        snapshot = Snapshot(
+                            profile = Profile(name = "Aarav"),
+                            fetchedAt = 0L
+                        )
+                    ),
+                    onRefresh = {},
+                    onSelectTab = {},
+                    onOpenAcademicsTab = {},
+                    onOpenDocument = {}
+                )
+            }
+        }
+        pump()
+
+        val unsyncedNodes = collectNodes(unsyncedActivity.window.decorView)
+        assertTrue(
+            unsyncedNodes.any { node ->
+                node.config.contains(SemanticsActions.OnClick) &&
+                    node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+                        .any { it == "Refresh, not synced yet" }
+            }
+        )
     }
 }

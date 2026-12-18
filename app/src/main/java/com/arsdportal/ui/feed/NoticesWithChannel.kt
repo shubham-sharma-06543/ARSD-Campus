@@ -76,6 +76,8 @@ fun NoticesWithChannel(
     onMarkAllRead: () -> Unit,
     onDownloadBytes: (suspend (String, Boolean) -> ByteArray?)? = null,
     startSection: UpdatesSection? = null,
+    selectedSection: UpdatesSection? = null,
+    onSelectSection: ((UpdatesSection) -> Unit)? = null,
     onSectionConsumed: () -> Unit = {},
     onMessage: (String) -> Unit = {}
 ) {
@@ -93,13 +95,28 @@ fun NoticesWithChannel(
             collegeChannelHasPosts = feed?.posts?.isNotEmpty() == true
         )
     }
-    val initial = sections.indexOf(startSection ?: UpdatesSection.OWN).let { if (it >= 0) it else 0 }
+    val initial = sections.indexOf(startSection ?: selectedSection ?: UpdatesSection.OWN).let { if (it >= 0) it else 0 }
     // The section is plain state, not a pager's page: a swipe moves it by exactly one and it stays
-    // there, and nothing can move it on its own.
+    // there, and nothing can move it on its own. Hoisting via selectedSection keeps the active
+    // sub-tab intact when opening a notice/document and pressing Back.
     var current by rememberSaveable { mutableIntStateOf(initial) }
-    val safeCurrent = current.coerceIn(0, sections.lastIndex)
+    val activeIdx = selectedSection?.let { wanted ->
+        sections.indexOf(wanted).takeIf { it >= 0 }
+    } ?: current
+    val safeCurrent = activeIdx.coerceIn(0, sections.lastIndex)
+    val setSectionIndex: (Int) -> Unit = { nextIdx ->
+        val clamped = nextIdx.coerceIn(0, sections.lastIndex)
+        current = clamped
+        onSelectSection?.invoke(sections[clamped])
+    }
     // The request is honoured once, then cleared, so the next visit opens on the default section.
-    LaunchedEffect(startSection) { if (startSection != null) onSectionConsumed() }
+    LaunchedEffect(startSection) {
+        if (startSection != null) {
+            val reqIdx = sections.indexOf(startSection)
+            if (reqIdx >= 0) setSectionIndex(reqIdx)
+            onSectionConsumed()
+        }
+    }
     val swipeThreshold = with(LocalDensity.current) { 72.dp.toPx() }
     // Composite key ("OWN|id" / "COLLEGE|id") avoids ID collisions across channels.
     var openPostKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -147,7 +164,7 @@ fun NoticesWithChannel(
                         .selectable(
                             selected = isSelected,
                             role = Role.Tab,
-                            onClick = { current = index }
+                            onClick = { setSectionIndex(index) }
                         ),
                     shape = MaterialTheme.shapes.small,
                     color = if (isSelected) {
@@ -193,9 +210,9 @@ fun NoticesWithChannel(
                         onDragStart = { dragTotal = 0f },
                         onDragEnd = {
                             if (dragTotal <= -swipeThreshold && safeCurrent < sections.lastIndex) {
-                                current = safeCurrent + 1
+                                setSectionIndex(safeCurrent + 1)
                             } else if (dragTotal >= swipeThreshold && safeCurrent > 0) {
-                                current = safeCurrent - 1
+                                setSectionIndex(safeCurrent - 1)
                             }
                             dragTotal = 0f
                         },

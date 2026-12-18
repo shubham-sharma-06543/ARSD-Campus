@@ -33,7 +33,6 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.outlined.Description
@@ -53,6 +52,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -93,8 +93,8 @@ import com.arsdportal.ui.components.PullRefreshHost
 import com.arsdportal.ui.components.RemoteThumbnailImage
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.SubtleDivider
-import com.arsdportal.ui.components.TappableIconButton
 import com.arsdportal.ui.components.UpdateBannerCard
+import com.arsdportal.ui.components.formatClockUpdateTime
 import com.arsdportal.ui.components.formatPercent
 import com.arsdportal.ui.components.formatRelativeSyncTime
 import com.arsdportal.ui.feed.FeedSection
@@ -305,10 +305,17 @@ fun HomeScreen(
 
             // 1. Editorial Institutional Hero Header
             item {
+                val updatedClock = formatClockUpdateTime(snap.fetchedAt)
+                val hiddenRefreshDescription = if (updatedClock.isNotBlank()) {
+                    "Refresh, last updated $updatedClock"
+                } else {
+                    "Refresh, not synced yet"
+                }
                 val syncPill = when {
-                    state.isOffline -> "Offline · Saved copy"
-                    snap.fetchedAt > 0L -> formatRelativeSyncTime(snap.fetchedAt)
-                    else -> "Saved copy"
+                    state.syncing -> "Updating..."
+                    state.isOffline -> if (updatedClock.isNotBlank()) "Offline · Updated $updatedClock" else "Offline · Saved copy"
+                    updatedClock.isNotBlank() -> "Updated $updatedClock"
+                    else -> "Not synced yet"
                 }
                 Box(
                     modifier = Modifier
@@ -325,7 +332,7 @@ fun HomeScreen(
                         .semantics {
                             customActions = listOf(
                                 CustomAccessibilityAction("Refresh college records") {
-                                    onRefresh()
+                                    if (!state.syncing) onRefresh()
                                     true
                                 },
                                 CustomAccessibilityAction("Open Attendance") {
@@ -343,6 +350,24 @@ fun HomeScreen(
                             )
                         }
                 ) {
+                    // Visually hidden TalkBack-focusable refresh node: invisible to sighted users
+                    // while keeping a full 48dp focus target with live sync freshness for TalkBack.
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .size(48.dp)
+                            .alpha(0f)
+                            .clickable(
+                                enabled = !state.syncing,
+                                role = Role.Button,
+                                onClickLabel = "Refresh college records"
+                            ) {
+                                onRefresh()
+                            }
+                            .semantics {
+                                contentDescription = hiddenRefreshDescription
+                            }
+                    )
                     Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
                         val photo = rememberProfileBitmap(state.hasPhoto, signature = false)
                         val initials = snap.profile.name.trim()
@@ -421,31 +446,24 @@ fun HomeScreen(
                                     )
                                 }
                             }
-                            Spacer(Modifier.width(Spacing.insideCard))
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f)
-                            ) {
-                                TappableIconButton(onClick = onRefresh, enabled = !state.syncing) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Refresh,
-                                        contentDescription = "Refresh college records",
-                                        tint = MaterialTheme.colorScheme.onPrimary
-                                    )
-                                }
-                            }
                         }
                         Spacer(Modifier.height(10.dp))
-                        Surface(
-                            shape = MaterialTheme.shapes.extraSmall,
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.14f)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
                         ) {
-                            Text(
-                                text = syncPill,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
+                            Surface(
+                                shape = MaterialTheme.shapes.extraSmall,
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f),
+                                modifier = Modifier.clearAndSetSemantics { }
+                            ) {
+                                Text(
+                                    text = syncPill,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
                         }
                     }
                 }

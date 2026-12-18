@@ -32,7 +32,10 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -344,18 +347,21 @@ fun ProfileScreen(
                     CompactActionRow(
                         title = "Privacy Policy",
                         subtitle = "What is kept on your phone, what leaves it, and how to delete it",
+                        icon = Icons.Filled.Lock,
                         onClick = onOpenPrivacy
                     )
                     SubtleDivider()
                     CompactActionRow(
                         title = "Terms and Conditions",
                         subtitle = "What this app is for, and what it does not promise",
+                        icon = Icons.Filled.Gavel,
                         onClick = onOpenTerms
                     )
                     SubtleDivider()
                     CompactActionRow(
                         title = "Disclaimer",
                         subtitle = "Not an official college app, and where the official record is",
+                        icon = Icons.Filled.Info,
                         onClick = onOpenDisclaimer
                     )
                     SubtleDivider()

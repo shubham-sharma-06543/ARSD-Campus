@@ -23,9 +23,11 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.AccountBalance
-import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenu
@@ -54,6 +56,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -66,6 +69,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.arsdportal.AcademicsTab
@@ -79,6 +84,7 @@ import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.CollegeWebsiteClient
 import com.arsdportal.data.DataFreshness
 import com.arsdportal.data.InAppDocument
+import com.arsdportal.data.LegalContent
 import com.arsdportal.PdfExportOutcome
 import com.arsdportal.data.QuestionPaperItem
 import com.arsdportal.data.StudyNoteItem
@@ -198,8 +204,9 @@ fun MainAppScaffold(
         // The tab is the key: a different tab straight after another is allowed.
         if (activation.allow(key = "tab:" + tab.name)) onSelectPrimaryTab(tab)
     }
-    // Which section of Updates a "View all" asked for. It is used once, then dropped, so opening
-    // the tab by hand lands on its own default rather than on the last thing a card asked for.
+    // Keeps the active Updates sub-tab when opening a notice/document and pressing Back,
+    // while still honoring one-shot "View all" navigation from Home.
+    var activeUpdatesSection by rememberSaveable { mutableStateOf(com.arsdportal.ui.feed.UpdatesSection.OWN) }
     var requestedUpdatesSection by rememberSaveable { mutableStateOf<String?>(null) }
     val selectAcademicsTabOnce: (AcademicsTab) -> Unit = { tab ->
         if (activation.allow(key = "academics:" + tab.name)) onSelectAcademicsTab(tab)
@@ -234,8 +241,10 @@ fun MainAppScaffold(
     }
     val activeTab = route.parentTab
     val showBack = state.isSecondaryRoute
-    val isTablet = LocalConfiguration.current.screenWidthDp >= 600
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val isTablet = screenWidthDp >= 600
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val toolbarColor = MaterialTheme.colorScheme.surface.toArgb()
     var quickLinksMenuOpen by rememberSaveable { mutableStateOf(false) }
 
@@ -320,24 +329,96 @@ fun MainAppScaffold(
                                     )
                                 }
                             ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.School,
-                                    contentDescription = "Open DU Samarth portal"
+                                Image(
+                                    painter = painterResource(id = R.drawable.ic_brand_samarth),
+                                    contentDescription = "Open DU Samarth portal",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(26.dp)
+                                        .clip(CircleShape)
                                 )
+                            }
+                            if (screenWidthDp >= 360) {
+                                TappableIconButton(
+                                    onClick = {
+                                        openInCustomTabOrBrowser(
+                                            context,
+                                            CollegeWebsiteClient.ARSD_CAMPUS_UPDATES_TELEGRAM_URL,
+                                            toolbarColor,
+                                            onMessage
+                                        )
+                                    }
+                                ) {
+                                    Image(
+                                        painter = painterResource(id = R.drawable.ic_brand_telegram),
+                                        contentDescription = "Open ARSD Campus Updates on Telegram",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(26.dp)
+                                            .clip(CircleShape)
+                                    )
+                                }
+                                TappableIconButton(
+                                    onClick = {
+                                        openInCustomTabOrBrowser(
+                                            context,
+                                            CollegeWebsiteClient.WHATSAPP_CHANNEL_URL,
+                                            toolbarColor,
+                                            onMessage
+                                        )
+                                    }
+                                ) {
+                                    Image(
+                                        painter = painterResource(id = R.drawable.ic_brand_whatsapp),
+                                        contentDescription = "Open ARSD WhatsApp channel",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(26.dp)
+                                            .clip(CircleShape)
+                                    )
+                                }
+                            }
+                            if (screenWidthDp >= 420) {
+                                TappableIconButton(
+                                    onClick = {
+                                        openInCustomTabOrBrowser(
+                                            context,
+                                            CollegeWebsiteClient.ARSD_DIGITAL_INSTAGRAM_URL,
+                                            toolbarColor,
+                                            onMessage
+                                        )
+                                    }
+                                ) {
+                                    Image(
+                                        painter = painterResource(id = R.drawable.ic_brand_instagram),
+                                        contentDescription = "Open ARSD DIGITAL on Instagram",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(26.dp)
+                                            .clip(CircleShape)
+                                    )
+                                }
                             }
                             Box {
                                 TappableIconButton(
                                     onClick = { quickLinksMenuOpen = true }
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Outlined.Forum,
-                                        contentDescription = "Official portals and channels"
+                                        imageVector = Icons.Outlined.MoreVert,
+                                        contentDescription = "Official portals, channels and developer menu"
                                     )
                                 }
                                 DropdownMenu(
                                     expanded = quickLinksMenuOpen,
                                     onDismissRequest = { quickLinksMenuOpen = false }
                                 ) {
+                                    Text(
+                                        text = "Portals & Official Sites",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                                    )
                                     DropdownMenuItem(
                                         text = {
                                             Column {
@@ -380,21 +461,62 @@ fun MainAppScaffold(
                                                 Text("slc.uod.ac.in", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                         },
-                                        leadingIcon = { Icon(Icons.Outlined.School, contentDescription = null) },
+                                        leadingIcon = {
+                                            Image(
+                                                painter = painterResource(id = R.drawable.ic_brand_samarth),
+                                                contentDescription = null,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.size(24.dp).clip(CircleShape)
+                                            )
+                                        },
                                         onClick = {
                                             quickLinksMenuOpen = false
                                             openInCustomTabOrBrowser(context, CollegeWebsiteClient.DU_SAMARTH_URL, toolbarColor, onMessage)
                                         }
                                     )
                                     HorizontalDivider()
+                                    Text(
+                                        text = "Updates & Student Groups",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                                    )
                                     DropdownMenuItem(
                                         text = {
                                             Column {
-                                                Text("Telegram Channel", style = MaterialTheme.typography.bodyMedium)
+                                                Text("ARSD Campus Updates", style = MaterialTheme.typography.bodyMedium)
+                                                Text("Telegram updates group", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        },
+                                        leadingIcon = {
+                                            Image(
+                                                painter = painterResource(id = R.drawable.ic_brand_telegram),
+                                                contentDescription = null,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.size(24.dp).clip(CircleShape)
+                                            )
+                                        },
+                                        onClick = {
+                                            quickLinksMenuOpen = false
+                                            openInCustomTabOrBrowser(context, CollegeWebsiteClient.ARSD_CAMPUS_UPDATES_TELEGRAM_URL, toolbarColor, onMessage)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text("ARSD Telegram Channel", style = MaterialTheme.typography.bodyMedium)
                                                 Text("Official updates channel", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                         },
-                                        leadingIcon = { Icon(Icons.Outlined.Forum, contentDescription = null) },
+                                        leadingIcon = {
+                                            Image(
+                                                painter = painterResource(id = R.drawable.ic_brand_telegram),
+                                                contentDescription = null,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.size(24.dp).clip(CircleShape)
+                                            )
+                                        },
                                         onClick = {
                                             quickLinksMenuOpen = false
                                             openInCustomTabOrBrowser(context, CollegeWebsiteClient.TELEGRAM_CHANNEL_URL, toolbarColor, onMessage)
@@ -403,22 +525,179 @@ fun MainAppScaffold(
                                     DropdownMenuItem(
                                         text = {
                                             Column {
-                                                Text("WhatsApp Channel", style = MaterialTheme.typography.bodyMedium)
+                                                Text("ARSD WhatsApp Channel", style = MaterialTheme.typography.bodyMedium)
                                                 Text("Official WhatsApp updates", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                         },
-                                        leadingIcon = { Icon(Icons.Outlined.Link, contentDescription = null) },
+                                        leadingIcon = {
+                                            Image(
+                                                painter = painterResource(id = R.drawable.ic_brand_whatsapp),
+                                                contentDescription = null,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.size(24.dp).clip(CircleShape)
+                                            )
+                                        },
                                         onClick = {
                                             quickLinksMenuOpen = false
                                             openInCustomTabOrBrowser(context, CollegeWebsiteClient.WHATSAPP_CHANNEL_URL, toolbarColor, onMessage)
                                         }
                                     )
-                                    HorizontalDivider()
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text("ARSD DIGITAL Helpdesk", style = MaterialTheme.typography.bodyMedium)
+                                                Text("WhatsApp helpdesk group", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        },
+                                        leadingIcon = {
+                                            Image(
+                                                painter = painterResource(id = R.drawable.ic_brand_whatsapp),
+                                                contentDescription = null,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.size(24.dp).clip(CircleShape)
+                                            )
+                                        },
+                                        onClick = {
+                                            quickLinksMenuOpen = false
+                                            openInCustomTabOrBrowser(context, CollegeWebsiteClient.HELPDESK_WHATSAPP_GROUP_URL, toolbarColor, onMessage)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text("ARSD DIGITAL", style = MaterialTheme.typography.bodyMedium)
+                                                Text("@arsd_digital on Instagram", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        },
+                                        leadingIcon = {
+                                            Image(
+                                                painter = painterResource(id = R.drawable.ic_brand_instagram),
+                                                contentDescription = null,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.size(24.dp).clip(CircleShape)
+                                            )
+                                        },
+                                        onClick = {
+                                            quickLinksMenuOpen = false
+                                            openInCustomTabOrBrowser(context, CollegeWebsiteClient.ARSD_DIGITAL_INSTAGRAM_URL, toolbarColor, onMessage)
+                                        }
+                                    )
                                     DropdownMenuItem(
                                         text = { Text("All Campus Links", style = MaterialTheme.typography.bodyMedium) },
+                                        leadingIcon = { Icon(Icons.Outlined.Link, contentDescription = null) },
                                         onClick = {
                                             quickLinksMenuOpen = false
                                             navigateOnce(AppRoute.CampusLinks)
+                                        }
+                                    )
+                                    HorizontalDivider()
+                                    Text(
+                                        text = "Developer · Shubham Sharma",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text("Developer Portfolio", style = MaterialTheme.typography.bodyMedium)
+                                                Text("shubham-sharma-06543.github.io", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        },
+                                        leadingIcon = { Icon(Icons.Outlined.Language, contentDescription = null) },
+                                        onClick = {
+                                            quickLinksMenuOpen = false
+                                            openInCustomTabOrBrowser(context, LegalContent.DEVELOPER_PORTFOLIO, toolbarColor, onMessage)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text("Developer Instagram", style = MaterialTheme.typography.bodyMedium)
+                                                Text("@btw.shub.544", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        },
+                                        leadingIcon = {
+                                            Image(
+                                                painter = painterResource(id = R.drawable.ic_brand_instagram),
+                                                contentDescription = null,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.size(24.dp).clip(CircleShape)
+                                            )
+                                        },
+                                        onClick = {
+                                            quickLinksMenuOpen = false
+                                            openInCustomTabOrBrowser(context, LegalContent.DEVELOPER_INSTAGRAM, toolbarColor, onMessage)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text("Developer LinkedIn", style = MaterialTheme.typography.bodyMedium)
+                                                Text("in/shubham-sharma-fullstack", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        },
+                                        leadingIcon = {
+                                            Image(
+                                                painter = painterResource(id = R.drawable.ic_brand_linkedin),
+                                                contentDescription = null,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.size(24.dp).clip(CircleShape)
+                                            )
+                                        },
+                                        onClick = {
+                                            quickLinksMenuOpen = false
+                                            openInCustomTabOrBrowser(context, LegalContent.DEVELOPER_LINKEDIN, toolbarColor, onMessage)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text("Developer GitHub", style = MaterialTheme.typography.bodyMedium)
+                                                Text("github.com/shubham-sharma-06543", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        },
+                                        leadingIcon = {
+                                            Image(
+                                                painter = painterResource(id = R.drawable.ic_brand_github),
+                                                contentDescription = null,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.size(24.dp).clip(CircleShape)
+                                            )
+                                        },
+                                        onClick = {
+                                            quickLinksMenuOpen = false
+                                            openInCustomTabOrBrowser(context, LegalContent.DEVELOPER_GITHUB, toolbarColor, onMessage)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text("Email Developer", style = MaterialTheme.typography.bodyMedium)
+                                                Text(LegalContent.DEVELOPER_ADDRESS, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        },
+                                        leadingIcon = { Icon(Icons.Outlined.Email, contentDescription = null) },
+                                        onClick = {
+                                            quickLinksMenuOpen = false
+                                            val mailIntent = android.content.Intent(
+                                                android.content.Intent.ACTION_SENDTO,
+                                                android.net.Uri.parse(LegalContent.DEVELOPER_EMAIL)
+                                            )
+                                            val opened = runCatching { context.startActivity(mailIntent) }.isSuccess
+                                            if (!opened) {
+                                                clipboard.setText(AnnotatedString(LegalContent.DEVELOPER_ADDRESS))
+                                                onMessage("No email app found. Email copied: ${LegalContent.DEVELOPER_ADDRESS}")
+                                            }
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("About Developer & App", style = MaterialTheme.typography.bodyMedium) },
+                                        leadingIcon = { Icon(Icons.Outlined.Person, contentDescription = null) },
+                                        onClick = {
+                                            quickLinksMenuOpen = false
+                                            navigateOnce(AppRoute.About)
                                         }
                                     )
                                 }
@@ -518,6 +797,9 @@ fun MainAppScaffold(
                     onOpenUpdates = { section ->
                         if (activation.allow(key = "tab:" + PrimaryTab.NOTICES.name)) {
                             requestedUpdatesSection = section
+                            runCatching {
+                                com.arsdportal.ui.feed.UpdatesSection.valueOf(section)
+                            }.getOrNull()?.let { activeUpdatesSection = it }
                             onSelectPrimaryTab(PrimaryTab.NOTICES)
                         }
                     },
@@ -586,6 +868,8 @@ fun MainAppScaffold(
                             com.arsdportal.ui.feed.UpdatesSection.valueOf(name)
                         }.getOrNull()
                     },
+                    selectedSection = activeUpdatesSection,
+                    onSelectSection = { activeUpdatesSection = it },
                     onSectionConsumed = { requestedUpdatesSection = null },
                     onMessage = onMessage
                 )

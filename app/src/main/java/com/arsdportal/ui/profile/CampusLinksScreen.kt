@@ -10,10 +10,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,7 +59,8 @@ internal data class OfficialLink(
     val url: String,
     val inAppArticle: Boolean = false,
     val authenticatedPortal: Boolean = false,
-    val externalBrowserOnly: Boolean = false
+    val externalBrowserOnly: Boolean = false,
+    val brandDrawable: Int? = null
 )
 
 private val nativePortalPaths = setOf(
@@ -84,14 +86,17 @@ internal val libraryAndStudyLinks = listOf(
 )
 
 private val portalAndExamLinks = listOf(
-    OfficialLink("ARSD College Website", "Official college website (arsdcollege.ac.in)", CollegeWebsiteClient.BASE_SITE, externalBrowserOnly = true),
+    OfficialLink("ARSD College Website", "Official college website (arsdcollege.ac.in)", CollegeWebsiteClient.BASE_SITE, externalBrowserOnly = true, brandDrawable = R.drawable.arsd_college_crest),
     OfficialLink("ARSD Student Portal", "Official ARSD student portal login", CollegeWebsiteClient.ARSD_STUDENT_PORTAL_URL, externalBrowserOnly = true),
     OfficialLink("Online Fee Payment", "Pay college fees via bank/UPI in browser tab", CollegeWebsiteClient.ARSD_FEE_PAYMENT_URL, externalBrowserOnly = true),
     OfficialLink("DU Official Results", "Check semester statement of marks", CollegeWebsiteClient.DU_RESULTS_URL),
-    OfficialLink("DU Samarth Student Portal", "Admit cards, exam forms & marksheets", CollegeWebsiteClient.DU_SAMARTH_URL, externalBrowserOnly = true),
+    OfficialLink("DU Samarth Student Portal", "Admit cards, exam forms & marksheets", CollegeWebsiteClient.DU_SAMARTH_URL, externalBrowserOnly = true, brandDrawable = R.drawable.ic_brand_samarth),
     OfficialLink("DU Revaluation Portal", "Apply for re-evaluation or rechecking", CollegeWebsiteClient.DU_REVALUATION_URL),
-    OfficialLink("ARSD Telegram Channel", "Official college updates on Telegram", CollegeWebsiteClient.TELEGRAM_CHANNEL_URL, externalBrowserOnly = true),
-    OfficialLink("ARSD WhatsApp Channel", "Official college updates on WhatsApp", CollegeWebsiteClient.WHATSAPP_CHANNEL_URL, externalBrowserOnly = true),
+    OfficialLink("ARSD Campus Updates (Telegram)", "Telegram group chat (ARSD Campus Updates)", CollegeWebsiteClient.ARSD_CAMPUS_UPDATES_TELEGRAM_URL, externalBrowserOnly = true, brandDrawable = R.drawable.ic_brand_telegram),
+    OfficialLink("ARSD Telegram Channel", "Official college updates on Telegram", CollegeWebsiteClient.TELEGRAM_CHANNEL_URL, externalBrowserOnly = true, brandDrawable = R.drawable.ic_brand_telegram),
+    OfficialLink("ARSD WhatsApp Channel", "Official college updates on WhatsApp", CollegeWebsiteClient.WHATSAPP_CHANNEL_URL, externalBrowserOnly = true, brandDrawable = R.drawable.ic_brand_whatsapp),
+    OfficialLink("ARSD DIGITAL Helpdesk", "WhatsApp helpdesk group chat", CollegeWebsiteClient.HELPDESK_WHATSAPP_GROUP_URL, externalBrowserOnly = true, brandDrawable = R.drawable.ic_brand_whatsapp),
+    OfficialLink("ARSD DIGITAL (Instagram)", "@arsd_digital on Instagram", CollegeWebsiteClient.ARSD_DIGITAL_INSTAGRAM_URL, externalBrowserOnly = true, brandDrawable = R.drawable.ic_brand_instagram),
     OfficialLink("Update Basic Details", "Edit portal contact/basic details", "https://arsdcollege.in/Internet/Student/Update_Mandatory_Basic_Details.aspx", authenticatedPortal = true),
     OfficialLink("Change Portal Password", "Update your student portal password", "https://arsdcollege.in/Internet/Student/Change_Password.aspx", authenticatedPortal = true)
 )
@@ -235,7 +240,8 @@ fun CampusLinksScreen(
                     CompactActionRow(
                         title = link.title,
                         subtitle = link.detail,
-                        icon = Icons.Filled.AccountBalance,
+                        icon = if (link.brandDrawable == null) Icons.Filled.AccountBalance else null,
+                        painter = link.brandDrawable?.let { painterResource(it) },
                         onClick = { openLink(link) }
                     )
                 }
@@ -352,6 +358,7 @@ fun CampusLinksScreen(
                     CompactActionRow(
                         title = link.title,
                         subtitle = "Opens inside the app, already signed in",
+                        icon = Icons.Filled.Public,
                         onClick = { onOpenWebPortal(link.title, PortalClient.URL_STUDENT + link.path, true) }
                     )
                 }

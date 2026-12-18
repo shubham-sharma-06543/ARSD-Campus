@@ -17,6 +17,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -81,12 +84,14 @@ fun HelpAndFeedbackCard() {
         CompactActionRow(
             title = "Report a problem or send feedback",
             subtitle = "Write what happened. It opens your email app with the details filled in.",
+            icon = Icons.Outlined.BugReport,
             onClick = { showReport = true }
         )
         SubtleDivider()
         CompactActionRow(
             title = "The project on GitHub",
             subtitle = "Read the code and the change list, or open an issue there. Posting on GitHub needs a GitHub account.",
+            painter = painterResource(id = com.arsdportal.R.drawable.ic_brand_github),
             onClick = {
                 val opened = runCatching { uriHandler.openUri(AppUpdater.REPO_URL) }.isSuccess
                 if (!opened) {

@@ -1,5 +1,15 @@
 # Changelog
 
+## [4.1.3] - 2026-12-18 (Community Links, Brand Icons, TalkBack Refresh & Notices Fix)
+
+### Fixed
+- **Notices tab stays selected after reading a notice**: Opening a notice or PDF from Updates -> Notices and pressing Back no longer switches back to the first Updates channel tab.
+- **Home Hero freshness chip & TalkBack refresh**: Removed the visible circular Refresh button from the Home Hero card for a cleaner visual header while keeping a visually hidden, TalkBack-focusable 48 dp Refresh control announcing the exact last updated time (`Refresh, last updated ...` / `Refresh, not synced yet`) alongside a non-truncating right-aligned `Updated` pill and existing pull-to-refresh.
+
+### Added
+- **Top Bar brand badges & expanded Portals, Channels and Developer menu**: Added custom vector icons for DU Samarth, Telegram, WhatsApp, Instagram, LinkedIn and GitHub, integrated **ARSD Campus Updates** (`t.me`), **ARSD DIGITAL Helpdesk** (`WhatsApp Group`), and **ARSD DIGITAL** (`@arsd_digital` on Instagram), and added Shubham Sharma's developer links right inside the quick-access menu.
+- **Consistent icons across You, Settings, About, Campus Links, Help & Diagnostics**, making every list row scannable at a glance.
+
 ## [4.1.2] - 2026-12-18 (ARSD College Crest Icon & Developer Links)
 
 ### Changed

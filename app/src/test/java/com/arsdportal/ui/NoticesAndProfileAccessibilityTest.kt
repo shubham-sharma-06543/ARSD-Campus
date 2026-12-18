@@ -3,6 +3,9 @@ package com.arsdportal.ui
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -224,5 +227,50 @@ class NoticesAndProfileAccessibilityTest {
         assertTrue(text.contains("@btw.shub.544"))
         assertTrue(text.contains("linkedin.com/in/shubham-sharma-fullstack"))
         assertTrue(text.contains(LegalContent.DEVELOPER_ADDRESS))
+    }
+
+    @Test
+    fun noticesWithChannel_keepsSelectedNoticesTabAcrossChildDisposal() {
+        var viewingNotice by mutableStateOf(false)
+        var selectedSection by mutableStateOf(UpdatesSection.OWN)
+
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val activity = controller.get()
+        activity.setContent {
+            ArsdCampusTheme {
+                if (!viewingNotice) {
+                    NoticesWithChannel(
+                        state = AppUiState(signedIn = true),
+                        onRefresh = {},
+                        onQueryChange = {},
+                        onCategoryChange = {},
+                        onOpenNotice = {},
+                        onMarkAllRead = {},
+                        selectedSection = selectedSection,
+                        onSelectSection = { selectedSection = it }
+                    )
+                }
+            }
+        }
+        pump()
+
+        val initialNodes = collectNodes(activity.window.decorView)
+        val noticesTab = initialNodes.first { node ->
+            node.config.contains(SemanticsActions.OnClick) &&
+                node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == "Notices" }
+        }
+        noticesTab.config[SemanticsActions.OnClick].action?.invoke()
+        pump()
+        assertEquals(UpdatesSection.WEBSITE, selectedSection)
+
+        viewingNotice = true
+        pump()
+        viewingNotice = false
+        pump()
+
+        val restoredNoticesTab = collectNodes(activity.window.decorView).first { node ->
+            node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == "Notices" }
+        }
+        assertEquals(true, restoredNoticesTab.config.getOrNull(SemanticsProperties.Selected))
     }
 }

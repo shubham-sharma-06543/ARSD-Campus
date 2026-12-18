@@ -26,6 +26,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -240,7 +243,6 @@ fun SettingsScreen(
             SubtleDivider()
             // The notification state belongs with the other settings, not on the You tab. What it
             // shows is the phone's own permission, because that is what actually decides.
-            val ctx = LocalContext.current
             CompactActionRow(
                 title = "Notifications",
                 subtitle = if (notificationsOn) {
@@ -248,15 +250,8 @@ fun SettingsScreen(
                 } else {
                     "Off. Tap to turn them on in the phone's settings."
                 },
-                onClick = {
-                    val intent = android.content.Intent(
-                        android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS
-                    ).apply {
-                        putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)
-                        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    runCatching { ctx.startActivity(intent) }
-                }
+                icon = Icons.Outlined.NotificationsActive,
+                onClick = { openAppSettings() }
             )
             SubtleDivider()
             AccessibleSwitchRow(
@@ -465,6 +460,7 @@ fun SettingsScreen(
                 // off is the part that reassures him: what stays. The row says the short truth
                 // and the confirm dialog, which has room, carries the whole list.
                 subtitle = "Removes saved college pages and downloaded documents.",
+                icon = Icons.Outlined.DeleteSweep,
                 onClick = { confirmClear = true }
             )
         }
