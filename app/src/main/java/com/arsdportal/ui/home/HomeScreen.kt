@@ -424,11 +424,14 @@ fun HomeScreen(
                                 Spacer(Modifier.width(12.dp))
                             }
                             Column(Modifier.weight(1f)) {
+                                // Wraps, like every other name in the app. At 1.5x this line
+                                // used to end in "Col...", and the college's own name cut in
+                                // half is the first thing anyone sees.
                                 Text(
                                     text = "Atma Ram Sanatan Dharma College",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = hero.onHeroMuted,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Spacer(Modifier.height(2.dp))

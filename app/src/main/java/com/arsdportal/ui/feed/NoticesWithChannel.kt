@@ -4,7 +4,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -66,6 +68,7 @@ import com.arsdportal.ui.notices.NoticesScreen
  * A section is chosen from outside through [startSection], which is how a "View all" on Home lands
  * on the section it came from instead of the default.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NoticesWithChannel(
     state: AppUiState,
@@ -136,27 +139,21 @@ fun NoticesWithChannel(
     Column(Modifier.fillMaxSize()) {
         // A row of buttons rather than a fixed tab strip. A fixed strip divides the width into
         // equal parts whatever the words need, so at a larger text size it cut the labels in half
-        // ("Update / s", "Comin / g Soon"). These buttons take the width their words need, the row
-        // scrolls when they do not all fit, and each one carries the tab role and its own selected
-        // state, so the section a student is on is announced with its position.
-        val sectionRow = rememberLazyListState()
-        LaunchedEffect(safeCurrent, sections.size) {
-            val info = sectionRow.layoutInfo
-            val item = info.visibleItemsInfo.firstOrNull { it.index == safeCurrent }
-            val fullyVisible = item != null &&
-                item.offset >= info.viewportStartOffset &&
-                item.offset + item.size <= info.viewportEndOffset
-            if (!fullyVisible) sectionRow.animateScrollToItem(safeCurrent)
-        }
-        LazyRow(
-            state = sectionRow,
+        // ("Update / s", "Comin / g Soon"). These buttons take the width their words need.
+        //
+        // They wrap onto a second line when they do not all fit, rather than scrolling: at 320dp
+        // with 1.5x text the third section sat off the right edge with only half a chip showing,
+        // and a section a student cannot see is a section they will not find. Wrapping keeps all
+        // of them on screen at every width and text size, and needs no swipe to discover.
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .selectableGroup(),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .selectableGroup()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            itemsIndexed(sections, key = { _, section -> section.name }) { index, section ->
+            sections.forEachIndexed { index, section ->
                 val isSelected = safeCurrent == index
                 Surface(
                     modifier = Modifier

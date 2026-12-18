@@ -47,7 +47,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -1221,6 +1224,37 @@ internal fun BottomTabBar(
     onSelect: (PrimaryTab) -> Unit
 ) {
     Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
+        // The label's own scale: capped at 1.2x, and then stepped down if even that will not fit
+        // five names across this phone. Measured rather than guessed, on the longest name, so a
+        // narrow phone gets a slightly smaller label instead of a word broken in half.
+        val labelMeasurer = rememberTextMeasurer()
+        val labelStyle = MaterialTheme.typography.labelSmall
+        val barFontScale = LocalDensity.current.fontScale
+        val longestLabel = stringResource(R.string.tab_attendance)
+        val screenWidth = LocalConfiguration.current.screenWidthDp.dp
+        val labelScale = with(LocalDensity.current) {
+            val width = screenWidth.toPx()
+            if (width <= 0f) {
+                barFontScale.coerceAtMost(1.2f)
+            } else {
+                // 4% of headroom: the measurer and the drawn text disagree by about a
+                // character at the edge, and a label that fits in theory still wraps on screen.
+                val perItem = (width - 4.dp.toPx() - 8.dp.toPx()) / 5f * 0.96f
+                val ceiling = barFontScale.coerceAtMost(1.2f)
+                var candidate = ceiling
+                while (candidate > 0.7f) {
+                    val measured = labelMeasurer.measure(
+                        text = longestLabel,
+                        style = labelStyle,
+                        density = Density(this.density, fontScale = candidate),
+                        maxLines = 1
+                    )
+                    if (measured.size.width <= perItem) break
+                    candidate -= 0.05f
+                }
+                candidate.coerceAtLeast(0.7f)
+            }
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1284,6 +1318,19 @@ internal fun BottomTabBar(
                         )
                     }
                     Spacer(Modifier.height(4.dp))
+                    // A navigation label is furniture, not body text: it grows with the text
+                    // setting up to about 1.2x and stops there. Above that, five names across a
+                    // phone cannot fit, and the only ways to fit them are to break a word in half
+                    // ("Attendan/ce") or to abbreviate it - both worse for the low-vision student
+                    // this setting exists for than a label that stops growing. The screen above
+                    // keeps scaling in full; only this fixed strip is capped.
+                    val barDensity = LocalDensity.current
+                    CompositionLocalProvider(
+                        LocalDensity provides Density(
+                            density = barDensity.density,
+                            fontScale = labelScale
+                        )
+                    ) {
                     Text(
                         text = label,
                         style = MaterialTheme.typography.labelSmall,
@@ -1298,6 +1345,7 @@ internal fun BottomTabBar(
                         softWrap = true,
                         textAlign = TextAlign.Center
                     )
+                    }
                 }
             }
         }
