@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.arsdportal.AcademicsTab
 import com.arsdportal.AppUiState
 import com.arsdportal.PdfExportOutcome
 import com.arsdportal.PrimaryTab
@@ -46,6 +47,7 @@ import com.arsdportal.data.Profile
 import com.arsdportal.data.Snapshot
 import com.arsdportal.data.ThemeFamily
 import com.arsdportal.data.ThemeMode
+import com.arsdportal.ui.academics.AcademicsScreen
 import com.arsdportal.ui.academics.ExamsTab
 import com.arsdportal.ui.academics.TimetableTab
 import com.arsdportal.ui.attendance.AttendanceListScreen
@@ -787,6 +789,49 @@ class RenderDirect {
             )
         }
     }
+
+    /**
+     * The whole Academics screen, not a single tab, so the section row is in the picture. Each tab
+     * gets its own render because the row shows which one is selected.
+     */
+    private fun academicsDarkTab(name: String, tab: AcademicsTab) =
+        render(name, ThemeMode.DARK, family = ThemeFamily.MONSOON, heightFactor = 3f) {
+            AppFrame("Academics", PrimaryTab.ACADEMICS) {
+                AcademicsScreen(
+                    state = demoState.copy(academicsTab = tab),
+                    onSelectSubTab = {},
+                    onUpsertSlot = { _, _, _, _, _, _, _, _ -> },
+                    onDeleteSlot = {},
+                    onImportTimetable = { false },
+                    onRefreshPortal = {},
+                    onRefreshExams = {},
+                    onRefreshDeptTimetables = {},
+                    onOpenDocument = {},
+                    onMessage = {}
+                )
+            }
+        }
+
+    @Test
+    fun academicsDarkMarks() = academicsDarkTab("academics-dark-marks", AcademicsTab.MARKS)
+
+    @Test
+    fun academicsDarkPapers() = academicsDarkTab("academics-dark-papers", AcademicsTab.PAPERS)
+
+    @Test
+    fun academicsDarkTimetable() = academicsDarkTab("academics-dark-timetable", AcademicsTab.TIMETABLE)
+
+    @Test
+    fun academicsDarkSyllabus() = academicsDarkTab("academics-dark-syllabus", AcademicsTab.SYLLABI)
+
+    @Test
+    fun academicsDarkStudy() = academicsDarkTab("academics-dark-study", AcademicsTab.STUDY)
+
+    @Test
+    fun academicsDarkExams() = academicsDarkTab("academics-dark-exams", AcademicsTab.EXAMS)
+
+    @Test
+    fun academicsDarkAuto() = academicsDarkTab("academics-dark-auto", AcademicsTab.AUTO_TIMETABLE)
 
     @Test
     fun academicsDarkTall() =
