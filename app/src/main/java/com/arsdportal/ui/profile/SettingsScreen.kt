@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +62,8 @@ import com.arsdportal.ui.components.PortalStatusBanners
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.formatRelativeSyncTime
+import com.arsdportal.ui.theme.ThemeModeRow
+import com.arsdportal.ui.theme.ThemeSwatchRow
 
 /**
  * Settings, and the only way in: one row on the You tab.
@@ -71,6 +75,8 @@ import com.arsdportal.ui.components.formatRelativeSyncTime
 fun SettingsScreen(
     state: AppUiState,
     onSetThemeMode: (ThemeMode) -> Unit,
+    onSetThemeFamily: (com.arsdportal.data.ThemeFamily) -> Unit = {},
+    onOpenThemeGallery: () -> Unit = {},
     onSetHighContrast: (Boolean) -> Unit,
     onSetBiometricLock: (Boolean) -> Unit,
     onSetAlerts: (Boolean) -> Unit,
@@ -85,7 +91,6 @@ fun SettingsScreen(
     onSignInAgain: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    var themeMenuOpen by rememberSaveable { mutableStateOf(false) }
     var targetMenuOpen by rememberSaveable { mutableStateOf(false) }
     var syncMenuOpen by rememberSaveable { mutableStateOf(false) }
     // One line for a refused notification permission, whichever switch asked for it.
@@ -178,24 +183,46 @@ fun SettingsScreen(
     ) {
         SectionHeader("Appearance")
         CleanSurfaceCard {
-            SettingsDropdownRow(
+            // The whole look lives on its own screen, with every theme drawn as itself. This row
+            // says which one is in use and is the way in; the three light/dark choices stay here
+            // because they are one tap and belong next to the switch they pair with.
+            CompactActionRow(
                 title = "Theme",
-                subtitle = "Light, dark, or follow your phone",
-                selector = { widthModifier ->
-                    CompactDropdownSelector(
-                        activeLabel = state.themeMode.label,
-                        options = ThemeMode.entries.map { it to it.label },
-                        selectedKey = state.themeMode,
-                        onSelect = onSetThemeMode,
-                        accessibilityLabel = "Theme",
-                        expanded = themeMenuOpen,
-                        onExpandedChange = { themeMenuOpen = it },
-                        modifier = widthModifier
-                    )
-                },
-                compactWidth = 140.dp
+                subtitle = "${state.themeFamily.label}. ${state.themeFamily.spoken}",
+                icon = Icons.Outlined.Palette,
+                trailingText = state.themeFamily.label,
+                onClick = onOpenThemeGallery
             )
-            Spacer(Modifier.height(6.dp))
+            SubtleDivider()
+            Column(
+                Modifier.padding(vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Every theme",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                ThemeSwatchRow(
+                    currentFamily = state.themeFamily,
+                    onSelectFamily = onSetThemeFamily
+                )
+            }
+            SubtleDivider()
+            Column(
+                Modifier.padding(vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Light or dark",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                ThemeModeRow(
+                    themeMode = state.themeMode,
+                    onSelectThemeMode = onSetThemeMode
+                )
+            }
             SubtleDivider()
             AccessibleSwitchRow(
                 title = "High contrast",

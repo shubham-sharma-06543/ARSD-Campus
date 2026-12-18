@@ -187,7 +187,8 @@ class MainActivity : FragmentActivity() {
 
             ArsdCampusTheme(
                 themeMode = state.themeMode,
-                highContrast = state.highContrast
+                highContrast = state.highContrast,
+                family = state.themeFamily
             ) {
                 PermissionAsks(
                     signedIn = state.signedIn && state.onboardingComplete && (!state.biometricLock || state.unlocked),
@@ -308,6 +309,8 @@ class MainActivity : FragmentActivity() {
                                 onRefreshHelpDesk = vm::refreshEverything,
                                 onRefreshScholarships = vm::refreshEverything,
                                 onSetThemeMode = vm::setThemeMode,
+                                onSetThemeFamily = vm::setThemeFamily,
+                                onOpenThemeGallery = { vm.navigateTo(AppRoute.ThemeGallery) },
                                 onSetHighContrast = vm::setHighContrast,
                                 onSetBiometricLock = { enabled -> setDeviceLock(enabled) },
                                 onSetUpdateAlerts = vm::setUpdateAlertsEnabled,

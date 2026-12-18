@@ -210,6 +210,14 @@ class SecureStore(context: Context) {
         }
         set(v) = prefs.edit().putString("themeMode", v.name).apply()
 
+    /**
+     * The look the student picked. Stored by its written id rather than the enum name, so a theme
+     * can be renamed later without quietly sending anyone back to the default.
+     */
+    var themeFamily: ThemeFamily
+        get() = ThemeFamily.fromId(prefs.getString("themeFamily", null))
+        set(v) = prefs.edit().putString("themeFamily", v.id).apply()
+
     var highContrast: Boolean
         get() = prefs.getBoolean("highContrast", false)
         set(v) = prefs.edit().putBoolean("highContrast", v).apply()

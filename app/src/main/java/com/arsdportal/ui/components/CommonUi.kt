@@ -79,6 +79,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.arsdportal.ui.theme.LocalArsdTheme
 import com.arsdportal.ui.theme.LocalSemanticColors
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
@@ -273,21 +274,33 @@ fun LoadingLine(message: String, modifier: Modifier = Modifier) {
 @Composable
 fun CleanSurfaceCard(
     modifier: Modifier = Modifier,
-    borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
-    containerColor: Color = MaterialTheme.colorScheme.surface,
-    shadowElevation: androidx.compose.ui.unit.Dp = 0.dp,
+    borderColor: Color = Color.Unspecified,
+    containerColor: Color = Color.Unspecified,
+    shadowElevation: androidx.compose.ui.unit.Dp? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    // A card takes its edge, its fill and its lift from the theme unless a caller overrides them
+    // for a reason of its own (a warning card, for instance). Before the theme system every card
+    // was the same outlined box; now the treatment is part of the theme, so "outlined" is the
+    // Campus look rather than the only look. outlineVariant is read as "the theme's own edge",
+    // because that was the old default and callers that passed it were asking for nothing special.
+    val theme = LocalArsdTheme.current
+    val themeEdge = borderColor == Color.Unspecified ||
+        borderColor == MaterialTheme.colorScheme.outlineVariant
+    val resolvedBorder = if (themeEdge) theme.cardBorder else borderColor
+    val resolvedContainer = if (containerColor == Color.Unspecified) theme.cardContainer else containerColor
+    val resolvedShadow = shadowElevation ?: theme.cardElevation
+    val border = if (resolvedBorder == Color.Transparent) null else BorderStroke(1.dp, resolvedBorder)
     val base = modifier.fillMaxWidth()
     if (onClick != null) {
         Surface(
             onClick = onClick,
             modifier = base.heightIn(min = 52.dp),
             shape = MaterialTheme.shapes.medium,
-            color = containerColor,
-            shadowElevation = shadowElevation,
-            border = BorderStroke(1.dp, borderColor)
+            color = resolvedContainer,
+            shadowElevation = resolvedShadow,
+            border = border
         ) {
             Column(modifier = Modifier.padding(16.dp), content = content)
         }
@@ -295,9 +308,9 @@ fun CleanSurfaceCard(
         Surface(
             modifier = base,
             shape = MaterialTheme.shapes.medium,
-            color = containerColor,
-            shadowElevation = shadowElevation,
-            border = BorderStroke(1.dp, borderColor)
+            color = resolvedContainer,
+            shadowElevation = resolvedShadow,
+            border = border
         ) {
             Column(modifier = Modifier.padding(16.dp), content = content)
         }

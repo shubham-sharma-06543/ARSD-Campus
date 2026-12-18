@@ -23,8 +23,12 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Person
@@ -106,6 +110,10 @@ import com.arsdportal.ui.profile.HelpDeskScreen
 import com.arsdportal.ui.profile.ProfileScreen
 import com.arsdportal.ui.profile.ScholarshipsScreen
 import com.arsdportal.ui.profile.SettingsScreen
+import com.arsdportal.ui.theme.IconStyle
+import com.arsdportal.ui.theme.LocalArsdTheme
+import com.arsdportal.ui.theme.ThemeGalleryScreen
+import com.arsdportal.ui.theme.ThemePaletteButton
 import com.arsdportal.ui.profile.SocietiesScreen
 import com.arsdportal.ui.viewer.DocumentViewerScreen
 import com.arsdportal.ui.viewer.InAppWebScreen
@@ -153,6 +161,10 @@ fun MainAppScaffold(
     onRefreshScholarships: () -> Unit,
     onSetThemeMode: (com.arsdportal.data.ThemeMode) -> Unit,
     onSetHighContrast: (Boolean) -> Unit,
+    /** Applies a whole theme from the picker; the screen owns what that means. */
+    onSetThemeFamily: (com.arsdportal.data.ThemeFamily) -> Unit = {},
+    /** Opens the theme picker, from the palette button or from Settings. */
+    onOpenThemeGallery: () -> Unit = {},
     onSetBiometricLock: (Boolean) -> Unit,
     onSetRememberIdentity: (Boolean) -> Unit = {},
     onSetUpdateAlerts: (Boolean) -> Unit = {},
@@ -299,6 +311,16 @@ fun MainAppScaffold(
                     },
                     actions = {
                         if (!showBack) {
+                            // One tap to the theme picker, on the screen a student lands on.
+                            // Its own 48dp target with a label that says what it does; the rest
+                            // of this bar is unchanged.
+                            if (route == AppRoute.Home) {
+                                ThemePaletteButton(
+                                    onClick = {
+                                        if (activation.allow(key = "theme")) onOpenThemeGallery()
+                                    }
+                                )
+                            }
                             TappableIconButton(
                                 onClick = {
                                     openInCustomTabOrBrowser(
@@ -892,11 +914,14 @@ fun MainAppScaffold(
                     onRefresh = onRefreshPortal,
                     onSignInAgain = onSignInAgain,
                     onCheckForUpdates = onCheckForUpdates,
-                    onOpenUpdateDialog = onOpenUpdateDialog
+                    onOpenUpdateDialog = onOpenUpdateDialog,
+                    onOpenThemeGallery = onOpenThemeGallery
                 )
                 AppRoute.Settings -> SettingsScreen(
                     state = state,
                     onSetThemeMode = onSetThemeMode,
+                    onSetThemeFamily = onSetThemeFamily,
+                    onOpenThemeGallery = onOpenThemeGallery,
                     onSetHighContrast = onSetHighContrast,
                     onSetBiometricLock = onSetBiometricLock,
                     onSetAlerts = onSetAlerts,
@@ -909,6 +934,14 @@ fun MainAppScaffold(
                     onRefreshNow = onRefreshPortal,
                     onClearPublicCache = onClearPublicCache,
                     onSignInAgain = onSignInAgain
+                )
+                AppRoute.ThemeGallery -> ThemeGalleryScreen(
+                    currentFamily = state.themeFamily,
+                    themeMode = state.themeMode,
+                    highContrast = state.highContrast,
+                    onSelectFamily = onSetThemeFamily,
+                    onSelectThemeMode = onSetThemeMode,
+                    onSetHighContrast = onSetHighContrast
                 )
                 AppRoute.CampusLinks -> CampusLinksScreen(
                     portalLinks = state.snapshot?.portalLinks.orEmpty(),
@@ -1031,6 +1064,25 @@ fun MainAppScaffold(
     }
 }
 
+/**
+ * The tab icon in the style the theme asks for: filled for a theme with weight, outlined for one
+ * with a lighter hand. The label under it is what names the tab either way, so the icon is
+ * decoration and never the only thing carrying the meaning.
+ */
+private fun tabIcon(tab: PrimaryTab, style: IconStyle): androidx.compose.ui.graphics.vector.ImageVector =
+    when (tab) {
+        PrimaryTab.HOME ->
+            if (style == IconStyle.OUTLINED) Icons.Outlined.Home else Icons.Filled.Home
+        PrimaryTab.ATTENDANCE ->
+            if (style == IconStyle.OUTLINED) Icons.Outlined.CheckCircle else Icons.Filled.CheckCircle
+        PrimaryTab.ACADEMICS ->
+            if (style == IconStyle.OUTLINED) Icons.Outlined.DateRange else Icons.Filled.DateRange
+        PrimaryTab.NOTICES ->
+            if (style == IconStyle.OUTLINED) Icons.Outlined.Notifications else Icons.Filled.Notifications
+        PrimaryTab.PROFILE ->
+            if (style == IconStyle.OUTLINED) Icons.Outlined.Person else Icons.Filled.Person
+    }
+
 @Composable
 private fun SideNavRail(
     activeTab: PrimaryTab,
@@ -1065,13 +1117,7 @@ private fun SideNavRail(
                         }
                     ) {
                         Icon(
-                            imageVector = when (tab) {
-                                PrimaryTab.HOME -> Icons.Filled.Home
-                                PrimaryTab.ATTENDANCE -> Icons.Filled.CheckCircle
-                                PrimaryTab.ACADEMICS -> Icons.Filled.DateRange
-                                PrimaryTab.NOTICES -> Icons.Filled.Notifications
-                                PrimaryTab.PROFILE -> Icons.Filled.Person
-                            },
+                            imageVector = tabIcon(tab, LocalArsdTheme.current.iconStyle),
                             contentDescription = if (count > 0) {
                                 "$label, $count unread notice${if (count == 1) "" else "s"}"
                             } else null
@@ -1189,13 +1235,7 @@ private fun BottomTabBar(
                         }
                     ) {
                         Icon(
-                            imageVector = when (tab) {
-                                PrimaryTab.HOME -> Icons.Filled.Home
-                                PrimaryTab.ATTENDANCE -> Icons.Filled.CheckCircle
-                                PrimaryTab.ACADEMICS -> Icons.Filled.DateRange
-                                PrimaryTab.NOTICES -> Icons.Filled.Notifications
-                                PrimaryTab.PROFILE -> Icons.Filled.Person
-                            },
+                            imageVector = tabIcon(tab, LocalArsdTheme.current.iconStyle),
                             contentDescription = null,
                             tint = if (selected) {
                                 MaterialTheme.colorScheme.primary

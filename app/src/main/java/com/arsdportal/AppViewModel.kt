@@ -67,6 +67,7 @@ import com.arsdportal.data.SecureStore
 import com.arsdportal.data.Snapshot
 import com.arsdportal.data.StudyNoteItem
 import com.arsdportal.data.SyllabusItem
+import com.arsdportal.data.ThemeFamily
 import com.arsdportal.data.ThemeMode
 import com.arsdportal.data.TimetableCodec
 import com.arsdportal.data.UpdateCheckResult
@@ -143,6 +144,10 @@ sealed interface AppRoute {
     data object Settings : AppRoute {
         override val parentTab = PrimaryTab.PROFILE
         override val title = "Settings"
+    }
+    data object ThemeGallery : AppRoute {
+        override val parentTab = PrimaryTab.PROFILE
+        override val title = "Themes"
     }
     data object CampusLinks : AppRoute {
         override val parentTab = PrimaryTab.PROFILE
@@ -308,6 +313,8 @@ data class AppUiState(
     val noticeQuery: String = "",
     val noticeCategory: NoticeCategory = NoticeCategory.ALL,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    /** The whole look the student picked; see [ThemeFamily]. */
+    val themeFamily: ThemeFamily = ThemeFamily.DEFAULT,
     val highContrast: Boolean = false,
     val alertsEnabled: Boolean = true,
     val examRemindersEnabled: Boolean = true,
@@ -325,7 +332,7 @@ data class AppUiState(
     val currentRoute: AppRoute get() = backStack.lastOrNull() ?: AppRoute.Home
     val isSecondaryRoute: Boolean
         get() = when (currentRoute) {
-            is AppRoute.SubjectDetail, AppRoute.Settings, AppRoute.CampusLinks,
+            is AppRoute.SubjectDetail, AppRoute.Settings, AppRoute.ThemeGallery, AppRoute.CampusLinks,
             AppRoute.HelpDesk, AppRoute.Scholarships,
             AppRoute.AcademicCalendar, AppRoute.Societies, AppRoute.About,
             AppRoute.Terms, AppRoute.Privacy, AppRoute.Disclaimer,
@@ -414,6 +421,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             notices = initialNotices.first,
             noticesFetchedAt = initialNotices.second,
             themeMode = store.themeMode,
+            themeFamily = store.themeFamily,
             highContrast = store.highContrast,
             alertsEnabled = store.shortageAlerts,
             examRemindersEnabled = store.examReminders,
@@ -1593,6 +1601,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 events = prev.events,
                 calendarItems = prev.calendarItems,
                 themeMode = store.themeMode,
+                themeFamily = store.themeFamily,
                 highContrast = store.highContrast,
                 alertsEnabled = store.shortageAlerts,
                 examRemindersEnabled = store.examReminders,
@@ -2241,6 +2250,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setThemeMode(mode: ThemeMode) {
         store.themeMode = mode
         _state.update { it.copy(themeMode = mode) }
+    }
+
+    /**
+     * Applies a theme the moment it is picked, and says so out loud.
+     *
+     * A colour change is invisible to a screen reader, so the confirmation cannot be the colours
+     * themselves. The app's one message line is a polite live region, which is exactly the right
+     * place for "Theme changed to Midnight": it is announced once, it does not interrupt, and a
+     * sighted student sees the same confirmation.
+     */
+    fun setThemeFamily(family: ThemeFamily) {
+        val previous = _state.value.themeFamily
+        store.themeFamily = family
+        _state.update {
+            it.copy(
+                themeFamily = family,
+                transientMessage = if (family == previous) {
+                    it.transientMessage
+                } else {
+                    "Theme changed to ${family.label}"
+                }
+            )
+        }
     }
 
     fun setHighContrast(enabled: Boolean) {

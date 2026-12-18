@@ -99,6 +99,8 @@ import com.arsdportal.ui.components.formatPercent
 import com.arsdportal.ui.components.formatRelativeSyncTime
 import com.arsdportal.ui.feed.FeedSection
 import com.arsdportal.ui.profile.rememberProfileBitmap
+import com.arsdportal.ui.theme.HeroPattern
+import com.arsdportal.ui.theme.LocalArsdTheme
 import com.arsdportal.ui.theme.LocalSemanticColors
 import com.arsdportal.ui.theme.Spacing
 import kotlinx.coroutines.delay
@@ -127,6 +129,9 @@ fun HomeScreen(
 ) {
     val snap = state.snapshot
     val sem = LocalSemanticColors.current
+    // The header card's own colours come from the theme, not from alpha over the accent, so a
+    // new palette cannot quietly push the words on it below a readable contrast.
+    val hero = LocalArsdTheme.current.hero
     val context = LocalContext.current
     val is24Hour = android.text.format.DateFormat.is24HourFormat(context)
     var showAllEventsDialog by rememberSaveable { mutableStateOf(false) }
@@ -322,12 +327,17 @@ fun HomeScreen(
                         .fillMaxWidth()
                         .clip(MaterialTheme.shapes.large)
                         .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    MaterialTheme.colorScheme.primary,
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.86f)
+                            when (hero.pattern) {
+                                HeroPattern.SOLID -> Brush.linearGradient(
+                                    listOf(hero.start, hero.start)
                                 )
-                            )
+                                HeroPattern.VERTICAL -> Brush.verticalGradient(
+                                    listOf(hero.start, hero.end)
+                                )
+                                HeroPattern.DIAGONAL -> Brush.linearGradient(
+                                    listOf(hero.start, hero.end)
+                                )
+                            }
                         )
                         .semantics {
                             customActions = listOf(
@@ -395,7 +405,7 @@ fun HomeScreen(
                                     modifier = Modifier
                                         .size(48.dp)
                                         .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.2f))
+                                        .background(hero.onHero.copy(alpha = 0.2f))
                                         .clickable(
                                             role = Role.Button,
                                             onClickLabel = "Open your profile"
@@ -411,7 +421,7 @@ fun HomeScreen(
                                         text = initials,
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        color = hero.onHero,
                                         modifier = Modifier.clearAndSetSemantics { }
                                     )
                                 }
@@ -421,7 +431,7 @@ fun HomeScreen(
                                 Text(
                                     text = "Atma Ram Sanatan Dharma College",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f),
+                                    color = hero.onHeroMuted,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -430,7 +440,7 @@ fun HomeScreen(
                                     text = greetingLine,
                                     style = MaterialTheme.typography.headlineSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    color = hero.onHero,
                                     maxLines = 3,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.semantics { heading() }
@@ -440,7 +450,7 @@ fun HomeScreen(
                                     Text(
                                         text = academicContextLine,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f),
+                                        color = hero.onHeroMuted,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -454,13 +464,13 @@ fun HomeScreen(
                         ) {
                             Surface(
                                 shape = MaterialTheme.shapes.extraSmall,
-                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f),
+                                color = hero.onHero.copy(alpha = 0.16f),
                                 modifier = Modifier.clearAndSetSemantics { }
                             ) {
                                 Text(
                                     text = syncPill,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    color = hero.onHero,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
                             }

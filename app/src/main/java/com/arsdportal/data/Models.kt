@@ -303,6 +303,95 @@ enum class ThemeMode(val label: String) {
     DARK("Dark")
 }
 
+/**
+ * A theme is a whole look, not a tint: its own palette, corner radii, type weight and surface
+ * treatment. [spoken] is what a screen reader says about it, so the choice can be made without
+ * seeing the swatch.
+ *
+ * The id is what is stored on the phone. It is written down rather than derived from the enum
+ * name so a theme can be renamed in a later version without losing the student's choice.
+ */
+enum class ThemeFamily(
+    val id: String,
+    val label: String,
+    val spoken: String,
+    val needsWallpaper: Boolean = false
+) {
+    CAMPUS(
+        id = "campus",
+        label = "Campus",
+        spoken = "Warm paper with a deep navy accent, thin outlined cards and firm corners. " +
+            "The look the app has always had."
+    ),
+    MIDNIGHT(
+        id = "midnight",
+        label = "Midnight",
+        spoken = "Deep ink blue with a cool silver accent, filled cards and soft corners. " +
+            "Built for reading late at night."
+    ),
+    AURORA(
+        id = "aurora",
+        label = "Aurora",
+        spoken = "Teal flowing into violet, generously rounded cards and lifted shadows. " +
+            "The boldest of the set."
+    ),
+    SUNRISE(
+        id = "sunrise",
+        label = "Sunrise",
+        spoken = "Warm amber and coral on cream, lifted cards and round corners. " +
+            "Bright without glare."
+    ),
+    PARCHMENT(
+        id = "parchment",
+        label = "Parchment",
+        spoken = "Warm cream paper with dark brown ink and no bright white anywhere, outlined " +
+            "cards and medium-weight titles. Easier on the eyes at night than a white screen."
+    ),
+    DUSK(
+        id = "dusk",
+        label = "Dusk",
+        spoken = "Soft charcoal on quiet grey surfaces that sit close together in tone, with a " +
+            "muted accent. The calmest of the set; text is still checked for contrast."
+    ),
+    EMBER(
+        id = "ember",
+        label = "Ember",
+        spoken = "Deep warm brown-black with an amber accent and warm off-white text. Every " +
+            "colour in it is warm, so there is no blue light in the palette."
+    ),
+    GRAPHITE(
+        id = "graphite",
+        label = "Graphite",
+        spoken = "Black, white and grey, sharp corners and thin rules. Quiet and plain."
+    ),
+    VERDANT(
+        id = "verdant",
+        label = "Verdant",
+        spoken = "Deep forest green on moss, filled cards and even corners. Calm and grounded."
+    ),
+    ORCHID(
+        id = "orchid",
+        label = "Orchid",
+        spoken = "Plum and magenta, lifted cards and very round corners. Rich and warm."
+    ),
+    WALLPAPER(
+        id = "wallpaper",
+        label = "Wallpaper",
+        spoken = "Colours taken from your phone's wallpaper, so the app matches the rest of " +
+            "your phone. Needs Android 12 or newer.",
+        needsWallpaper = true
+    );
+
+    companion object {
+        /** The theme the app has always shipped with, and the one a new install starts on. */
+        val DEFAULT = CAMPUS
+
+        /** Reads a stored id back, falling back to the default for anything unrecognised. */
+        fun fromId(raw: String?): ThemeFamily =
+            entries.firstOrNull { it.id == raw } ?: DEFAULT
+    }
+}
+
 data class PortalLink(val title: String, val path: String)
 
 data class ScholarshipInfo(

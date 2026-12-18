@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -111,7 +112,8 @@ fun ProfileScreen(
     onRefresh: () -> Unit = {},
     onSignInAgain: () -> Unit = {},
     onCheckForUpdates: () -> Unit = {},
-    onOpenUpdateDialog: () -> Unit = {}
+    onOpenUpdateDialog: () -> Unit = {},
+    onOpenThemeGallery: () -> Unit = {}
 ) {
     val snap = state.snapshot
     val p = snap?.profile
@@ -303,6 +305,13 @@ fun ProfileScreen(
 
             item {
                 CleanSurfaceCard {
+                    CompactActionRow(
+                        title = "Appearance",
+                        subtitle = "Theme: ${state.themeFamily.label}. Light, dark and contrast too.",
+                        icon = Icons.Outlined.Palette,
+                        onClick = onOpenThemeGallery
+                    )
+                    SubtleDivider()
                     CompactActionRow(
                         title = stringResource(R.string.you_settings_title),
                         subtitle = stringResource(R.string.you_settings_subtitle),
