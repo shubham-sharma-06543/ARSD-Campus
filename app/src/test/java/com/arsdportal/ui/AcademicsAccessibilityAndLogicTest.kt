@@ -235,7 +235,9 @@ class AcademicsAccessibilityAndLogicTest {
         // The list reports how many rows it holds; scroll to the last one. A list that does not
         // report a count is scrolled past its end, which the lazy list clamps to the last row.
         val rows = listNode!!.config.getOrNull(SemanticsProperties.CollectionInfo)?.rowCount ?: 0
-        listNode.config[SemanticsActions.ScrollToIndex].action(if (rows > 0) rows - 1 else 1000)
+        val scrollToIndex = listNode.config.getOrNull(SemanticsActions.ScrollToIndex)?.action
+        assertTrue("Expected the marks list to be scrollable", scrollToIndex != null)
+        scrollToIndex?.invoke(if (rows > 0) rows - 1 else 1000)
         pump()
         val nodes = collectNodes(activity.window.decorView)
 
