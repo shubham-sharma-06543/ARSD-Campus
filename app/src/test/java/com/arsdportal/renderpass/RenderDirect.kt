@@ -789,6 +789,19 @@ class RenderDirect {
     }
 
     @Test
+    fun academicsDarkTall() =
+        render("academics-dark-tall", ThemeMode.DARK, family = ThemeFamily.MONSOON, heightFactor = 3f) {
+            AppFrame("Academics", PrimaryTab.ACADEMICS) {
+                ExamsTab(
+                    state = demoState,
+                    onRefreshExams = {},
+                    onOpenDocument = {},
+                    onOpenWebPortal = { _, _, _ -> }
+                )
+            }
+        }
+
+    @Test
     fun facilitiesDark() = render("facilities-dark", ThemeMode.DARK, family = ThemeFamily.MONSOON) {
         AppFrame("Facilities", PrimaryTab.PROFILE) {
             FacilitiesScreen(onOpenWebPortal = { _, _, _ -> })
