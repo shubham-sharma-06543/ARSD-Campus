@@ -363,7 +363,7 @@ private fun CleanStorageNote(title: String, body: String) {
 }
 
 private fun formatReadTime(millis: Long): String =
-    SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date(millis))
+    com.arsdportal.ui.components.ClockText.stamp(millis)
 
 /** A result read stays useful all day; after that the screen reads it again on open. */
 private const val FRESH_FOR_MILLIS = 24L * 60L * 60L * 1000L

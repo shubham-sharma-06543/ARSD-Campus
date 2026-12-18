@@ -88,6 +88,7 @@ import com.arsdportal.ui.academics.IaVerificationScreen
 import com.arsdportal.ui.academics.ResultsScreen
 import com.arsdportal.ui.attendance.AttendanceListScreen
 import com.arsdportal.ui.attendance.SubjectDetailScreen
+import com.arsdportal.ui.components.ClockText
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.openInCustomTabOrBrowser
 import com.arsdportal.ui.home.HomeScreen
@@ -1183,16 +1184,14 @@ private fun SyncStatusRow(
     freshness: DataFreshness,
     certificateProblem: Boolean
 ) {
-    val liveFormat = remember { java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()) }
-    val savedFormat = remember { java.text.SimpleDateFormat("d MMM, h:mm a", java.util.Locale.getDefault()) }
-    val savedClock = if (fetchedAt > 0L) savedFormat.format(java.util.Date(fetchedAt)) else ""
+    val savedClock = ClockText.stamp(fetchedAt)
     val text = message ?: if (certificateProblem) {
         certificateStatusText(savedClock, hasSavedData = fetchedAt > 0L)
     } else {
         syncStatusText(
             fetchedAt = fetchedAt,
             freshness = freshness,
-            liveClock = liveFormat.format(java.util.Date(fetchedAt)),
+            liveClock = ClockText.time(fetchedAt),
             savedClock = savedClock
         )
     }

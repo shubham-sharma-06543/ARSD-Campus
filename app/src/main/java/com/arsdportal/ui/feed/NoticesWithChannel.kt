@@ -475,7 +475,5 @@ fun ChannelTab(
 }
 
 private fun clockLine(millis: Long): String {
-    val format = java.text.SimpleDateFormat("d MMM, h:mm a", java.util.Locale.US)
-    format.timeZone = java.util.TimeZone.getTimeZone("Asia/Kolkata")
-    return format.format(java.util.Date(millis))
+    return com.arsdportal.ui.components.ClockText.stamp(millis)
 }

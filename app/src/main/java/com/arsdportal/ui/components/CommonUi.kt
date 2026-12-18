@@ -95,6 +95,7 @@ import android.provider.MediaStore
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.TimeZone
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -609,8 +610,39 @@ fun formatRelativeSyncTime(millis: Long): String {
         mins < 1 -> "Synced just now"
         mins < 60 -> "Synced $mins min ago"
         mins < 24 * 60 -> "Synced ${mins / 60} h ago"
-        else -> "Synced " + SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date(millis))
+        else -> "Synced " + ClockText.stamp(millis)
     }
+}
+
+/**
+ * Every time the app prints, in one place and one convention.
+ *
+ * Two things went wrong when each screen formatted its own: the same moment read "12:44 am" on
+ * Home and "1:34 AM" on Updates, and some screens used the phone's timezone while others used
+ * college time. Both are settled here, so a screen that needs a time asks for one and cannot
+ * invent a convention: India time, and lower-case am/pm.
+ */
+object ClockText {
+
+    private val INDIA: TimeZone = TimeZone.getTimeZone("Asia/Kolkata")
+
+    /** A formatted instant, or an empty string when there is no instant to show. */
+    fun format(millis: Long, pattern: String): String {
+        if (millis <= 0L) return ""
+        val text = SimpleDateFormat(pattern, Locale.US)
+            .apply { timeZone = INDIA }
+            .format(Date(millis))
+        return text.replace("AM", "am").replace("PM", "pm")
+    }
+
+    /** "12:44 am" - a time today. */
+    fun time(millis: Long): String = format(millis, "h:mm a")
+
+    /** "19 Dec, 1:34 am" - a time, with the day. */
+    fun stamp(millis: Long): String = format(millis, "d MMM, h:mm a")
+
+    /** "19 Dec 2026, 1:34 am" - a time, with the whole date. */
+    fun stampWithYear(millis: Long): String = format(millis, "d MMM yyyy, h:mm a")
 }
 
 fun formatClockUpdateTime(millis: Long): String {
@@ -620,10 +652,7 @@ fun formatClockUpdateTime(millis: Long): String {
     val sameDay = now.get(java.util.Calendar.YEAR) == then.get(java.util.Calendar.YEAR) &&
         now.get(java.util.Calendar.DAY_OF_YEAR) == then.get(java.util.Calendar.DAY_OF_YEAR)
     val pattern = if (sameDay) "h:mm a" else "d MMM, h:mm a"
-    // Only the am/pm goes lowercase: "18 dec" read like a typo, the month keeps its capital.
-    return SimpleDateFormat(pattern, Locale.US).format(Date(millis))
-        .replace("AM", "am")
-        .replace("PM", "pm")
+    return ClockText.format(millis, pattern)
 }
 
 private object RemoteThumbnailCache {
