@@ -215,11 +215,30 @@ class AcademicsAccessibilityAndLogicTest {
     @Test
     fun marks_mergesOrphanClassTestHandlesDuplicatesAndExposesRefreshAction() {
         var refreshed = false
-        val (_, nodes) = renderTab(
+        val (activity, initialNodes) = renderTab(
             tab = AcademicsTab.MARKS,
             state = richState(),
             onRefreshPortal = { refreshed = true }
         )
+
+        // The marks list scrolls, and a LazyColumn composes only the rows that fit on screen. An
+        // orphan class test is always the last row of the merged list, so it is not composed
+        // until the list is scrolled to it. This guard is about the merge putting that row in the
+        // list at all, not about it happening to fit on a screen of one particular height: the
+        // card above the papers grew, and the row stopped being composed. Scroll to it, then
+        // assert exactly what this test has always asserted. Do not remove the scroll, and do not
+        // soften the assertion: the assertion is the guard, the scroll only gets it in view.
+        val listNode = initialNodes.firstOrNull {
+            it.config.getOrNull(SemanticsActions.ScrollToIndex) != null
+        }
+        assertTrue("Expected the marks list to scroll", listNode != null)
+        // The list reports how many rows it holds; scroll to the last one. A list that does not
+        // report a count is scrolled past its end, which the lazy list clamps to the last row.
+        val rows = listNode!!.config.getOrNull(SemanticsProperties.CollectionInfo)?.rowCount ?: 0
+        listNode.config[SemanticsActions.ScrollToIndex].action(if (rows > 0) rows - 1 else 1000)
+        pump()
+        val nodes = collectNodes(activity.window.decorView)
+
         val allTexts = nodes.map { allTextIn(it) }.joinToString(" ")
         assertTrue("Expected Orphan Class Test row", allTexts.contains("Orphan Class Test"))
         assertTrue("Expected Overall IA percentage", allTexts.contains("53 / 75 IA"))
