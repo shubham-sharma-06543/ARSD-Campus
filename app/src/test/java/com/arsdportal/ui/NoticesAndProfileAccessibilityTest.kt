@@ -268,9 +268,45 @@ class NoticesAndProfileAccessibilityTest {
         viewingNotice = false
         pump()
 
-        val restoredNoticesTab = collectNodes(activity.window.decorView).first { node ->
-            node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == "Notices" }
+        // The tab is found the same way it was found the first time: it is the node a student
+        // taps, so it carries the click action as well as the label. The earlier version of this
+        // lookup only asked for the label, which is a weaker question than the one above it and
+        // can match a node that is not the tab at all.
+        //
+        // It also waits, with a bound, for the tree to be rebuilt. A state change schedules a
+        // recomposition, but the semantics tree only reflects it once the new composition has
+        // been measured, and this test reads the tree by hand rather than through a compose test
+        // rule that would wait for idle. On a busy JVM the measure lands after the read, which is
+        // why this passed on its own and failed in a full run.
+        var restoredNoticesTab: SemanticsNode? = null
+        var attempt = 0
+        while (attempt < 20) {
+            val candidates = collectNodes(activity.window.decorView).filter { node ->
+                node.config.getOrNull(SemanticsActions.OnClick) != null &&
+                    node.config.getOrNull(SemanticsProperties.Text).orEmpty()
+                        .any { it.text == "Notices" }
+            }
+            if (candidates.size > 1) {
+                println("NOTICES-TABS-FOUND ${candidates.size} at attempt $attempt")
+                candidates.forEach { node ->
+                    println("  | selected=${node.config.getOrNull(SemanticsProperties.Selected)}")
+                }
+            }
+            val tab = candidates.firstOrNull {
+                it.config.getOrNull(SemanticsProperties.Selected) != null
+            }
+            if (tab != null && tab.config.getOrNull(SemanticsProperties.Selected) == true) {
+                restoredNoticesTab = tab
+                break
+            }
+            restoredNoticesTab = tab ?: restoredNoticesTab
+            pump()
+            attempt++
         }
-        assertEquals(true, restoredNoticesTab.config.getOrNull(SemanticsProperties.Selected))
+        assertTrue(
+            "Expected a Notices tab in the tree after the child was disposed",
+            restoredNoticesTab != null
+        )
+        assertEquals(true, restoredNoticesTab!!.config.getOrNull(SemanticsProperties.Selected))
     }
 }
