@@ -514,7 +514,12 @@ object ArsdThemes {
      * Each theme names its own two ends, and the text on it is chosen against the harder of the
      * two rather than tinted with alpha, so the words stay readable on both ends of the gradient.
      */
-    private fun heroFor(family: ThemeFamily, scheme: ColorScheme, dark: Boolean): HeroStyle {
+    private fun heroFor(
+        family: ThemeFamily,
+        scheme: ColorScheme,
+        dark: Boolean,
+        highContrast: Boolean
+    ): HeroStyle {
         val pattern = traitsOf(family).heroPattern
         val start: Color
         val end: Color
@@ -566,14 +571,40 @@ object ArsdThemes {
                 end = ArsdColorMath.mix(start, scheme.background, 0.18f)
             }
         }
-        val onHero = inkAcross(listOf(start, end), preferLight = true, minimum = BODY_TEXT)
-        val mutedCandidate = ArsdColorMath.mix(onHero, start, 0.16f)
-        val onHeroMuted = listOf(start, end).fold(mutedCandidate) { acc, bg ->
-            if (contrast(acc, bg) >= BODY_TEXT) acc else ensureContrast(acc, bg, BODY_TEXT)
+        // A gradient can land in the band where neither white nor black ink reaches the target on
+        // both ends: bright marigold was exactly that, 4.18:1 at one end and no darker ink that
+        // passed at the other. So the card is deepened, in its own hue, until a light ink clears
+        // the target on both ends. High contrast asks for 7:1, which deepens it further rather
+        // than leaving the card exactly as it was - the bug that made the switch do nothing here.
+        val target = if (highContrast) ENHANCED_TEXT else BODY_TEXT
+        var deepStart = start
+        var deepEnd = end
+        var steps = 0
+        while (steps < 24 && !(contrast(Color.White, deepStart) >= target && contrast(Color.White, deepEnd) >= target)) {
+            deepStart = hsl(
+                ArsdColorMath.hueOf(deepStart),
+                ArsdColorMath.saturationOf(deepStart),
+                (ArsdColorMath.lightnessOf(deepStart) - 0.02f).coerceAtLeast(0f)
+            )
+            deepEnd = hsl(
+                ArsdColorMath.hueOf(deepEnd),
+                ArsdColorMath.saturationOf(deepEnd),
+                (ArsdColorMath.lightnessOf(deepEnd) - 0.02f).coerceAtLeast(0f)
+            )
+            steps++
+        }
+        val onHero = inkAcross(listOf(deepStart, deepEnd), preferLight = true, minimum = target)
+        // The quieter line under the greeting is still text, so it clears the body floor on both
+        // ends of the gradient, not just on the one it happens to sit over.
+        var onHeroMuted = ArsdColorMath.mix(onHero, deepStart, 0.16f)
+        repeat(4) {
+            for (background in listOf(deepStart, deepEnd)) {
+                onHeroMuted = ensureContrast(onHeroMuted, background, BODY_TEXT)
+            }
         }
         return HeroStyle(
-            start = start,
-            end = end,
+            start = deepStart,
+            end = deepEnd,
             onHero = onHero,
             onHeroMuted = onHeroMuted,
             pattern = pattern
@@ -689,7 +720,7 @@ object ArsdThemes {
         } else {
             semanticFor(base, dark, seeds, family)
         }
-        val hero = heroFor(family, colors, dark)
+        val hero = heroFor(family, colors, dark, highContrast)
         return ArsdThemeSpec(
             family = family,
             dark = dark,
