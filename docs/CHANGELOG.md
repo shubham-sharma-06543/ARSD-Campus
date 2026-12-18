@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.1.1] - 2026-12-18 (Full Stability, Parser, Updater & Accessibility Audit)
+
+### Fixed
+- **Safer portal sign-in and background updates**: Harder host/redirect checks, safer post-logout task cancellation, clearer in-app update error messages, automatic versioned APK cleanup, and fallback prompts when update notifications are turned off.
+- **More accurate exam date sheets, class test marks, PYQs and timetables**: Normalized semester tokens (`Sem 5`, `V`, `5th`) during datesheet parsing, safer Class Test/Assignment table column matching, multi-paper fuzzy matching for PYQs, word-boundary timetable workbook matching without false degree matches, and preserved uncoded paper names.
+- **Cleaner TalkBack navigation and large-font layouts**: Fixed nested TalkBack focus stops on Notices and Attendance cards, prevented narrow-screen dropdown crushes across Login, Attendance, Settings and Campus Links, added system-bar insets and PDF render error fallbacks, and fixed a Hindi college name typo.
+
 ## [4.1.0] - 2026-12-18 (College Attendance Figures, Regular-Only Datesheets & Eye-Comfort Light Mode)
 
 ### Added
