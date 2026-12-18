@@ -130,7 +130,7 @@ object ExamsRepository {
             }
             val cachedBytes = if (!forceRefresh) cacheStore?.loadCachedDocBytes(sheet.url) else null
             val bytes = cachedBytes ?: runCatching {
-                http.getBytes(sheet.url, MAX_SHEET_BYTES, retries = 2)
+                http.getBytes(sheet.url, MAX_SHEET_BYTES, readTimeoutMs = 90_000, retries = 2)
             }.getOrNull()?.also { fresh ->
                 cacheStore?.saveCachedDocBytes(sheet.url, fresh)
             }
@@ -239,9 +239,50 @@ object ExamsRepository {
         UNVERIFIABLE
     }
 
+    private val adminBracketNoteRe = Regex(
+        "\\((?:MEANT\\s+FOR|FOR\\s+REGULAR|AD\\.\\s*IN)[^)]*\\)?",
+        RegexOption.IGNORE_CASE
+    )
+    private val orphanAdminTailRe = Regex(
+        "\\b(?:MEANT\\s+FOR\\s+SOL\\b[^)]*|SOL\\s+STUDENTS\\s+ONLY[^)]*|ONLY\\s+AD\\.\\s*IN\\s+\\d{4}[^)]*)\\)?",
+        RegexOption.IGNORE_CASE
+    )
+
+    private fun stripAdminNotes(raw: String): String =
+        raw.replace(adminBracketNoteRe, " ")
+            .replace(orphanAdminTailRe, " ")
+
     private fun nameWords(raw: String): List<String> =
-        raw.lowercase(Locale.US).map { if (it.isLetterOrDigit()) it else ' ' }
+        stripAdminNotes(raw).lowercase(Locale.US).map { if (it.isLetterOrDigit()) it else ' ' }
             .joinToString("").split(' ').filter { it.isNotBlank() }
+
+    private fun isAdjacentTransposition(x: String, y: String): Boolean {
+        if (x.length < 4 || x.length != y.length) return false
+        var first = -1
+        var second = -1
+        for (i in x.indices) {
+            if (x[i] != y[i]) {
+                when {
+                    first < 0 -> first = i
+                    second < 0 -> second = i
+                    else -> return false
+                }
+            }
+        }
+        return first >= 0 && second == first + 1 && x[first] == y[second] && x[second] == y[first]
+    }
+
+    private fun romanDigitEqual(x: String, y: String): Boolean =
+        (x == "1" && y == "i") || (x == "i" && y == "1") ||
+            (x == "2" && y == "ii") || (x == "ii" && y == "2") ||
+            (x == "3" && y == "iii") || (x == "iii" && y == "3") ||
+            (x == "4" && y == "iv") || (x == "iv" && y == "4")
+
+    private fun tokensAgree(x: String, y: String): Boolean =
+        x == y ||
+            romanDigitEqual(x, y) ||
+            (x.length >= 5 && y.length >= 5 && editDistance(x, y) <= 2) ||
+            isAdjacentTransposition(x, y)
 
     /**
      * Whether the name printed on a sheet row is the paper the portal names for that code. Case,
@@ -271,10 +312,8 @@ object ExamsRepository {
         // paper. Two different words, or a different word count, is a different paper.
         if (a.size == b.size) {
             val differing = a.indices.filter { a[it] != b[it] }
-            if (differing.size == 1) {
-                val x = a[differing[0]]
-                val y = b[differing[0]]
-                if (x.length >= 5 && y.length >= 5 && editDistance(x, y) <= 2) return NameVerdict.SAME
+            if (differing.size == 1 && tokensAgree(a[differing[0]], b[differing[0]])) {
+                return NameVerdict.SAME
             }
         }
         // The sheet prints a subject column and the semester before the paper name, and a long
@@ -282,18 +321,13 @@ object ExamsRepository {
         // something in front of it. Find where the portal's name starts in the row and compare
         // from there, allowing one misspelled word. A row that stops early because of a line wrap
         // is still the same paper; a row that disagrees on a word is not.
-        val start = a.indexOfFirst { word ->
-            word == b.first() || (word.length >= 5 && editDistance(word, b.first()) <= 2)
-        }
+        val start = a.indexOfFirst { word -> tokensAgree(word, b.first()) }
         if (start >= 0) {
             var i = start
             var j = 0
             var agrees = true
             while (j < b.size && i < a.size) {
-                val x = a[i]
-                val y = b[j]
-                val match = x == y || (x.length >= 5 && y.length >= 5 && editDistance(x, y) <= 2)
-                if (!match) {
+                if (!tokensAgree(a[i], b[j])) {
                     agrees = false
                     break
                 }
@@ -484,6 +518,7 @@ object ExamsRepository {
         if (ncwebWordRe.containsMatchIn(label) && !ncwebWordRe.containsMatchIn(course)) return 0
 
         var s = 0
+        val isClash = l.contains("clash")
         val isNep = p.contains("/nep/") || l.contains("nep")
         val isCbcs = p.contains("cbcs") || l.contains("cbcs")
         if (!preferCbcs) {
@@ -505,7 +540,7 @@ object ExamsRepository {
         if (c.isEmpty()) {
             // If portal hasn't provided courseName yet, still match NEP core UG & elective sheets.
             if (l.contains("bahons") || l.contains("baprog") || l.contains("bcom") || l.contains("bsc")) s += 20
-            return s.coerceAtLeast(0)
+            return if (isClash) s.coerceAtMost(5).coerceAtLeast(1) else s.coerceAtLeast(0)
         }
 
         val hons = c.contains("hons") || c.contains("honours") ||
@@ -514,7 +549,7 @@ object ExamsRepository {
         val degree = when {
             c.contains("bcom") -> if (hons) "bcomhons" else "bcom"
             c.contains("bsc") || c.contains("bachelorofscience") -> if (hons) "bschons" else "bsc"
-            c.contains("bvoc") || c.contains("bachelorofvocation") -> "bvoc"
+            c.contains("bvoc") || c.contains("vocational") -> "bvoc"
             c.contains("bba") || c.contains("bachelorofbusiness") -> "bba"
             c.contains("bms") || c.contains("businessmanagement") -> "bms"
             c.contains("journalism") -> "journalism"
@@ -529,11 +564,19 @@ object ExamsRepository {
                 "bsc" -> l.contains("bsc") && !l.contains("hons")
                 "bahons" -> l.contains("bahons") || (l.contains("bah") && !l.contains("baprog") && !l.contains("bsc"))
                 "baprog" -> l.contains("baprog")
-                "pg" -> true
+                "bvoc" -> l.contains("bvoc") || l.contains("vocational")
+                "pg" -> {
+                    val subjectWords = Regex("[a-z]{4,}").findAll(course.lowercase(Locale.US))
+                        .map { it.value }
+                        .filter { it !in setOf("master", "science", "arts", "commerce", "hons", "honours") }
+                        .toList()
+                    subjectWords.isNotEmpty() && subjectWords.any { l.contains(it) }
+                }
                 else -> l.contains(degree)
             }
-            if (hit) s += 60
+            if (hit) s += 60 else if (degree == "pg") s += 20
         }
+        if (isClash) return s.coerceAtMost(5).coerceAtLeast(1)
         return s.coerceAtLeast(0)
     }
 
@@ -564,13 +607,20 @@ object ExamsRepository {
 
     private val codeRe = Regex("\\b(?:\\d{8,10}|\\d{3}-\\d{3}-\\d{4})\\b")
     private val fullDateRe = Regex("\\b(\\d{1,2})[-/.](\\d{1,2})[-/.](\\d{4})\\b")
-    private val partDateRe = Regex("^(\\d{2})-(\\d{2})-$")
+    private val inlinePartDateRe = Regex("(?:^|\\s)(\\d{2}-\\d{2}-)(?=\\s|$)")
     private val timeRe = Regex("\\b(\\d{1,2}:\\d{2})\\s*(AM|PM)\\b", RegexOption.IGNORE_CASE)
     private val bareTimeRe = Regex("\\b(\\d{1,2}:\\d{2})\\b")
     private val meridiemRe = Regex("^(AM|PM)$", RegexOption.IGNORE_CASE)
     private val headerRe = Regex("DATE\\s*OF\\s*EXAM\\s*:?\\s*(.+)", RegexOption.IGNORE_CASE)
     private val headerDateRe = Regex("(\\d{1,2})(?:ST|ND|RD|TH)?\\s+([A-Za-z]+),?\\s*(\\d{4})", RegexOption.IGNORE_CASE)
-    private val yearRe = Regex("^\\d{4}$")
+    private val lineYearPrefixRe = Regex("^(\\d{4})(?:\\s+(AM|PM))?(?=\\s|$)", RegexOption.IGNORE_CASE)
+    private val proseTimingRe = Regex("commencement|timings\\s+are", RegexOption.IGNORE_CASE)
+    private val lineSemPrefixRe = Regex("^([1-8])(?=\\s|$)")
+    private val tableHeaderRe = Regex(
+        "UNIQUE\\s+PAPER\\s+CODE|PAPER\\s+DESCRIPTION|^DATE(?:\\s+OF)?\\s+EXAM|^START\\s+TIME$|^PRINTED:",
+        RegexOption.IGNORE_CASE
+    )
+    private val leadingDateBareTimeRe = Regex("^\\s*(?:\\d{2}-\\d{2}-\\s+)?\\d{1,2}:\\d{2}(?=\\s|$)")
     private val months = listOf(
         "january", "february", "march", "april", "may", "june",
         "july", "august", "september", "october", "november", "december"
@@ -588,8 +638,10 @@ object ExamsRepository {
         return if (abbr >= 0) abbr + 1 else 0
     }
 
-    private fun parseInlineDate(line: String): String? {
-        fullDateRe.find(line)?.let { m ->
+    private fun parseInlineDate(line: String, preferLast: Boolean = false): String? {
+        val matches = fullDateRe.findAll(line).toList()
+        if (matches.isNotEmpty()) {
+            val m = if (preferLast) matches.last() else matches.first()
             val d = m.groupValues[1].padStart(2, '0')
             val mo = m.groupValues[2].padStart(2, '0')
             val y = m.groupValues[3]
@@ -605,6 +657,375 @@ object ExamsRepository {
         return null
     }
 
+    private data class BlockFragment(
+        val rawText: String,
+        val words: List<String>,
+        val isMixedCol: Boolean,
+        val isAfterCode: Boolean
+    )
+
+    private fun cleanRowFragment(raw: String, stripLeadingSem: Boolean = false): String {
+        var s = raw
+            .replace(fullDateRe, " ")
+            .replace(timeRe, " ")
+            .replace(inlinePartDateRe, " ")
+            .replace(lineYearPrefixRe, " ")
+            .replace(leadingDateBareTimeRe, " ")
+            .replace(bareTimeRe, " ")
+            .replace(codeRe, " ")
+        if (stripLeadingSem) {
+            s = s.replace(lineSemPrefixRe, " ")
+        }
+        return s.replace(Regex("\\s+"), " ").trim(' ', '-', ':', '|', '/')
+    }
+
+    private fun extractRowFragments(
+        lines: List<String>,
+        lineIdx: Int,
+        sectionStartIdx: Int,
+        codeMatch: MatchResult
+    ): List<BlockFragment> {
+        val line = lines[lineIdx]
+        val afterRaw = line.substring(codeMatch.range.last + 1).trimStart(' ', '/', '-')
+        val afterClean = afterRaw
+            .replace(fullDateRe, " ")
+            .replace(timeRe, " ")
+            .replace(codeRe, " ")
+            .replace(Regex("\\s+"), " ")
+            .trim(' ', '-', ':', '|', '/')
+        val afterIsDualSlash = line.substring(codeMatch.range.last + 1).trimStart().startsWith("/")
+
+        // Walk backward to the start of THIS row (stop before previous code row, YYYY AM/PM line,
+        // section header, or table column headers). Once we pass THIS row's DD-MM- / full date
+        // line, allow at most 1 wrapped overflow line just above it.
+        val beforeIndices = ArrayList<Int>()
+        var seenOwnDateLine = fullDateRe.containsMatchIn(line) || inlinePartDateRe.containsMatchIn(line)
+        var k = lineIdx - 1
+        var steps = 0
+        while (k >= sectionStartIdx && steps < 3) {
+            val l = lines[k]
+            if (headerRe.containsMatchIn(l) || tableHeaderRe.containsMatchIn(l)) break
+            val hasYearPrefix = lineYearPrefixRe.containsMatchIn(l)
+            val hasCode = codeRe.containsMatchIn(l)
+            // If this line is a wrapped dual-code partner (`... code1 /` separated by semester line),
+            // stop before it unless we didn't see our own date/title yet.
+            if (hasYearPrefix) break
+            if (hasCode) {
+                val isDualPartnerAbove = k == lineIdx - 2 &&
+                    lineYearPrefixRe.containsMatchIn(line) &&
+                    lineSemPrefixRe.containsMatchIn(lines[lineIdx - 1])
+                if (!isDualPartnerAbove) break
+                k--
+                steps++
+                continue
+            }
+            val hasDate = fullDateRe.containsMatchIn(l) || inlinePartDateRe.containsMatchIn(l)
+            beforeIndices.add(k)
+            if (seenOwnDateLine) {
+                // Allow at most 1 pure overflow line above the row's date line.
+                if (hasDate) break
+                break
+            }
+            if (hasDate) seenOwnDateLine = true
+            k--
+            steps++
+        }
+        beforeIndices.reverse()
+
+        // Walk forward inside the current row (stop before section/table headers, next row's date,
+        // or next row's paper code).
+        val afterIndices = ArrayList<Int>()
+        var seenYearLine = false
+        var f = lineIdx + 1
+        var fSteps = 0
+        while (f < lines.size && fSteps < 3) {
+            val l = lines[f]
+            if (headerRe.containsMatchIn(l) || tableHeaderRe.containsMatchIn(l)) break
+            if (fullDateRe.containsMatchIn(l) || inlinePartDateRe.containsMatchIn(l)) break
+            val hasCode = codeRe.containsMatchIn(l)
+            if (hasCode) {
+                // Dual-code partner line `YYYY AM code2 ...` inside same row.
+                if (afterIsDualSlash && f <= lineIdx + 2 && lineYearPrefixRe.containsMatchIn(l)) {
+                    afterIndices.add(f)
+                    seenYearLine = true
+                    f++
+                    fSteps++
+                    continue
+                }
+                break
+            }
+            afterIndices.add(f)
+            if (seenYearLine) break
+            if (lineYearPrefixRe.containsMatchIn(l)) seenYearLine = true
+            f++
+            fSteps++
+        }
+
+        val out = ArrayList<BlockFragment>()
+        for (bi in beforeIndices) {
+            val rawLine = lines[bi]
+            val mixed = fullDateRe.containsMatchIn(rawLine) || inlinePartDateRe.containsMatchIn(rawLine)
+            val cleaned = cleanRowFragment(rawLine, stripLeadingSem = bi == lineIdx - 1)
+            val words = nameWords(cleaned)
+            if (cleaned.isNotBlank() && words.isNotEmpty()) {
+                out.add(BlockFragment(cleaned, words, isMixedCol = mixed, isAfterCode = false))
+            } else if (nonLatinRe.containsMatchIn(cleaned)) {
+                out.add(BlockFragment(cleaned, emptyList(), isMixedCol = mixed, isAfterCode = false))
+            }
+        }
+        if (afterClean.isNotBlank()) {
+            out.add(BlockFragment(afterClean, nameWords(afterClean), isMixedCol = false, isAfterCode = true))
+        }
+        for (ai in afterIndices) {
+            val rawLine = lines[ai]
+            val mixed = lineYearPrefixRe.containsMatchIn(rawLine)
+            val cleaned = cleanRowFragment(rawLine, stripLeadingSem = afterIsDualSlash && ai == lineIdx + 1)
+            val words = nameWords(cleaned)
+            if (cleaned.isNotBlank() && words.isNotEmpty()) {
+                out.add(BlockFragment(cleaned, words, isMixedCol = mixed, isAfterCode = false))
+            } else if (nonLatinRe.containsMatchIn(cleaned)) {
+                out.add(BlockFragment(cleaned, emptyList(), isMixedCol = mixed, isAfterCode = false))
+            }
+        }
+        return out
+    }
+
+    private fun joinFragmentsWithMidWordMerge(
+        fragments: List<BlockFragment>,
+        expectedWords: List<String>
+    ): String {
+        if (fragments.isEmpty()) return ""
+        val sb = StringBuilder()
+        var prevRaw = ""
+        for (frag in fragments) {
+            val cur = frag.rawText
+            if (cur.isEmpty()) continue
+            if (sb.isEmpty()) {
+                sb.append(cur)
+            } else {
+                val tail = prevRaw.substringAfterLast(' ')
+                val head = cur.substringBefore(' ')
+                val merged = (tail + head).lowercase(Locale.US).filter { it.isLetterOrDigit() }
+                val shouldGlue = tail.isNotEmpty() && head.isNotEmpty() &&
+                    tail.all { it.isLetter() } && head.all { it.isLetter() } &&
+                    tail.lowercase(Locale.US) !in expectedWords &&
+                    head.lowercase(Locale.US) !in expectedWords &&
+                    expectedWords.any { tokensAgree(merged, it) }
+                if (!shouldGlue) sb.append(' ')
+                sb.append(cur)
+            }
+            prevRaw = cur
+        }
+        return sb.toString().trim()
+    }
+
+    private fun matchOrderedFragments(
+        fragments: List<BlockFragment>,
+        expectedWords: List<String>
+    ): Boolean {
+        if (fragments.isEmpty() || expectedWords.isEmpty()) return false
+        // Build word lists with mid-word boundary merges (e.g. "TOXIC SUBSTANCES AND H" + "UMAN HEALTH").
+        val mergedWordLists = fragments.map { it.words.toMutableList() }.toMutableList()
+        for (i in 0 until mergedWordLists.lastIndex) {
+            val a = mergedWordLists[i]
+            val b = mergedWordLists[i + 1]
+            if (a.isNotEmpty() && b.isNotEmpty()) {
+                val w1 = a.last()
+                val w2 = b.first()
+                if (w1.all { it.isLetter() } && w2.all { it.isLetter() }) {
+                    val combined = w1 + w2
+                    if (w1 !in expectedWords && w2 !in expectedWords &&
+                        expectedWords.any { tokensAgree(combined, it) }
+                    ) {
+                        a[a.lastIndex] = combined
+                        b.removeAt(0)
+                    }
+                }
+            }
+        }
+        val afterCodeIdx = fragments.indexOfFirst { it.isAfterCode && it.words.isNotEmpty() }
+
+        for (startFrag in fragments.indices) {
+            if (afterCodeIdx >= 0 && startFrag > afterCodeIdx) break
+            val startWords = mergedWordLists[startFrag]
+            for (startTok in startWords.indices) {
+                if (!tokensAgree(startWords[startTok], expectedWords[0])) continue
+                var j = 0
+                var fi = startFrag
+                var ti = startTok
+                var usedMixedSkip = false
+                var matchedAfterCode = afterCodeIdx < 0
+                var aborted = false
+                while (fi < fragments.size && j < expectedWords.size) {
+                    val words = mergedWordLists[fi]
+                    if (ti >= words.size) {
+                        fi++
+                        ti = 0
+                        continue
+                    }
+                    if (fi > startFrag && ti == 0 && fragments[fi].isMixedCol) {
+                        val matchPos = words.indexOfFirst { tokensAgree(it, expectedWords[j]) }
+                        if (matchPos < 0) {
+                            // Pure Subject-column text on a date/year column line (e.g. COMPUTER / SCIENCE).
+                            usedMixedSkip = true
+                            fi++
+                            ti = 0
+                            continue
+                        }
+                        if (matchPos > 0) {
+                            // Skip leading Subject words before the Description column resumes.
+                            usedMixedSkip = true
+                            ti = matchPos
+                        }
+                    }
+                    while (ti < words.size && j < expectedWords.size) {
+                        if (!tokensAgree(words[ti], expectedWords[j])) {
+                            aborted = true
+                            break
+                        }
+                        if (fi == afterCodeIdx) matchedAfterCode = true
+                        j++
+                        ti++
+                    }
+                    if (aborted) break
+                    fi++
+                    ti = 0
+                }
+                if (aborted || !matchedAfterCode) continue
+                if (j == expectedWords.size) return true
+                if (!usedMixedSkip && j >= 2 && j == fragments.drop(startFrag).sumOf { it.words.size } - startTok) {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    private fun verifyBlockPaperName(
+        fragments: List<BlockFragment>,
+        rawDirectLine: String,
+        expectedName: String
+    ): NameVerdict {
+        if (expectedName.isBlank()) return NameVerdict.UNKNOWN
+        val afterDirect = fragments.firstOrNull { it.isAfterCode }?.rawText.orEmpty()
+        if (afterDirect.isNotBlank()) {
+            val v = samePaperName(afterDirect, expectedName)
+            if (v == NameVerdict.SAME || v == NameVerdict.UNVERIFIABLE) return v
+        } else if (rawDirectLine.isNotBlank()) {
+            // Check raw direct line only when no mixed-column lines contradict, e.g. non-Latin on line.
+            if (nonLatinRe.containsMatchIn(rawDirectLine) != nonLatinRe.containsMatchIn(expectedName)) {
+                return NameVerdict.UNVERIFIABLE
+            }
+        }
+        val expectedWords = nameWords(expectedName)
+        if (expectedWords.isEmpty()) return NameVerdict.UNKNOWN
+        val allText = joinFragmentsWithMidWordMerge(fragments, expectedWords)
+        if (allText.isNotBlank()) {
+            val pureOnly = fragments.filter { !it.isMixedCol }
+            if (pureOnly.isNotEmpty()) {
+                val pureJoined = joinFragmentsWithMidWordMerge(pureOnly, expectedWords)
+                if (samePaperName(pureJoined, expectedName) == NameVerdict.SAME) return NameVerdict.SAME
+            }
+            val allVerdict = samePaperName(allText, expectedName)
+            if (allVerdict == NameVerdict.SAME) return NameVerdict.SAME
+            if (allVerdict == NameVerdict.UNVERIFIABLE &&
+                nonLatinRe.containsMatchIn(allText) != nonLatinRe.containsMatchIn(expectedName)
+            ) {
+                return NameVerdict.UNVERIFIABLE
+            }
+        }
+        if (matchOrderedFragments(fragments, expectedWords)) return NameVerdict.SAME
+        return NameVerdict.DIFFERENT
+    }
+
+    private fun resolveBlockDate(
+        lines: List<String>,
+        lineIdx: Int,
+        rowDate: String?,
+        pendingDate: String?,
+        announcedDate: String?,
+        headerDate: String?
+    ): String? {
+        if (rowDate != null) return rowDate
+        if (pendingDate != null) {
+            for (k in (lineIdx + 1)..minOf(lines.lastIndex, lineIdx + 2)) {
+                val l = lines[k]
+                if (headerRe.containsMatchIn(l) || fullDateRe.containsMatchIn(l) || inlinePartDateRe.containsMatchIn(l)) break
+                lineYearPrefixRe.find(l)?.let { yr ->
+                    return pendingDate + yr.groupValues[1]
+                }
+            }
+        }
+        return announcedDate ?: headerDate
+    }
+
+    private fun resolveBlockTime(
+        lines: List<String>,
+        lineIdx: Int,
+        rowTime: String?,
+        pendingTime: String?,
+        carryTime: String?,
+        headerTime: String?
+    ): String {
+        if (rowTime != null) return rowTime
+        if (pendingTime != null) {
+            for (k in (lineIdx + 1)..minOf(lines.lastIndex, lineIdx + 2)) {
+                val l = lines[k]
+                if (headerRe.containsMatchIn(l) || fullDateRe.containsMatchIn(l) ||
+                    inlinePartDateRe.containsMatchIn(l) || bareTimeRe.containsMatchIn(l)
+                ) break
+                lineYearPrefixRe.find(l)?.groupValues?.get(2)?.takeIf { it.isNotEmpty() }?.let { mer ->
+                    return "$pendingTime ${mer.uppercase(Locale.US)}"
+                }
+                meridiemRe.find(l)?.let { mer ->
+                    return "$pendingTime ${mer.value.uppercase(Locale.US)}"
+                }
+            }
+        }
+        return carryTime ?: headerTime ?: ""
+    }
+
+    private fun resolveRowSemester(
+        lines: List<String>,
+        lineIdx: Int,
+        codeMatch: MatchResult
+    ): String {
+        val line = lines[lineIdx]
+        val beforeCode = line.substring(0, codeMatch.range.first)
+        val direct = Regex("(?:^|\\s)(\\d{1,2})\\s*$").find(beforeCode)?.groupValues?.get(1)
+        if (!direct.isNullOrEmpty()) return direct
+        // Dual-code on same line: "5 2036000002 / 2036001002"
+        if (beforeCode.trimEnd().endsWith("/")) {
+            val beforeSlash = beforeCode.substringBeforeLast('/')
+            val priorCode = codeRe.findAll(beforeSlash).lastOrNull()
+            if (priorCode != null) {
+                val beforePrior = beforeSlash.substring(0, priorCode.range.first)
+                Regex("(?:^|\\s)(\\d{1,2})\\s*$").find(beforePrior)?.groupValues?.get(1)?.let { return it }
+            }
+        }
+        // Dual-code wrapped across lines (e.g. SEC/VAC "code1 /" -> "1" -> "2026 AM code2").
+        val afterCode = line.substring(codeMatch.range.last + 1)
+        if (afterCode.trimStart().startsWith("/") && lineIdx + 1 < lines.size) {
+            val next = lines[lineIdx + 1]
+            if (!codeRe.containsMatchIn(next) && !headerRe.containsMatchIn(next) &&
+                !fullDateRe.containsMatchIn(next) && !inlinePartDateRe.containsMatchIn(next)
+            ) {
+                lineSemPrefixRe.find(next)?.groupValues?.get(1)?.let { return it }
+            }
+        }
+        if (lineIdx >= 2 && codeRe.containsMatchIn(lines[lineIdx - 2]) &&
+            lines[lineIdx - 2].contains('/')
+        ) {
+            val mid = lines[lineIdx - 1]
+            if (!codeRe.containsMatchIn(mid) && !headerRe.containsMatchIn(mid) &&
+                !fullDateRe.containsMatchIn(mid) && !inlinePartDateRe.containsMatchIn(mid)
+            ) {
+                lineSemPrefixRe.find(mid)?.groupValues?.get(1)?.let { return it }
+            }
+        }
+        return ""
+    }
+
     internal fun parsePdfText(
         text: String,
         sheet: String,
@@ -617,34 +1038,24 @@ object ExamsRepository {
     ): List<ExamEntry> {
         val targetSet = targets.toSet()
         val out = ArrayList<ExamEntry>()
-        val lines = text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+        val lines = text.split('\n').map { stripUrlFragments(it.trim()) }.filter { it.isNotEmpty() }
         var headerDate: String? = null
         var headerTime: String? = null
         var pendingDate: String? = null
         var pendingTime: String? = null
-        // The live sheets print a row's own time in its own column, so the time and the paper
-        // code land on different lines: "23-12-   02:30   COMPUTER" then the code underneath.
-        // The time is carried to the code that follows it in the same section, and a section
-        // change clears it, so one paper's time can never land on another paper.
         var carryTime: String? = null
         var sectionMeridiem: String? = null
-
-        // A date belongs to the paper codes printed on its own line, or to the codes below a
-        // line that printed nothing but a date. It is never carried over from the previous
-        // paper row: that is how one paper's date ended up on another paper.
         var announcedDate: String? = null
-        for ((lineIdx, rawLine) in lines.withIndex()) {
-            val line = stripUrlFragments(rawLine)
-            if (line.isEmpty()) continue
+        var sectionStartIdx = 0
+
+        for ((lineIdx, line) in lines.withIndex()) {
             var rowDate: String? = null
             var rowTime: String? = null
-            val codesOnLine = codeRe.findAll(line).map { it.value }.toList()
+            val codesOnLine = codeRe.findAll(line).toList()
             headerRe.find(line)?.let { m ->
                 val rest = m.groupValues[1]
                 headerDate = parseInlineDate(rest)
                 headerTime = timeRe.find(rest)?.value?.uppercase(Locale.US)
-                // Each section states its own session and time, so both are read fresh here. A
-                // morning time from an earlier section must never be carried into an evening one.
                 sectionMeridiem = when {
                     rest.contains("EVENING", true) -> "PM"
                     rest.contains("MORNING", true) -> "AM"
@@ -655,108 +1066,93 @@ object ExamsRepository {
                 pendingTime = null
                 carryTime = null
                 announcedDate = null
+                sectionStartIdx = lineIdx + 1
             }
-            // A line that states the commencement of the examinations as a whole is not any one
-            // paper's time, so it neither sets nor carries a time for the rows below it.
-            val documentWide = line.contains("COMMENCEMENT", true)
-            val timed = if (documentWide) null else timeRe.find(line)
-            if (timed != null) {
-                rowTime = timed.value.uppercase(Locale.US)
+
+            val isProseTimingNote = proseTimingRe.containsMatchIn(line)
+            val fullDatesOnLine = fullDateRe.findAll(line).toList()
+            val timesOnLine = if (isProseTimingNote) emptyList() else timeRe.findAll(line).toList()
+            val isClashRow = fullDatesOnLine.size >= 2 && codesOnLine.isNotEmpty()
+
+            if (timesOnLine.isNotEmpty()) {
+                rowTime = (if (isClashRow) timesOnLine.last() else timesOnLine.first()).value.uppercase(Locale.US)
                 pendingTime = null
             } else if (pendingTime != null && meridiemRe.matches(line)) {
                 rowTime = "$pendingTime ${line.uppercase(Locale.US)}"
                 pendingTime = null
-            } else if (documentWide) {
+            } else if (pendingTime != null && lineYearPrefixRe.find(line)?.groupValues?.get(2)?.isNotEmpty() == true) {
+                val mer = lineYearPrefixRe.find(line)!!.groupValues[2].uppercase(Locale.US)
+                rowTime = "$pendingTime $mer"
+                pendingTime = null
+            } else if (isProseTimingNote) {
                 pendingTime = null
             } else {
-                pendingTime = bareTimeRe.find(line)?.value
-                // A bare "02:30" on the row's own line takes its AM or PM from the section it
-                // sits in, which the sheet states as SESSION: MORNING or EVENING.
-                if (pendingTime != null && sectionMeridiem != null) {
-                    rowTime = "$pendingTime $sectionMeridiem"
-                    pendingTime = null
+                bareTimeRe.find(line)?.value?.let { bt ->
+                    pendingTime = bt
+                    if (sectionMeridiem != null) {
+                        rowTime = "$bt $sectionMeridiem"
+                        pendingTime = null
+                    }
                 }
             }
             if (rowTime != null) carryTime = rowTime
-            var ownDate = parseInlineDate(line)
-            if (ownDate == null && pendingDate != null && yearRe.matches(line)) {
-                ownDate = pendingDate + line
+
+            var ownDate = parseInlineDate(line, preferLast = isClashRow)
+            if (ownDate == null && pendingDate != null) {
+                lineYearPrefixRe.find(line)?.let { yr ->
+                    ownDate = pendingDate + yr.groupValues[1]
+                }
             }
-            partDateRe.find(line)?.let { pendingDate = it.value }
+            val newPartDate = inlinePartDateRe.find(line)?.groupValues?.get(1)
+            if (newPartDate != null && ownDate == null) {
+                pendingDate = newPartDate
+            }
             if (ownDate != null) {
                 pendingDate = null
                 if (codesOnLine.isEmpty()) announcedDate = ownDate else rowDate = ownDate
             }
-            for (rawCode in codesOnLine) {
+
+            for (codeMatch in codesOnLine) {
+                val rawCode = codeMatch.value
                 val code = rawCode.filter { it.isDigit() }
                 if (code !in targetSet) continue
-                // The live sheets print one paper code several times, on different dates and in
-                // different sessions (the same Generic Elective paper sits on the 19th at 9:30
-                // and on the 23rd at 2:30). Dropping every repeat after the first is what showed
-                // a morning time for a paper held in the evening, so a repeat is dropped only
-                // when it is the same paper on the same date.
-                val date = rowDate ?: announcedDate ?: headerDate ?: continue
+                val date = resolveBlockDate(lines, lineIdx, rowDate, pendingDate, announcedDate, headerDate)
+                    ?: continue
                 if (out.any { it.code == code && it.dateText == date }) continue
-                // The same paper code is printed for several semesters on these sheets, so the
-                // number printed just before the code on the row decides whether it is his
-                // sitting at all.
-                val beforeCode = line.substring(0, line.indexOf(rawCode).coerceAtLeast(0))
-                val rowSemester = Regex("(?:^|\\s)(\\d{1,2})\\s*$").find(beforeCode)?.groupValues?.get(1).orEmpty()
-                // Fail closed: a row is shown only when every check passes. A row with no
-                // semester printed, or with a semester that is not his, is dropped rather than
-                // shown with a caveat, because a wrong exam date costs him an exam.
+
+                val rowSemester = resolveRowSemester(lines, lineIdx, codeMatch)
                 if (hisSemester.isBlank() || rowSemester.isBlank()) continue
                 if (rowSemester.trimStart('0') != hisSemester.trimStart('0')) continue
-                // A subject that has no written paper has no sitting to show.
-                if (PRACTICAL_ONLY_RE.containsMatchIn(line)) continue
-                val unverified = false
-                // The name on the sheet has to be this paper's name too. Case, spacing,
-                // punctuation and a line wrap are not a difference; a genuinely different name
-                // for the same code stays visible instead of one of them being picked.
-                // The name has to agree too. When the portal gives no name for the code there is
-                // nothing to check against, and an unchecked row is not shown.
-                // The sheet prints a long paper name in its own column, and that column wraps:
-                // the first half sits on the line above the code and the rest on the line below.
-                // When the code's own line carries no name, the name is read from those lines, and
-                // only from a line that holds no paper code of its own, so one paper's name can
-                // never be attached to another paper.
-                var rowName = extractPaperDesc(line, rawCode)
-                if (rowName.length < 4) {
-                    val neighbours = listOf(
-                        if (lineIdx > 0) lines[lineIdx - 1] else "",
-                        if (lineIdx + 1 < lines.size) lines[lineIdx + 1] else ""
-                    )
-                    for (candidate in neighbours) {
-                        if (candidate.isEmpty() || codeRe.containsMatchIn(candidate)) continue
-                        val cleaned = extractPaperDesc(candidate, "")
-                        if (cleaned.length >= 4) {
-                            rowName = cleaned
-                            break
-                        }
-                    }
+
+                val expectedName = expectedNames[code].orEmpty()
+                val fragments = extractRowFragments(lines, lineIdx, sectionStartIdx, codeMatch)
+                val blockText = joinFragmentsWithMidWordMerge(fragments, nameWords(expectedName))
+                // Practical-only papers have no written sitting, unless the registered portal paper
+                // itself is a written course containing "Practical" (e.g. "Practical Aspects...").
+                if (PRACTICAL_ONLY_RE.containsMatchIn(line) && !PRACTICAL_ONLY_RE.containsMatchIn(expectedName)) {
+                    continue
                 }
-                val verdict = samePaperName(
-                    rowName,
-                    expectedNames[code].orEmpty()
-                )
+                if (PRACTICAL_ONLY_RE.containsMatchIn(blockText) && !PRACTICAL_ONLY_RE.containsMatchIn(expectedName)) {
+                    continue
+                }
+
+                val verdict = verifyBlockPaperName(fragments, extractPaperDesc(line, rawCode), expectedName)
                 val nameAcceptable = verdict == NameVerdict.SAME ||
                     (acceptUnverifiableNames && verdict == NameVerdict.UNVERIFIABLE)
                 if (!nameAcceptable) continue
-                // The name could not be checked across scripts, so the row is kept on the checks
-                // that did run and the screen says the name was not confirmed.
                 val nameUnverified = verdict == NameVerdict.UNVERIFIABLE
-                // Only the time printed with this row or with the heading it sits under is used.
-                // A time stated once for the whole document is not any one paper's time, and
-                // using it is how a morning default reached an evening paper. A row with no
-                // printed time keeps an empty time and the screen says it is not published.
-                val time = rowTime ?: carryTime ?: headerTime ?: ""
-                // No printed time means no sitting to show: a paper without a time would put an
-                // exam in his calendar that he cannot sit.
+
+                val time = resolveBlockTime(lines, lineIdx, rowTime, pendingTime, carryTime, headerTime)
                 if (time.isBlank()) continue
+
+                val displayDesc = fragments.firstOrNull { it.isAfterCode }?.rawText
+                    ?.takeIf { it.length >= 4 }
+                    ?: blockText.takeIf { it.length >= 4 }
+                    ?: extractPaperDesc(line, rawCode)
                 out.add(
                     ExamEntry(
-                        code, extractPaperDesc(line, rawCode), date, time, sheet, sheetUrl,
-                        millisOf(date, time), rowSemester, unverified, nameUnverified
+                        code, displayDesc.take(85), date, time, sheet, sheetUrl,
+                        millisOf(date, time), rowSemester, false, nameUnverified
                     )
                 )
             }
@@ -784,7 +1180,8 @@ object ExamsRepository {
             if (line.isEmpty()) continue
             var rowDate: String? = null
             var rowTime: String? = null
-            if (docTime == null && line.contains("COMMENCEMENT", true)) {
+            val isProse = proseTimingRe.containsMatchIn(line)
+            if (docTime == null && isProse && line.contains("COMMENCEMENT", true)) {
                 timeRe.find(line)?.let { docTime = it.value.uppercase(Locale.US) }
             }
             headerRe.find(line)?.let { m ->
@@ -793,9 +1190,14 @@ object ExamsRepository {
                 headerTime = timeRe.find(rest)?.value?.uppercase(Locale.US)
                 announcedDate = null
             }
-            timeRe.find(line)?.let { rowTime = it.value.uppercase(Locale.US) }
             val codesOnLine = codeRe.findAll(line).map { it.value }.toList()
-            val ownDate = parseInlineDate(line)
+            val fullDates = fullDateRe.findAll(line).toList()
+            val times = if (isProse) emptyList() else timeRe.findAll(line).toList()
+            val isClashRow = fullDates.size >= 2 && codesOnLine.isNotEmpty()
+            if (times.isNotEmpty()) {
+                rowTime = (if (isClashRow) times.last() else times.first()).value.uppercase(Locale.US)
+            }
+            val ownDate = parseInlineDate(line, preferLast = isClashRow)
             if (ownDate != null) {
                 if (codesOnLine.isEmpty()) announcedDate = ownDate else rowDate = ownDate
             }
@@ -896,7 +1298,7 @@ object ExamsRepository {
      * as another semester's row, and showing it after an update is how a paper moved to the wrong
      * date on his phone.
      */
-    internal const val SHEET_CACHE_SCHEMA = 2
+    internal const val SHEET_CACHE_SCHEMA = 3
 
     fun encode(r: ExamResult): String {
         val o = JSONObject()
