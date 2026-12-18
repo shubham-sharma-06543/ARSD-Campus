@@ -1,8 +1,8 @@
 package com.arsdportal.ui.theme
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material.icons.automirrored.outlined.*
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.automirrored.rounded.*
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /**
@@ -18,69 +18,70 @@ import androidx.compose.ui.graphics.vector.ImageVector
  * they flip in a right-to-left layout instead of pointing the wrong way.
  */
 object ArsdIcons {
-    val AccessibilityNew: ImageVector get() = Icons.Outlined.AccessibilityNew
-    val AccountBalance: ImageVector get() = Icons.Outlined.AccountBalance
-    val Add: ImageVector get() = Icons.Outlined.Add
-    val ArrowBack: ImageVector get() = Icons.AutoMirrored.Outlined.ArrowBack
-    val ArrowDropDown: ImageVector get() = Icons.Outlined.ArrowDropDown
-    val ArrowForward: ImageVector get() = Icons.AutoMirrored.Outlined.ArrowForward
-    val Badge: ImageVector get() = Icons.Outlined.Badge
-    val BugReport: ImageVector get() = Icons.Outlined.BugReport
-    val CalendarViewWeek: ImageVector get() = Icons.Outlined.CalendarViewWeek
-    val Call: ImageVector get() = Icons.Outlined.Call
-    val Chat: ImageVector get() = Icons.AutoMirrored.Outlined.Chat
-    val Check: ImageVector get() = Icons.Outlined.Check
-    val CheckCircle: ImageVector get() = Icons.Outlined.CheckCircle
-    val Circle: ImageVector get() = Icons.Outlined.Circle
-    val Clear: ImageVector get() = Icons.Outlined.Clear
-    val Close: ImageVector get() = Icons.Outlined.Close
-    val CloudDone: ImageVector get() = Icons.Outlined.CloudDone
-    val CloudQueue: ImageVector get() = Icons.Outlined.CloudQueue
-    val Code: ImageVector get() = Icons.Outlined.Code
-    val ContactSupport: ImageVector get() = Icons.AutoMirrored.Outlined.ContactSupport
-    val Copyright: ImageVector get() = Icons.Outlined.Copyright
-    val DateRange: ImageVector get() = Icons.Outlined.DateRange
-    val Delete: ImageVector get() = Icons.Outlined.Delete
-    val DeleteSweep: ImageVector get() = Icons.Outlined.DeleteSweep
-    val Description: ImageVector get() = Icons.Outlined.Description
-    val Edit: ImageVector get() = Icons.Outlined.Edit
-    val Email: ImageVector get() = Icons.Outlined.Email
-    val EventAvailable: ImageVector get() = Icons.Outlined.EventAvailable
-    val ExitToApp: ImageVector get() = Icons.AutoMirrored.Outlined.ExitToApp
-    val Favorite: ImageVector get() = Icons.Outlined.Favorite
-    val Gavel: ImageVector get() = Icons.Outlined.Gavel
-    val Groups: ImageVector get() = Icons.Outlined.Groups
-    val HelpOutline: ImageVector get() = Icons.AutoMirrored.Outlined.HelpOutline
-    val History: ImageVector get() = Icons.Outlined.History
-    val Home: ImageVector get() = Icons.Outlined.Home
-    val Info: ImageVector get() = Icons.Outlined.Info
-    val Key: ImageVector get() = Icons.Outlined.Key
-    val KeyboardArrowRight: ImageVector get() = Icons.AutoMirrored.Outlined.KeyboardArrowRight
-    val Language: ImageVector get() = Icons.Outlined.Language
-    val Link: ImageVector get() = Icons.Outlined.Link
-    val LocalHospital: ImageVector get() = Icons.Outlined.LocalHospital
-    val Lock: ImageVector get() = Icons.Outlined.Lock
-    val MenuBook: ImageVector get() = Icons.AutoMirrored.Outlined.MenuBook
-    val MoreVert: ImageVector get() = Icons.Outlined.MoreVert
-    val Notifications: ImageVector get() = Icons.Outlined.Notifications
-    val NotificationsActive: ImageVector get() = Icons.Outlined.NotificationsActive
-    val NotificationsNone: ImageVector get() = Icons.Outlined.NotificationsNone
-    val OpenInNew: ImageVector get() = Icons.AutoMirrored.Outlined.OpenInNew
-    val Palette: ImageVector get() = Icons.Outlined.Palette
-    val PendingActions: ImageVector get() = Icons.Outlined.PendingActions
-    val Person: ImageVector get() = Icons.Outlined.Person
-    val PictureAsPdf: ImageVector get() = Icons.Outlined.PictureAsPdf
-    val Public: ImageVector get() = Icons.Outlined.Public
-    val QrCode2: ImageVector get() = Icons.Outlined.QrCode2
-    val QrCodeScanner: ImageVector get() = Icons.Outlined.QrCodeScanner
-    val Refresh: ImageVector get() = Icons.Outlined.Refresh
-    val Schedule: ImageVector get() = Icons.Outlined.Schedule
-    val School: ImageVector get() = Icons.Outlined.School
-    val Search: ImageVector get() = Icons.Outlined.Search
-    val Security: ImageVector get() = Icons.Outlined.Security
-    val Settings: ImageVector get() = Icons.Outlined.Settings
-    val Share: ImageVector get() = Icons.Outlined.Share
-    val SupervisorAccount: ImageVector get() = Icons.Outlined.SupervisorAccount
-    val Tune: ImageVector get() = Icons.Outlined.Tune
-    val Visibility: ImageVector get() = Icons.Outlined.Visibility
+    val AccessibilityNew: ImageVector get() = Icons.Rounded.AccessibilityNew
+    val AccountBalance: ImageVector get() = Icons.Rounded.AccountBalance
+    val Add: ImageVector get() = Icons.Rounded.Add
+    val ArrowBack: ImageVector get() = Icons.AutoMirrored.Rounded.ArrowBack
+    val Assessment: ImageVector get() = Icons.Rounded.Assessment
+    val ArrowDropDown: ImageVector get() = Icons.Rounded.ArrowDropDown
+    val ArrowForward: ImageVector get() = Icons.AutoMirrored.Rounded.ArrowForward
+    val Badge: ImageVector get() = Icons.Rounded.Badge
+    val BugReport: ImageVector get() = Icons.Rounded.BugReport
+    val CalendarViewWeek: ImageVector get() = Icons.Rounded.CalendarViewWeek
+    val Call: ImageVector get() = Icons.Rounded.Call
+    val Chat: ImageVector get() = Icons.AutoMirrored.Rounded.Chat
+    val Check: ImageVector get() = Icons.Rounded.Check
+    val CheckCircle: ImageVector get() = Icons.Rounded.CheckCircle
+    val Circle: ImageVector get() = Icons.Rounded.Circle
+    val Clear: ImageVector get() = Icons.Rounded.Clear
+    val Close: ImageVector get() = Icons.Rounded.Close
+    val CloudDone: ImageVector get() = Icons.Rounded.CloudDone
+    val CloudQueue: ImageVector get() = Icons.Rounded.CloudQueue
+    val Code: ImageVector get() = Icons.Rounded.Code
+    val ContactSupport: ImageVector get() = Icons.AutoMirrored.Rounded.ContactSupport
+    val Copyright: ImageVector get() = Icons.Rounded.Copyright
+    val DateRange: ImageVector get() = Icons.Rounded.DateRange
+    val Delete: ImageVector get() = Icons.Rounded.Delete
+    val DeleteSweep: ImageVector get() = Icons.Rounded.DeleteSweep
+    val Description: ImageVector get() = Icons.Rounded.Description
+    val Edit: ImageVector get() = Icons.Rounded.Edit
+    val Email: ImageVector get() = Icons.Rounded.Email
+    val EventAvailable: ImageVector get() = Icons.Rounded.EventAvailable
+    val ExitToApp: ImageVector get() = Icons.AutoMirrored.Rounded.ExitToApp
+    val Favorite: ImageVector get() = Icons.Rounded.Favorite
+    val Gavel: ImageVector get() = Icons.Rounded.Gavel
+    val Groups: ImageVector get() = Icons.Rounded.Groups
+    val HelpOutline: ImageVector get() = Icons.AutoMirrored.Rounded.HelpOutline
+    val History: ImageVector get() = Icons.Rounded.History
+    val Home: ImageVector get() = Icons.Rounded.Home
+    val Info: ImageVector get() = Icons.Rounded.Info
+    val Key: ImageVector get() = Icons.Rounded.Key
+    val KeyboardArrowRight: ImageVector get() = Icons.AutoMirrored.Rounded.KeyboardArrowRight
+    val Language: ImageVector get() = Icons.Rounded.Language
+    val Link: ImageVector get() = Icons.Rounded.Link
+    val LocalHospital: ImageVector get() = Icons.Rounded.LocalHospital
+    val Lock: ImageVector get() = Icons.Rounded.Lock
+    val MenuBook: ImageVector get() = Icons.AutoMirrored.Rounded.MenuBook
+    val MoreVert: ImageVector get() = Icons.Rounded.MoreVert
+    val Notifications: ImageVector get() = Icons.Rounded.Notifications
+    val NotificationsActive: ImageVector get() = Icons.Rounded.NotificationsActive
+    val NotificationsNone: ImageVector get() = Icons.Rounded.NotificationsNone
+    val OpenInNew: ImageVector get() = Icons.AutoMirrored.Rounded.OpenInNew
+    val Palette: ImageVector get() = Icons.Rounded.Palette
+    val PendingActions: ImageVector get() = Icons.Rounded.PendingActions
+    val Person: ImageVector get() = Icons.Rounded.Person
+    val PictureAsPdf: ImageVector get() = Icons.Rounded.PictureAsPdf
+    val Public: ImageVector get() = Icons.Rounded.Public
+    val QrCode2: ImageVector get() = Icons.Rounded.QrCode2
+    val QrCodeScanner: ImageVector get() = Icons.Rounded.QrCodeScanner
+    val Refresh: ImageVector get() = Icons.Rounded.Refresh
+    val Schedule: ImageVector get() = Icons.Rounded.Schedule
+    val School: ImageVector get() = Icons.Rounded.School
+    val Search: ImageVector get() = Icons.Rounded.Search
+    val Security: ImageVector get() = Icons.Rounded.Security
+    val Settings: ImageVector get() = Icons.Rounded.Settings
+    val Share: ImageVector get() = Icons.Rounded.Share
+    val SupervisorAccount: ImageVector get() = Icons.Rounded.SupervisorAccount
+    val Tune: ImageVector get() = Icons.Rounded.Tune
+    val Visibility: ImageVector get() = Icons.Rounded.Visibility
 }

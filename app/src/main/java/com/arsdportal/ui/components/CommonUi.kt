@@ -620,7 +620,10 @@ fun formatClockUpdateTime(millis: Long): String {
     val sameDay = now.get(java.util.Calendar.YEAR) == then.get(java.util.Calendar.YEAR) &&
         now.get(java.util.Calendar.DAY_OF_YEAR) == then.get(java.util.Calendar.DAY_OF_YEAR)
     val pattern = if (sameDay) "h:mm a" else "d MMM, h:mm a"
-    return SimpleDateFormat(pattern, Locale.US).format(Date(millis)).lowercase(Locale.US)
+    // Only the am/pm goes lowercase: "18 dec" read like a typo, the month keeps its capital.
+    return SimpleDateFormat(pattern, Locale.US).format(Date(millis))
+        .replace("AM", "am")
+        .replace("PM", "pm")
 }
 
 private object RemoteThumbnailCache {

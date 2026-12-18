@@ -134,16 +134,15 @@ fun HomeScreen(
     val is24Hour = android.text.format.DateFormat.is24HourFormat(context)
     var showAllEventsDialog by rememberSaveable { mutableStateOf(false) }
 
-    var nowMinutes by remember {
-        val c = Calendar.getInstance()
-        mutableIntStateOf(c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE))
-    }
+    // College time, not the phone's: the same clock the class times use, so a phone set to
+    // another timezone does not greet him at the wrong hour.
+    var nowMinutes by remember { mutableIntStateOf(Greeting.minutesNow()) }
     var todayIdx by remember { mutableIntStateOf(TimetableCodec.todayIndex()) }
     LaunchedEffect(Unit) {
         while (true) {
             delay(30_000L)
             val c = Calendar.getInstance()
-            nowMinutes = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
+            nowMinutes = Greeting.minutesNow()
             todayIdx = TimetableCodec.todayIndex(c)
         }
     }
@@ -235,14 +234,9 @@ fun HomeScreen(
             .orEmpty()
             .ifBlank { "Student" }
     }
-    val greetingLine = remember(nowMinutes, firstName) {
-        val salutation = when {
-            nowMinutes < 12 * 60 -> "Good morning"
-            nowMinutes < 17 * 60 -> "Good afternoon"
-            else -> "Good evening"
-        }
-        "$salutation, $firstName"
-    }
+    // One greeting, one set of boundaries, in one place: Greeting owns the bands, including the
+    // night one this screen used to be missing, so two in the morning is no longer "good evening".
+    val greetingLine = remember(nowMinutes, firstName) { Greeting.line(firstName, nowMinutes) }
     val academicContextLine = remember(snap.profile.courseName, snap.profile.semester) {
         val cleanCourse = snap.profile.courseName
             .replace(Regex("^\\([^)]*\\)\\s*"), "")

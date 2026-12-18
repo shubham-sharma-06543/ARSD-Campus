@@ -264,7 +264,7 @@ fun ProfileScreen(
                     CompactActionRow(
                         title = "Results",
                         subtitle = "SGPA and CGPA, from the college portal",
-                        icon = ArsdIcons.School,
+                        icon = ArsdIcons.Assessment,
                         onClick = onOpenResults
                     )
                 }
