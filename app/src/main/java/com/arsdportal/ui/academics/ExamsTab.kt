@@ -609,18 +609,15 @@ private fun ExamEntryCard(
                     .weight(1f)
                     .padding(end = 8.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = entry.paperName.ifBlank { "Exam paper" },
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isPast) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    if (countdown.isNotBlank()) {
+                // The countdown sits on its own line above the paper's name, right-aligned, so
+                // it lands in the same place on every card. Beside the name it drifted with the
+                // length of the name: at 1.5x a long paper wrapped to three lines and the chip
+                // ended up floating in the middle of the title.
+                if (countdown.isNotBlank()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
                         Surface(
                             shape = MaterialTheme.shapes.extraSmall,
                             color = when {
@@ -641,7 +638,14 @@ private fun ExamEntryCard(
                             )
                         }
                     }
+                    Spacer(Modifier.height(4.dp))
                 }
+                Text(
+                    text = entry.paperName.ifBlank { "Exam paper" },
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isPast) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                )
                 Spacer(Modifier.height(4.dp))
                 Text(
                     // "9:30 am" is one fact, so it must not break across lines as "9:30" and
