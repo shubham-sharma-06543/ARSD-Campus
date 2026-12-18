@@ -382,8 +382,13 @@ object PortalParser {
             }
         }
 
+        val examSession = byId("lblexam_session").ifBlank { byLabel("Exam Session") }
+        val partOptions = options("ddlpart")
+        val recognised = examSession.isNotBlank() || partOptions.isNotEmpty() ||
+            doc.selectFirst("#lblheading") != null || doc.selectFirst("#txt_sgpa_obt") != null
+
         return ResultEntry(
-            examSession = byId("lblexam_session").ifBlank { byLabel("Exam Session") },
+            examSession = examSession,
             courseCode = byId("lblcourse_code").ifBlank { byLabel("Course Code") },
             courseName = byId("lblcourse_name").ifBlank { byLabel("Course Name") },
             collegeRoll = byId("lblcollrollno").ifBlank { byLabel("College Rollno", "College Roll No") },
@@ -394,8 +399,9 @@ object PortalParser {
             obtainedSgpa = inputValue("txt_sgpa_obt"),
             maxCgpa = inputValue("txt_cgpa_max"),
             obtainedCgpa = inputValue("txt_cgpa_obt"),
-            partOptions = options("ddlpart"),
-            semesters = emptyList()
+            partOptions = partOptions,
+            semesters = emptyList(),
+            recognised = recognised
         )
     }
 

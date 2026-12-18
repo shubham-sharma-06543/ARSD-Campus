@@ -125,7 +125,7 @@ fun ResultsScreen(
         }
 
         if (results != null) {
-            item(key = "results_header") {
+            if (results.recognised) item(key = "results_header") {
                 CleanSurfaceCard {
                     Column(Modifier.padding(16.dp)) {
                         Text(
@@ -163,7 +163,7 @@ fun ResultsScreen(
                 }
             }
 
-            item(key = "results_cgpa") {
+            if (results.recognised) item(key = "results_cgpa") {
                 CleanSurfaceCard {
                     Column(Modifier.padding(16.dp)) {
                         Text(
@@ -200,30 +200,46 @@ fun ResultsScreen(
                 }
             }
 
-            item(key = "results_sgpa_header") {
-                SectionHeader("SGPA by semester")
-            }
+            if (results.recognised) {
+                item(key = "results_sgpa_header") {
+                    SectionHeader("SGPA by semester")
+                }
 
-            if (results.semesters.isEmpty()) {
-                item(key = "results_semesters_empty") {
-                    CleanSurfaceCard {
-                        Text(
-                            text = "The portal did not list a semester for this part.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(16.dp)
-                        )
+                if (results.semesters.isEmpty()) {
+                    item(key = "results_semesters_empty") {
+                        CleanSurfaceCard {
+                            Text(
+                                text = "The portal did not list a semester for this part.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(16.dp)
+                            )
+                        }
+                    }
+                } else {
+                    results.semesters.forEach { semester ->
+                        item(key = "results_sem_${semester.semester}") {
+                            SemesterCard(semester)
+                        }
                     }
                 }
-            } else {
-                results.semesters.forEach { semester ->
-                    item(key = "results_sem_${semester.semester}") {
-                        SemesterCard(semester)
-                    }
-                }
             }
 
-            if (!results.hasAnyResult) {
+            // Three different things, said three different ways: the portal answered with a page
+            // this app cannot read, the portal's page carries no figure yet, or the read itself
+            // failed (which is the EmptyOrErrorState above, before this block). None of them is
+            // ever printed as a zero.
+            if (!results.recognised) {
+                item(key = "results_unreadable") {
+                    CleanStorageNote(
+                        title = "The portal answered, but not with your result page",
+                        body = "The page that came back is not the one this app reads, so nothing " +
+                            "here can be trusted as your result. This is the portal changing or " +
+                            "refusing the page, not a result of zero. Read again in a while, or open " +
+                            "the page on the portal below."
+                    )
+                }
+            } else if (!results.hasAnyResult) {
                 item(key = "results_none_yet") {
                     CleanStorageNote(
                         title = "No result has been published for you yet",

@@ -24,6 +24,7 @@ object ResultEntryCodec {
         put("obtainedSgpa", entry.obtainedSgpa)
         put("maxCgpa", entry.maxCgpa)
         put("obtainedCgpa", entry.obtainedCgpa)
+        put("recognised", entry.recognised)
         put("fetchedAt", entry.fetchedAt)
         put("partOptions", JSONArray().apply { entry.partOptions.forEach { put(it) } })
         put("semesters", JSONArray().apply {
@@ -76,6 +77,7 @@ object ResultEntryCodec {
                 obtainedCgpa = o.optString("obtainedCgpa"),
                 partOptions = partOptions,
                 semesters = semesters,
+                recognised = o.optBoolean("recognised", true),
                 fetchedAt = o.optLong("fetchedAt")
             )
         }.getOrNull()

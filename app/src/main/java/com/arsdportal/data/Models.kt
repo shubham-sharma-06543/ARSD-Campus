@@ -320,6 +320,13 @@ data class ResultEntry(
     val partOptions: List<String> = emptyList(),
     /** One line per semester the portal answered for, in the portal's own order. */
     val semesters: List<ResultSemester> = emptyList(),
+    /**
+     * Whether the page that came back was the result page at all.
+     *
+     * False means the portal answered with something this app cannot read, which is a different
+     * fact from "no result published" and must not be shown as an empty result.
+     */
+    val recognised: Boolean = true,
     val fetchedAt: Long = 0L
 ) {
     /** True when the portal holds at least one figure, so an empty screen never looks like a zero. */
