@@ -195,23 +195,6 @@ internal fun MarksTab(
                     }
                 }
             }
-            item(key = "marks_results") {
-                CleanSurfaceCard {
-                    CompactActionRow(
-                        title = "SGPA and CGPA",
-                        subtitle = "The result the college portal holds for you",
-                        icon = Icons.Outlined.School,
-                        onClick = onOpenResults
-                    )
-                    SubtleDivider()
-                    CompactActionRow(
-                        title = "IA and CA verification",
-                        subtitle = "Check your internal and continuous assessment marks on Samarth",
-                        icon = Icons.Outlined.PendingActions,
-                        onClick = onOpenIaVerification
-                    )
-                }
-            }
             item(key = "marks_summary") {
                 val publishedCount = mergedRows.count { (_, it) ->
                     it.ia.isNotBlank() || it.classTest.isNotBlank() || it.tu.isNotBlank() || it.assignment.isNotBlank()
@@ -385,6 +368,23 @@ internal fun MarksTab(
                             MarkMetricRow("Assignment", m.assignment, m.maxAssignment, componentExists = m.maxAssignment.isNotBlank() || m.assignment.isNotBlank())
                         }
                     }
+                }
+            }
+            item(key = "marks_results") {
+                CleanSurfaceCard {
+                    CompactActionRow(
+                        title = "SGPA and CGPA",
+                        subtitle = "The result the college portal holds for you",
+                        icon = Icons.Outlined.School,
+                        onClick = onOpenResults
+                    )
+                    SubtleDivider()
+                    CompactActionRow(
+                        title = "IA and CA verification",
+                        subtitle = "Check your internal and continuous assessment marks on Samarth",
+                        icon = Icons.Outlined.PendingActions,
+                        onClick = onOpenIaVerification
+                    )
                 }
             }
         }
