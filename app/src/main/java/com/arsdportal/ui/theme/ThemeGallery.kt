@@ -54,6 +54,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.arsdportal.data.DaylightTheme
+import com.arsdportal.data.Greeting
 import com.arsdportal.data.ThemeFamily
 import com.arsdportal.data.ThemeMode
 
@@ -73,9 +75,11 @@ fun ThemeGalleryScreen(
     currentFamily: ThemeFamily,
     themeMode: ThemeMode,
     highContrast: Boolean,
+    autoTheme: Boolean = false,
     onSelectFamily: (ThemeFamily) -> Unit,
     onSelectThemeMode: (ThemeMode) -> Unit,
     onSetHighContrast: (Boolean) -> Unit,
+    onSetAutoTheme: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val dark = when (themeMode) {
@@ -99,6 +103,40 @@ fun ThemeGalleryScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
+        // Auto decides light or dark from the clock, and nothing else. It is off unless a student
+        // turns it on, so a theme they chose is never changed under them.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "Light by day, dark by night",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = if (autoTheme) {
+                        "On. ${DaylightTheme.describe(Greeting.minutesNow())}. It changes while the " +
+                            "app is open, and it only decides light or dark, never the theme."
+                    } else {
+                        "Off. Light from 7 in the morning until 6 in the evening, dark after that."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Switch(
+                checked = autoTheme,
+                onCheckedChange = onSetAutoTheme,
+                modifier = Modifier.semantics {
+                    contentDescription = "Light by day, dark by night"
+                    stateDescription = if (autoTheme) "On" else "Off"
+                }
+            )
+        }
+
         Text(
             text = "Light or dark",
             style = MaterialTheme.typography.titleSmall,
@@ -107,8 +145,17 @@ fun ThemeGalleryScreen(
         )
         ThemeModeRow(
             themeMode = themeMode,
-            onSelectThemeMode = onSelectThemeMode
+            onSelectThemeMode = onSelectThemeMode,
+            enabled = !autoTheme
         )
+        if (autoTheme) {
+            Text(
+                text = "These three are off while the day/night switch is on, so a choice here " +
+                    "cannot be undone a minute later. Turn the switch off to set one by hand.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -188,7 +235,8 @@ fun ThemeGalleryScreen(
 fun ThemeModeRow(
     themeMode: ThemeMode,
     onSelectThemeMode: (ThemeMode) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     Row(
         modifier = modifier.selectableGroup(),
@@ -198,6 +246,7 @@ fun ThemeModeRow(
             val selected = mode == themeMode
             FilterChip(
                 selected = selected,
+                enabled = enabled,
                 onClick = { onSelectThemeMode(mode) },
                 label = {
                     Text(

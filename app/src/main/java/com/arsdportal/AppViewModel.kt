@@ -315,6 +315,11 @@ data class AppUiState(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     /** The whole look the student picked; see [ThemeFamily]. */
     val themeFamily: ThemeFamily = ThemeFamily.DEFAULT,
+    /**
+     * Light by day and dark by night, on Indian time. Off unless a student turns it on; it only
+     * decides the appearance, never the theme, and a manual choice is never silently reverted.
+     */
+    val autoTheme: Boolean = false,
     val highContrast: Boolean = false,
     val alertsEnabled: Boolean = true,
     val examRemindersEnabled: Boolean = true,
@@ -422,6 +427,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             noticesFetchedAt = initialNotices.second,
             themeMode = store.themeMode,
             themeFamily = store.themeFamily,
+            autoTheme = store.autoTheme,
             highContrast = store.highContrast,
             alertsEnabled = store.shortageAlerts,
             examRemindersEnabled = store.examReminders,
@@ -1602,6 +1608,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 calendarItems = prev.calendarItems,
                 themeMode = store.themeMode,
                 themeFamily = store.themeFamily,
+                autoTheme = store.autoTheme,
                 highContrast = store.highContrast,
                 alertsEnabled = store.shortageAlerts,
                 examRemindersEnabled = store.examReminders,
@@ -2270,6 +2277,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     it.transientMessage
                 } else {
                     "Theme changed to ${family.label}"
+                }
+            )
+        }
+    }
+
+    /**
+     * Turns auto theme on or off, and says so. Off keeps whatever appearance the student had
+     * chosen, which is why turning it off never changes what is on screen.
+     */
+    fun setAutoTheme(enabled: Boolean) {
+        store.autoTheme = enabled
+        _state.update {
+            it.copy(
+                autoTheme = enabled,
+                transientMessage = if (enabled) {
+                    "Auto theme on: light by day, dark from 6 in the evening"
+                } else {
+                    "Auto theme off"
                 }
             )
         }

@@ -34,6 +34,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -55,6 +59,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.arsdportal.data.CrashLog
 import com.arsdportal.data.InAppDocument
+import com.arsdportal.data.DaylightTheme
+import com.arsdportal.data.Greeting
 import com.arsdportal.data.LegalContent
 import com.arsdportal.notifications.ArsdAlerts
 import com.arsdportal.ui.components.CleanSurfaceCard
@@ -185,8 +191,22 @@ class MainActivity : FragmentActivity() {
                 onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
             }
 
+            // Auto theme decides only light or dark, and only when it is on; the theme itself
+            // is whatever the student chose. The clock ticks once a minute so the app changes
+            // while it is open rather than at the next launch.
+            var clockMinutes by remember { mutableIntStateOf(Greeting.minutesNow()) }
+            LaunchedEffect(Unit) {
+                while (true) {
+                    kotlinx.coroutines.delay(60_000L)
+                    clockMinutes = Greeting.minutesNow()
+                }
+            }
             ArsdCampusTheme(
-                themeMode = state.themeMode,
+                themeMode = if (state.autoTheme) {
+                    DaylightTheme.modeFor(clockMinutes)
+                } else {
+                    state.themeMode
+                },
                 highContrast = state.highContrast,
                 family = state.themeFamily
             ) {
@@ -310,6 +330,7 @@ class MainActivity : FragmentActivity() {
                                 onRefreshScholarships = vm::refreshEverything,
                                 onSetThemeMode = vm::setThemeMode,
                                 onSetThemeFamily = vm::setThemeFamily,
+                                onSetAutoTheme = vm::setAutoTheme,
                                 onOpenThemeGallery = { vm.navigateTo(AppRoute.ThemeGallery) },
                                 onSetHighContrast = vm::setHighContrast,
                                 onSetBiometricLock = { enabled -> setDeviceLock(enabled) },

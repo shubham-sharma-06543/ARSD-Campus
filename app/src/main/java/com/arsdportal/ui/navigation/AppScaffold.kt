@@ -165,6 +165,8 @@ fun MainAppScaffold(
     onSetThemeFamily: (com.arsdportal.data.ThemeFamily) -> Unit = {},
     /** Opens the theme picker, from the palette button or from Settings. */
     onOpenThemeGallery: () -> Unit = {},
+    /** Turns the day/night switch on or off. */
+    onSetAutoTheme: (Boolean) -> Unit = {},
     onSetBiometricLock: (Boolean) -> Unit,
     onSetRememberIdentity: (Boolean) -> Unit = {},
     onSetUpdateAlerts: (Boolean) -> Unit = {},
@@ -939,9 +941,11 @@ fun MainAppScaffold(
                     currentFamily = state.themeFamily,
                     themeMode = state.themeMode,
                     highContrast = state.highContrast,
+                    autoTheme = state.autoTheme,
                     onSelectFamily = onSetThemeFamily,
                     onSelectThemeMode = onSetThemeMode,
-                    onSetHighContrast = onSetHighContrast
+                    onSetHighContrast = onSetHighContrast,
+                    onSetAutoTheme = onSetAutoTheme
                 )
                 AppRoute.CampusLinks -> CampusLinksScreen(
                     portalLinks = state.snapshot?.portalLinks.orEmpty(),

@@ -218,6 +218,11 @@ class SecureStore(context: Context) {
         get() = ThemeFamily.fromId(prefs.getString("themeFamily", null))
         set(v) = prefs.edit().putString("themeFamily", v.id).apply()
 
+    /** Light by day and dark by night, on Indian time. Off unless the student turns it on. */
+    var autoTheme: Boolean
+        get() = prefs.getBoolean("autoTheme", false)
+        set(v) = prefs.edit().putBoolean("autoTheme", v).apply()
+
     var highContrast: Boolean
         get() = prefs.getBoolean("highContrast", false)
         set(v) = prefs.edit().putBoolean("highContrast", v).apply()
