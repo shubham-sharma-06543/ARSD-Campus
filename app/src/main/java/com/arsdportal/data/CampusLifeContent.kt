@@ -126,6 +126,39 @@ object CommitteesInfo {
     )
 }
 
+/**
+ * The admit card stamping the college announced for the November-December 2026 examinations.
+ *
+ * Two notices, the second correcting the venue of the first. Both windows have passed, so the
+ * screen built on this says so rather than presenting a schedule that is already over.
+ */
+object AdmitCardInfo {
+
+    const val NOTICE_DATE = "26 November 2026"
+    const val VENUE_CHANGE_DATE = "30 November 2026"
+    const val NOTICE_IMAGE_URL =
+        "https://arsdcollege.ac.in/Uploads/Announcements/20261126162801_admitcard%20notice.jpeg"
+    const val VENUE_IMAGE_URL =
+        "https://arsdcollege.ac.in/Uploads/Announcements/20261201102727_change%20of%20venue%20admit%20card.jpeg"
+
+    /** The last day any stream was called, so the screen can tell that the window has closed. */
+    const val LAST_DAY_YEAR = 2026
+    const val LAST_DAY_MONTH = 12
+    const val LAST_DAY_DAY = 2
+
+    data class Slot(val stream: String, val whenText: String, val venue: String)
+
+    /**
+     * The corrected schedule: Arts and Commerce moved from the Multipurpose Hall to the Commerce
+     * Department on 30 November. Science was not changed by the second notice.
+     */
+    val SCHEDULE: List<Slot> = listOf(
+        Slot("Science, all courses", "30 November 2026, Monday, 10:00 am to 4:00 pm", "Commerce Department"),
+        Slot("Arts, all courses", "1 December 2026, Tuesday, 10:00 am to 4:00 pm", "Commerce Department"),
+        Slot("Commerce, all courses", "2 December 2026, Wednesday, 10:00 am to 4:00 pm", "Commerce Department")
+    )
+}
+
 object FacilitiesInfo {
 
     const val PAGE_URL = "https://arsdcollege.ac.in/facilities.aspx"

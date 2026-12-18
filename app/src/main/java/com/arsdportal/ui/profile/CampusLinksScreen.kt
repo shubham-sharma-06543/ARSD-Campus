@@ -97,6 +97,14 @@ private val portalAndExamLinks = listOf(
     OfficialLink("ARSD WhatsApp Channel", "Official college updates on WhatsApp", CollegeWebsiteClient.WHATSAPP_CHANNEL_URL, externalBrowserOnly = true, brandDrawable = R.drawable.ic_brand_whatsapp),
     OfficialLink("ARSD DIGITAL Helpdesk", "WhatsApp helpdesk group chat", CollegeWebsiteClient.HELPDESK_WHATSAPP_GROUP_URL, externalBrowserOnly = true, brandDrawable = R.drawable.ic_brand_whatsapp),
     OfficialLink("ARSD DIGITAL (Instagram)", "@arsd_digital on Instagram", CollegeWebsiteClient.ARSD_DIGITAL_INSTAGRAM_URL, externalBrowserOnly = true, brandDrawable = R.drawable.ic_brand_instagram),
+    // The college's own accounts, from its homepage footer. The app had the community accounts
+    // and not one of the college's, so a student looking for the college's official page found a
+    // student-run one instead.
+    OfficialLink("ARSD College on Instagram", "The college's own account, @_arsdcollege_", "https://www.instagram.com/_arsdcollege_/", externalBrowserOnly = true, brandDrawable = R.drawable.ic_brand_instagram),
+    OfficialLink("ARSD College on YouTube", "The college's own channel", "https://youtube.com/@arsdcollegeuniversityofdel4142", externalBrowserOnly = true),
+    OfficialLink("ARSD College on LinkedIn", "The college's page", "https://www.linkedin.com/school/atma-ram-sanatan-dharma-college/", externalBrowserOnly = true),
+    OfficialLink("ARSD College on X", "@arsdcollegedu", "https://x.com/arsdcollegedu", externalBrowserOnly = true),
+    OfficialLink("ARSD College on Facebook", "The college's own page", "https://www.facebook.com/share/1BgSTVqEyi/", externalBrowserOnly = true),
     OfficialLink("Update Basic Details", "Edit portal contact/basic details", "https://arsdcollege.in/Internet/Student/Update_Mandatory_Basic_Details.aspx", authenticatedPortal = true),
     OfficialLink("Change Portal Password", "Update your student portal password", "https://arsdcollege.in/Internet/Student/Change_Password.aspx", authenticatedPortal = true)
 )

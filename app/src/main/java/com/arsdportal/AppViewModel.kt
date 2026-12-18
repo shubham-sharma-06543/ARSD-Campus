@@ -150,6 +150,10 @@ sealed interface AppRoute {
         override val parentTab = PrimaryTab.ACADEMICS
         override val title = "Results"
     }
+    data object AdmitCard : AppRoute {
+        override val parentTab = PrimaryTab.ACADEMICS
+        override val title = "Exam admit cards"
+    }
     data object Library : AppRoute {
         override val parentTab = PrimaryTab.PROFILE
         override val title = "Library"
@@ -369,7 +373,7 @@ data class AppUiState(
         get() = when (currentRoute) {
             is AppRoute.SubjectDetail, AppRoute.Settings, AppRoute.ThemeGallery, AppRoute.CampusLinks,
             AppRoute.Wellbeing, AppRoute.Results, AppRoute.IaVerification,
-            AppRoute.Library, AppRoute.Committees, AppRoute.Facilities,
+            AppRoute.Library, AppRoute.Committees, AppRoute.Facilities, AppRoute.AdmitCard,
             AppRoute.HelpDesk, AppRoute.Scholarships,
             AppRoute.AcademicCalendar, AppRoute.Societies, AppRoute.About,
             AppRoute.Terms, AppRoute.Privacy, AppRoute.Disclaimer,

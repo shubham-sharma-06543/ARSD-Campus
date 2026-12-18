@@ -114,6 +114,7 @@ fun ProfileScreen(
     onOpenWellbeing: () -> Unit = {},
     onOpenResults: () -> Unit = {},
     onOpenLibrary: () -> Unit = {},
+    onOpenAdmitCard: () -> Unit = {},
     onOpenCommittees: () -> Unit = {},
     onOpenFacilities: () -> Unit = {},
     onRefresh: () -> Unit = {},
@@ -339,6 +340,13 @@ fun ProfileScreen(
                         subtitle = "Who convenes each cell, and who to tell when something is wrong",
                         icon = Icons.Filled.Groups,
                         onClick = onOpenCommittees
+                    )
+                    SubtleDivider()
+                    CompactActionRow(
+                        title = "Exam admit cards",
+                        subtitle = "Where the card comes from, and the stamping the college asks for",
+                        icon = Icons.Filled.Description,
+                        onClick = onOpenAdmitCard
                     )
                     SubtleDivider()
                     CompactActionRow(

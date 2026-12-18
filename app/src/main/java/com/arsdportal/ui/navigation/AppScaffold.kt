@@ -96,6 +96,7 @@ import com.arsdportal.data.backgroundStatusText
 import com.arsdportal.data.certificateStatusText
 import com.arsdportal.data.syncStatusText
 import com.arsdportal.ui.academics.AcademicsScreen
+import com.arsdportal.ui.academics.AdmitCardScreen
 import com.arsdportal.ui.academics.IaVerificationScreen
 import com.arsdportal.ui.academics.ResultsScreen
 import com.arsdportal.ui.attendance.AttendanceListScreen
@@ -925,6 +926,7 @@ fun MainAppScaffold(
                     onOpenSocieties = { navigateOnce(AppRoute.Societies) },
                     onOpenWellbeing = { navigateOnce(AppRoute.Wellbeing) },
                     onOpenLibrary = { navigateOnce(AppRoute.Library) },
+                    onOpenAdmitCard = { navigateOnce(AppRoute.AdmitCard) },
                     onOpenCommittees = { navigateOnce(AppRoute.Committees) },
                     onOpenFacilities = { navigateOnce(AppRoute.Facilities) },
                     onOpenResults = { navigateOnce(AppRoute.Results) },
@@ -934,6 +936,7 @@ fun MainAppScaffold(
                     onOpenUpdateDialog = onOpenUpdateDialog,
                     onOpenThemeGallery = onOpenThemeGallery
                 )
+                AppRoute.AdmitCard -> AdmitCardScreen(onOpenWebPortal = onOpenWebPortal)
                 AppRoute.Library -> LibraryScreen(onOpenWebPortal = onOpenWebPortal)
                 AppRoute.Committees -> CommitteesScreen(onOpenWebPortal = onOpenWebPortal)
                 AppRoute.Facilities -> FacilitiesScreen(onOpenWebPortal = onOpenWebPortal)
