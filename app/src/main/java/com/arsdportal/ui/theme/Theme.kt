@@ -29,14 +29,14 @@ data class ArsdSemanticColors(
 )
 
 private val LightSemantic = ArsdSemanticColors(
-    success = Color(0xFF157347),
-    onSuccess = Color(0xFFFFFFFF),
-    successContainer = Color(0xFFE7F5EE),
-    warning = Color(0xFF9A5B00),
-    onWarning = Color(0xFFFFFFFF),
-    warningContainer = Color(0xFFFFF4E0),
-    hairline = Color(0xFFE1E6EF),
-    mutedText = Color(0xFF536175)
+    success = Color(0xFF166942),
+    onSuccess = Color(0xFFFDFCF9),
+    successContainer = Color(0xFFE4F2EA),
+    warning = Color(0xFF915500),
+    onWarning = Color(0xFFFDFCF9),
+    warningContainer = Color(0xFFFAF0DA),
+    hairline = Color(0xFFE2DDD3),
+    mutedText = Color(0xFF56606F)
 )
 
 private val DarkSemantic = ArsdSemanticColors(
@@ -52,30 +52,32 @@ private val DarkSemantic = ArsdSemanticColors(
 
 val LocalSemanticColors = staticCompositionLocalOf { LightSemantic }
 
+// Warm, low-glare paper neutrals for Light mode so long reading sessions stay gentle on the eyes;
+// users who want stark white/black maximum contrast can enable High Contrast in Settings.
 private val LightScheme = lightColorScheme(
-    primary = Color(0xFF163A70),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFE2EAF8),
-    onPrimaryContainer = Color(0xFF0C234B),
-    secondary = Color(0xFF334155),
-    onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFE2E8F0),
-    onSecondaryContainer = Color(0xFF1E293B),
-    tertiary = Color(0xFF8E1B3A),
-    onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFFFE4EA),
-    onTertiaryContainer = Color(0xFF5C0C23),
-    background = Color(0xFFF4F6FA),
-    onBackground = Color(0xFF0F172A),
-    surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF0F172A),
-    surfaceVariant = Color(0xFFEAEFF6),
-    onSurfaceVariant = Color(0xFF475569),
-    outline = Color(0xFFCBD5E1),
-    outlineVariant = Color(0xFFD7E0EC),
-    error = Color(0xFFB91C1C),
-    onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFFEE2E2),
+    primary = Color(0xFF1F4780),
+    onPrimary = Color(0xFFFDFCF9),
+    primaryContainer = Color(0xFFE3EAF5),
+    onPrimaryContainer = Color(0xFF132C52),
+    secondary = Color(0xFF425166),
+    onSecondary = Color(0xFFFDFCF9),
+    secondaryContainer = Color(0xFFE6E3DB),
+    onSecondaryContainer = Color(0xFF232C3B),
+    tertiary = Color(0xFF8C2643),
+    onTertiary = Color(0xFFFDFCF9),
+    tertiaryContainer = Color(0xFFFCE6EB),
+    onTertiaryContainer = Color(0xFF581125),
+    background = Color(0xFFF2EFE9),
+    onBackground = Color(0xFF1E242E),
+    surface = Color(0xFFFAF8F4),
+    onSurface = Color(0xFF1E242E),
+    surfaceVariant = Color(0xFFE9E5DC),
+    onSurfaceVariant = Color(0xFF4B5563),
+    outline = Color(0xFFC8C3B8),
+    outlineVariant = Color(0xFFDCD7CC),
+    error = Color(0xFFB32626),
+    onError = Color(0xFFFDFCF9),
+    errorContainer = Color(0xFFF9E2E2),
     onErrorContainer = Color(0xFF7F1D1D)
 )
 

@@ -18,20 +18,22 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -43,10 +45,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -66,6 +70,7 @@ import com.arsdportal.R
 import com.arsdportal.data.ActivationGuard
 import com.arsdportal.data.ArticleDetail
 import com.arsdportal.data.CollegeNotice
+import com.arsdportal.data.CollegeWebsiteClient
 import com.arsdportal.data.DataFreshness
 import com.arsdportal.data.InAppDocument
 import com.arsdportal.PdfExportOutcome
@@ -78,6 +83,7 @@ import com.arsdportal.ui.academics.AcademicsScreen
 import com.arsdportal.ui.attendance.AttendanceListScreen
 import com.arsdportal.ui.attendance.SubjectDetailScreen
 import com.arsdportal.ui.components.SubtleDivider
+import com.arsdportal.ui.components.openInCustomTabOrBrowser
 import com.arsdportal.ui.home.HomeScreen
 import com.arsdportal.ui.notices.NoticesScreen
 import com.arsdportal.ui.profile.AboutScreen
@@ -223,6 +229,9 @@ fun MainAppScaffold(
     val activeTab = route.parentTab
     val showBack = state.isSecondaryRoute
     val isTablet = LocalConfiguration.current.screenWidthDp >= 600
+    val context = LocalContext.current
+    val toolbarColor = MaterialTheme.colorScheme.surface.toArgb()
+    var quickLinksMenuOpen by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -232,13 +241,36 @@ fun MainAppScaffold(
                         containerColor = MaterialTheme.colorScheme.surface
                     ),
                     title = {
-                        Text(
-                            text = route.title,
-                            style = MaterialTheme.typography.headlineSmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.semantics { heading() }
-                        )
+                        if (!showBack) {
+                            Column {
+                                Text(
+                                    text = route.title,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.semantics { heading() }
+                                )
+                                Text(
+                                    text = if (route == AppRoute.Home) {
+                                        "Atma Ram Sanatan Dharma College"
+                                    } else {
+                                        "ARSD College · DU"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = route.title,
+                                style = MaterialTheme.typography.headlineSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.semantics { heading() }
+                            )
+                        }
                     },
                     navigationIcon = {
                         if (showBack) {
@@ -247,6 +279,129 @@ fun MainAppScaffold(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                     contentDescription = "Navigate back"
                                 )
+                            }
+                        }
+                    },
+                    actions = {
+                        if (!showBack) {
+                            TappableIconButton(
+                                onClick = {
+                                    openInCustomTabOrBrowser(
+                                        context,
+                                        CollegeWebsiteClient.BASE_SITE,
+                                        toolbarColor,
+                                        onMessage
+                                    )
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Language,
+                                    contentDescription = "Open ARSD College website"
+                                )
+                            }
+                            TappableIconButton(
+                                onClick = {
+                                    openInCustomTabOrBrowser(
+                                        context,
+                                        CollegeWebsiteClient.DU_SAMARTH_URL,
+                                        toolbarColor,
+                                        onMessage
+                                    )
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.School,
+                                    contentDescription = "Open DU Samarth portal"
+                                )
+                            }
+                            Box {
+                                TappableIconButton(
+                                    onClick = { quickLinksMenuOpen = true }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Forum,
+                                        contentDescription = "Official portals and channels"
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = quickLinksMenuOpen,
+                                    onDismissRequest = { quickLinksMenuOpen = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text("ARSD College Website", style = MaterialTheme.typography.bodyMedium)
+                                                Text("arsdcollege.ac.in", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        },
+                                        leadingIcon = { Icon(Icons.Outlined.Language, contentDescription = null) },
+                                        onClick = {
+                                            quickLinksMenuOpen = false
+                                            openInCustomTabOrBrowser(context, CollegeWebsiteClient.BASE_SITE, toolbarColor, onMessage)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text("ARSD Student Portal", style = MaterialTheme.typography.bodyMedium)
+                                                Text("arsdcollege.in", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        },
+                                        leadingIcon = { Icon(Icons.Outlined.AccountBalance, contentDescription = null) },
+                                        onClick = {
+                                            quickLinksMenuOpen = false
+                                            openInCustomTabOrBrowser(context, CollegeWebsiteClient.ARSD_STUDENT_PORTAL_URL, toolbarColor, onMessage)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text("DU Samarth Portal", style = MaterialTheme.typography.bodyMedium)
+                                                Text("slc.uod.ac.in", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        },
+                                        leadingIcon = { Icon(Icons.Outlined.School, contentDescription = null) },
+                                        onClick = {
+                                            quickLinksMenuOpen = false
+                                            openInCustomTabOrBrowser(context, CollegeWebsiteClient.DU_SAMARTH_URL, toolbarColor, onMessage)
+                                        }
+                                    )
+                                    HorizontalDivider()
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text("Telegram Channel", style = MaterialTheme.typography.bodyMedium)
+                                                Text("Official updates channel", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        },
+                                        leadingIcon = { Icon(Icons.Outlined.Forum, contentDescription = null) },
+                                        onClick = {
+                                            quickLinksMenuOpen = false
+                                            openInCustomTabOrBrowser(context, CollegeWebsiteClient.TELEGRAM_CHANNEL_URL, toolbarColor, onMessage)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text("WhatsApp Channel", style = MaterialTheme.typography.bodyMedium)
+                                                Text("Official WhatsApp updates", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        },
+                                        leadingIcon = { Icon(Icons.Outlined.Link, contentDescription = null) },
+                                        onClick = {
+                                            quickLinksMenuOpen = false
+                                            openInCustomTabOrBrowser(context, CollegeWebsiteClient.WHATSAPP_CHANNEL_URL, toolbarColor, onMessage)
+                                        }
+                                    )
+                                    HorizontalDivider()
+                                    DropdownMenuItem(
+                                        text = { Text("All Campus Links", style = MaterialTheme.typography.bodyMedium) },
+                                        onClick = {
+                                            quickLinksMenuOpen = false
+                                            navigateOnce(AppRoute.CampusLinks)
+                                        }
+                                    )
+                                }
                             }
                         }
                     },

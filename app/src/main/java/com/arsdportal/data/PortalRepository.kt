@@ -150,6 +150,7 @@ class PortalRepository(
 
         onStage("Syncing attendance records...")
         val attendanceRows = ArrayList<AttendanceRow>()
+        val typeFigures = ArrayList<AttendanceTypeFigure>()
         val attLandingDoc = runCatching { portal.studentGet("Attendance_Report_Monthly.aspx") }
             .onFailure { it.rethrowCritical() }
             .getOrNull()
@@ -187,12 +188,22 @@ class PortalRepository(
                         initialDoc = null
                     )
                 }
-                PortalParser.attendance(doc, fallbackType = opt.replace("'", ""))
+                val rows = PortalParser.attendance(doc, fallbackType = opt.replace("'", ""))
+                doc to rows
             }
             res.exceptionOrNull()?.rethrowCritical()
-            res.onSuccess {
+            res.onSuccess { (doc, rows) ->
                 attSuccess = true
-                attendanceRows.addAll(it)
+                attendanceRows.addAll(rows)
+                val type = opt.replace("'", "")
+                typeFigures.add(
+                    AttendanceTypeFigure(
+                        paperType = type,
+                        label = PaperCategory.fromCode(type).label,
+                        collegePercent = if (rows.isNotEmpty()) PortalParser.attendancePercentage(doc) else null,
+                        hasRows = rows.isNotEmpty()
+                    )
+                )
             }
             if (res.isFailure) failedTypes.add(attendanceTypeLabel(opt))
         }
@@ -208,6 +219,12 @@ class PortalRepository(
         } else {
             warnings.add("Attendance page could not be refreshed.")
             previous?.attendance ?: emptyList()
+        }
+
+        val attendanceTypes = if (typeFigures.isNotEmpty()) {
+            typeFigures.distinctBy { it.label }
+        } else {
+            previous?.attendanceTypes ?: emptyList()
         }
 
         onStage("Syncing IA & class test marks...")
@@ -313,7 +330,8 @@ class PortalRepository(
             partialWarnings = warnings,
             portalLinks = portalLinks,
             iaConfirmStatus = iaConfirmStatus,
-            iaConfirmDate = iaConfirmDate
+            iaConfirmDate = iaConfirmDate,
+            attendanceTypes = attendanceTypes
         )
     }
 

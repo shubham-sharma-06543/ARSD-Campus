@@ -876,6 +876,16 @@ object SnapshotJson {
                 })
             }
         })
+        o.put("attendanceTypes", JSONArray().apply {
+            s.attendanceTypes.forEach { f ->
+                put(JSONObject().apply {
+                    put("paperType", f.paperType)
+                    put("label", f.label)
+                    put("collegePercent", f.collegePercent ?: JSONObject.NULL)
+                    put("hasRows", f.hasRows)
+                })
+            }
+        })
         o.put("marks", encodeMarksArray(s.marks))
         o.put("classTest", encodeMarksArray(s.classTest))
         o.put("tentative", JSONArray().apply {
@@ -1032,6 +1042,24 @@ object SnapshotJson {
                 )
             }
         }
+        val attendanceTypes = ArrayList<AttendanceTypeFigure>()
+        o.optJSONArray("attendanceTypes")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val f = arr.optJSONObject(i) ?: continue
+                val label = f.optString("label")
+                if (label.isBlank()) continue
+                val raw = if (f.isNull("collegePercent")) null else f.optDouble("collegePercent", -1.0)
+                val percent = raw?.takeIf { !it.isNaN() && it >= 0.0 && it <= 100.0 }
+                attendanceTypes.add(
+                    AttendanceTypeFigure(
+                        paperType = f.optString("paperType"),
+                        label = label,
+                        collegePercent = percent,
+                        hasRows = f.optBoolean("hasRows", percent != null)
+                    )
+                )
+            }
+        }
         val marks = decodeMarksArray(o.optJSONArray("marks"))
         val ct = decodeMarksArray(o.optJSONArray("classTest"))
         val papers = ArrayList<PaperDetail>()
@@ -1118,7 +1146,8 @@ object SnapshotJson {
             partialWarnings = warnings,
             portalLinks = portalLinks,
             iaConfirmStatus = o.optString("iaConfirmStatus"),
-            iaConfirmDate = o.optString("iaConfirmDate")
+            iaConfirmDate = o.optString("iaConfirmDate"),
+            attendanceTypes = attendanceTypes
         )
     }
 

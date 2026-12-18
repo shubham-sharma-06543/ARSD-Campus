@@ -76,6 +76,17 @@ class PortalParserTest {
     }
 
     @Test
+    fun theCollegesOwnPercentageIsReadFromItsLabel() {
+        fun pct(html: String): Double? = PortalParser.attendancePercentage(Jsoup.parse(html))
+        assertEquals(53.91, pct("""<html><body><span id="lbl_percentage">53.91 %</span></body></html>""")!!, 0.001)
+        assertEquals(53.91, pct("""<html><body><span id="lbl_percentage">Percentage : 53.91</span></body></html>""")!!, 0.001)
+        assertEquals(53.91, pct("""<html><body><span id="lbl_percentage">69 / 128 = 53.91%</span></body></html>""")!!, 0.001)
+        assertNull(pct("""<html><body><span id="lblmsg">No Record Found!</span></body></html>"""))
+        assertNull(pct("""<html><body><span id="lbl_percentage">--</span></body></html>"""))
+        assertNull(pct("""<html><body><span id="lbl_percentage">140.5</span></body></html>"""))
+    }
+
+    @Test
     fun attendanceRespectsNoRecordMessage() {
         val html = """<html><body><span id="lblmsg">No Record Found!</span></body></html>"""
         assertTrue(PortalParser.attendance(Jsoup.parse(html)).isEmpty())

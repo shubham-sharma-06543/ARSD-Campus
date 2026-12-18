@@ -264,7 +264,56 @@ class RealDuDatesheetFormatsTest {
             path = "assets/NEP/notice and datesheet_of_clash_exam_nd26.pdf"
         )
         assertTrue(regularScore > clashScore)
-        assertTrue(ExamsRepository.SHEET_CACHE_SCHEMA >= 3)
+        assertTrue(ExamsRepository.SHEET_CACHE_SCHEMA >= 4)
+    }
+
+    @Test
+    fun excludesSolPathsRepeaterAndEssentialRepeatClashSheetsFromAllSheetsAndScoring() {
+        val indexHtml = """
+            <html><body>
+              <a href="assets/NEP/B.A. (Hons) · December 2026.pdf">View datesheet ↗</a>
+              <a href="assets/NEP/B.A. (Prog)-SOL · December 2026.pdf">View datesheet ↗</a>
+              <a href="assets/SOL SIG CBCS/BA(H) 22-SEM.V-III-I.pdf">View datesheet ↗</a>
+              <a href="assets/NEP/notice and datesheet_of_clash_exam_nd26.pdf">View datesheet ↗</a>
+              <a href="assets/date sheet DSJ REPEATER.pdf">View datesheet ↗</a>
+              <a href="assets/NEP/Generic Elective (GE) · December 2026.pdf">View datesheet ↗</a>
+            </body></html>
+        """.trimIndent()
+        val doc = org.jsoup.Jsoup.parse(indexHtml, "https://misc.exam.du.ac.in/datesheetnd26/")
+        val browsable = ExamsRepository.discoverAllSheets(doc, "https://misc.exam.du.ac.in/datesheetnd26/")
+        val labels = browsable.map { it.label }
+        assertEquals(
+            listOf("B.A. (Hons) · December 2026", "Generic Elective (GE) · December 2026"),
+            labels
+        )
+        val ranked = ExamsRepository.rankCandidates(doc, "https://misc.exam.du.ac.in/datesheetnd26/", "B.A. (Hons) History")
+        assertEquals(
+            listOf("B.A. (Hons) · December 2026", "Generic Elective (GE) · December 2026"),
+            ranked.map { it.label }
+        )
+        assertEquals(0, ExamsRepository.scoreSheet("BA(H) 22-SEM.V-III-I", "B.A. (Hons) History", "assets/SOL SIG CBCS/BA(H) 22-SEM.V-III-I.pdf"))
+        assertEquals(0, ExamsRepository.scoreSheet("date sheet DSJ REPEATER", "Journalism", "assets/date sheet DSJ REPEATER.pdf"))
+    }
+
+    @Test
+    fun dropsSingleCodeSolOnlyAndEssentialRepeatRowsInsideRegularPdf() {
+        val text = """
+            DATE OF EXAM: 12TH DECEMBER, 2026 (SATURDAY) | SESSION: MORNING | TIME: 09:30 AM TO 12:30 PM
+            12-12-2026 09:30 AM 1 2036001002 COMMUNICATION IN EVERYDAY LIFE (SOL STUDENTS ONLY)
+            12-12-2026 09:30 AM 1 2322101101 UNDERSTANDING POLITICAL THEORY (ESSENTIAL REPEAT)
+        """.trimIndent()
+        val rows = ExamsRepository.parsePdfText(
+            text = text,
+            sheet = "Skill Enhancement Course",
+            sheetUrl = "https://misc.exam.du.ac.in/datesheetnd26/assets/NEP/sec.pdf",
+            targets = listOf("2036001002", "2322101101"),
+            hisSemester = "1",
+            expectedNames = mapOf(
+                "2036001002" to "COMMUNICATION IN EVERYDAY LIFE",
+                "2322101101" to "UNDERSTANDING POLITICAL THEORY"
+            )
+        )
+        assertTrue(rows.isEmpty())
     }
 
     @Test

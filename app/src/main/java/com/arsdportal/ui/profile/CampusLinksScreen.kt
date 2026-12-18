@@ -81,10 +81,14 @@ internal val libraryAndStudyLinks = listOf(
 )
 
 private val portalAndExamLinks = listOf(
+    OfficialLink("ARSD College Website", "Official college website (arsdcollege.ac.in)", CollegeWebsiteClient.BASE_SITE, externalBrowserOnly = true),
+    OfficialLink("ARSD Student Portal", "Official ARSD student portal login", CollegeWebsiteClient.ARSD_STUDENT_PORTAL_URL, externalBrowserOnly = true),
     OfficialLink("Online Fee Payment", "Pay college fees via bank/UPI in browser tab", CollegeWebsiteClient.ARSD_FEE_PAYMENT_URL, externalBrowserOnly = true),
     OfficialLink("DU Official Results", "Check semester statement of marks", CollegeWebsiteClient.DU_RESULTS_URL),
-    OfficialLink("DU Samarth Student Portal", "Admit cards, exam forms & marksheets", CollegeWebsiteClient.DU_SAMARTH_URL),
+    OfficialLink("DU Samarth Student Portal", "Admit cards, exam forms & marksheets", CollegeWebsiteClient.DU_SAMARTH_URL, externalBrowserOnly = true),
     OfficialLink("DU Revaluation Portal", "Apply for re-evaluation or rechecking", CollegeWebsiteClient.DU_REVALUATION_URL),
+    OfficialLink("ARSD Telegram Channel", "Official college updates on Telegram", CollegeWebsiteClient.TELEGRAM_CHANNEL_URL, externalBrowserOnly = true),
+    OfficialLink("ARSD WhatsApp Channel", "Official college updates on WhatsApp", CollegeWebsiteClient.WHATSAPP_CHANNEL_URL, externalBrowserOnly = true),
     OfficialLink("Update Basic Details", "Edit portal contact/basic details", "https://arsdcollege.in/Internet/Student/Update_Mandatory_Basic_Details.aspx", authenticatedPortal = true),
     OfficialLink("Change Portal Password", "Update your student portal password", "https://arsdcollege.in/Internet/Student/Change_Password.aspx", authenticatedPortal = true)
 )

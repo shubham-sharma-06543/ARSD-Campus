@@ -124,7 +124,7 @@ internal fun ExamsTab(
     val filteredSheets = remember(allSheets, sheetType, trimmed, studentCourse) {
         val byType = when (sheetType) {
             "MY" -> if (studentCourse.isBlank()) allSheets else {
-                allSheets.filter { ExamsRepository.scoreSheet(it.label, studentCourse) > 0 }
+                allSheets.filter { ExamsRepository.scoreSheet(it.label, studentCourse, it.url) > 0 }
             }
             "NEP_CORE" -> allSheets.filter {
                 it.url.contains("/NEP/", true) &&

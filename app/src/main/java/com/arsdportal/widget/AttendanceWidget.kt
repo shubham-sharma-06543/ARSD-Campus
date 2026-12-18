@@ -13,6 +13,7 @@ import com.arsdportal.MainActivity
 import com.arsdportal.PrimaryTab
 import com.arsdportal.R
 import com.arsdportal.data.AttendancePlanner
+import com.arsdportal.data.AttendanceSummary
 import com.arsdportal.data.SecureStore
 import com.arsdportal.data.Snapshot
 import com.arsdportal.notifications.ArsdAlerts
@@ -104,20 +105,26 @@ class AttendanceWidget : AppWidgetProvider() {
             )
             else -> {
                 val target = targetPercent.toDouble()
-                val percent = if (snapshot.overallHeld <= 0) "--"
-                else String.format(Locale.US, "%.1f%%", snapshot.overallPercentExact)
-                val countText = if (snapshot.overallHeld > 0) {
-                    "${snapshot.overallAttended} of ${snapshot.overallHeld} lectures"
-                } else {
-                    "No lectures recorded yet"
+                val board = AttendanceSummary.board(snapshot)
+                val first = board.lines.firstOrNull()
+                val percent = first?.percentText ?: "--"
+                val countText = when {
+                    first == null -> "No classes recorded yet"
+                    first.fromCollege -> "${first.label}, as the college shows it"
+                    else -> "${first.label}, added up by the app"
                 }
                 val short = AttendancePlanner.shortPapers(snapshot, target).firstOrNull()
+                val otherTypes = board.lines.drop(1).joinToString(", ") { "${it.label} ${it.percentText}" }
                 val detailPair: Pair<String?, Boolean> = if (short != null) {
-                    String.format(Locale.US, "Short: %s (%.1f%%)", short.paperName, short.percent) to true
+                    String.format(Locale.US, "Short: %s (%.2f%%)", short.paperName, short.percent) to true
+                } else if (otherTypes.isNotBlank()) {
+                    otherTypes to false
+                } else if (board.secondaryText.isNotBlank()) {
+                    board.secondaryText to false
                 } else {
                     val lowest = snapshot.attendance.filter { it.hasClasses }.minByOrNull { it.percentExact }
                     val txt = lowest?.let {
-                        String.format(Locale.US, "Lowest: %s (%.1f%%)", it.paperName, it.percentExact)
+                        String.format(Locale.US, "Lowest: %s (%.2f%%)", it.paperName, it.percentExact)
                     }
                     txt to false
                 }

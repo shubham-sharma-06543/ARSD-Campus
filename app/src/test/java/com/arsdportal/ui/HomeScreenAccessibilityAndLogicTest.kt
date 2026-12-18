@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.arsdportal.AppUiState
 import com.arsdportal.PrimaryTab
+import com.arsdportal.data.AttendanceTypeFigure
 import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.ExamEntry
 import com.arsdportal.data.ExamResult
@@ -142,5 +143,56 @@ class HomeScreenAccessibilityAndLogicTest {
         assertTrue(refreshed)
         assertTrue(customActions.first { it.label == "Open Attendance" }.action())
         assertTrue(openedAttendance)
+    }
+
+    @Test
+    fun homeDisplaysCollegeNameAvatarAndPerTypeCollegeAttendance() {
+        var openedProfile = false
+        val state = AppUiState(
+            signedIn = true,
+            snapshot = Snapshot(
+                profile = Profile(
+                    name = "Aarav Sharma",
+                    collegeRoll = "24/10001",
+                    courseName = "(NEP) B.A. (Hons.) Political Science",
+                    semester = "III"
+                ),
+                attendance = listOf(
+                    PaperAttendance("1234", "Political Theory", "TE", 24, 20, 24, 20, "Dr. Rao", emptyList()),
+                    PaperAttendance("5678", "Lab Paper", "PE", 10, 6, 10, 6, "Dr. Sen", emptyList())
+                ),
+                attendanceTypes = listOf(
+                    AttendanceTypeFigure("TE", "Theory", 53.91, hasRows = true),
+                    AttendanceTypeFigure("PE", "Practical", 61.11, hasRows = true)
+                ),
+                fetchedAt = System.currentTimeMillis() - 60_000L
+            )
+        )
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        activity.setContent {
+            ArsdCampusTheme {
+                HomeScreen(
+                    state = state,
+                    onRefresh = {},
+                    onSelectTab = { if (it == PrimaryTab.PROFILE) openedProfile = true },
+                    onOpenAcademicsTab = {},
+                    onOpenDocument = {}
+                )
+            }
+        }
+        pump()
+
+        val nodes = collectNodes(activity.window.decorView)
+        val allText = nodes.flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.map { it.text }
+        assertTrue(allText.any { it == "Atma Ram Sanatan Dharma College" })
+        assertTrue(allText.any { it == "53.91%" })
+        assertTrue(allText.any { it == "61.11%" })
+
+        val avatarNode = nodes.first { node ->
+            node.config.contains(SemanticsActions.OnClick) &&
+                node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { it == "Open your profile" }
+        }
+        avatarNode.config[SemanticsActions.OnClick].action?.invoke()
+        assertTrue(openedProfile)
     }
 }

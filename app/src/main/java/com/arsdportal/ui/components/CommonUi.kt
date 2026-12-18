@@ -781,7 +781,7 @@ fun PortalStatusBanners(
 }
 
 fun formatPercent(value: Double): String =
-    String.format(Locale.US, "%.1f%%", value)
+    String.format(Locale.US, "%.2f%%", value)
 
 /**
  * The sentence that says a saved list is being shown. Placed above the list so it is read

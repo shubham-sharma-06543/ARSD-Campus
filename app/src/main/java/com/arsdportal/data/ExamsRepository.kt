@@ -150,8 +150,10 @@ object ExamsRepository {
                 for (e in parsePdfText(
                     text, sheet.label, sheet.url, targets, hisSemester, normalizedPapers
                 )) {
-                    // Keyed by paper and date: the same paper really does sit on more than one
-                    // date in these sheets, and keeping only the first hid the right one.
+                    // Within one regular sheet, keep each (code, date) pair; across different
+                    // sheets, a paper already matched in a higher-priority (e.g. Revised) sheet
+                    // must not be duplicated by an older or supplementary sheet.
+                    if (e.code in foundCodes) continue
                     val key = "${e.code}|${e.dateText}"
                     if (!found.containsKey(key)) found[key] = e
                 }
@@ -395,11 +397,21 @@ object ExamsRepository {
 
     data class SheetCandidate(val label: String, val url: String, val score: Int)
 
-    private val solWordRe = Regex("\\bsol\\b", RegexOption.IGNORE_CASE)
-    private val ncwebWordRe = Regex("\\bncweb\\b", RegexOption.IGNORE_CASE)
+    private val solWordRe = Regex("(?:^|[^a-z0-9])sol(?:[^a-z0-9]|$)", RegexOption.IGNORE_CASE)
+    private val ncwebWordRe = Regex("(?:^|[^a-z0-9])ncweb(?:[^a-z0-9]|$)", RegexOption.IGNORE_CASE)
+    private val regularWordRe = Regex("(?:^|[^a-z0-9])regular(?:[^a-z0-9]|$)", RegexOption.IGNORE_CASE)
 
-    private fun isExcludedDistanceLabel(label: String): Boolean =
-        solWordRe.containsMatchIn(label) || ncwebWordRe.containsMatchIn(label)
+    private fun isExcludedDistanceSheet(label: String, path: String = ""): Boolean {
+        val hasDistance = solWordRe.containsMatchIn(label) ||
+            solWordRe.containsMatchIn(path) ||
+            ncwebWordRe.containsMatchIn(label) ||
+            ncwebWordRe.containsMatchIn(path)
+        if (!hasDistance) return false
+        // PG occasionally publishes a combined "(Regular, SOL)" sheet for M.Com/Sanskrit;
+        // UG SOL sheets (including SOL SIG CBCS) are SOL-only and never carry "Regular".
+        val explicitlyRegular = regularWordRe.containsMatchIn(label)
+        return !explicitlyRegular
+    }
 
     private inline fun collectSheetLinks(
         doc: Document,
@@ -422,8 +434,8 @@ object ExamsRepository {
 
     internal fun discoverAllSheets(doc: Document, baseUrl: String): List<ExamSheetLink> {
         val out = ArrayList<ExamSheetLink>()
-        collectSheetLinks(doc, baseUrl) { label, _, url ->
-            if (!isExcludedDistanceLabel(label)) {
+        collectSheetLinks(doc, baseUrl) { label, path, url ->
+            if (!isSheetForAnotherSitting(label, path, "")) {
                 out.add(ExamSheetLink(label = label, url = url))
             }
         }
@@ -484,20 +496,35 @@ object ExamsRepository {
      */
     private val PRACTICAL_ONLY_RE = Regex("practical|\\blab\\b", RegexOption.IGNORE_CASE)
 
-    private val EXAM_TYPE_OTHER_RE =
-        Regex("ex[- ]?student|exstudent|re-?appear|improvement|erstwhile")
+    private val EXAM_TYPE_OTHER_RE = Regex(
+        "ex[- ]?student|exstudent|re-?appear|repeater|essential[- ]?repeat|improvement|erstwhile|" +
+            "leftover|centenary[- ]?chance|special[- ]?chance|clash",
+        RegexOption.IGNORE_CASE
+    )
+    private val SOL_ONLY_ROW_RE = Regex(
+        "(?:meant\\s+for\\s+sol|sol\\s+students\\s+only)",
+        RegexOption.IGNORE_CASE
+    )
+    private val ESSENTIAL_REPEAT_ROW_RE = Regex(
+        "essential\\s*repeat",
+        RegexOption.IGNORE_CASE
+    )
 
     /**
-     * A sheet that belongs to a different sitting entirely: SOL, NCWEB, ex-students, reappear or
-     * improvement candidates. His sitting is the regular one, and a code printed in one of these
-     * can fall on a different day, so they are never read at all.
+     * A sheet that belongs to a different sitting entirely: SOL, NCWEB, ex-students, reappear,
+     * essential repeat/clash, or improvement candidates. ARSD is a regular college, so SOL-only
+     * and repeat/clash schedules are never shown or read for regular students.
      */
     internal fun isSheetForAnotherSitting(label: String, path: String, course: String): Boolean {
         val l = norm(label)
         val p = path.lowercase(Locale.US)
-        if (EXAM_TYPE_OTHER_RE.containsMatchIn(l) || EXAM_TYPE_OTHER_RE.containsMatchIn(p)) return true
-        if (solWordRe.containsMatchIn(label) && !solWordRe.containsMatchIn(course)) return true
-        if (ncwebWordRe.containsMatchIn(label) && !ncwebWordRe.containsMatchIn(course)) return true
+        if (EXAM_TYPE_OTHER_RE.containsMatchIn(label) ||
+            EXAM_TYPE_OTHER_RE.containsMatchIn(l) ||
+            EXAM_TYPE_OTHER_RE.containsMatchIn(p)
+        ) return true
+        if (isExcludedDistanceSheet(label, path) && !solWordRe.containsMatchIn(course) && !ncwebWordRe.containsMatchIn(course)) {
+            return true
+        }
         return false
     }
 
@@ -511,11 +538,7 @@ object ExamsRepository {
         if (l.isEmpty()) return 0
         val p = path.lowercase(Locale.US)
         val c = norm(course)
-        if (solWordRe.containsMatchIn(label) && !solWordRe.containsMatchIn(course)) return 0
-        // His sitting is the regular one. A sheet for ex-students, reappear or improvement
-        // candidates is a different exam for the same paper, so it scores nothing at all.
-        if (EXAM_TYPE_OTHER_RE.containsMatchIn(l) || EXAM_TYPE_OTHER_RE.containsMatchIn(p)) return 0
-        if (ncwebWordRe.containsMatchIn(label) && !ncwebWordRe.containsMatchIn(course)) return 0
+        if (isSheetForAnotherSitting(label, path, course)) return 0
 
         var s = 0
         val isClash = l.contains("clash")
@@ -1127,6 +1150,18 @@ object ExamsRepository {
                 val expectedName = expectedNames[code].orEmpty()
                 val fragments = extractRowFragments(lines, lineIdx, sectionStartIdx, codeMatch)
                 val blockText = joinFragmentsWithMidWordMerge(fragments, nameWords(expectedName))
+                val isDualRegularAndSolRow = line.contains('/') &&
+                    (regularWordRe.containsMatchIn(line) || regularWordRe.containsMatchIn(blockText) ||
+                        codesOnLine.size >= 2 || line.substring(codeMatch.range.last + 1).trimStart().startsWith("/"))
+                if (!isDualRegularAndSolRow &&
+                    (SOL_ONLY_ROW_RE.containsMatchIn(line) || SOL_ONLY_ROW_RE.containsMatchIn(blockText)) &&
+                    !regularWordRe.containsMatchIn(line) && !regularWordRe.containsMatchIn(blockText)
+                ) {
+                    continue
+                }
+                if (ESSENTIAL_REPEAT_ROW_RE.containsMatchIn(line) || ESSENTIAL_REPEAT_ROW_RE.containsMatchIn(blockText)) {
+                    continue
+                }
                 // Practical-only papers have no written sitting, unless the registered portal paper
                 // itself is a written course containing "Practical" (e.g. "Practical Aspects...").
                 if (PRACTICAL_ONLY_RE.containsMatchIn(line) && !PRACTICAL_ONLY_RE.containsMatchIn(expectedName)) {
@@ -1202,6 +1237,9 @@ object ExamsRepository {
                 if (codesOnLine.isEmpty()) announcedDate = ownDate else rowDate = ownDate
             }
 
+            val isSolOnlyCatalogLine = SOL_ONLY_ROW_RE.containsMatchIn(line) &&
+                !regularWordRe.containsMatchIn(line) && !line.contains('/')
+            if (isSolOnlyCatalogLine || ESSENTIAL_REPEAT_ROW_RE.containsMatchIn(line)) continue
             for (rawCode in codesOnLine) {
                 val code = rawCode.filter { it.isDigit() }
                 if (code.length !in 8..10) continue
@@ -1298,7 +1336,7 @@ object ExamsRepository {
      * as another semester's row, and showing it after an update is how a paper moved to the wrong
      * date on his phone.
      */
-    internal const val SHEET_CACHE_SCHEMA = 3
+    internal const val SHEET_CACHE_SCHEMA = 4
 
     fun encode(r: ExamResult): String {
         val o = JSONObject()

@@ -679,7 +679,7 @@ private fun RecordRows(rows: List<Pair<String, String>>) {
  * sees neither, and nothing is said about it: no picture is not a problem to report.
  */
 @Composable
-private fun rememberProfileBitmap(has: Boolean, signature: Boolean): ImageBitmap? {
+internal fun rememberProfileBitmap(has: Boolean, signature: Boolean): ImageBitmap? {
     val context = LocalContext.current
     // Reading the picture means opening a sealed file and decoding a JPEG. Neither belongs on the
     // thread that draws the screen, so it happens off it and the picture appears when it is ready.

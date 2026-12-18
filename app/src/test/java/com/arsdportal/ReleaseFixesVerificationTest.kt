@@ -81,7 +81,7 @@ class ReleaseFixesVerificationTest {
             fetchedAt = 1_700_000_000_000L
         )
         val attReady = AttendanceWidget.buildUiModel(signedIn = true, locked = false, snapshot = snap, targetPercent = 67)
-        assertEquals("60.0%", attReady.percent)
+        assertEquals("60.00%", attReady.percent)
         assertTrue(attReady.detailIsWarning)
 
         val cal = Calendar.getInstance().apply {

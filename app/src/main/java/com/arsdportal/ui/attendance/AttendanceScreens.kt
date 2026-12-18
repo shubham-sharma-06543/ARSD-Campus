@@ -67,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.arsdportal.AppUiState
 import com.arsdportal.data.AttendancePlanner
+import com.arsdportal.data.AttendanceSummary
 import com.arsdportal.data.AttendanceSortOption
 import com.arsdportal.data.DataFreshness
 import com.arsdportal.data.PaperAttendance
@@ -262,23 +263,15 @@ fun AttendanceListScreen(
                 }
             }
 
-            // Overall Attendance Summary Card with circular ring
+            // Attendance Summary Card (per paper type, college's own figure)
             item {
-                val hasClasses = snap.overallHeld > 0
-                val isShort = hasClasses && snap.overallPercentExact < target
-                val overallPlan = remember(snap, target) { AttendancePlanner.overallPlan(snap, target) }
+                val board = remember(snap) { AttendanceSummary.board(snap) }
+                val hasClasses = board.hasAnyClasses
+                val isShort = hasClasses && (board.statusPercent ?: 0.0) < target
                 val lowestShort = remember(snap, target) {
                     AttendancePlanner.shortPapers(snap, target).minByOrNull { it.percent }
                 }
                 val anyShortage = isShort || lowestShort != null
-                val targetProgress = if (hasClasses) {
-                    (snap.overallPercentExact / 100.0).toFloat().coerceIn(0f, 1f)
-                } else 0f
-                val animatedProgress by animateFloatAsState(
-                    targetValue = targetProgress,
-                    animationSpec = tween(durationMillis = 650),
-                    label = "attendance_tab_ring"
-                )
 
                 CleanSurfaceCard(
                     containerColor = if (isShort) {
@@ -320,22 +313,6 @@ fun AttendanceListScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(64.dp)
-                                .clearAndSetSemantics { },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(
-                                progress = { animatedProgress },
-                                color = if (isShort) sem.warning else MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                                strokeWidth = 7.dp,
-                                strokeCap = StrokeCap.Round,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
-                        Spacer(Modifier.width(14.dp))
                         Column(
                             Modifier
                                 .weight(1f)
@@ -346,7 +323,7 @@ fun AttendanceListScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
-                                    text = "Overall attendance",
+                                    text = "Attendance",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.semantics { heading() }
@@ -368,21 +345,76 @@ fun AttendanceListScreen(
                                 }
                             }
                             Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = if (hasClasses) formatPercent(snap.overallPercentExact) else "No classes yet",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isShort) sem.warning else MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = if (hasClasses) {
-                                    "${snap.overallAttended} of ${snap.overallHeld} classes · Target ${state.targetAttendancePercent}%"
-                                } else {
-                                    formatRelativeSyncTime(snap.fetchedAt)
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            if (hasClasses) {
+                                Text(
+                                    text = board.caption,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                board.lines.forEach { line ->
+                                    Spacer(Modifier.height(4.dp))
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .semantics(mergeDescendants = true) {},
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(
+                                                text = line.label,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                            Text(
+                                                text = line.attribution,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (line.fromCollege) {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                } else {
+                                                    sem.warning
+                                                }
+                                            )
+                                        }
+                                        Text(
+                                            text = line.percentText,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
+                                board.emptyLines.forEach { line ->
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = "${line.label}: nothing recorded yet",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (board.secondaryText.isNotBlank()) {
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        text = board.secondaryText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (board.note.isNotBlank()) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = board.note,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = sem.warning
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    text = formatRelativeSyncTime(snap.fetchedAt),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                         TappableIconButton(onClick = onRefresh, enabled = !state.syncing) {
                             Icon(Icons.Filled.Refresh, contentDescription = "Refresh attendance")
@@ -393,15 +425,8 @@ fun AttendanceListScreen(
                         Spacer(Modifier.height(10.dp))
                         SubtleDivider()
                         Spacer(Modifier.height(8.dp))
-                        val advice = when {
-                            overallPlan.safe && lowestShort != null ->
-                                "Safe overall (can miss ${overallPlan.canMiss}), but ${lowestShort.paperName} is at ${formatPercent(lowestShort.percent)}, below ${state.targetAttendancePercent}%."
-                            overallPlan.safe ->
-                                "On track overall — you can safely miss ${overallPlan.canMiss} more class${if (overallPlan.canMiss == 1) "" else "es"}."
-                            lowestShort != null ->
-                                "Attend ${overallPlan.mustAttend} classes in a row for ${state.targetAttendancePercent}%. Lowest subject: ${lowestShort.paperName} (${formatPercent(lowestShort.percent)})."
-                            else ->
-                                "Attend ${overallPlan.mustAttend} classes in a row to reach ${state.targetAttendancePercent}%."
+                        val advice = remember(snap, state.targetAttendancePercent, lowestShort) {
+                            AttendanceSummary.adviceLine(snap, state.targetAttendancePercent, lowestShort)
                         }
                         Text(
                             text = advice,

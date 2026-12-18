@@ -81,22 +81,38 @@ object PdfExporter {
 
                 canvas.drawText("Attendance", margin, y, bold)
                 y += 18f
-                val overallStr = if (snapshot.overallHeld > 0) {
-                    String.format(
-                        Locale.US,
-                        "%d of %d lectures (%.1f%%)",
-                        snapshot.overallAttended,
-                        snapshot.overallHeld,
-                        snapshot.overallPercentExact
-                    )
-                } else "No lectures recorded yet"
-                canvas.drawText(fitText(overallStr, ink, pageWidth - 2 * margin), margin, y, ink)
-                y += 20f
+                val board = AttendanceSummary.board(snapshot)
+                if (!board.hasAnyClasses) {
+                    canvas.drawText("No classes recorded yet", margin, y, ink)
+                    y += 20f
+                } else {
+                    canvas.drawText(fitText("Attendance, ${board.caption.lowercase(Locale.US)}", ink, pageWidth - 2 * margin), margin, y, ink)
+                    y += 18f
+                    board.lines.forEach { line ->
+                        val attribution = if (line.fromCollege) "the college's own figure" else "the app's own sum"
+                        val lineText = "${line.label}: ${line.percentText} ($attribution)"
+                        canvas.drawText(fitText(lineText, ink, pageWidth - 2 * margin), margin, y, ink)
+                        y += 15f
+                    }
+                    board.emptyLines.forEach { line ->
+                        canvas.drawText(fitText("${line.label}: nothing recorded yet", faint, pageWidth - 2 * margin), margin, y, faint)
+                        y += 15f
+                    }
+                    if (board.secondaryText.isNotBlank()) {
+                        canvas.drawText(fitText(board.secondaryText, faint, pageWidth - 2 * margin), margin, y, faint)
+                        y += 15f
+                    }
+                    if (board.note.isNotBlank()) {
+                        canvas.drawText(fitText(board.note, faint, pageWidth - 2 * margin), margin, y, faint)
+                        y += 15f
+                    }
+                    y += 5f
+                }
 
                 snapshot.attendance.forEach { p ->
                     if (y > pageHeight - margin - 40) newPage()
                     val count = if (p.hasClasses) {
-                        String.format(Locale.US, "%d/%d (%.1f%%)", p.effectiveAttended, p.effectiveHeld, p.percentExact)
+                        String.format(Locale.US, "%d/%d (%.2f%%)", p.effectiveAttended, p.effectiveHeld, p.percentExact)
                     } else "0/0"
                     val rightColX = pageWidth - margin - 110f
                     val label = fitText("${p.paperName} (${p.category.label})", ink, rightColX - margin - 10f)

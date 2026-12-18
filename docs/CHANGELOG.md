@@ -1,5 +1,18 @@
 # Changelog
 
+## [4.1.0] - 2026-12-18 (College Attendance Figures, Regular-Only Datesheets & Eye-Comfort Light Mode)
+
+### Added
+- **Official portals and community channels right from the top bar and Campus Links**, giving one-tap access to the ARSD College website, ARSD Student Portal, DU Samarth Portal, Telegram channel and WhatsApp channel with full 48 dp touch targets and TalkBack descriptions.
+- **College header and student avatar restored at the top of Home**, showing Atma Ram Sanatan Dharma College above your greeting alongside your profile picture or initials.
+
+### Changed
+- **Eye-comfort Light Mode**, replacing harsh stark white surfaces with warm low-glare paper neutrals while preserving High Contrast and Dark modes untouched.
+
+### Fixed
+- **Each paper type now keeps the college's own attendance percentage** (Theory, Practical, Tutorial shown separately with two decimals as printed on the portal), while keeping the app's combined count clearly labelled underneath for target planning across Home, Attendance, the widget, PDF export and weekly digest.
+- **DU datesheets stay Regular-only and free of duplicate papers**, filtering out SOL-only, NCWEB-only, Repeater, Ex-Student, Reappear, Improvement and Essential Repeat / Clash duplicates so every subject keeps its single true regular exam date.
+
 ## [4.0.0] - 2026-12-18 (Complete Redesign, Faster Sync & Splash Fix)
 
 Tested and reviewed with Ankit Pal, who spotted the app-opening splash logo clipping and quality issue fixed in this release.
