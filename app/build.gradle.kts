@@ -109,7 +109,7 @@ android {
                 // The theme crash walk draws a family's worth of screens per test and needs a
                 // process to itself; it runs as its own task, from `check`.
                 if (name != "themeSafety") {
-                    test.filter { excludeTestsMatching("com.arsdportal.ui.theme.ThemeSafetyTest") }
+                    test.filter { excludeTestsMatching("com.arsdportal.ui.theme.ThemeWalk*") }
                 }
             }
         }
@@ -150,7 +150,7 @@ tasks.register<Test>("themeSafety") {
     testClassesDirs = debugUnitTest.get().testClassesDirs
     classpath = debugUnitTest.get().classpath
     systemProperty("robolectric.graphicsMode", "NATIVE")
-    filter { includeTestsMatching("com.arsdportal.ui.theme.ThemeSafetyTest") }
+    filter { includeTestsMatching("com.arsdportal.ui.theme.ThemeWalk*") }
     forkEvery = 1
     maxHeapSize = "640m"
     outputs.upToDateWhen { false }
