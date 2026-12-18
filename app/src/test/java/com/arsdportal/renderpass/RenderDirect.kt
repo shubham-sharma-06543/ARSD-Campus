@@ -49,6 +49,7 @@ import com.arsdportal.data.ThemeFamily
 import com.arsdportal.data.ThemeMode
 import com.arsdportal.ui.academics.AcademicsScreen
 import com.arsdportal.ui.academics.ExamsTab
+import com.arsdportal.ui.academics.ResultsScreen
 import com.arsdportal.ui.academics.TimetableTab
 import com.arsdportal.ui.attendance.AttendanceListScreen
 import com.arsdportal.ui.feed.ChannelTab
@@ -175,7 +176,10 @@ class RenderDirect {
                 android.view.View.MeasureSpec.makeMeasureSpec(height, android.view.View.MeasureSpec.EXACTLY)
             )
             view.layout(0, 0, width, height)
-            pump(200)
+            // Longer than a frame: a scrolling control row animates itself to the selected item,
+            // and at 1.5x that animation was still running when the picture was taken, which made
+            // the row look as if it never scrolls.
+            pump(1500)
             drawView(name, width, height) { canvas -> view.draw(canvas) }
         } catch (t: Throwable) {
             println("RENDER-FAIL|$name|${t.javaClass.simpleName}: ${t.message}")
@@ -794,8 +798,8 @@ class RenderDirect {
      * The whole Academics screen, not a single tab, so the section row is in the picture. Each tab
      * gets its own render because the row shows which one is selected.
      */
-    private fun academicsDarkTab(name: String, tab: AcademicsTab) =
-        render(name, ThemeMode.DARK, family = ThemeFamily.MONSOON, heightFactor = 3f) {
+    private fun academicsDarkTab(name: String, tab: AcademicsTab, fontScale: Float = 1f) =
+        render(name, ThemeMode.DARK, fontScale = fontScale, family = ThemeFamily.MONSOON, heightFactor = 3f) {
             AppFrame("Academics", PrimaryTab.ACADEMICS) {
                 AcademicsScreen(
                     state = demoState.copy(academicsTab = tab),
@@ -931,6 +935,44 @@ class RenderDirect {
                     onSetRememberIdentity = {},
                     onRefreshNow = {},
                     onClearPublicCache = {}
+                )
+            }
+        }
+
+    @Test
+    fun marksDark() = academicsDarkTab("marks-dark", AcademicsTab.MARKS)
+
+    @Test
+    fun marksLargeDark() = academicsDarkTab("marks-large-dark", AcademicsTab.MARKS, fontScale = 1.5f)
+
+    @Test
+    fun papersDark() = academicsDarkTab("papers-dark", AcademicsTab.PAPERS)
+
+    @Test
+    fun papersLargeDark() = academicsDarkTab("papers-large-dark", AcademicsTab.PAPERS, fontScale = 1.5f)
+
+    @Test
+    fun resultsDark() =
+        render("results-dark", ThemeMode.DARK, family = ThemeFamily.MONSOON, heightFactor = 3f) {
+            AppFrame("Results", PrimaryTab.ACADEMICS) {
+                ResultsScreen(
+                    state = demoState,
+                    onLoad = {},
+                    onSelectPart = {},
+                    onOpenWebPortal = { _, _, _ -> }
+                )
+            }
+        }
+
+    @Test
+    fun resultsLargeDark() =
+        render("results-large-dark", ThemeMode.DARK, fontScale = 1.5f, family = ThemeFamily.MONSOON, heightFactor = 4f) {
+            AppFrame("Results", PrimaryTab.ACADEMICS) {
+                ResultsScreen(
+                    state = demoState,
+                    onLoad = {},
+                    onSelectPart = {},
+                    onOpenWebPortal = { _, _, _ -> }
                 )
             }
         }
