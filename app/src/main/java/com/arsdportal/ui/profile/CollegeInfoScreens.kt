@@ -48,7 +48,6 @@ fun AdmissionsScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        item(key = "admissions_header") { SectionHeader("Admissions") }
         item(key = "admissions_links") {
             CollegeLinkCard(CollegeInfo.ADMISSIONS, onOpenWebPortal)
         }
@@ -110,6 +109,17 @@ fun ResearchScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
+                // The one thing a student can do about PRABODH, on the card that explains it,
+                // rather than as a row in a list of six where the description had to be repeated.
+                SubtleDivider()
+                CompactActionRow(
+                    title = "Open the college's PRABODH page",
+                    subtitle = "The scheme, on the college's own site",
+                    icon = ArsdIcons.Language,
+                    onClick = {
+                        onOpenWebPortal("PRABODH", CollegeInfo.PRABODH_URL, false)
+                    }
+                )
             }
         }
         item(key = "research_links_header") { SectionHeader("Research at the college") }

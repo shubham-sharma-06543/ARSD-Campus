@@ -18,6 +18,9 @@ object CollegeInfo {
 
     const val ADD_ON_COURSES_PDF = "https://arsdcollege.ac.in/course/Add-On_Courses_ARSD_Report.pdf"
 
+    /** PRABODH's own page. It is the action on the Research screen's card, not a row in its list. */
+    const val PRABODH_URL = "https://arsdcollege.ac.in/about_prabodh.aspx"
+
     /** Admissions, in the order a student meets them. */
     val ADMISSIONS: List<CollegeLink> = listOf(
         CollegeLink(
@@ -54,11 +57,6 @@ object CollegeInfo {
 
     /** Research at the college, starting with the two things a student can take part in. */
     val RESEARCH: List<CollegeLink> = listOf(
-        CollegeLink(
-            "PRABODH, the in-house research scheme",
-            "The college's own scheme, which funds teachers and students to research together",
-            "https://arsdcollege.ac.in/about_prabodh.aspx"
-        ),
         CollegeLink(
             "Undergraduate research publication",
             "Papers published by ARSD students, with the journal and the year",
