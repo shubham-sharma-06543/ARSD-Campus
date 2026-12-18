@@ -177,32 +177,37 @@ object ArsdThemes {
 
     private fun seedsOf(family: ThemeFamily): Seeds = when (family) {
         ThemeFamily.CAMPUS -> Seeds(218f, 0.58f, 216f, 0.20f, 344f, 0.57f, 38f, 0.11f)
-        ThemeFamily.MIDNIGHT -> Seeds(220f, 0.62f, 208f, 0.18f, 264f, 0.34f, 220f, 0.07f)
-        ThemeFamily.AURORA -> Seeds(174f, 0.62f, 196f, 0.30f, 268f, 0.52f, 186f, 0.06f)
-        ThemeFamily.SUNRISE -> Seeds(26f, 0.78f, 10f, 0.38f, 340f, 0.46f, 36f, 0.12f)
-        ThemeFamily.PARCHMENT -> Seeds(
+        ThemeFamily.MONSOON -> Seeds(
+            210f, 0.30f, 205f, 0.14f, 190f, 0.22f, 214f, 0.08f,
+            successHue = 168f, successSat = 0.34f, warningHue = 34f, warningSat = 0.62f,
+            lightPage = 0.955f, darkPage = 0.12f, lightAccent = 0.34f, darkAccent = 0.76f,
+            textFloor = BODY_TEXT
+        )
+        ThemeFamily.INDIGO -> Seeds(248f, 0.58f, 238f, 0.26f, 282f, 0.44f, 246f, 0.06f)
+        ThemeFamily.MARIGOLD -> Seeds(38f, 0.86f, 24f, 0.45f, 352f, 0.45f, 40f, 0.15f)
+        ThemeFamily.PAPER -> Seeds(
             24f, 0.45f, 32f, 0.18f, 350f, 0.35f, 36f, 0.16f,
             successHue = 140f, successSat = 0.45f, warningHue = 30f, warningSat = 0.80f,
             lightPage = 0.945f, darkPage = 0.105f, lightAccent = 0.30f, darkAccent = 0.76f,
             textFloor = BODY_TEXT, spread = 0.8f
         )
-        ThemeFamily.DUSK -> Seeds(
-            200f, 0.22f, 210f, 0.12f, 320f, 0.18f, 210f, 0.06f,
+        ThemeFamily.SANDSTONE -> Seeds(
+            32f, 0.38f, 26f, 0.20f, 14f, 0.28f, 36f, 0.11f,
             successHue = 160f, successSat = 0.30f, warningHue = 40f, warningSat = 0.55f,
-            lightPage = 0.90f, darkPage = 0.14f, lightAccent = 0.36f, darkAccent = 0.72f,
+            lightPage = 0.905f, darkPage = 0.15f, lightAccent = 0.34f, darkAccent = 0.74f,
             textFloor = BODY_TEXT, spread = 0.45f
         )
-        ThemeFamily.EMBER -> Seeds(
-            32f, 0.72f, 22f, 0.35f, 8f, 0.55f, 28f, 0.12f,
+        ThemeFamily.SAFFRON -> Seeds(
+            34f, 0.80f, 26f, 0.42f, 14f, 0.52f, 30f, 0.11f,
             successHue = 88f, successSat = 0.40f, warningHue = 26f, warningSat = 0.85f,
             lightPage = 0.95f, darkPage = 0.09f, lightAccent = 0.33f, darkAccent = 0.76f,
             textFloor = BODY_TEXT, spread = 0.9f
         )
-        ThemeFamily.GRAPHITE -> Seeds(220f, 0.04f, 220f, 0.03f, 220f, 0.05f, 220f, 0.02f)
-        ThemeFamily.VERDANT -> Seeds(158f, 0.52f, 140f, 0.22f, 88f, 0.34f, 152f, 0.07f)
-        ThemeFamily.ORCHID -> Seeds(316f, 0.48f, 288f, 0.20f, 24f, 0.40f, 306f, 0.06f)
+        ThemeFamily.INK -> Seeds(220f, 0.04f, 220f, 0.03f, 220f, 0.05f, 220f, 0.02f)
+        ThemeFamily.PEACOCK -> Seeds(158f, 0.52f, 140f, 0.22f, 88f, 0.34f, 152f, 0.07f)
+        ThemeFamily.ROSE -> Seeds(342f, 0.56f, 322f, 0.26f, 8f, 0.42f, 342f, 0.07f)
         // Wallpaper takes its colours from the phone, so its seeds are only the fallback.
-        ThemeFamily.WALLPAPER -> Seeds(218f, 0.58f, 216f, 0.20f, 344f, 0.57f, 38f, 0.11f)
+        ThemeFamily.MY_COLOURS -> Seeds(218f, 0.58f, 216f, 0.20f, 344f, 0.57f, 38f, 0.11f)
     }
 
     private fun shapesOf(extraSmall: Int, small: Int, medium: Int, large: Int, extraLarge: Int) =
@@ -267,20 +272,20 @@ object ArsdThemes {
     private fun traitsOf(family: ThemeFamily): Traits = when (family) {
         // The default keeps the app's existing geometry and type exactly.
         ThemeFamily.CAMPUS -> Traits(CampusShapes, CampusTypography, SurfaceStyle.OUTLINED, HeroPattern.DIAGONAL)
-        ThemeFamily.MIDNIGHT -> Traits(
+        ThemeFamily.MONSOON -> Traits(
             shapesOf(4, 10, 16, 20, 24),
             typographyOf(FontWeight.Bold, FontWeight.SemiBold, tracking = -0.4f),
             SurfaceStyle.TONAL,
             HeroPattern.DIAGONAL,
             IconStyle.OUTLINED
         )
-        ThemeFamily.AURORA -> Traits(
+        ThemeFamily.INDIGO -> Traits(
             shapesOf(8, 14, 20, 26, 30),
             typographyOf(FontWeight.ExtraBold, FontWeight.Bold, tracking = -0.2f),
             SurfaceStyle.ELEVATED,
             HeroPattern.DIAGONAL
         )
-        ThemeFamily.SUNRISE -> Traits(
+        ThemeFamily.MARIGOLD -> Traits(
             shapesOf(6, 12, 18, 22, 26),
             typographyOf(FontWeight.Bold, FontWeight.SemiBold, tracking = 0.2f, labelTracking = 0.6f),
             SurfaceStyle.ELEVATED,
@@ -289,7 +294,7 @@ object ArsdThemes {
         )
         // Parchment: the warm paper comfort theme. Medium-weight titles rather than bold, because
         // heavy ink on cream is the thing that glares; no pure white anywhere in the palette.
-        ThemeFamily.PARCHMENT -> Traits(
+        ThemeFamily.PAPER -> Traits(
             shapesOf(4, 8, 10, 12, 14),
             typographyOf(FontWeight.Medium, FontWeight.Medium, tracking = 0.3f, labelTracking = 0.5f),
             SurfaceStyle.OUTLINED,
@@ -297,40 +302,40 @@ object ArsdThemes {
             IconStyle.OUTLINED
         )
         // Dusk: surfaces close together in tone, muted accent, text at the readable floor.
-        ThemeFamily.DUSK -> Traits(
-            shapesOf(6, 10, 16, 18, 20),
+        ThemeFamily.SANDSTONE -> Traits(
+            shapesOf(6, 10, 14, 16, 18),
             typographyOf(FontWeight.Medium, FontWeight.Medium, tracking = 0.2f, labelTracking = 0.5f),
             SurfaceStyle.TONAL,
             HeroPattern.VERTICAL,
             IconStyle.OUTLINED
         )
         // Ember: warm night theme, no blue anywhere.
-        ThemeFamily.EMBER -> Traits(
+        ThemeFamily.SAFFRON -> Traits(
             shapesOf(8, 12, 18, 20, 24),
             typographyOf(FontWeight.SemiBold, FontWeight.SemiBold, tracking = 0.1f),
             SurfaceStyle.TONAL,
             HeroPattern.DIAGONAL
         )
-        ThemeFamily.GRAPHITE -> Traits(
+        ThemeFamily.INK -> Traits(
             shapesOf(2, 4, 8, 10, 12),
             typographyOf(FontWeight.SemiBold, FontWeight.SemiBold, tracking = 0.4f, labelTracking = 0.8f),
             SurfaceStyle.OUTLINED,
             HeroPattern.SOLID
         )
-        ThemeFamily.VERDANT -> Traits(
+        ThemeFamily.PEACOCK -> Traits(
             shapesOf(6, 10, 14, 18, 22),
             typographyOf(FontWeight.Bold, FontWeight.SemiBold, tracking = -0.1f),
             SurfaceStyle.TONAL,
             HeroPattern.VERTICAL,
             IconStyle.OUTLINED
         )
-        ThemeFamily.ORCHID -> Traits(
+        ThemeFamily.ROSE -> Traits(
             shapesOf(8, 12, 18, 24, 28),
             typographyOf(FontWeight.Bold, FontWeight.Bold, tracking = 0.3f, labelTracking = 0.6f),
             SurfaceStyle.ELEVATED,
             HeroPattern.DIAGONAL
         )
-        ThemeFamily.WALLPAPER -> Traits(
+        ThemeFamily.MY_COLOURS -> Traits(
             shapesOf(6, 10, 16, 20, 24),
             typographyOf(FontWeight.Bold, FontWeight.SemiBold, tracking = -0.2f),
             SurfaceStyle.TONAL,
@@ -519,44 +524,44 @@ object ArsdThemes {
                 start = scheme.primary
                 end = ArsdColorMath.mix(scheme.primary, scheme.background, 0.14f)
             }
-            ThemeFamily.MIDNIGHT -> {
-                start = hsl(224f, 0.55f, if (dark) 0.16f else 0.20f)
-                end = hsl(216f, 0.50f, if (dark) 0.26f else 0.34f)
+            ThemeFamily.MONSOON -> {
+                start = hsl(212f, 0.28f, if (dark) 0.20f else 0.24f)
+                end = hsl(206f, 0.24f, if (dark) 0.26f else 0.32f)
             }
-            ThemeFamily.AURORA -> {
-                start = hsl(174f, 0.62f, if (dark) 0.24f else 0.30f)
-                end = hsl(268f, 0.52f, if (dark) 0.30f else 0.36f)
+            ThemeFamily.INDIGO -> {
+                start = hsl(250f, 0.55f, if (dark) 0.20f else 0.26f)
+                end = hsl(276f, 0.50f, if (dark) 0.26f else 0.33f)
             }
-            ThemeFamily.SUNRISE -> {
-                start = hsl(30f, 0.82f, if (dark) 0.28f else 0.34f)
-                end = hsl(8f, 0.72f, if (dark) 0.34f else 0.42f)
+            ThemeFamily.MARIGOLD -> {
+                start = hsl(40f, 0.85f, if (dark) 0.30f else 0.36f)
+                end = hsl(22f, 0.78f, if (dark) 0.36f else 0.44f)
             }
-            ThemeFamily.PARCHMENT -> {
+            ThemeFamily.PAPER -> {
                 start = hsl(28f, 0.38f, if (dark) 0.20f else 0.26f)
                 end = hsl(20f, 0.34f, if (dark) 0.28f else 0.34f)
             }
-            ThemeFamily.DUSK -> {
-                start = hsl(210f, 0.10f, if (dark) 0.20f else 0.26f)
-                end = hsl(210f, 0.09f, if (dark) 0.26f else 0.33f)
+            ThemeFamily.SANDSTONE -> {
+                start = hsl(34f, 0.34f, if (dark) 0.22f else 0.26f)
+                end = hsl(24f, 0.30f, if (dark) 0.28f else 0.34f)
             }
-            ThemeFamily.EMBER -> {
-                start = hsl(28f, 0.55f, if (dark) 0.16f else 0.20f)
-                end = hsl(20f, 0.50f, if (dark) 0.22f else 0.28f)
+            ThemeFamily.SAFFRON -> {
+                start = hsl(36f, 0.72f, if (dark) 0.16f else 0.20f)
+                end = hsl(26f, 0.62f, if (dark) 0.22f else 0.28f)
             }
-            ThemeFamily.GRAPHITE -> {
+            ThemeFamily.INK -> {
                 val tone = if (dark) 0.20f else 0.13f
                 start = hsl(220f, 0.03f, tone)
                 end = hsl(220f, 0.03f, tone)
             }
-            ThemeFamily.VERDANT -> {
+            ThemeFamily.PEACOCK -> {
                 start = hsl(160f, 0.46f, if (dark) 0.18f else 0.22f)
                 end = hsl(176f, 0.40f, if (dark) 0.24f else 0.30f)
             }
-            ThemeFamily.ORCHID -> {
-                start = hsl(322f, 0.46f, if (dark) 0.22f else 0.26f)
-                end = hsl(286f, 0.40f, if (dark) 0.28f else 0.33f)
+            ThemeFamily.ROSE -> {
+                start = hsl(344f, 0.48f, if (dark) 0.22f else 0.26f)
+                end = hsl(318f, 0.42f, if (dark) 0.28f else 0.34f)
             }
-            ThemeFamily.WALLPAPER -> {
+            ThemeFamily.MY_COLOURS -> {
                 start = ensureContrast(scheme.primary, scheme.background, BODY_TEXT)
                 end = ArsdColorMath.mix(start, scheme.background, 0.18f)
             }
@@ -674,7 +679,7 @@ object ArsdThemes {
         val seeds = seedsOf(family)
         val traits = traitsOf(family)
         val base: ColorScheme = when {
-            family == ThemeFamily.WALLPAPER && dynamic != null -> dynamic
+            family == ThemeFamily.MY_COLOURS && dynamic != null -> dynamic
             family == ThemeFamily.CAMPUS -> if (dark) CampusDark else CampusLight
             else -> generated(seeds, dark)
         }

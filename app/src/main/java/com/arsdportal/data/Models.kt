@@ -314,71 +314,63 @@ enum class ThemeMode(val label: String) {
 enum class ThemeFamily(
     val id: String,
     val label: String,
-    val spoken: String,
+    val meaning: String,
     val needsWallpaper: Boolean = false
 ) {
     CAMPUS(
         id = "campus",
         label = "Campus",
-        spoken = "Warm paper with a deep navy accent, thin outlined cards and firm corners. " +
-            "The look the app has always had."
+        meaning = "The app's own look: warm paper and navy."
     ),
-    MIDNIGHT(
+    MONSOON(
         id = "midnight",
-        label = "Midnight",
-        spoken = "Deep ink blue with a cool silver accent, filled cards and soft corners. " +
-            "Built for reading late at night."
+        label = "Monsoon",
+        meaning = "Rain light: cool grey-blue and soft edges."
     ),
-    AURORA(
+    INDIGO(
         id = "aurora",
-        label = "Aurora",
-        spoken = "Teal flowing into violet, generously rounded cards and lifted shadows. " +
-            "The boldest of the set."
+        label = "Indigo",
+        meaning = "Deep blue-violet for a bold screen."
     ),
-    SUNRISE(
+    MARIGOLD(
         id = "sunrise",
-        label = "Sunrise",
-        spoken = "Warm amber and coral on cream, lifted cards and round corners. " +
-            "Bright without glare."
+        label = "Marigold",
+        meaning = "Festival warm: marigold and clay."
     ),
-    PARCHMENT(
+    PAPER(
         id = "parchment",
-        label = "Parchment",
-        spoken = "Warm cream paper with dark brown ink and no bright white anywhere, outlined " +
-            "cards and medium-weight titles. Easier on the eyes at night than a white screen."
+        label = "Paper",
+        meaning = "A warm page, never bright white."
     ),
-    DUSK(
+    SANDSTONE(
         id = "dusk",
-        label = "Dusk",
-        spoken = "Soft charcoal on quiet grey surfaces that sit close together in tone, with a " +
-            "muted accent. The calmest of the set; text is still checked for contrast."
+        label = "Sandstone",
+        meaning = "Warm and dry, quiet on the eyes."
     ),
-    EMBER(
+    SAFFRON(
         id = "ember",
-        label = "Ember",
-        spoken = "Deep warm brown-black with an amber accent and warm off-white text. Every " +
-            "colour in it is warm, so there is no blue light in the palette."
+        label = "Saffron",
+        meaning = "For night, with no blue in it."
     ),
-    GRAPHITE(
+    INK(
         id = "graphite",
-        label = "Graphite",
-        spoken = "Black, white and grey, sharp corners and thin rules. Quiet and plain."
+        label = "Ink",
+        meaning = "Minimal and sharp: black, white and grey."
     ),
-    VERDANT(
+    PEACOCK(
         id = "verdant",
-        label = "Verdant",
-        spoken = "Deep forest green on moss, filled cards and even corners. Calm and grounded."
+        label = "Peacock",
+        meaning = "Rich and saturated: peacock blue-green."
     ),
-    ORCHID(
+    ROSE(
         id = "orchid",
-        label = "Orchid",
-        spoken = "Plum and magenta, lifted cards and very round corners. Rich and warm."
+        label = "Rose",
+        meaning = "Rose and plum, warm and rich."
     ),
-    WALLPAPER(
+    MY_COLOURS(
         id = "wallpaper",
-        label = "Wallpaper",
-        spoken = "Colours taken from your phone's wallpaper, so the app matches the rest of " +
-            "your phone. Needs Android 12 or newer.",
+        label = "My Colours",
+        meaning = "Your wallpaper's colours, on Android 12 and newer.",
         needsWallpaper = true
     );
 

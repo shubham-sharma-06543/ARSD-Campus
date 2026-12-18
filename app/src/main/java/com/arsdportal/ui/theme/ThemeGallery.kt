@@ -257,7 +257,7 @@ private fun ThemeChoiceCard(
                 onClick = onSelect
             )
             .semantics(mergeDescendants = true) {
-                contentDescription = "${family.label}. ${family.spoken}"
+                contentDescription = "${family.label}. ${family.meaning}"
                 stateDescription = if (selected) "Selected" else "Not selected"
             }
     ) {
@@ -290,7 +290,7 @@ private fun ThemeChoiceCard(
             }
             Spacer(Modifier.height(2.dp))
             Text(
-                text = family.spoken,
+                text = family.meaning,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 3,

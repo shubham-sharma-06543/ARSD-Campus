@@ -695,7 +695,7 @@ class RenderDirect {
     }
 
     @Test
-    fun themeMidnightDark() = render("theme-midnight-dark", ThemeMode.DARK, family = ThemeFamily.MIDNIGHT) {
+    fun themeMidnightDark() = render("theme-midnight-dark", ThemeMode.DARK, family = ThemeFamily.MONSOON) {
         AppFrame("Home", PrimaryTab.HOME) {
             HomeScreen(
                 state = demoState,
@@ -715,7 +715,7 @@ class RenderDirect {
     }
 
     @Test
-    fun themeAuroraLight() = render("theme-aurora-light", family = ThemeFamily.AURORA) {
+    fun themeAuroraLight() = render("theme-aurora-light", family = ThemeFamily.INDIGO) {
         AppFrame("Home", PrimaryTab.HOME) {
             HomeScreen(
                 state = demoState,
@@ -735,7 +735,7 @@ class RenderDirect {
     }
 
     @Test
-    fun themeSunriseLight() = render("theme-sunrise-light", family = ThemeFamily.SUNRISE) {
+    fun themeSunriseLight() = render("theme-sunrise-light", family = ThemeFamily.MARIGOLD) {
         AppFrame("Home", PrimaryTab.HOME) {
             HomeScreen(
                 state = demoState,
@@ -755,7 +755,7 @@ class RenderDirect {
     }
 
     @Test
-    fun themeGraphiteDark() = render("theme-graphite-dark", ThemeMode.DARK, family = ThemeFamily.GRAPHITE) {
+    fun themeGraphiteDark() = render("theme-graphite-dark", ThemeMode.DARK, family = ThemeFamily.INK) {
         AppFrame("Home", PrimaryTab.HOME) {
             HomeScreen(
                 state = demoState,
@@ -775,7 +775,7 @@ class RenderDirect {
     }
 
     @Test
-    fun themeVerdantLight() = render("theme-verdant-light", family = ThemeFamily.VERDANT) {
+    fun themeVerdantLight() = render("theme-verdant-light", family = ThemeFamily.PEACOCK) {
         AppFrame("Home", PrimaryTab.HOME) {
             HomeScreen(
                 state = demoState,
@@ -795,7 +795,7 @@ class RenderDirect {
     }
 
     @Test
-    fun themeOrchidDark() = render("theme-orchid-dark", ThemeMode.DARK, family = ThemeFamily.ORCHID) {
+    fun themeOrchidDark() = render("theme-orchid-dark", ThemeMode.DARK, family = ThemeFamily.ROSE) {
         AppFrame("Home", PrimaryTab.HOME) {
             HomeScreen(
                 state = demoState,
@@ -829,7 +829,7 @@ class RenderDirect {
     @Test
     fun themeGalleryLargeTextDark() = render("theme-gallery-large-text-dark", ThemeMode.DARK, fontScale = 2f) {
         ThemeGalleryScreen(
-            currentFamily = ThemeFamily.MIDNIGHT,
+            currentFamily = ThemeFamily.MONSOON,
             themeMode = ThemeMode.DARK,
             highContrast = false,
             onSelectFamily = {},
@@ -839,9 +839,9 @@ class RenderDirect {
     }
 
     @Test
-    fun themeGalleryHighContrast() = render("theme-gallery-high-contrast", family = ThemeFamily.GRAPHITE) {
+    fun themeGalleryHighContrast() = render("theme-gallery-high-contrast", family = ThemeFamily.INK) {
         ThemeGalleryScreen(
-            currentFamily = ThemeFamily.GRAPHITE,
+            currentFamily = ThemeFamily.INK,
             themeMode = ThemeMode.LIGHT,
             highContrast = true,
             onSelectFamily = {},

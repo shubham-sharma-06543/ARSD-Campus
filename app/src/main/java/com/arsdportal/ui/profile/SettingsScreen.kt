@@ -28,7 +28,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.runtime.Composable
@@ -188,7 +187,7 @@ fun SettingsScreen(
             // because they are one tap and belong next to the switch they pair with.
             CompactActionRow(
                 title = "Theme",
-                subtitle = "${state.themeFamily.label}. ${state.themeFamily.spoken}",
+                subtitle = "${state.themeFamily.label}. ${state.themeFamily.meaning}",
                 icon = Icons.Outlined.Palette,
                 trailingText = state.themeFamily.label,
                 onClick = onOpenThemeGallery
