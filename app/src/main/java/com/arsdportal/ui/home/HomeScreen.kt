@@ -43,6 +43,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -59,6 +60,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -74,6 +76,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.arsdportal.AcademicsTab
 import com.arsdportal.AppUiState
 import com.arsdportal.PrimaryTab
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.arsdportal.data.AttendancePlanner
 import com.arsdportal.data.AttendanceSummary
 import com.arsdportal.data.CampusEventItem
@@ -81,6 +85,7 @@ import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.CollegeWebsiteClient
 import com.arsdportal.data.DocumentKind
 import com.arsdportal.data.ExamsRepository
+import com.arsdportal.data.Greeting
 import com.arsdportal.data.InAppDocument
 import com.arsdportal.data.TimetableCodec
 import com.arsdportal.data.nothingUpcomingSentence
