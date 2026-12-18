@@ -123,11 +123,22 @@ class RenderDirect {
         save(name, bitmap)
     }
 
+    /**
+     * Draw one screen.
+     *
+     * [heightFactor] lays the screen out on a frame that many times taller than a phone and draws
+     * all of it in one image. It is not a scrolled viewport - the bottom bar sits at the bottom of
+     * the tall image, not partway down - but it is the only way this harness can show what is
+     * below the fold, and for a screen made of cards and lists that is where the wrapping and the
+     * clipping either hold up or do not. A picture from it is honest about that: the frame is
+     * tall, and the report says so.
+     */
     private fun render(
         name: String,
         theme: ThemeMode = ThemeMode.LIGHT,
         fontScale: Float = 1f,
         family: ThemeFamily = ThemeFamily.DEFAULT,
+        heightFactor: Float = 1f,
         content: @Composable () -> Unit
     ) {
         // The app's own rule, mirrored here so the picture cannot flatter the layout: above 1.3
@@ -146,7 +157,8 @@ class RenderDirect {
             pump(400)
             val view = activity.window.decorView
             val width = if (view.width > 0) view.width else 1179
-            val height = if (view.height > 0) view.height else 2619
+            val baseHeight = if (view.height > 0) view.height else 2619
+            val height = (baseHeight * heightFactor).toInt()
             view.measure(
                 android.view.View.MeasureSpec.makeMeasureSpec(width, android.view.View.MeasureSpec.EXACTLY),
                 android.view.View.MeasureSpec.makeMeasureSpec(height, android.view.View.MeasureSpec.EXACTLY)
@@ -594,6 +606,16 @@ class RenderDirect {
             ResearchScreen(onOpenWebPortal = { _, _, _ -> })
         }
     }
+
+    // The grouping and the pointer on Facilities, at 1.5x, laid out tall enough to show the part
+    // that a phone-sized frame puts below the fold.
+    @Test
+    fun facilitiesLargeTextTall() =
+        render("facilities-large-text-tall", fontScale = 1.5f, heightFactor = 3f) {
+            AppFrame("Facilities", PrimaryTab.PROFILE) {
+                FacilitiesScreen(onOpenWebPortal = { _, _, _ -> })
+            }
+        }
 
     @Test
     fun you() = render("you") {
