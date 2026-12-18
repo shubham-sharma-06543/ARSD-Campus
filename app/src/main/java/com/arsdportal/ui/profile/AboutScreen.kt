@@ -1,8 +1,8 @@
 package com.arsdportal.ui.profile
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -13,10 +13,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,9 +38,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.arsdportal.AppUiState
@@ -186,7 +199,58 @@ fun AboutScreen(
         }
 
         CleanSurfaceCard {
-            Text("About the Developer", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+            val clipboard = LocalClipboardManager.current
+            var devNote by rememberSaveable { mutableStateOf("") }
+            fun openExternalUrl(label: String, url: String) {
+                val opened = runCatching { uriHandler.openUri(url) }.isSuccess
+                if (!opened) {
+                    devNote = "Could not open $label on this phone."
+                } else if (devNote.isNotBlank()) {
+                    devNote = ""
+                }
+            }
+
+            Text(
+                text = "About the Developer",
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.semantics { heading() }
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clearAndSetSemantics { }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "SS",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "Shubham Sharma",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Full-Stack Developer · ARSD College Student",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
             Spacer(Modifier.height(8.dp))
             Text(
                 text = "ARSD Campus was built by Shubham Sharma, a visually impaired student of Atma Ram Sanatan Dharma College.",
@@ -196,27 +260,86 @@ fun AboutScreen(
             Spacer(Modifier.height(8.dp))
             MultiParagraphBody(LegalContent.aboutDeveloper, MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.height(10.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            SubtleDivider()
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "Connect & Portfolio",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.semantics { heading() }
+            )
+            Spacer(Modifier.height(4.dp))
+            CompactActionRow(
+                title = "Portfolio Website",
+                subtitle = "shubham-sharma-06543.github.io",
+                icon = Icons.Outlined.Language,
+                showsChevron = false,
+                trailingText = "Open",
+                onClick = { openExternalUrl("Portfolio", LegalContent.DEVELOPER_PORTFOLIO) }
+            )
+            SubtleDivider()
+            CompactActionRow(
+                title = "Instagram",
+                subtitle = "@btw.shub.544",
+                icon = Icons.Outlined.PhotoCamera,
+                showsChevron = false,
+                trailingText = "Open",
+                onClick = { openExternalUrl("Instagram", LegalContent.DEVELOPER_INSTAGRAM) }
+            )
+            SubtleDivider()
+            CompactActionRow(
+                title = "LinkedIn",
+                subtitle = "linkedin.com/in/shubham-sharma-fullstack",
+                icon = Icons.Outlined.Badge,
+                showsChevron = false,
+                trailingText = "Open",
+                onClick = { openExternalUrl("LinkedIn", LegalContent.DEVELOPER_LINKEDIN) }
+            )
+            SubtleDivider()
+            CompactActionRow(
+                title = "GitHub",
+                subtitle = "github.com/shubham-sharma-06543",
+                icon = Icons.Outlined.Code,
+                showsChevron = false,
+                trailingText = "Open",
+                onClick = { openExternalUrl("GitHub", LegalContent.DEVELOPER_GITHUB) }
+            )
+            SubtleDivider()
+            CompactActionRow(
+                title = "Telegram",
+                subtitle = "@shubham-sharma-06543",
+                icon = Icons.Outlined.Forum,
+                showsChevron = false,
+                trailingText = "Open",
+                onClick = { openExternalUrl("Telegram", LegalContent.DEVELOPER_TELEGRAM) }
+            )
+            SubtleDivider()
+            CompactActionRow(
+                title = "Email",
+                subtitle = LegalContent.DEVELOPER_ADDRESS,
+                icon = Icons.Outlined.Email,
+                showsChevron = false,
+                trailingText = "Send",
+                onClick = {
+                    val opened = runCatching { uriHandler.openUri(LegalContent.DEVELOPER_EMAIL) }.isSuccess
+                    if (!opened) {
+                        clipboard.setText(AnnotatedString(LegalContent.DEVELOPER_ADDRESS))
+                        devNote = "No email app found. Email copied: ${LegalContent.DEVELOPER_ADDRESS}"
+                    } else if (devNote.isNotBlank()) {
+                        devNote = ""
+                    }
+                }
+            )
+            TextButton(
+                onClick = {
+                    clipboard.setText(AnnotatedString(LegalContent.DEVELOPER_ADDRESS))
+                    devNote = "Email copied: ${LegalContent.DEVELOPER_ADDRESS}"
+                },
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                OutlinedButton(
-                    onClick = { runCatching { uriHandler.openUri("https://github.com/shubham-sharma-06543") } },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text("GitHub") }
-                OutlinedButton(
-                    onClick = { runCatching { uriHandler.openUri("https://www.linkedin.com/in/shubham-sharma-fullstack/") } },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text("LinkedIn") }
-                OutlinedButton(
-                    onClick = { runCatching { uriHandler.openUri("https://shubham-sharma-06543.github.io/") } },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text("Portfolio") }
-                OutlinedButton(
-                    onClick = { runCatching { uriHandler.openUri(LegalContent.DEVELOPER_EMAIL) } },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text("Email") }
+                Text("Copy email address")
             }
+            AnnouncementLine(devNote)
         }
 
         CollapsibleCard(

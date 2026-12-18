@@ -1,5 +1,11 @@
 # Changelog
 
+## [4.1.2] - 2026-12-18 (ARSD College Crest Icon & Developer Links)
+
+### Changed
+- **ARSD College crest icon in the top bar and official links menu**, replacing the generic globe website icon with the college's circular crest avatar for one-tap access to arsdcollege.ac.in.
+- **Upgraded About the Developer section** with direct one-tap links and handles for Shubham Sharma's Portfolio (`shubham-sharma-06543.github.io`), Instagram (`@btw.shub.544`), LinkedIn (`in/shubham-sharma-fullstack`), GitHub, Telegram, and developer email with copy fallback.
+
 ## [4.1.1] - 2026-12-18 (Full Stability, Parser, Updater & Accessibility Audit)
 
 ### Fixed

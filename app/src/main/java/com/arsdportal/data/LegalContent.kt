@@ -24,6 +24,11 @@ object LegalContent {
     const val TAGLINE = "Built by a student at ARSD · The college does not run this app"
     const val DEVELOPER_ADDRESS = "shubham.ss06543@gmail.com"
     const val DEVELOPER_EMAIL = "mailto:$DEVELOPER_ADDRESS"
+    const val DEVELOPER_PORTFOLIO = "https://shubham-sharma-06543.github.io/"
+    const val DEVELOPER_LINKEDIN = "https://www.linkedin.com/in/shubham-sharma-fullstack/"
+    const val DEVELOPER_INSTAGRAM = "https://instagram.com/btw.shub.544"
+    const val DEVELOPER_GITHUB = "https://github.com/shubham-sharma-06543"
+    const val DEVELOPER_TELEGRAM = "https://t.me/shubham-sharma-06543"
     const val OFFICIAL_WEBSITE = "https://arsdcollege.ac.in/"
     const val OFFICIAL_PORTAL = "https://arsdcollege.in/Internet/Student/Login.aspx"
 
@@ -75,7 +80,7 @@ object LegalContent {
 
     val disclaimerAndPurpose: String =
         "## Not an official app\n\n" +
-            "ARSD Campus is not affiliated with, endorsed by, or an official application of Atma Ram Sanatan Dharma College or the University of Delhi. The college's name, marks and crest belong to the college. The crest is shown on this app's About screen only to say which college the app is for.\n\n" +
+            "ARSD Campus is not affiliated with, endorsed by, or an official application of Atma Ram Sanatan Dharma College or the University of Delhi. The college's name, marks and crest belong to the college. The crest is shown in this app's top bar and About screen only to say which college the app is for.\n\n" +
             "## Where the data comes from\n\n" +
             "Every figure the app shows is read from the college's own pages through your own signed-in session, at the moment the app asks for it. The app does not invent, estimate or fill in a value the college has not published, and when it cannot read something it says so instead of showing a guess.\n\n" +
             "## Built by a student\n\n" +
@@ -87,8 +92,12 @@ object LegalContent {
             "Built by Shubham Sharma, a student of Atma Ram Sanatan Dharma College, University of Delhi. A friend helped with the artwork.\n\n" +
             "## Why\n\n" +
             "Because the portal is slow and awkward to work through on a phone, and the things a student needs every day are scattered across it. The aim is one clear place for attendance, marks, timetable, papers and notices, for every student of the college, at no cost.\n\n" +
-            "## Contact\n\n" +
-            "Write to shubham.ss06543@gmail.com for a bug, a question, or anything the college would like changed.\n\n" +
+            "## Contact & Links\n\n" +
+            "Email: $DEVELOPER_ADDRESS\n" +
+            "Portfolio: $DEVELOPER_PORTFOLIO\n" +
+            "LinkedIn: $DEVELOPER_LINKEDIN\n" +
+            "Instagram: $DEVELOPER_INSTAGRAM\n" +
+            "GitHub: $DEVELOPER_GITHUB\n\n" +
             "## This copy\n\n" +
             "The version and build number of this copy are shown below.\n\n"
 

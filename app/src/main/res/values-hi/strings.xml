@@ -67,8 +67,8 @@
     <string name="you_update_subtitle_ready">देखें क्या बदला और इंस्टॉल करें</string>
     <string name="you_update_subtitle_newest">आपके पास सबसे नया संस्करण है।</string>
     <string name="you_update_subtitle_ask">देखें कि नया संस्करण तैयार है या नहीं</string>
-    <string name="you_about_title">ऐप के बारे में, निजता नीति और शर्तें</string>
-    <string name="you_about_subtitle">किसने बनाया, क्या बदला, निजता, शर्तें और जांच</string>
+    <string name="you_about_title">ऐप और डेवलपर के बारे में</string>
+    <string name="you_about_subtitle">डेवलपर पोर्टफोलियो व सोशल लिंक, बदलाव, निजता, शर्तें और जांच</string>
     <string name="you_logout_title">साइन आउट</string>
     <string name="you_logout_subtitle">इस फोन से साइन इन और सारा सिंक किया हुआ डेटा हटा देता है</string>
     <string name="you_logout_confirm_title">ARSD Campus से साइन आउट करें?</string>

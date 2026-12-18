@@ -11,6 +11,7 @@ import com.arsdportal.AppUiState
 import com.arsdportal.data.AppUpdateInfo
 import com.arsdportal.data.AppUpdateUiState
 import com.arsdportal.data.CollegeNotice
+import com.arsdportal.data.LegalContent
 import com.arsdportal.data.NoticeCategory
 import com.arsdportal.data.Profile
 import com.arsdportal.data.Snapshot
@@ -19,6 +20,7 @@ import com.arsdportal.ui.components.UpdateDialog
 import com.arsdportal.ui.feed.NoticesWithChannel
 import com.arsdportal.ui.feed.UpdatesSection
 import com.arsdportal.ui.notices.NoticesScreen
+import com.arsdportal.ui.profile.AboutScreen
 import com.arsdportal.ui.profile.SettingsScreen
 import com.arsdportal.ui.theme.ArsdCampusTheme
 import org.junit.Assert.assertEquals
@@ -198,5 +200,29 @@ class NoticesAndProfileAccessibilityTest {
             .joinToString(" ")
         assertTrue(dialogText.contains("Update ARSD Campus"))
         assertTrue(dialogText.contains("Improved Academics & Updates accessibility"))
+    }
+
+    @Test
+    fun aboutScreenDisplaysVerifiedDeveloperLinksAndContactOptions() {
+        assertEquals("https://shubham-sharma-06543.github.io/", LegalContent.DEVELOPER_PORTFOLIO)
+        assertEquals("https://www.linkedin.com/in/shubham-sharma-fullstack/", LegalContent.DEVELOPER_LINKEDIN)
+        assertEquals("https://instagram.com/btw.shub.544", LegalContent.DEVELOPER_INSTAGRAM)
+        assertEquals("mailto:${LegalContent.DEVELOPER_ADDRESS}", LegalContent.DEVELOPER_EMAIL)
+
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val activity = controller.get()
+        activity.setContent {
+            ArsdCampusTheme {
+                AboutScreen(state = AppUiState())
+            }
+        }
+        pump()
+        val text = collectNodes(activity.window.decorView)
+            .mapNotNull { it.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { t -> t.text } }
+            .joinToString(" ")
+        assertTrue(text.contains("shubham-sharma-06543.github.io"))
+        assertTrue(text.contains("@btw.shub.544"))
+        assertTrue(text.contains("linkedin.com/in/shubham-sharma-fullstack"))
+        assertTrue(text.contains(LegalContent.DEVELOPER_ADDRESS))
     }
 }
