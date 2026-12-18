@@ -54,6 +54,7 @@ import com.arsdportal.ui.feed.FeedPostDialog
 import com.arsdportal.ui.feed.NoticesWithChannel
 import com.arsdportal.ui.home.HomeScreen
 import com.arsdportal.ui.profile.ProfileScreen
+import com.arsdportal.ui.profile.FacilitiesScreen
 import com.arsdportal.ui.profile.LibraryScreen
 import com.arsdportal.ui.profile.CommitteesScreen
 import com.arsdportal.ui.profile.WellbeingScreen
@@ -531,6 +532,43 @@ class RenderDirect {
     fun committees() = render("committees") {
         AppFrame("Committees", PrimaryTab.PROFILE) {
             CommitteesScreen(onOpenWebPortal = { _, _, _ -> })
+        }
+    }
+
+    // Library and Committees in the two states a student actually meets them: the Monsoon palette
+    // at night, and text at one and a half times its size.
+    @Test
+    fun libraryDark() = render("library-dark", ThemeMode.DARK, family = ThemeFamily.MONSOON) {
+        AppFrame("Library", PrimaryTab.PROFILE) {
+            LibraryScreen(onOpenWebPortal = { _, _, _ -> })
+        }
+    }
+
+    @Test
+    fun libraryLargeText() = render("library-large-text", fontScale = 1.5f) {
+        AppFrame("Library", PrimaryTab.PROFILE) {
+            LibraryScreen(onOpenWebPortal = { _, _, _ -> })
+        }
+    }
+
+    @Test
+    fun committeesDark() = render("committees-dark", ThemeMode.DARK, family = ThemeFamily.MONSOON) {
+        AppFrame("Committees", PrimaryTab.PROFILE) {
+            CommitteesScreen(onOpenWebPortal = { _, _, _ -> })
+        }
+    }
+
+    @Test
+    fun committeesLargeText() = render("committees-large-text", fontScale = 1.5f) {
+        AppFrame("Committees", PrimaryTab.PROFILE) {
+            CommitteesScreen(onOpenWebPortal = { _, _, _ -> })
+        }
+    }
+
+    @Test
+    fun facilities() = render("facilities") {
+        AppFrame("Facilities", PrimaryTab.PROFILE) {
+            FacilitiesScreen(onOpenWebPortal = { _, _, _ -> })
         }
     }
 
