@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -52,22 +53,33 @@ fun CommitteesScreen(
 
         item(key = "committees_header") { SectionHeader("The college's list") }
 
-        items(CommitteesInfo.COMMITTEES.size) { index ->
-            val committee = CommitteesInfo.COMMITTEES[index]
+        // One card with a row per committee, rather than a card per committee. The list is the
+        // college's own and stays in its order, but thirty-seven separate cards meant thirty-seven
+        // cards' worth of padding to scroll through and two separate TalkBack stops - the name,
+        // then the convenor - for each one. Merged into a single node, a row is one swipe and
+        // reads as "Grievance Redressal Cell, Convenor: Prof. Vikas Kumar".
+        item(key = "committees_list") {
             CleanSurfaceCard {
-                Column(Modifier.padding(16.dp)) {
-                    Text(
-                        text = committee.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "Convenor: ${committee.convenor}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                CommitteesInfo.COMMITTEES.forEachIndexed { index, committee ->
+                    if (index > 0) SubtleDivider()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics(mergeDescendants = true) { heading() }
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                    ) {
+                        Text(
+                            text = committee.name,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "Convenor: ${committee.convenor}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
