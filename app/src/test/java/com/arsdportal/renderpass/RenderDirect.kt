@@ -839,6 +839,18 @@ class RenderDirect {
     }
 
     @Test
+    fun themeGalleryLargeTextLight() = render("theme-gallery-large-text-light", fontScale = 2f) {
+        ThemeGalleryScreen(
+            currentFamily = ThemeFamily.CAMPUS,
+            themeMode = ThemeMode.LIGHT,
+            highContrast = false,
+            onSelectFamily = {},
+            onSelectThemeMode = {},
+            onSetHighContrast = {}
+        )
+    }
+
+    @Test
     fun themeGalleryHighContrast() = render("theme-gallery-high-contrast", family = ThemeFamily.INK) {
         ThemeGalleryScreen(
             currentFamily = ThemeFamily.INK,

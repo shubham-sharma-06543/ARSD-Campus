@@ -2,6 +2,8 @@ package com.arsdportal.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -101,7 +103,13 @@ fun ArsdCampusTheme(
 
     CompositionLocalProvider(
         LocalSemanticColors provides spec.semantic,
-        LocalArsdTheme provides spec
+        LocalArsdTheme provides spec,
+        // The default ink for any text that does not name a colour. Material's default is
+        // black, which is right by accident in a light theme and invisible in a dark one, and
+        // it only bites content that is not inside a Surface. The theme provides it instead,
+        // so every screen is readable whether or not it remembers to wrap itself.
+        LocalContentColor provides spec.colors.onBackground,
+        LocalTextStyle provides spec.typography.bodyMedium
     ) {
         MaterialTheme(
             colorScheme = spec.colors,
