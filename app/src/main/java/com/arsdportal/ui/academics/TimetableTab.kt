@@ -1,5 +1,6 @@
 package com.arsdportal.ui.academics
 
+import com.arsdportal.ui.theme.ArsdIcons
 import com.arsdportal.data.ExportCache
 import android.content.Intent
 import androidx.compose.foundation.clickable
@@ -22,14 +23,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.QrCode2
-import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.outlined.CalendarViewWeek
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -229,7 +222,7 @@ internal fun TimetableTab(
                         onClick = { weekView = !weekView },
                         leadingIcon = {
                             Icon(
-                                imageVector = Icons.Outlined.CalendarViewWeek,
+                                imageVector = ArsdIcons.CalendarViewWeek,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -251,7 +244,7 @@ internal fun TimetableTab(
                             .weight(1f)
                             .heightIn(min = 48.dp)
                     ) {
-                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(ArsdIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Add class")
                     }
@@ -263,7 +256,7 @@ internal fun TimetableTab(
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.QrCode2,
+                            imageVector = ArsdIcons.QrCode2,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
@@ -272,7 +265,7 @@ internal fun TimetableTab(
                     }
                     if (state.classes.isNotEmpty()) {
                         TappableIconButton(onClick = { showImportDialog = true }) {
-                            Icon(Icons.Filled.QrCodeScanner, contentDescription = "Import a shared timetable")
+                            Icon(ArsdIcons.QrCodeScanner, contentDescription = "Import a shared timetable")
                         }
                     }
                 }
@@ -451,10 +444,10 @@ internal fun TimetableTab(
                             }
                             Row {
                                 TappableIconButton(onClick = { editingSlotId = slot.id; showEditDialog = true }) {
-                                    Icon(Icons.Filled.Edit, contentDescription = "Edit ${slot.subject}")
+                                    Icon(ArsdIcons.Edit, contentDescription = "Edit ${slot.subject}")
                                 }
                                 TappableIconButton(onClick = { onDeleteSlot(slot.id) }) {
-                                    Icon(Icons.Filled.Delete, contentDescription = "Delete ${slot.subject}")
+                                    Icon(ArsdIcons.Delete, contentDescription = "Delete ${slot.subject}")
                                 }
                             }
                         }
@@ -563,7 +556,7 @@ internal fun TimetableTab(
                                         Spacer(Modifier.width(4.dp))
                                     }
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                        imageVector = ArsdIcons.KeyboardArrowRight,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

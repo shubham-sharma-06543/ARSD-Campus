@@ -1,5 +1,6 @@
 package com.arsdportal.ui.components
 
+import com.arsdportal.ui.theme.ArsdIcons
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
@@ -27,11 +28,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -399,7 +395,7 @@ fun CompactActionRow(
         // chevron promises a screen and then does something else.
         if (showsChevron) {
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                imageVector = ArsdIcons.KeyboardArrowRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp)
@@ -700,11 +696,11 @@ fun SearchBarField(
         onValueChange = onQueryChange,
         placeholder = { Text(placeholder) },
         singleLine = true,
-        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+        leadingIcon = { Icon(ArsdIcons.Search, contentDescription = null) },
         trailingIcon = if (query.isNotEmpty()) {
             {
                 TappableIconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Filled.Clear, contentDescription = clearDescription)
+                    Icon(ArsdIcons.Clear, contentDescription = clearDescription)
                 }
             }
         } else null,
@@ -751,7 +747,7 @@ fun <K> CompactDropdownSelector(
                     .weight(1f)
                     .clearAndSetSemantics { }
             )
-            Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+            Icon(ArsdIcons.ArrowDropDown, contentDescription = null)
         }
         DropdownMenu(
             expanded = expanded,

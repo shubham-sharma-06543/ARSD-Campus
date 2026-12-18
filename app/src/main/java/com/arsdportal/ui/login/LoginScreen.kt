@@ -1,5 +1,6 @@
 package com.arsdportal.ui.login
 
+import com.arsdportal.ui.theme.ArsdIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
@@ -24,14 +25,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.HelpOutline
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.outlined.Badge
-import androidx.compose.material.icons.outlined.Key
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -295,7 +288,7 @@ fun LoginScreen(
                     onClick = { showDisplayOptions = !showDisplayOptions }
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Tune,
+                        imageVector = ArsdIcons.Tune,
                         contentDescription = if (showDisplayOptions) {
                             "Hide theme and high contrast options"
                         } else {
@@ -391,7 +384,7 @@ fun LoginScreen(
                         label = { Text("College roll number") },
                         placeholder = { Text("e.g. 24/12345") },
                         leadingIcon = {
-                            Icon(Icons.Outlined.Badge, contentDescription = null)
+                            Icon(ArsdIcons.Badge, contentDescription = null)
                         },
                         trailingIcon = if (roll.isNotEmpty() && !busy) {
                             {
@@ -400,7 +393,7 @@ fun LoginScreen(
                                     modifier = Modifier.focusProperties { canFocus = false }
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Filled.Clear,
+                                        imageVector = ArsdIcons.Clear,
                                         contentDescription = "Clear roll number"
                                     )
                                 }
@@ -450,7 +443,7 @@ fun LoginScreen(
                         label = { Text("Student name") },
                         placeholder = { Text("As printed on your college ID card") },
                         leadingIcon = {
-                            Icon(Icons.Outlined.Person, contentDescription = null)
+                            Icon(ArsdIcons.Person, contentDescription = null)
                         },
                         trailingIcon = if (name.isNotEmpty() && !busy) {
                             {
@@ -459,7 +452,7 @@ fun LoginScreen(
                                     modifier = Modifier.focusProperties { canFocus = false }
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Filled.Clear,
+                                        imageVector = ArsdIcons.Clear,
                                         contentDescription = "Clear student name"
                                     )
                                 }
@@ -509,7 +502,7 @@ fun LoginScreen(
                         onValueChange = { if (it.length <= 20) password = it; passError = null },
                         label = { Text("Portal password") },
                         leadingIcon = {
-                            Icon(Icons.Outlined.Lock, contentDescription = null)
+                            Icon(ArsdIcons.Lock, contentDescription = null)
                         },
                         singleLine = true,
                         enabled = !busy,
@@ -648,14 +641,14 @@ fun LoginScreen(
                 CompactActionRow(
                     title = "Create or reset portal password",
                     subtitle = "First time here? Set your password using your Roll No., Name & Date of Birth.",
-                    icon = Icons.Outlined.Key,
+                    icon = ArsdIcons.Key,
                     onClick = { openExternal(PortalClient.GENERATE_PASSWORD_URL) }
                 )
                 SubtleDivider()
                 CompactActionRow(
                     title = if (showHelp) "Hide login help" else "How sign-in works",
                     subtitle = "Tips for roll number, name format & college office contacts.",
-                    icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                    icon = ArsdIcons.HelpOutline,
                     showsChevron = false,
                     trailingText = if (showHelp) "Hide" else "Show",
                     onClick = { showHelp = !showHelp }

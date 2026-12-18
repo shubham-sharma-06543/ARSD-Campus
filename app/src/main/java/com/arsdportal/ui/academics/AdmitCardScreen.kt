@@ -1,5 +1,6 @@
 package com.arsdportal.ui.academics
 
+import com.arsdportal.ui.theme.ArsdIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,9 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -72,7 +70,7 @@ fun AdmitCardScreen(
                 CompactActionRow(
                     title = "Open the DU Samarth portal",
                     subtitle = "Download your admit card",
-                    icon = Icons.Outlined.Language,
+                    icon = ArsdIcons.Language,
                     onClick = {
                         onOpenWebPortal("DU Samarth portal", SamarthGuide.PORTAL_URL, false)
                     }
@@ -160,7 +158,7 @@ fun AdmitCardScreen(
                 CompactActionRow(
                     title = "The admit card notice",
                     subtitle = AdmitCardInfo.NOTICE_DATE,
-                    icon = Icons.Outlined.Description,
+                    icon = ArsdIcons.Description,
                     onClick = {
                         onOpenWebPortal(
                             "Examination admit card",
@@ -173,7 +171,7 @@ fun AdmitCardScreen(
                 CompactActionRow(
                     title = "The venue change notice",
                     subtitle = AdmitCardInfo.VENUE_CHANGE_DATE,
-                    icon = Icons.Outlined.Description,
+                    icon = ArsdIcons.Description,
                     onClick = {
                         onOpenWebPortal(
                             "Change of venue",

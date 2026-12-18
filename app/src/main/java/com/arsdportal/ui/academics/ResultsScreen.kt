@@ -1,5 +1,6 @@
 package com.arsdportal.ui.academics
 
+import com.arsdportal.ui.theme.ArsdIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,9 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -256,7 +254,7 @@ fun ResultsScreen(
                     CompactActionRow(
                         title = "Open the result page on the portal",
                         subtitle = "The college's own page, signed in as you",
-                        icon = Icons.Outlined.Language,
+                        icon = ArsdIcons.Language,
                         onClick = {
                             onOpenWebPortal(
                                 "Result Entry (SGPA and CGPA)",
@@ -273,7 +271,7 @@ fun ResultsScreen(
                         } else {
                             "Not read yet"
                         },
-                        icon = Icons.Outlined.Refresh,
+                        icon = ArsdIcons.Refresh,
                         showsChevron = false,
                         onClick = { onLoad(activePart.ifBlank { null }) }
                     )

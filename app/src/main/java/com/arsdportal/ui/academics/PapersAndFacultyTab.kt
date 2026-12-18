@@ -1,5 +1,6 @@
 package com.arsdportal.ui.academics
 
+import com.arsdportal.ui.theme.ArsdIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,11 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.SupervisorAccount
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -141,7 +137,7 @@ internal fun PapersAndFacultyTab(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = Icons.Outlined.SupervisorAccount,
+                                        imageVector = ArsdIcons.SupervisorAccount,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                         modifier = Modifier.size(20.dp)
@@ -189,7 +185,7 @@ internal fun PapersAndFacultyTab(
                                 TappableIconButton(onClick = {
                                     safeOpenExternalUri(context, "mailto:${snap.mentor.email}", onError = onMessage)
                                 }) {
-                                    Icon(Icons.Filled.Email, contentDescription = "Email mentor ${snap.mentor.name}")
+                                    Icon(ArsdIcons.Email, contentDescription = "Email mentor ${snap.mentor.name}")
                                 }
                             }
                         }
@@ -331,7 +327,7 @@ internal fun PapersAndFacultyTab(
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Description,
+                                    imageVector = ArsdIcons.Description,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -344,7 +340,7 @@ internal fun PapersAndFacultyTab(
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.MenuBook,
+                                    imageVector = ArsdIcons.MenuBook,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )

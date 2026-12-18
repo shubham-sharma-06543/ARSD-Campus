@@ -1,5 +1,6 @@
 package com.arsdportal.ui.profile
 
+import com.arsdportal.ui.theme.ArsdIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,9 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -141,7 +139,7 @@ fun LibraryScreen(
                 CompactActionRow(
                     title = "Reading links for visually impaired students",
                     subtitle = "The college's own e-resources page",
-                    icon = Icons.Outlined.MenuBook,
+                    icon = ArsdIcons.MenuBook,
                     onClick = {
                         onOpenWebPortal(
                             "Library e-resources",
@@ -154,7 +152,7 @@ fun LibraryScreen(
                 CompactActionRow(
                     title = "The library's own site",
                     subtitle = "Catalogue, notices and membership",
-                    icon = Icons.Outlined.Language,
+                    icon = ArsdIcons.Language,
                     onClick = {
                         onOpenWebPortal("ARSD Library", LibraryInfo.LIBRARY_SITE, false)
                     }

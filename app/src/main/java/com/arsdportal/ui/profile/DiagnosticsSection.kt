@@ -1,5 +1,6 @@
 package com.arsdportal.ui.profile
 
+import com.arsdportal.ui.theme.ArsdIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -14,8 +15,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -182,7 +181,7 @@ fun DiagnosticsSection() {
             CompactActionRow(
                 title = "Recent update steps",
                 subtitle = "What the update flow did the last few times it ran",
-                icon = Icons.Outlined.History,
+                icon = ArsdIcons.History,
                 trailingText = if (showSteps) "Hide" else "Show",
                 onClick = {
                     showSteps = !showSteps

@@ -1,5 +1,6 @@
 package com.arsdportal.ui.academics
 
+import com.arsdportal.ui.theme.ArsdIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,9 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.outlined.CalendarViewWeek
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -229,7 +227,7 @@ internal fun AutoTimetableBetaTab(
                             },
                             enabled = !state.autoTimetableLoading
                         ) {
-                            Icon(Icons.Filled.Refresh, contentDescription = "Refresh course timetable")
+                            Icon(ArsdIcons.Refresh, contentDescription = "Refresh course timetable")
                         }
                     }
                 }
@@ -420,7 +418,7 @@ internal fun AutoTimetableBetaTab(
                             onClick = { weekView = !weekView },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.Outlined.CalendarViewWeek,
+                                    imageVector = ArsdIcons.CalendarViewWeek,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )

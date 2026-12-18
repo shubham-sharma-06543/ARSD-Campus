@@ -1,5 +1,6 @@
 package com.arsdportal.ui.academics
 
+import com.arsdportal.ui.theme.ArsdIcons
 import com.arsdportal.data.ExportCache
 import android.content.Intent
 import android.widget.Toast
@@ -17,12 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.outlined.EventAvailable
-import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -227,7 +222,7 @@ internal fun ExamsTab(
                             }
                         }
                         TappableIconButton(onClick = onRefreshExams, enabled = !state.examBusy) {
-                            Icon(Icons.Filled.Refresh, contentDescription = "Refresh exam dates")
+                            Icon(ArsdIcons.Refresh, contentDescription = "Refresh exam dates")
                         }
                     }
                 }
@@ -349,7 +344,7 @@ internal fun ExamsTab(
                                                 .heightIn(min = 48.dp)
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Outlined.EventAvailable,
+                                                imageVector = ArsdIcons.EventAvailable,
                                                 contentDescription = null,
                                                 modifier = Modifier.size(18.dp)
                                             )
@@ -489,7 +484,7 @@ internal fun ExamsTab(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Outlined.PictureAsPdf,
+                                        imageVector = ArsdIcons.PictureAsPdf,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(20.dp)
@@ -548,7 +543,7 @@ internal fun ExamsTab(
                                 .heightIn(min = 48.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                                imageVector = ArsdIcons.OpenInNew,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -667,7 +662,7 @@ private fun ExamEntryCard(
             if (onAddToCalendar != null && !entry.unsettled) {
                 TappableIconButton(onClick = onAddToCalendar) {
                     Icon(
-                        imageVector = Icons.Filled.DateRange,
+                        imageVector = ArsdIcons.DateRange,
                         contentDescription = "Add ${entry.paperName.ifBlank { entry.code }} exam to calendar"
                     )
                 }

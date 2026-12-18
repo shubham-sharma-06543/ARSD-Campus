@@ -1,5 +1,6 @@
 package com.arsdportal.ui.academics
 
+import com.arsdportal.ui.theme.ArsdIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -15,10 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.PendingActions
-import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -99,14 +96,14 @@ internal fun MarksTab(
                         CompactActionRow(
                             title = "SGPA and CGPA",
                             subtitle = "The result the college portal holds for you",
-                            icon = Icons.Outlined.School,
+                            icon = ArsdIcons.School,
                             onClick = onOpenResults
                         )
                         SubtleDivider()
                         CompactActionRow(
                             title = "IA and CA verification",
                             subtitle = "Check your internal and continuous assessment marks on Samarth",
-                            icon = Icons.Outlined.PendingActions,
+                            icon = ArsdIcons.PendingActions,
                             onClick = onOpenIaVerification
                         )
                     }
@@ -200,14 +197,14 @@ internal fun MarksTab(
                     CompactActionRow(
                         title = "SGPA and CGPA",
                         subtitle = "The result the college portal holds for you",
-                        icon = Icons.Outlined.School,
+                        icon = ArsdIcons.School,
                         onClick = onOpenResults
                     )
                     SubtleDivider()
                     CompactActionRow(
                         title = "IA and CA verification",
                         subtitle = "Check your internal and continuous assessment marks on Samarth",
-                        icon = Icons.Outlined.PendingActions,
+                        icon = ArsdIcons.PendingActions,
                         onClick = onOpenIaVerification
                     )
                 }
@@ -297,7 +294,7 @@ internal fun MarksTab(
                             verticalAlignment = Alignment.Top
                         ) {
                             Icon(
-                                imageVector = if (confirmed) Icons.Outlined.CheckCircle else Icons.Outlined.PendingActions,
+                                imageVector = if (confirmed) ArsdIcons.CheckCircle else ArsdIcons.PendingActions,
                                 contentDescription = null,
                                 tint = if (confirmed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp)

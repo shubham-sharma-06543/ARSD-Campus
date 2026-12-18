@@ -1,5 +1,6 @@
 package com.arsdportal.ui.viewer
 
+import com.arsdportal.ui.theme.ArsdIcons
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Bitmap
@@ -23,9 +24,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -111,7 +109,7 @@ fun InAppWebScreen(
                     loadError = null
                     webViewRef?.goBack()
                 }) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back inside page")
+                    Icon(ArsdIcons.ArrowBack, contentDescription = "Back inside page")
                 }
             }
             Column(Modifier.weight(1f).padding(start = 4.dp)) {
@@ -135,7 +133,7 @@ fun InAppWebScreen(
                 loadError = null
                 webViewRef?.reload()
             }) {
-                Icon(Icons.Filled.Refresh, contentDescription = "Reload page")
+                Icon(ArsdIcons.Refresh, contentDescription = "Reload page")
             }
             TextButton(
                 onClick = { openInCustomTabOrBrowser(context, currentUrl, toolbarColor, onMessage) },

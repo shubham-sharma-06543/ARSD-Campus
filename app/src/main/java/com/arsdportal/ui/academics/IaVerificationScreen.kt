@@ -1,5 +1,6 @@
 package com.arsdportal.ui.academics
 
+import com.arsdportal.ui.theme.ArsdIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,9 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -199,7 +197,7 @@ fun IaVerificationScreen(
                 CompactActionRow(
                     title = "Open the DU Samarth portal",
                     subtitle = "Sign in, then follow the steps above",
-                    icon = Icons.Outlined.Language,
+                    icon = ArsdIcons.Language,
                     onClick = {
                         onOpenWebPortal("DU Samarth portal", SamarthGuide.PORTAL_URL, false)
                     }
@@ -212,7 +210,7 @@ fun IaVerificationScreen(
                 CompactActionRow(
                     title = "The college's notice",
                     subtitle = "17 December 2026, as the college posted it",
-                    icon = Icons.Outlined.Description,
+                    icon = ArsdIcons.Description,
                     onClick = {
                         onOpenWebPortal(
                             "Verification of IA and CA marks",

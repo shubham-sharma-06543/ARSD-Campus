@@ -1,5 +1,6 @@
 package com.arsdportal.ui.profile
 
+import com.arsdportal.ui.theme.ArsdIcons
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
@@ -11,11 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Chat
-import androidx.compose.material.icons.outlined.Email
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.LocalHospital
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -97,7 +93,7 @@ fun WellbeingScreen(
                 CompactActionRow(
                     title = "Message the counsellor on WhatsApp",
                     subtitle = SupportContent.COUNSELLING_WHATSAPP,
-                    icon = Icons.Outlined.Chat,
+                    icon = ArsdIcons.Chat,
                     onClick = {
                         openInCustomTabOrBrowser(
                             context,
@@ -111,7 +107,7 @@ fun WellbeingScreen(
                 CompactActionRow(
                     title = "Email the counsellor",
                     subtitle = SupportContent.COUNSELLOR_EMAIL,
-                    icon = Icons.Outlined.Email,
+                    icon = ArsdIcons.Email,
                     onClick = { openEmail() }
                 )
             }
@@ -166,7 +162,7 @@ fun WellbeingScreen(
                 CompactActionRow(
                     title = "The college's well-being page",
                     subtitle = "Timings, the counsellor and the medical room, from the college itself",
-                    icon = Icons.Outlined.Language,
+                    icon = ArsdIcons.Language,
                     onClick = {
                         onOpenWebPortal(
                             "Well-being and Counselling Centre",
@@ -179,7 +175,7 @@ fun WellbeingScreen(
                 CompactActionRow(
                     title = "College announcements",
                     subtitle = "The college posts changes to counselling timings here",
-                    icon = Icons.Outlined.LocalHospital,
+                    icon = ArsdIcons.LocalHospital,
                     onClick = {
                         onOpenWebPortal(
                             "College announcements",

@@ -1,5 +1,6 @@
 package com.arsdportal.ui.navigation
 
+import com.arsdportal.ui.theme.ArsdIcons
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
@@ -15,23 +16,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.outlined.AccountBalance
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.DateRange
-import androidx.compose.material.icons.outlined.Email
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenu
@@ -317,7 +301,7 @@ fun MainAppScaffold(
                         if (showBack) {
                             TappableIconButton(onClick = { onNavigateBack() }) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    imageVector = ArsdIcons.ArrowBack,
                                     contentDescription = "Navigate back"
                                 )
                             }
@@ -440,7 +424,7 @@ fun MainAppScaffold(
                                     onClick = { quickLinksMenuOpen = true }
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Outlined.MoreVert,
+                                        imageVector = ArsdIcons.MoreVert,
                                         contentDescription = "Official portals, channels and developer menu"
                                     )
                                 }
@@ -484,7 +468,7 @@ fun MainAppScaffold(
                                                 Text("arsdcollege.in", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                         },
-                                        leadingIcon = { Icon(Icons.Outlined.AccountBalance, contentDescription = null) },
+                                        leadingIcon = { Icon(ArsdIcons.AccountBalance, contentDescription = null) },
                                         onClick = {
                                             quickLinksMenuOpen = false
                                             openInCustomTabOrBrowser(context, CollegeWebsiteClient.ARSD_STUDENT_PORTAL_URL, toolbarColor, onMessage)
@@ -620,7 +604,7 @@ fun MainAppScaffold(
                                     )
                                     DropdownMenuItem(
                                         text = { Text("All Campus Links", style = MaterialTheme.typography.bodyMedium) },
-                                        leadingIcon = { Icon(Icons.Outlined.Link, contentDescription = null) },
+                                        leadingIcon = { Icon(ArsdIcons.Link, contentDescription = null) },
                                         onClick = {
                                             quickLinksMenuOpen = false
                                             navigateOnce(AppRoute.CampusLinks)
@@ -641,7 +625,7 @@ fun MainAppScaffold(
                                                 Text("shubham-sharma-06543.github.io", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                         },
-                                        leadingIcon = { Icon(Icons.Outlined.Language, contentDescription = null) },
+                                        leadingIcon = { Icon(ArsdIcons.Language, contentDescription = null) },
                                         onClick = {
                                             quickLinksMenuOpen = false
                                             openInCustomTabOrBrowser(context, LegalContent.DEVELOPER_PORTFOLIO, toolbarColor, onMessage)
@@ -714,7 +698,7 @@ fun MainAppScaffold(
                                                 Text(LegalContent.DEVELOPER_ADDRESS, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                         },
-                                        leadingIcon = { Icon(Icons.Outlined.Email, contentDescription = null) },
+                                        leadingIcon = { Icon(ArsdIcons.Email, contentDescription = null) },
                                         onClick = {
                                             quickLinksMenuOpen = false
                                             val mailIntent = android.content.Intent(
@@ -730,7 +714,7 @@ fun MainAppScaffold(
                                     )
                                     DropdownMenuItem(
                                         text = { Text("About Developer & App", style = MaterialTheme.typography.bodyMedium) },
-                                        leadingIcon = { Icon(Icons.Outlined.Person, contentDescription = null) },
+                                        leadingIcon = { Icon(ArsdIcons.Person, contentDescription = null) },
                                         onClick = {
                                             quickLinksMenuOpen = false
                                             navigateOnce(AppRoute.About)
@@ -1121,15 +1105,15 @@ fun MainAppScaffold(
 private fun tabIcon(tab: PrimaryTab, style: IconStyle): androidx.compose.ui.graphics.vector.ImageVector =
     when (tab) {
         PrimaryTab.HOME ->
-            if (style == IconStyle.OUTLINED) Icons.Outlined.Home else Icons.Filled.Home
+            if (style == IconStyle.OUTLINED) ArsdIcons.Home else ArsdIcons.Home
         PrimaryTab.ATTENDANCE ->
-            if (style == IconStyle.OUTLINED) Icons.Outlined.CheckCircle else Icons.Filled.CheckCircle
+            if (style == IconStyle.OUTLINED) ArsdIcons.CheckCircle else ArsdIcons.CheckCircle
         PrimaryTab.ACADEMICS ->
-            if (style == IconStyle.OUTLINED) Icons.Outlined.DateRange else Icons.Filled.DateRange
+            if (style == IconStyle.OUTLINED) ArsdIcons.DateRange else ArsdIcons.DateRange
         PrimaryTab.NOTICES ->
-            if (style == IconStyle.OUTLINED) Icons.Outlined.Notifications else Icons.Filled.Notifications
+            if (style == IconStyle.OUTLINED) ArsdIcons.Notifications else ArsdIcons.Notifications
         PrimaryTab.PROFILE ->
-            if (style == IconStyle.OUTLINED) Icons.Outlined.Person else Icons.Filled.Person
+            if (style == IconStyle.OUTLINED) ArsdIcons.Person else ArsdIcons.Person
     }
 
 @Composable

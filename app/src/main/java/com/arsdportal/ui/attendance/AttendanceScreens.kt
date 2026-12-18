@@ -1,5 +1,6 @@
 package com.arsdportal.ui.attendance
 
+import com.arsdportal.ui.theme.ArsdIcons
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -30,10 +31,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -423,7 +420,7 @@ fun AttendanceListScreen(
                             }
                         }
                         TappableIconButton(onClick = onRefresh, enabled = !state.syncing) {
-                            Icon(Icons.Filled.Refresh, contentDescription = "Refresh attendance")
+                            Icon(ArsdIcons.Refresh, contentDescription = "Refresh attendance")
                         }
                     }
 
@@ -872,7 +869,7 @@ fun SubjectDetailScreen(
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.MenuBook,
+                            imageVector = ArsdIcons.MenuBook,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
@@ -888,7 +885,7 @@ fun SubjectDetailScreen(
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.School,
+                            imageVector = ArsdIcons.School,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )

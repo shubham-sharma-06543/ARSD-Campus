@@ -1,5 +1,6 @@
 package com.arsdportal.ui.profile
 
+import com.arsdportal.ui.theme.ArsdIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,13 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -248,7 +242,7 @@ fun CampusLinksScreen(
                     CompactActionRow(
                         title = link.title,
                         subtitle = link.detail,
-                        icon = if (link.brandDrawable == null) Icons.Filled.AccountBalance else null,
+                        icon = if (link.brandDrawable == null) ArsdIcons.AccountBalance else null,
                         painter = link.brandDrawable?.let { painterResource(it) },
                         onClick = { openLink(link) }
                     )
@@ -263,7 +257,7 @@ fun CampusLinksScreen(
                     CompactActionRow(
                         title = link.title,
                         subtitle = link.detail,
-                        icon = Icons.AutoMirrored.Filled.MenuBook,
+                        icon = ArsdIcons.MenuBook,
                         onClick = { openLink(link) }
                     )
                 }
@@ -277,7 +271,7 @@ fun CampusLinksScreen(
                     CompactActionRow(
                         title = link.title,
                         subtitle = link.detail,
-                        icon = Icons.Filled.Description,
+                        icon = ArsdIcons.Description,
                         onClick = { openLink(link) }
                     )
                 }
@@ -295,7 +289,7 @@ fun CampusLinksScreen(
                         SectionHeader("Academic departments (${filteredDepts.size})")
                     }
                     TappableIconButton(onClick = onRefreshDepartments, enabled = !departmentsLoading) {
-                        Icon(Icons.Filled.Refresh, contentDescription = "Refresh departments directory")
+                        Icon(ArsdIcons.Refresh, contentDescription = "Refresh departments directory")
                     }
                 }
             }
@@ -323,7 +317,7 @@ fun CampusLinksScreen(
                         CompactActionRow(
                             title = "Load department directory",
                             subtitle = "Checks the college website for a published list",
-                            icon = Icons.Filled.School,
+                            icon = ArsdIcons.School,
                             onClick = onRefreshDepartments
                         )
                     }
@@ -342,7 +336,7 @@ fun CampusLinksScreen(
                         CompactActionRow(
                             title = if (isMine) "Department of ${dept.name} (My course)" else "Department of ${dept.name}",
                             subtitle = "Open department overview in app",
-                            icon = Icons.Filled.School,
+                            icon = ArsdIcons.School,
                             onClick = {
                                 onOpenDocument(
                                     InAppDocument(
@@ -366,7 +360,7 @@ fun CampusLinksScreen(
                     CompactActionRow(
                         title = link.title,
                         subtitle = "Opens inside the app, already signed in",
-                        icon = Icons.Filled.Public,
+                        icon = ArsdIcons.Public,
                         onClick = { onOpenWebPortal(link.title, PortalClient.URL_STUDENT + link.path, true) }
                     )
                 }

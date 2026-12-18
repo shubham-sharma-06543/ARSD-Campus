@@ -1,5 +1,6 @@
 package com.arsdportal.ui.academics
 
+import com.arsdportal.ui.theme.ArsdIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,10 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -165,7 +162,7 @@ internal fun SyllabusTab(
                         modifier = Modifier.weight(1f)
                     )
                     TappableIconButton(onClick = onRefreshSyllabi, enabled = !state.syllabiLoading) {
-                        Icon(Icons.Filled.Refresh, contentDescription = "Refresh syllabus")
+                        Icon(ArsdIcons.Refresh, contentDescription = "Refresh syllabus")
                     }
                 }
                 CompactDropdownSelector(
@@ -272,7 +269,7 @@ internal fun SyllabusTab(
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
-                                                imageVector = Icons.Outlined.PictureAsPdf,
+                                                imageVector = ArsdIcons.PictureAsPdf,
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                                 modifier = Modifier.size(18.dp)
@@ -319,7 +316,7 @@ internal fun SyllabusTab(
                                     }
                                     Spacer(Modifier.width(6.dp))
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                        imageVector = ArsdIcons.KeyboardArrowRight,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -366,7 +363,7 @@ internal fun SyllabusTab(
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
-                                                imageVector = Icons.Outlined.PictureAsPdf,
+                                                imageVector = ArsdIcons.PictureAsPdf,
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(18.dp)
@@ -392,7 +389,7 @@ internal fun SyllabusTab(
                                     }
                                     Spacer(Modifier.width(6.dp))
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                        imageVector = ArsdIcons.KeyboardArrowRight,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

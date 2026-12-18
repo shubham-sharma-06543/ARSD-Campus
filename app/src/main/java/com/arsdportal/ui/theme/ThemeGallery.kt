@@ -1,5 +1,6 @@
 package com.arsdportal.ui.theme
 
+import com.arsdportal.ui.theme.ArsdIcons
 import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -26,10 +27,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -275,7 +272,7 @@ fun ThemeModeRow(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = if (selected) Icons.Filled.Check else Icons.Outlined.Circle,
+                    imageVector = if (selected) ArsdIcons.Check else ArsdIcons.Circle,
                     contentDescription = null,
                     tint = if (selected) {
                         MaterialTheme.colorScheme.primary
@@ -356,7 +353,7 @@ private fun ThemeChoiceCard(
                 if (selected) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.Filled.Check,
+                            imageVector = ArsdIcons.Check,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
@@ -615,7 +612,7 @@ fun ThemePaletteButton(
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            imageVector = Icons.Outlined.Palette,
+            imageVector = ArsdIcons.Palette,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurface
         )

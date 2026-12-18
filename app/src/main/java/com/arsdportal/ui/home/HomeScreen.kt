@@ -1,5 +1,6 @@
 package com.arsdportal.ui.home
 
+import com.arsdportal.ui.theme.ArsdIcons
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -27,15 +28,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -727,7 +719,7 @@ fun HomeScreen(
                         QuickTile(
                             title = "Marks",
                             subtitle = if (snap.marks.isNotEmpty()) "${snap.marks.size} subjects" else "Internal marks",
-                            icon = Icons.Filled.CheckCircle,
+                            icon = ArsdIcons.CheckCircle,
                             iconTint = MaterialTheme.colorScheme.primary,
                             iconBg = MaterialTheme.colorScheme.primaryContainer,
                             modifier = Modifier
@@ -739,7 +731,7 @@ fun HomeScreen(
                         QuickTile(
                             title = "Exams",
                             subtitle = examTileSubtitle,
-                            icon = Icons.Filled.DateRange,
+                            icon = ArsdIcons.DateRange,
                             iconTint = MaterialTheme.colorScheme.tertiary,
                             iconBg = MaterialTheme.colorScheme.tertiaryContainer,
                             modifier = Modifier
@@ -758,7 +750,7 @@ fun HomeScreen(
                         QuickTile(
                             title = "Syllabus",
                             subtitle = if (mySyllabusCount > 0) "$mySyllabusCount matched" else "Course syllabus",
-                            icon = Icons.Filled.School,
+                            icon = ArsdIcons.School,
                             iconTint = MaterialTheme.colorScheme.secondary,
                             iconBg = MaterialTheme.colorScheme.secondaryContainer,
                             modifier = Modifier
@@ -770,7 +762,7 @@ fun HomeScreen(
                         QuickTile(
                             title = "Notes & PYQs",
                             subtitle = if (myPyqCount > 0) "$myPyqCount past papers" else "Notes & past papers",
-                            icon = Icons.AutoMirrored.Filled.MenuBook,
+                            icon = ArsdIcons.MenuBook,
                             iconTint = MaterialTheme.colorScheme.primary,
                             iconBg = MaterialTheme.colorScheme.primaryContainer,
                             modifier = Modifier
@@ -1000,9 +992,9 @@ fun HomeScreen(
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = if (isNew) {
-                                                Icons.Filled.Notifications
+                                                ArsdIcons.Notifications
                                             } else {
-                                                Icons.Outlined.Description
+                                                ArsdIcons.Description
                                             },
                                             contentDescription = null,
                                             tint = if (isNew) {
@@ -1054,7 +1046,7 @@ fun HomeScreen(
                                 } else {
                                     Spacer(Modifier.width(4.dp))
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                        imageVector = ArsdIcons.KeyboardArrowRight,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(18.dp)
@@ -1244,7 +1236,7 @@ private fun EventRow(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Filled.DateRange,
+                        imageVector = ArsdIcons.DateRange,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.size(20.dp)
@@ -1407,7 +1399,7 @@ private fun NextUpCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Schedule,
+                        imageVector = ArsdIcons.Schedule,
                         contentDescription = null,
                         tint = if (running) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.size(13.dp)
@@ -1456,7 +1448,7 @@ private fun NextUpCard(
             )
             Spacer(Modifier.width(4.dp))
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                imageVector = ArsdIcons.KeyboardArrowRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(18.dp)
