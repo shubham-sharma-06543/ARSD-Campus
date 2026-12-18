@@ -772,6 +772,56 @@ class RenderDirect {
         }
     }
 
+    // Dark coverage. Only Wellbeing, Library, Committees and Updates had ever been seen in the
+    // Monsoon palette; these are the screens he will actually sit in at night.
+    @Test
+    fun homeDark() = render("home-dark", ThemeMode.DARK, family = ThemeFamily.MONSOON) {
+        AppFrame("Home", PrimaryTab.HOME) {
+            HomeScreen(
+                state = demoState,
+                onRefresh = {},
+                onSelectTab = {},
+                onOpenAcademicsTab = {},
+                onOpenDocument = {},
+                onDownloadBytes = null
+            )
+        }
+    }
+
+    @Test
+    fun facilitiesDark() = render("facilities-dark", ThemeMode.DARK, family = ThemeFamily.MONSOON) {
+        AppFrame("Facilities", PrimaryTab.PROFILE) {
+            FacilitiesScreen(onOpenWebPortal = { _, _, _ -> })
+        }
+    }
+
+    @Test
+    fun settingsDarkTall() =
+        render("settings-dark-tall", ThemeMode.DARK, family = ThemeFamily.MONSOON, heightFactor = 3f) {
+            AppFrame("Settings", PrimaryTab.PROFILE) {
+                SettingsScreen(
+                    state = demoState,
+                    onSetThemeMode = {},
+                    onSetHighContrast = {},
+                    onSetBiometricLock = {},
+                    onSetAlerts = {},
+                    onSetExamReminders = {},
+                    onSetTargetPercent = {},
+                    onSetRememberIdentity = {},
+                    onRefreshNow = {},
+                    onClearPublicCache = {}
+                )
+            }
+        }
+
+    @Test
+    fun aboutDarkTall() =
+        render("about-dark-tall", ThemeMode.DARK, family = ThemeFamily.MONSOON, heightFactor = 3f) {
+            AppFrame("About", PrimaryTab.PROFILE) {
+                AboutScreen(state = demoState)
+            }
+        }
+
     @Test
     fun you() = render("you") {
         AppFrame("You", PrimaryTab.PROFILE) {
