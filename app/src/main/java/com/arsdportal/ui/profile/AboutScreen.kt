@@ -48,6 +48,10 @@ import com.arsdportal.data.LegalContent
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.CompactActionRow
 import com.arsdportal.ui.components.SubtleDivider
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 
 @Composable
 private fun MultiParagraphBody(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
@@ -146,13 +150,24 @@ fun AboutScreen(
             Spacer(Modifier.height(10.dp))
             // The college's own crest, at a size where the motto can be read. It is the college's
             // mark, and this screen says plainly that the app is not the college's.
-            Image(
-                painter = androidx.compose.ui.res.painterResource(id = com.arsdportal.R.drawable.arsd_college_crest),
-                contentDescription = "The crest of Atma Ram Sanatan Dharma College",
+            // The crest gets its own surface. The asset is a JPEG on a white ground, so on a dark
+            // card it drew as a white rectangle. Knocking the white out is not an option: the emblem
+            // has white inside it. A fixed pale plaque is deliberate in both themes and leaves the
+            // asset untouched.
+            Box(
                 modifier = Modifier
-                    .size(120.dp)
                     .align(androidx.compose.ui.Alignment.CenterHorizontally)
-            )
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color.White)
+                    .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
+                    .padding(8.dp)
+            ) {
+                Image(
+                    painter = androidx.compose.ui.res.painterResource(id = com.arsdportal.R.drawable.arsd_college_crest),
+                    contentDescription = "The crest of Atma Ram Sanatan Dharma College",
+                    modifier = Modifier.size(120.dp)
+                )
+            }
             Spacer(Modifier.height(6.dp))
             Text(
                 text = "Student-made app. Not an official ARSD College app.",
