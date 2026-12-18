@@ -163,17 +163,31 @@ object FacilitiesInfo {
 
     const val PAGE_URL = "https://arsdcollege.ac.in/facilities.aspx"
 
-    /** The campus as the college describes it, without the numbers a student cannot use. */
-    val CAMPUS: List<String> = listOf(
+    /**
+     * The campus as the college describes it, without the numbers a student cannot use, split the
+     * way a student would ask the question: do I need a room or a ground.
+     */
+    val INDOORS: List<String> = listOf(
         "Classrooms with projectors, research and teaching laboratories, computer labs, and " +
             "seminar halls with ICT facilities.",
-        "A medical room and a counsellor's room on campus.",
         "Boys' and girls' common rooms, with a sanitary dispenser in the girls' room.",
-        "A photocopy and printing centre.",
+        "A photocopy and printing centre."
+    )
+
+    val OUTDOORS: List<String> = listOf(
         "An atrium that seats 500, with lawns and a cricket ground.",
         "Courts for basketball, volleyball and badminton, table tennis, and an open gymnasium.",
         "Parking for students and faculty."
     )
+
+    /**
+     * The two rooms that have a screen of their own. A bullet saying they exist sends a student
+     * hunting for the screen that says when they are open and who to contact; one line of pointer
+     * does the same job without the hunt.
+     */
+    const val ROOMS_POINTER =
+        "The medical room and the counsellor's room, with their hours and who to contact, are " +
+            "described on the Wellbeing screen."
 
     /**
      * Where the college is. Kept out of the campus list because it is not a facility: it is the

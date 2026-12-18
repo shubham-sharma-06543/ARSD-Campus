@@ -21,6 +21,7 @@ import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.HighlightCardAlpha
 import com.arsdportal.ui.components.CompactActionRow
 import com.arsdportal.ui.components.SectionHeader
+import com.arsdportal.ui.components.SubtleDivider
 
 /**
  * The campus and what it has, with the accessibility facilities first.
@@ -78,11 +79,16 @@ fun FacilitiesScreen(
         item(key = "facilities_campus_header") { SectionHeader("The campus") }
         item(key = "facilities_campus") {
             CleanSurfaceCard {
-                Column(Modifier.padding(16.dp)) {
-                    FacilitiesInfo.CAMPUS.forEach { item ->
-                        BulletLine(item)
-                    }
-                }
+                CampusGroup("Indoors", FacilitiesInfo.INDOORS)
+                SubtleDivider()
+                CampusGroup("Outdoors", FacilitiesInfo.OUTDOORS)
+                SubtleDivider()
+                Text(
+                    text = FacilitiesInfo.ROOMS_POINTER,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp)
+                )
             }
         }
 
@@ -98,5 +104,25 @@ fun FacilitiesScreen(
                 )
             }
         }
+    }
+}
+
+/**
+ * One group of campus facilities: a short plain heading, then the items under it.
+ *
+ * Two groups, not eight headings: a screen reader user hears the heading once and then the things
+ * in it, and a heading over a single item is more structure to hold than it is worth.
+ */
+@Composable
+private fun CampusGroup(heading: String, items: List<String>) {
+    Column(Modifier.padding(16.dp)) {
+        Text(
+            text = heading,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.semantics { heading() }
+        )
+        Spacer(Modifier.height(4.dp))
+        items.forEach { BulletLine(it) }
     }
 }
