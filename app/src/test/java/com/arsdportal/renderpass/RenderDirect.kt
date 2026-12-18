@@ -58,6 +58,11 @@ import com.arsdportal.ui.profile.AboutScreen
 import com.arsdportal.ui.profile.SettingsScreen
 import com.arsdportal.ui.profile.CampusLinksScreen
 import com.arsdportal.data.PortalLink
+import com.arsdportal.data.StudyNoteItem
+import com.arsdportal.data.QuestionPaperItem
+import com.arsdportal.data.SyllabusItem
+import com.arsdportal.ui.academics.StudyAndPyqTab
+import com.arsdportal.ui.academics.SyllabusTab
 import com.arsdportal.ui.profile.AdmissionsScreen
 import com.arsdportal.ui.profile.ResearchScreen
 import com.arsdportal.ui.profile.FacilitiesScreen
@@ -658,6 +663,111 @@ class RenderDirect {
                 ),
                 onOpenDocument = {},
                 onOpenWebPortal = { _, _, _ -> }
+            )
+        }
+    }
+
+    // The last three Academics tabs nobody has pictured, in tall frames so the whole screen is in
+    // the picture rather than the first third of it.
+    @Test
+    fun studyAndPyqTall() = render("study-and-pyq-tall", heightFactor = 3f) {
+        AppFrame("Academics", PrimaryTab.ACADEMICS) {
+            StudyAndPyqTab(
+                state = demoState,
+                onSearchNotes = {},
+                onRefreshQBank = {},
+                onOpenStudyNote = {},
+                onOpenQBankPaper = {},
+                onOpenDocument = {},
+                onOpenWebPortal = { _, _, _ -> }
+            )
+        }
+    }
+
+    @Test
+    fun syllabusTall() = render("syllabus-tall", heightFactor = 3f) {
+        AppFrame("Academics", PrimaryTab.ACADEMICS) {
+            SyllabusTab(
+                state = demoState,
+                onRefreshSyllabi = {},
+                onOpenDocument = {}
+            )
+        }
+    }
+
+    @Test
+    fun timetableTall() = render("timetable-tall", heightFactor = 3f) {
+        AppFrame("Academics", PrimaryTab.ACADEMICS) {
+            TimetableTab(
+                state = demoState,
+                onUpsertSlot = { _, _, _, _, _, _, _, _ -> },
+                onDeleteSlot = {},
+                onImportTimetable = { false },
+                onRefreshDeptTimetables = {},
+                onOpenDocument = {},
+                onMessage = {}
+            )
+        }
+    }
+
+    // The same two tabs with something in them. The empty state is what the first render showed,
+    // and the empty state is not what a student sees once the screen has loaded.
+    @Test
+    fun studyAndPyqPopulatedTall() = render("study-and-pyq-populated-tall", heightFactor = 3f) {
+        AppFrame("Academics", PrimaryTab.ACADEMICS) {
+            StudyAndPyqTab(
+                state = demoState.copy(
+                    studyNotes = listOf(
+                        StudyNoteItem(
+                            "Political Theory: an introduction",
+                            "2024",
+                            "https://egyankosh.ac.in/handle/123456789/1"
+                        ),
+                        StudyNoteItem(
+                            "Indian Government and Politics, block 2",
+                            "2023",
+                            "https://egyankosh.ac.in/handle/123456789/2"
+                        )
+                    ),
+                    qbankItems = listOf(
+                        QuestionPaperItem("Political Science, Paper 1", "22527", "https://example.invalid/1"),
+                        QuestionPaperItem("Political Science, Paper 2", "22528", "https://example.invalid/2")
+                    )
+                ),
+                onSearchNotes = {},
+                onRefreshQBank = {},
+                onOpenStudyNote = {},
+                onOpenQBankPaper = {},
+                onOpenDocument = {},
+                onOpenWebPortal = { _, _, _ -> }
+            )
+        }
+    }
+
+    @Test
+    fun syllabusPopulatedTall() = render("syllabus-populated-tall", heightFactor = 3f) {
+        AppFrame("Academics", PrimaryTab.ACADEMICS) {
+            SyllabusTab(
+                state = demoState.copy(
+                    syllabi = listOf(
+                        SyllabusItem(
+                            "B.A. (Hons.) Political Science",
+                            "Political Science",
+                            "Semester 1",
+                            "Political Theory",
+                            "https://example.invalid/s1.pdf"
+                        ),
+                        SyllabusItem(
+                            "B.A. (Hons.) Political Science",
+                            "Political Science",
+                            "Semester 2",
+                            "Indian Government and Politics",
+                            "https://example.invalid/s2.pdf"
+                        )
+                    )
+                ),
+                onRefreshSyllabi = {},
+                onOpenDocument = {}
             )
         }
     }
