@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.arsdportal.data.FacilitiesInfo
 import com.arsdportal.ui.components.CleanSurfaceCard
+import com.arsdportal.ui.components.HighlightCardAlpha
 import com.arsdportal.ui.components.CompactActionRow
 import com.arsdportal.ui.components.SectionHeader
 
@@ -39,7 +40,7 @@ fun FacilitiesScreen(
     ) {
         item(key = "facilities_access_header") { SectionHeader("Accessibility on campus") }
         item(key = "facilities_access") {
-            CleanSurfaceCard(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.30f)) {
+            CleanSurfaceCard(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = HighlightCardAlpha)) {
                 Column(Modifier.padding(16.dp)) {
                     Text(
                         text = "The college lists these facilities for students with disabilities.",

@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.arsdportal.data.LibraryInfo
 import com.arsdportal.ui.components.CleanSurfaceCard
+import com.arsdportal.ui.components.HighlightCardAlpha
 import com.arsdportal.ui.components.CompactActionRow
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.SubtleDivider
@@ -43,7 +44,7 @@ fun LibraryScreen(
         modifier = Modifier.fillMaxSize()
     ) {
         item(key = "library_cabin") {
-            CleanSurfaceCard(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.30f)) {
+            CleanSurfaceCard(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = HighlightCardAlpha)) {
                 Column(Modifier.padding(16.dp)) {
                     Text(
                         text = "Computer cabin for visually impaired students",

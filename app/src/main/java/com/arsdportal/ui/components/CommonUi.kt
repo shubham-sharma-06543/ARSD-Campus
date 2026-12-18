@@ -622,6 +622,15 @@ fun formatRelativeSyncTime(millis: Long): String {
  * college time. Both are settled here, so a screen that needs a time asks for one and cannot
  * invent a convention: India time, and lower-case am/pm.
  */
+/**
+ * How strongly a card is tinted when it is the one card on a screen that carries the point.
+ *
+ * The info screens each picked their own wash - 0.25, 0.30, 0.35 - and at 0.30 the tint measured
+ * nine RGB steps from the page in dark and four in light, which is not emphasis, it is noise. One
+ * value here, so a card that is meant to stand out stands out by the same amount on every screen.
+ */
+const val HighlightCardAlpha = 0.55f
+
 object ClockText {
 
     private val INDIA: TimeZone = TimeZone.getTimeZone("Asia/Kolkata")
