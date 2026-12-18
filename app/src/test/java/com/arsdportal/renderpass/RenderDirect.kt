@@ -55,6 +55,7 @@ import com.arsdportal.ui.feed.NoticesWithChannel
 import com.arsdportal.ui.home.HomeScreen
 import com.arsdportal.ui.profile.ProfileScreen
 import com.arsdportal.ui.theme.ArsdCampusTheme
+import com.arsdportal.ui.theme.ArsdIcons
 import com.arsdportal.ui.theme.ThemeGalleryScreen
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -284,11 +285,11 @@ class RenderDirect {
                                 Icon(
                                     contentDescription = tab.label,
                                     imageVector = when (tab) {
-                                        PrimaryTab.HOME -> Icons.Filled.Home
-                                        PrimaryTab.ATTENDANCE -> Icons.Filled.CheckCircle
-                                        PrimaryTab.ACADEMICS -> Icons.Filled.DateRange
-                                        PrimaryTab.NOTICES -> Icons.Filled.Notifications
-                                        PrimaryTab.PROFILE -> Icons.Filled.Person
+                                        PrimaryTab.HOME -> ArsdIcons.Home
+                                        PrimaryTab.ATTENDANCE -> ArsdIcons.CheckCircle
+                                        PrimaryTab.ACADEMICS -> ArsdIcons.DateRange
+                                        PrimaryTab.NOTICES -> ArsdIcons.Notifications
+                                        PrimaryTab.PROFILE -> ArsdIcons.Person
                                     }
                                 )
                             },
