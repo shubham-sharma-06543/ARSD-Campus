@@ -54,6 +54,10 @@ import com.arsdportal.ui.feed.FeedPostDialog
 import com.arsdportal.ui.feed.NoticesWithChannel
 import com.arsdportal.ui.home.HomeScreen
 import com.arsdportal.ui.profile.ProfileScreen
+import com.arsdportal.ui.profile.AboutScreen
+import com.arsdportal.ui.profile.SettingsScreen
+import com.arsdportal.ui.profile.CampusLinksScreen
+import com.arsdportal.data.PortalLink
 import com.arsdportal.ui.profile.AdmissionsScreen
 import com.arsdportal.ui.profile.ResearchScreen
 import com.arsdportal.ui.profile.FacilitiesScreen
@@ -616,6 +620,47 @@ class RenderDirect {
                 FacilitiesScreen(onOpenWebPortal = { _, _, _ -> })
             }
         }
+
+    // The three screens that are almost entirely below the fold, so a top frame would have shown
+    // a title and a third of a card.
+    @Test
+    fun aboutTall() = render("about-tall", heightFactor = 3f) {
+        AppFrame("About", PrimaryTab.PROFILE) {
+            AboutScreen(state = demoState)
+        }
+    }
+
+    @Test
+    fun settingsTall() = render("settings-tall", heightFactor = 3f) {
+        AppFrame("Settings", PrimaryTab.PROFILE) {
+            SettingsScreen(
+                state = demoState,
+                onSetThemeMode = {},
+                onSetHighContrast = {},
+                onSetBiometricLock = {},
+                onSetAlerts = {},
+                onSetExamReminders = {},
+                onSetTargetPercent = {},
+                onSetRememberIdentity = {},
+                onRefreshNow = {},
+                onClearPublicCache = {}
+            )
+        }
+    }
+
+    @Test
+    fun campusLinksTall() = render("campus-links-tall", heightFactor = 3f) {
+        AppFrame("Campus links", PrimaryTab.PROFILE) {
+            CampusLinksScreen(
+                portalLinks = listOf(
+                    PortalLink("Results", "paperdetails.aspx"),
+                    PortalLink("Attendance", "attendance_report_monthly.aspx")
+                ),
+                onOpenDocument = {},
+                onOpenWebPortal = { _, _, _ -> }
+            )
+        }
+    }
 
     @Test
     fun you() = render("you") {

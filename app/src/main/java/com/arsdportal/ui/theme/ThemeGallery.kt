@@ -12,6 +12,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,7 +23,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -521,18 +522,22 @@ private fun PreviewPill(text: String, container: Color, content: Color, shape: a
  * dots apart, and the chip says whether it is the theme in use.
  */
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 fun ThemeSwatchRow(
     currentFamily: ThemeFamily,
     onSelectFamily: (ThemeFamily) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val current = LocalArsdTheme.current
-    Row(
+    // Wraps, never scrolls sideways. Five families do not fit across a phone, and a row that
+    // scrolls leaves the last chip half off the edge with no sign that there is more - a chip a
+    // finger can scroll to but a screen reader announces as simply the end of the row.
+    FlowRow(
         modifier = modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
             .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         ArsdThemes.families.forEach { family ->
             val selected = family == currentFamily
