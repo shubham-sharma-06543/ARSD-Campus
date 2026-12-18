@@ -644,7 +644,13 @@ private fun ExamEntryCard(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = listOf(dateLabel, entry.timeText).filter { it.isNotBlank() }.joinToString(" · "),
+                    // "9:30 am" is one fact, so it must not break across lines as "9:30" and
+                    // "am" when the text is large. A non-breaking space inside the time keeps it
+                    // whole; the separator is the only place a line may break.
+                    text = listOf(
+                        dateLabel,
+                        entry.timeText.trim().replace(" ", "\u00A0")
+                    ).filter { it.isNotBlank() }.joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (isPast) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
                 )
