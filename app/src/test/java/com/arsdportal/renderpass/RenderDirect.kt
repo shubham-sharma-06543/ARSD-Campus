@@ -573,6 +573,13 @@ class RenderDirect {
     }
 
     @Test
+    fun facilitiesLargeText() = render("facilities-large-text", fontScale = 1.5f) {
+        AppFrame("Facilities", PrimaryTab.PROFILE) {
+            FacilitiesScreen(onOpenWebPortal = { _, _, _ -> })
+        }
+    }
+
+    @Test
     fun you() = render("you") {
         AppFrame("You", PrimaryTab.PROFILE) {
             ProfileScreen(

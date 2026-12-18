@@ -38,6 +38,18 @@ fun FacilitiesScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize()
     ) {
+        // Where the college is, as a labelled fact under the title, the same shape the Medical
+        // room takes on the Wellbeing screen. Read on its own it says what it means, and a screen
+        // reader announces it as "Where, Ring Road, Dhaula Kuan" rather than as the eighth of
+        // eight campus bullets.
+        item(key = "facilities_where") {
+            CleanSurfaceCard {
+                Column(Modifier.padding(16.dp)) {
+                    FactRow("Where", FacilitiesInfo.LOCATION)
+                }
+            }
+        }
+
         item(key = "facilities_access_header") { SectionHeader("Accessibility on campus") }
         item(key = "facilities_access") {
             CleanSurfaceCard(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = HighlightCardAlpha)) {

@@ -172,9 +172,15 @@ object FacilitiesInfo {
         "A photocopy and printing centre.",
         "An atrium that seats 500, with lawns and a cricket ground.",
         "Courts for basketball, volleyball and badminton, table tennis, and an open gymnasium.",
-        "Parking for students and faculty.",
-        "The campus is on the Ring Road at Dhaula Kuan, reachable by Delhi Metro."
+        "Parking for students and faculty."
     )
+
+    /**
+     * Where the college is. Kept out of the campus list because it is not a facility: it is the
+     * thing a student needs before the list means anything, and as the last of eight bullets it
+     * was the first line to fall off the bottom of the screen.
+     */
+    const val LOCATION = "Ring Road, Dhaula Kuan. Reachable by Delhi Metro."
 
     /**
      * The accessibility facilities the college itself lists. This is the list a disabled student
