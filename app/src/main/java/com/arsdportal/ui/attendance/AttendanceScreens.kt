@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -87,6 +89,7 @@ import com.arsdportal.ui.components.formatRelativeSyncTime
 import com.arsdportal.ui.theme.LocalSemanticColors
 import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AttendanceListScreen(
     state: AppUiState,
@@ -444,13 +447,17 @@ fun AttendanceListScreen(
             // Filter Pills Strip + Sort Selector (all >= 48dp touch targets, zero truncation)
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LazyRow(
+                    // These wrap rather than scroll. At 1.5x text the third pill sat off the
+                    // right edge with its word cut, and a filter a student cannot see is a filter
+                    // they will not use. Wrapping keeps every one of them on screen.
+                    FlowRow(
                         modifier = Modifier
                             .fillMaxWidth()
                             .selectableGroup(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(filterOptions, key = { it.first }) { (key, label) ->
+                        filterOptions.forEach { (key, label) ->
                             val selected = key == filter
                             Surface(
                                 modifier = Modifier
