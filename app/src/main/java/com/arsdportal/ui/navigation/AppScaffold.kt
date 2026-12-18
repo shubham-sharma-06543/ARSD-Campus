@@ -96,6 +96,8 @@ import com.arsdportal.data.backgroundStatusText
 import com.arsdportal.data.certificateStatusText
 import com.arsdportal.data.syncStatusText
 import com.arsdportal.ui.academics.AcademicsScreen
+import com.arsdportal.ui.academics.IaVerificationScreen
+import com.arsdportal.ui.academics.ResultsScreen
 import com.arsdportal.ui.attendance.AttendanceListScreen
 import com.arsdportal.ui.attendance.SubjectDetailScreen
 import com.arsdportal.ui.components.SubtleDivider
@@ -115,6 +117,7 @@ import com.arsdportal.ui.theme.LocalArsdTheme
 import com.arsdportal.ui.theme.ThemeGalleryScreen
 import com.arsdportal.ui.theme.ThemePaletteButton
 import com.arsdportal.ui.profile.SocietiesScreen
+import com.arsdportal.ui.profile.WellbeingScreen
 import com.arsdportal.ui.viewer.DocumentViewerScreen
 import com.arsdportal.ui.viewer.InAppWebScreen
 import java.io.File
@@ -184,6 +187,8 @@ fun MainAppScaffold(
     onRefreshSocieties: () -> Unit = {},
     onSignInAgain: () -> Unit = {},
     onOpenCampusLinks: () -> Unit = {},
+    onLoadResults: (String?) -> Unit = {},
+    onSelectResultsPart: (String) -> Unit = {},
     onRefreshDepartments: () -> Unit = {},
     onOpenWebPortal: (String, String, Boolean) -> Unit = { _, _, _ -> },
     portalCookies: String = "",
@@ -877,6 +882,8 @@ fun MainAppScaffold(
                     onOpenSubjectStudy = onOpenSubjectStudy,
                     onLoadAutoTimetable = onLoadAutoTimetable,
                     onImportAutoTimetable = onImportAutoTimetable,
+                    onOpenIaVerification = { navigateOnce(AppRoute.IaVerification) },
+                    onOpenResults = { navigateOnce(AppRoute.Results) },
                     onSignInAgain = onSignInAgain
                 )
                 AppRoute.Notices -> com.arsdportal.ui.feed.NoticesWithChannel(
@@ -913,11 +920,28 @@ fun MainAppScaffold(
                     onSignOut = onSignOut,
                     onMessage = onMessage,
                     onOpenSocieties = { navigateOnce(AppRoute.Societies) },
+                    onOpenWellbeing = { navigateOnce(AppRoute.Wellbeing) },
+                    onOpenResults = { navigateOnce(AppRoute.Results) },
                     onRefresh = onRefreshPortal,
                     onSignInAgain = onSignInAgain,
                     onCheckForUpdates = onCheckForUpdates,
                     onOpenUpdateDialog = onOpenUpdateDialog,
                     onOpenThemeGallery = onOpenThemeGallery
+                )
+                AppRoute.Wellbeing -> WellbeingScreen(
+                    onOpenWebPortal = onOpenWebPortal,
+                    onMessage = onMessage
+                )
+                AppRoute.Results -> ResultsScreen(
+                    state = state,
+                    onLoad = onLoadResults,
+                    onSelectPart = onSelectResultsPart,
+                    onOpenWebPortal = onOpenWebPortal,
+                    onSignInAgain = onSignInAgain
+                )
+                AppRoute.IaVerification -> IaVerificationScreen(
+                    studentSemester = state.snapshot?.profile?.semester.orEmpty(),
+                    onOpenWebPortal = onOpenWebPortal
                 )
                 AppRoute.Settings -> SettingsScreen(
                     state = state,

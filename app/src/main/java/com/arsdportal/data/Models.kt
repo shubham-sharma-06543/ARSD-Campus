@@ -297,6 +297,49 @@ data class Snapshot(
         attendance.filter { it.category == category }.sumOf { it.effectiveAttended }
 }
 
+/**
+ * The college portal's own record of SGPA and CGPA for one part.
+ *
+ * The portal keeps this on its "Result Entry (SGPA and CGPA)" page, which is a form: the student
+ * types the figures from their marksheet and the portal keeps them. A semester with nothing
+ * entered is empty, not zero, and the screen says so in those words.
+ */
+data class ResultEntry(
+    val examSession: String = "",
+    val courseCode: String = "",
+    val courseName: String = "",
+    val collegeRoll: String = "",
+    val universityRoll: String = "",
+    val part: String = "",
+    val semester: String = "",
+    val maxSgpa: String = "",
+    val obtainedSgpa: String = "",
+    val maxCgpa: String = "",
+    val obtainedCgpa: String = "",
+    /** The parts the portal offers, in its own order, with the placeholder removed. */
+    val partOptions: List<String> = emptyList(),
+    /** One line per semester the portal answered for, in the portal's own order. */
+    val semesters: List<ResultSemester> = emptyList(),
+    val fetchedAt: Long = 0L
+) {
+    /** True when the portal holds at least one figure, so an empty screen never looks like a zero. */
+    val hasAnyResult: Boolean
+        get() = semesters.any { it.obtainedSgpa.isNotBlank() || it.obtainedCgpa.isNotBlank() } ||
+            obtainedSgpa.isNotBlank() || obtainedCgpa.isNotBlank()
+}
+
+/** One semester's SGPA, and the CGPA that the portal keeps against the year it belongs to. */
+data class ResultSemester(
+    val semester: String,
+    val maxSgpa: String = "",
+    val obtainedSgpa: String = "",
+    val maxCgpa: String = "",
+    val obtainedCgpa: String = ""
+) {
+    /** The portal prints the maximum SGPA but leaves the obtained one blank until a result exists. */
+    val published: Boolean get() = obtainedSgpa.isNotBlank()
+}
+
 enum class ThemeMode(val label: String) {
     SYSTEM("System"),
     LIGHT("Light"),

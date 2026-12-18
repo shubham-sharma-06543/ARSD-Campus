@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.PendingActions
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +40,7 @@ import com.arsdportal.data.DataFreshness
 import com.arsdportal.data.MarksRow
 import com.arsdportal.data.PortalParser
 import com.arsdportal.ui.components.CleanSurfaceCard
+import com.arsdportal.ui.components.CompactActionRow
 import com.arsdportal.ui.components.DecorativeProgressBar
 import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.PortalStatusBanners
@@ -51,7 +53,9 @@ internal fun MarksTab(
     state: AppUiState,
     onRefresh: () -> Unit,
     onSignInAgain: () -> Unit = {},
-    onOpenWebPortal: (String, String, Boolean) -> Unit = { _, _, _ -> }
+    onOpenWebPortal: (String, String, Boolean) -> Unit = { _, _, _ -> },
+    onOpenIaVerification: () -> Unit = {},
+    onOpenResults: () -> Unit = {}
 ) {
     val snap = state.snapshot
     if (snap == null || (snap.marks.isEmpty() && snap.classTest.isEmpty())) {
@@ -89,6 +93,16 @@ internal fun MarksTab(
                         actionLabel = "Refresh",
                         onAction = onRefresh
                     )
+                }
+                item(key = "marks_empty_results") {
+                    CleanSurfaceCard {
+                        CompactActionRow(
+                            title = "SGPA and CGPA",
+                            subtitle = "The result the college portal holds for you",
+                            icon = Icons.Outlined.School,
+                            onClick = onOpenResults
+                        )
+                    }
                 }
             }
         }
@@ -172,6 +186,16 @@ internal fun MarksTab(
                             onSignInAgain = onSignInAgain
                         )
                     }
+                }
+            }
+            item(key = "marks_results") {
+                CleanSurfaceCard {
+                    CompactActionRow(
+                        title = "SGPA and CGPA",
+                        subtitle = "The result the college portal holds for you",
+                        icon = Icons.Outlined.School,
+                        onClick = onOpenResults
+                    )
                 }
             }
             item(key = "marks_summary") {
@@ -278,13 +302,23 @@ internal fun MarksTab(
                                 if (!confirmed) {
                                     Spacer(Modifier.height(2.dp))
                                     Text(
-                                        text = "Confirm your marks on the college portal once your teachers finish entering them. ARSD Campus never submits confirmation on your behalf.",
+                                        text = "The college now asks you to check these marks on the DU Samarth portal. " +
+                                            "The notice of 17 December 2026 gives 21 December 2026 as the last date for " +
+                                            "Semester I, III, V and VII, and says the marks become final after it. " +
+                                            "ARSD Campus never confirms or changes a mark for you.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                                 Spacer(Modifier.height(8.dp))
                                 androidx.compose.material3.OutlinedButton(
+                                    onClick = onOpenIaVerification,
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Text("How to check on Samarth")
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                androidx.compose.material3.TextButton(
                                     onClick = {
                                         onOpenWebPortal(
                                             "IA Confirmation",
@@ -294,7 +328,7 @@ internal fun MarksTab(
                                     },
                                     modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
-                                    Text("Open IA confirmation on portal")
+                                    Text("Open the college portal page")
                                 }
                             }
                         }

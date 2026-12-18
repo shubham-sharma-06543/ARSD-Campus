@@ -23,6 +23,7 @@ import com.arsdportal.data.AcademicCalendarItem
 import com.arsdportal.data.OpenRefresh
 import com.arsdportal.data.RecordDiff
 import com.arsdportal.data.ProfileImages
+import com.arsdportal.data.ResultEntry
 import com.arsdportal.data.AppUpdateInfo
 import com.arsdportal.data.AppUpdateUiState
 import com.arsdportal.data.AppUpdater
@@ -140,6 +141,18 @@ sealed interface AppRoute {
     data object Profile : AppRoute {
         override val parentTab = PrimaryTab.PROFILE
         override val title = "You"
+    }
+    data object Wellbeing : AppRoute {
+        override val parentTab = PrimaryTab.PROFILE
+        override val title = "Well-being and counselling"
+    }
+    data object Results : AppRoute {
+        override val parentTab = PrimaryTab.ACADEMICS
+        override val title = "Results"
+    }
+    data object IaVerification : AppRoute {
+        override val parentTab = PrimaryTab.ACADEMICS
+        override val title = "IA and CA verification"
     }
     data object Settings : AppRoute {
         override val parentTab = PrimaryTab.PROFILE
@@ -332,12 +345,18 @@ data class AppUiState(
     val transientMessage: String? = null,
     val updateState: AppUpdateUiState = AppUpdateUiState(),
     /** What the running version changed, and the few before it, from the app's own list. */
-    val whatsNew: List<ChangelogNotes.Entry> = emptyList()
+    val whatsNew: List<ChangelogNotes.Entry> = emptyList(),
+    /** The SGPA and CGPA the college portal holds, as of the last read. */
+    val results: ResultEntry? = null,
+    val resultsLoading: Boolean = false,
+    /** Why the results screen has nothing new to show, in the student's own terms. */
+    val resultsProblem: String? = null
 ) {
     val currentRoute: AppRoute get() = backStack.lastOrNull() ?: AppRoute.Home
     val isSecondaryRoute: Boolean
         get() = when (currentRoute) {
             is AppRoute.SubjectDetail, AppRoute.Settings, AppRoute.ThemeGallery, AppRoute.CampusLinks,
+            AppRoute.Wellbeing, AppRoute.Results, AppRoute.IaVerification,
             AppRoute.HelpDesk, AppRoute.Scholarships,
             AppRoute.AcademicCalendar, AppRoute.Societies, AppRoute.About,
             AppRoute.Terms, AppRoute.Privacy, AppRoute.Disclaimer,
@@ -355,6 +374,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     @Volatile private var loginJob: Job? = null
     @Volatile private var syncJob: Job? = null
     @Volatile private var examJob: Job? = null
+    @Volatile private var resultsJob: Job? = null
     @Volatile private var autoTimetableJob: Job? = null
     @Volatile private var noticeJob: Job? = null
     @Volatile private var feedJob: Job? = null
@@ -436,6 +456,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             recordSyncMinutes = store.recordSyncMinutes,
             recordNotifications = store.recordNotifications,
             whatsNew = ChangelogNotes.installed(app, BuildConfig.VERSION_NAME),
+            results = store.loadResults(),
             updateState = restoredPendingUpdate
         )
     )
@@ -831,6 +852,57 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         scholarshipsJob = launched
     }
+
+    /**
+     * Reads SGPA and CGPA from the college portal's result page, for one part.
+     *
+     * The read is a form post of the page's own dropdowns, never its Save button, so the app can
+     * never write a result on the student's behalf. What it reads is kept on the phone, so the
+     * screen still shows the last figures with no connection.
+     */
+    fun loadResults(part: String? = null, force: Boolean = false) {
+        val target = part?.trim().orEmpty()
+        if (resultsJob?.isActive == true) {
+            if (!force) return
+            resultsJob?.cancel()
+        }
+        if (!store.hasLogin() && !_state.value.signedIn) {
+            _state.update {
+                it.copy(resultsProblem = "Sign in to read your results from the college portal.")
+            }
+            return
+        }
+        lateinit var launched: Job
+        launched = viewModelScope.launch {
+            _state.update { it.copy(resultsLoading = true, resultsProblem = null) }
+            try {
+                val entry = repo.fetchResults(target.ifBlank { null })
+                store.saveResults(entry)
+                _state.update { it.copy(results = entry, resultsProblem = null) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: SessionExpiredException) {
+                _state.update {
+                    it.copy(
+                        sessionExpired = true,
+                        resultsProblem = "The portal session has expired. Sign in again to read your results."
+                    )
+                }
+            } catch (_: Exception) {
+                _state.update {
+                    it.copy(resultsProblem = "The college portal did not return your results just now.")
+                }
+            } finally {
+                if (resultsJob === launched) {
+                    _state.update { it.copy(resultsLoading = false) }
+                }
+            }
+        }
+        resultsJob = launched
+    }
+
+    /** Switches the results screen to another part (year). */
+    fun selectResultsPart(part: String) = loadResults(part = part, force = true)
 
     fun loadCalendar(force: Boolean = false) {
         if (!force && (calendarJob?.isActive == true || _state.value.calendarLoading)) return
@@ -1617,6 +1689,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 recordSyncMinutes = store.recordSyncMinutes,
                 recordNotifications = store.recordNotifications,
                 whatsNew = prev.whatsNew,
+                results = null,
+                resultsProblem = null,
                 updateState = prev.updateState,
                 transientMessage = "Signed out. Saved portal data has been cleared from this phone."
             )

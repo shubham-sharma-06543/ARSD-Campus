@@ -134,6 +134,13 @@ class SecureStore(context: Context) {
         get() = prefs.getLong("pyqCacheAt", 0L)
         set(v) = prefs.edit().putLong("pyqCacheAt", v).apply()
 
+    /** The SGPA and CGPA the portal last gave, so the results screen reads offline too. */
+    fun saveResults(entry: ResultEntry) {
+        prefs.edit().putString("results_json", ResultEntryCodec.encode(entry)).apply()
+    }
+
+    fun loadResults(): ResultEntry? = ResultEntryCodec.decode(prefs.getString("results_json", "").orEmpty())
+
     /** The change list of the version installed through the app, so Settings can show it. */
     var notesForVersion: String
         get() = prefs.getString("notesForVersion", "") ?: ""
@@ -801,6 +808,7 @@ class SecureStore(context: Context) {
             .remove("auto_timetable_cache")
             .remove("pyqCache")
             .remove("pyqCacheAt")
+            .remove("results_json")
             .remove("teacherDirectory")
             .remove("teacherDirectoryAt")
             .remove("lastShortageSignature")

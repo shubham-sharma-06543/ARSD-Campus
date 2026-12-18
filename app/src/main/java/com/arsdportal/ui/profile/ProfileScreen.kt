@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
@@ -109,6 +110,8 @@ fun ProfileScreen(
     onSignOut: () -> Unit,
     onMessage: (String) -> Unit,
     onOpenSocieties: () -> Unit = {},
+    onOpenWellbeing: () -> Unit = {},
+    onOpenResults: () -> Unit = {},
     onRefresh: () -> Unit = {},
     onSignInAgain: () -> Unit = {},
     onCheckForUpdates: () -> Unit = {},
@@ -267,12 +270,26 @@ fun ProfileScreen(
                         icon = Icons.Filled.DateRange,
                         onClick = onOpenCalendar
                     )
+                    SubtleDivider()
+                    CompactActionRow(
+                        title = "Results",
+                        subtitle = "SGPA and CGPA, from the college portal",
+                        icon = Icons.Filled.School,
+                        onClick = onOpenResults
+                    )
                 }
             }
 
             item {
                 SectionHeader(stringResource(R.string.you_section_campus))
                 CleanSurfaceCard {
+                    CompactActionRow(
+                        title = "Well-being and counselling",
+                        subtitle = "Counselling, the medical room and who to talk to",
+                        icon = Icons.Filled.Favorite,
+                        onClick = onOpenWellbeing
+                    )
+                    SubtleDivider()
                     CompactActionRow(
                         title = stringResource(R.string.you_services_title),
                         subtitle = stringResource(R.string.you_services_subtitle),

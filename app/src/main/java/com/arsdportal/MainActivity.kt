@@ -324,6 +324,8 @@ class MainActivity : FragmentActivity() {
                                 onOpenCampusLinks = { vm.navigateTo(AppRoute.CampusLinks) },
                                 onRefreshDepartments = vm::refreshEverything,
                                 onOpenWebPortal = { title, url, auth -> vm.openWebPortal(title, url, auth) },
+                                onLoadResults = { part -> vm.loadResults(part = part, force = true) },
+                                onSelectResultsPart = vm::selectResultsPart,
                                 portalCookies = vm.activePortalCookies(),
                                 onSearchStudyNotes = vm::searchStudyNotes,
                                 onRefreshDuQBank = vm::refreshEverything,
