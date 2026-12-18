@@ -496,8 +496,10 @@ fun MainAppScaffold(
                     onRefresh = onRefreshPortal,
                     onSelectTab = selectTabOnce,
                     onOpenUpdates = { section ->
-                        requestedUpdatesSection = section
-                        selectTabOnce(PrimaryTab.NOTICES)
+                        if (activation.allow(key = "tab:" + PrimaryTab.NOTICES.name)) {
+                            requestedUpdatesSection = section
+                            onSelectPrimaryTab(PrimaryTab.NOTICES)
+                        }
                     },
                     onOpenAcademicsTab = { tab ->
                         if (activation.allow()) {

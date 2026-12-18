@@ -82,6 +82,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -736,12 +738,13 @@ private fun PdfPageCard(
     baseWidth: androidx.compose.ui.unit.Dp,
     cache: LruCache<Int, Bitmap>
 ) {
+    var renderFailed by remember(pageIndex, handle) { mutableStateOf(false) }
     val bmp by produceState<Bitmap?>(initialValue = cache.get(pageIndex), pageIndex, handle) {
         cache.get(pageIndex)?.let {
             value = it
             return@produceState
         }
-        value = withContext(Dispatchers.IO) {
+        val rendered = withContext(Dispatchers.IO) {
             handle.mutex.withLock {
                 if (handle.closed) return@withLock null
                 cache.get(pageIndex)?.let { return@withLock it }
@@ -761,6 +764,10 @@ private fun PdfPageCard(
                 }
             }
         }
+        if (rendered == null && !handle.closed) {
+            renderFailed = true
+        }
+        value = rendered
     }
 
     Surface(
@@ -777,7 +784,19 @@ private fun PdfPageCard(
                     .height(260.dp),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                if (renderFailed) {
+                    Text(
+                        text = "Page ${pageIndex + 1} could not be rendered.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    CircularProgressIndicator(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .semantics { contentDescription = "Loading page ${pageIndex + 1}" }
+                    )
+                }
             }
         } else {
             val ratio = pageBmp.width.toFloat() / pageBmp.height.coerceAtLeast(1).toFloat()
@@ -1030,7 +1049,7 @@ private fun ArticleContentView(
                         .fillMaxWidth()
                         .aspectRatio(ratio.coerceIn(0.6f, 3f))
                         .clip(MaterialTheme.shapes.medium)
-                        .clickable { onOpenImage(banner.first) }
+                        .clickable(role = Role.Button, onClickLabel = "Open image full screen") { onOpenImage(banner.first) }
                 )
             }
         }
@@ -1070,7 +1089,7 @@ private fun ArticleContentView(
                         .fillMaxWidth()
                         .aspectRatio(ratio.coerceIn(0.7f, 2.6f))
                         .clip(MaterialTheme.shapes.medium)
-                        .clickable { onOpenImage(imgUrl) }
+                        .clickable(role = Role.Button, onClickLabel = "Open image full screen") { onOpenImage(imgUrl) }
                 )
             }
         }
@@ -1123,8 +1142,14 @@ private suspend fun loadPdfPayload(
     val dir = ExportCache.dir(context)
     cleanOldViewerFiles(dir)
     val file = File(dir, "viewer_${url.hashCode()}.pdf")
-    file.writeBytes(bytes)
-    file.setLastModified(System.currentTimeMillis())
+    val wroteOk = runCatching {
+        file.writeBytes(bytes)
+        file.setLastModified(System.currentTimeMillis())
+        true
+    }.getOrDefault(false)
+    if (!wroteOk) {
+        return@withContext ViewerPayload.Failed("Could not save this PDF on your phone. Check free storage and try again.")
+    }
 
     val pages = runCatching {
         ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
@@ -1165,7 +1190,9 @@ private suspend fun loadImagePayload(
     cleanOldViewerFiles(dir)
     val ext = url.substringAfterLast('.', "jpg").substringBefore('?').lowercase(Locale.US)
         .let { if (it in setOf("jpg", "jpeg", "png", "webp")) it else "jpg" }
-    val file = File(dir, "viewer_${url.hashCode()}.$ext").apply { writeBytes(bytes) }
+    val file = runCatching {
+        File(dir, "viewer_${url.hashCode()}.$ext").apply { writeBytes(bytes) }
+    }.getOrNull() ?: return@withContext ViewerPayload.Failed("Could not save this image on your phone. Check free storage and try again.")
     ViewerPayload.ImageReady(file = file, bitmap = bitmap)
 }
 
@@ -1196,7 +1223,7 @@ private suspend fun loadArticleOrFallback(
     // 8 MB rather than the 21 MB four full-size photos would take on the phone this runs on.
     }.take(3)
     val bitmaps = urls.mapNotNull { imgUrl ->
-        downloadBytes(imgUrl)?.let { decodeSampledBitmap(it, 960, 720) }?.let { imgUrl to it }
+        runCatching { downloadBytes(imgUrl) }.getOrNull()?.let { decodeSampledBitmap(it, 960, 720) }?.let { imgUrl to it }
     }
     ViewerPayload.ArticleReady(detail, bitmaps)
 }

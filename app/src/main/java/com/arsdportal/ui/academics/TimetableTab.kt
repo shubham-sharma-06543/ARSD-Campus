@@ -634,21 +634,24 @@ internal fun TimetableTab(
                         onClick = {
                             scope.launch {
                                 exportingIcs = true
-                                val icsFile = withContext(Dispatchers.IO) {
-                                    runCatching { writeTimetableIcs(context.cacheDir, state.classes) }.getOrNull()
-                                }
-                                exportingIcs = false
-                                if (icsFile != null) {
-                                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", icsFile)
-                                    val send = Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/calendar"
-                                        putExtra(Intent.EXTRA_STREAM, uri)
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                try {
+                                    val icsFile = withContext(Dispatchers.IO) {
+                                        runCatching { writeTimetableIcs(context.cacheDir, state.classes) }.getOrNull()
                                     }
-                                    runCatching { context.startActivity(Intent.createChooser(send, "Export .ics calendar")) }
-                                    showShareDialog = false
-                                } else {
-                                    onMessage("Could not export calendar file.")
+                                    if (icsFile != null) {
+                                        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", icsFile)
+                                        val send = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/calendar"
+                                            putExtra(Intent.EXTRA_STREAM, uri)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        runCatching { context.startActivity(Intent.createChooser(send, "Export .ics calendar")) }
+                                        showShareDialog = false
+                                    } else {
+                                        onMessage("Could not export calendar file.")
+                                    }
+                                } finally {
+                                    exportingIcs = false
                                 }
                             }
                         }
@@ -721,8 +724,9 @@ private fun writeTimetableIcs(cacheDir: File, slots: List<ClassSlot>): File {
     sb.appendLine("VERSION:2.0")
     sb.appendLine("PRODID:-//ARSD Campus//Student Timetable//EN")
     slots.forEachIndexed { idx, slot ->
-        val dayCode = dayByDay.getOrElse(slot.day - 1) { "MO" }
-        val targetDow = if (slot.day == 7) java.util.Calendar.SUNDAY else slot.day + 1
+        val safeDay = slot.day.coerceIn(1, 7)
+        val dayCode = dayByDay[safeDay - 1]
+        val targetDow = if (safeDay == 7) java.util.Calendar.SUNDAY else safeDay + 1
         val eventCal = (cal.clone() as java.util.Calendar).apply {
             while (get(java.util.Calendar.DAY_OF_WEEK) != targetDow) {
                 add(java.util.Calendar.DAY_OF_MONTH, 1)

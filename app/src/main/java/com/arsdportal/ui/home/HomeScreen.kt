@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -801,22 +803,26 @@ fun HomeScreen(
                                             shape = MaterialTheme.shapes.small,
                                             color = MaterialTheme.colorScheme.tertiaryContainer,
                                             modifier = Modifier
-                                                .width(46.dp)
+                                                .widthIn(min = 46.dp)
                                                 .clearAndSetSemantics { }
                                         ) {
                                             Column(
-                                                modifier = Modifier.padding(vertical = 6.dp),
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                                                 horizontalAlignment = Alignment.CenterHorizontally
                                             ) {
                                                 Text(
                                                     text = examBadgeDayFormatter.format(Date(exam.whenMillis)),
                                                     style = MaterialTheme.typography.titleMedium,
                                                     fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    softWrap = false,
                                                     color = MaterialTheme.colorScheme.onTertiaryContainer
                                                 )
                                                 Text(
                                                     text = examBadgeMonthFormatter.format(Date(exam.whenMillis)).uppercase(Locale.US),
                                                     style = MaterialTheme.typography.labelSmall,
+                                                    maxLines = 1,
+                                                    softWrap = false,
                                                     color = MaterialTheme.colorScheme.onTertiaryContainer
                                                 )
                                             }
@@ -1026,6 +1032,9 @@ fun HomeScreen(
             val eventsNotice = state.publicNotices[com.arsdportal.data.PublicSource.Events]
             if (eventsNotice != null) {
                 item {
+                    if (!eventsSplit.hasUpcoming) {
+                        SectionHeader("Campus news & events")
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1245,7 +1254,7 @@ private fun AllEventsDialog(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background
         ) {
-            Column(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().systemBarsPadding()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

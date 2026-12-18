@@ -1,10 +1,12 @@
 package com.arsdportal.ui.profile
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -18,6 +20,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -137,6 +140,11 @@ fun CampusLinksScreen(
             add("SUPPORT" to "Support, FAQs & grievances")
             add("DEPTS" to "Academic departments")
             if (nonNativePortalLinks.isNotEmpty()) add("PORTAL" to "Additional portal pages")
+        }
+    }
+    LaunchedEffect(nonNativePortalLinks.isEmpty()) {
+        if (nonNativePortalLinks.isEmpty() && selectedSection == "PORTAL") {
+            selectedSection = "ALL"
         }
     }
     val activeSectionLabel = sectionOptions.firstOrNull { it.first == selectedSection }?.second ?: "All services"
@@ -269,7 +277,9 @@ fun CampusLinksScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    SectionHeader("Academic departments (${filteredDepts.size})")
+                    Box(Modifier.weight(1f).padding(end = 8.dp)) {
+                        SectionHeader("Academic departments (${filteredDepts.size})")
+                    }
                     TappableIconButton(onClick = onRefreshDepartments, enabled = !departmentsLoading) {
                         Icon(Icons.Filled.Refresh, contentDescription = "Refresh departments directory")
                     }
@@ -348,8 +358,15 @@ fun CampusLinksScreen(
             }
         }
 
-        val nothingVisible = filteredForms.isEmpty() && filteredLib.isEmpty() &&
-            filteredSupport.isEmpty() && filteredDepts.isEmpty() && filteredPortal.isEmpty()
+        val nothingVisible = when (selectedSection) {
+            "FORMS" -> filteredForms.isEmpty()
+            "LIBRARY" -> filteredLib.isEmpty()
+            "SUPPORT" -> filteredSupport.isEmpty()
+            "DEPTS" -> filteredDepts.isEmpty()
+            "PORTAL" -> filteredPortal.isEmpty()
+            else -> filteredForms.isEmpty() && filteredLib.isEmpty() &&
+                filteredSupport.isEmpty() && filteredDepts.isEmpty() && filteredPortal.isEmpty()
+        }
         if (q.isNotEmpty() && nothingVisible) {
             item {
                 EmptyOrErrorState(

@@ -73,6 +73,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -720,19 +721,20 @@ fun <K> CompactDropdownSelector(
             onDismissRequest = { onExpandedChange(false) }
         ) {
             options.forEach { (key, label) ->
-                val selected = key == selectedKey
+                val isSelected = key == selectedKey
                 DropdownMenuItem(
                     text = {
                         Text(
                             text = label,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                         )
                     },
                     onClick = {
                         onSelect(key)
                         onExpandedChange(false)
-                    }
+                    },
+                    modifier = Modifier.semantics { selected = isSelected }
                 )
             }
         }

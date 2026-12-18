@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -36,6 +37,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -175,10 +178,13 @@ private fun PhotoListDialog(
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
     ) {
         androidx.compose.material3.Surface(
-            modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight()
+                .semantics { paneTitle = "Campus in pictures" },
             color = MaterialTheme.colorScheme.surface
         ) {
-            Column(Modifier.fillMaxWidth().fillMaxHeight()) {
+            Column(Modifier.fillMaxWidth().fillMaxHeight().systemBarsPadding()) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -186,7 +192,9 @@ private fun PhotoListDialog(
                     Text(
                         text = "Campus in pictures",
                         style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics { heading() }
                     )
                     TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text("Close")
@@ -384,7 +392,7 @@ fun UpdateAchievementsStrip(
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = post.postedAtText,
+                        text = com.arsdportal.ui.feed.postedLine(post),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

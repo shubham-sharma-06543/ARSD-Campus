@@ -266,6 +266,7 @@ fun FirstLaunchOnboardingScreen(
                     OutlinedButton(
                         onClick = { scope.launch { pager.animateScrollToPage(currentPage - 1) } },
                         shape = MaterialTheme.shapes.medium,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 52.dp)
@@ -275,8 +276,8 @@ fun FirstLaunchOnboardingScreen(
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
-                        Spacer(Modifier.width(6.dp))
-                        Text("Back")
+                        Spacer(Modifier.width(4.dp))
+                        Text("Back", maxLines = 1, softWrap = false)
                     }
                 }
                 Button(
@@ -288,11 +289,12 @@ fun FirstLaunchOnboardingScreen(
                         }
                     },
                     shape = MaterialTheme.shapes.medium,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
                     modifier = Modifier
-                        .weight(if (isFirst) 1f else 1.5f)
+                        .weight(if (isFirst) 1f else 1.35f)
                         .heightIn(min = 52.dp)
                 ) {
-                    Text(if (isLast) "Get started" else "Next")
+                    Text(if (isLast) "Get started" else "Next", maxLines = 1, softWrap = false)
                     if (!isLast) {
                         Spacer(Modifier.width(6.dp))
                         Icon(

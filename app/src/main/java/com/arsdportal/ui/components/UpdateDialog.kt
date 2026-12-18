@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -186,9 +187,9 @@ fun UpdateDialog(
     }
     val sizeLabel = AppUpdater.formatSize(info.apkSizeBytes)
     val isBusy = updateState.downloading || updateState.installing
-    var releasePageFailed by remember(info.tagName) { mutableStateOf(false) }
-    var addressCopied by remember(info.tagName) { mutableStateOf(false) }
-    var copyFailed by remember(info.tagName) { mutableStateOf(false) }
+    var releasePageFailed by rememberSaveable(info.tagName) { mutableStateOf(false) }
+    var addressCopied by rememberSaveable(info.tagName) { mutableStateOf(false) }
+    var copyFailed by rememberSaveable(info.tagName) { mutableStateOf(false) }
     val manualNotice = manualInstallNotice(
         manualInstallNeeded = updateState.manualInstallNeeded,
         reason = updateState.manualInstallReason
@@ -269,6 +270,7 @@ fun UpdateDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .weight(1f, fill = false)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {

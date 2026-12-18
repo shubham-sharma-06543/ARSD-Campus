@@ -2,6 +2,7 @@ package com.arsdportal.data
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
@@ -73,14 +74,19 @@ object ProfileImages {
         // left from an older version goes, so it does not sit on the phone unread.
         runCatching { fileFor(ctx, true).delete() }
         for (signature in listOf(false)) {
+            coroutineContext.ensureActive()
             val target = fileFor(ctx, signature)
             // TLS only: a picture is a student's face, and there is no plain-HTTP fallback left
-            // anywhere in the app. A certificate the phone will not accept means no picture, said
-            // plainly, rather than a picture fetched in the open.
-            val ok = fetch(urlFor(roll, signature), ctx, signature)
-            if (!ok && target.exists()) target.delete()
+            // anywhere in the app. Only delete an existing cached photo when the portal explicitly
+            // says there is no photo (e.g. 404), never on a transient offline/network error.
+            when (fetch(urlFor(roll, signature), ctx, signature)) {
+                FetchStatus.NOT_FOUND -> if (target.exists()) target.delete()
+                FetchStatus.OK, FetchStatus.TRANSIENT_ERROR -> Unit
+            }
         }
     }
+
+    private enum class FetchStatus { OK, NOT_FOUND, TRANSIENT_ERROR }
 
     /** Removes both pictures from the phone, for a sign-out. */
     fun forget(ctx: Context) {
@@ -93,7 +99,7 @@ object ProfileImages {
         it.exists() && it.length() >= SealedBytes.MIN_SEALED_BYTES
     }
 
-    private fun fetch(url: String, ctx: Context, signature: Boolean): Boolean {
+    private suspend fun fetch(url: String, ctx: Context, signature: Boolean): FetchStatus {
         var conn: HttpURLConnection? = null
         return try {
             conn = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -102,14 +108,21 @@ object ProfileImages {
                 instanceFollowRedirects = true
                 setRequestProperty("User-Agent", "ARSD-Campus")
             }
-            if (conn.responseCode != HttpURLConnection.HTTP_OK) return false
+            val code = conn.responseCode
+            if (code == HttpURLConnection.HTTP_NOT_FOUND || code == HttpURLConnection.HTTP_GONE) {
+                return FetchStatus.NOT_FOUND
+            }
+            if (code != HttpURLConnection.HTTP_OK) return FetchStatus.TRANSIENT_ERROR
             // A missing picture comes back as a page, so the type is checked and not only the code.
-            if (!conn.contentType.orEmpty().lowercase().startsWith("image/")) return false
+            if (!conn.contentType.orEmpty().lowercase().startsWith("image/")) return FetchStatus.NOT_FOUND
             val bytes = conn.inputStream.use { it.readBytes() }
-            if (bytes.isEmpty()) return false
-            store(ctx, signature, bytes)
+            if (bytes.isEmpty()) return FetchStatus.TRANSIENT_ERROR
+            kotlin.coroutines.coroutineContext.ensureActive()
+            if (store(ctx, signature, bytes)) FetchStatus.OK else FetchStatus.TRANSIENT_ERROR
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
-            false
+            FetchStatus.TRANSIENT_ERROR
         } finally {
             conn?.disconnect()
         }

@@ -1,6 +1,7 @@
 package com.arsdportal.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -182,5 +183,23 @@ class AppUpdaterTest {
             info.apkDownloadUrl
         )
         assertEquals("https://github.com/shubham-sharma-06543/ARSD-Campus/releases/tag/v2.5.36", info.htmlUrl)
+    }
+
+    @Test
+    fun updateActionExceptionCarriesRecoveryFlagsAndPreservesVersionCompare() {
+        val err = UpdateActionException(
+            message = "This update has a different signature.",
+            manualInstall = true,
+            discardApk = true,
+            retryable = false
+        )
+        assertEquals("This update has a different signature.", err.message)
+        assertTrue(err.manualInstall)
+        assertTrue(err.discardApk)
+        assertFalse(err.retryable)
+
+        assertTrue(AppUpdater.compareVersions("4.1.0", "4.0.0") > 0)
+        assertEquals(0, AppUpdater.compareVersions("4.1.0", "4.1.0"))
+        assertTrue(AppUpdater.compareVersions("4.0.9", "4.1.0") < 0)
     }
 }

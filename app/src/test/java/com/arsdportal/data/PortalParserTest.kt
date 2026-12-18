@@ -414,4 +414,39 @@ class PortalParserTest {
         assertEquals("I", clean.semester)
         assertEquals("Delhi", clean.homeState)
     }
+
+    @Test
+    fun classTestColumnMatchingDoesNotConfuseSubjectOrMaxCtColumns() {
+        val html = """
+            <html><body><table>
+              <tr>
+                <th>Paper Code</th>
+                <th>PAPER_NAME</th>
+                <th>Subject</th>
+                <th>Section</th>
+                <th>Max CT</th>
+                <th>CT</th>
+                <th>Max Assignment</th>
+                <th>Assignment</th>
+              </tr>
+              <tr>
+                <td>2342011101</td>
+                <td>Data Structures</td>
+                <td>CS</td>
+                <td>A</td>
+                <td>10</td>
+                <td>9</td>
+                <td>15</td>
+                <td>14</td>
+              </tr>
+            </table></body></html>
+        """.trimIndent()
+        val parsed = PortalParser.classTest(Jsoup.parse(html))
+        assertEquals(1, parsed.size)
+        val row = parsed.single()
+        assertEquals("10", row.maxClassTest)
+        assertEquals("9", row.classTest)
+        assertEquals("15", row.maxAssignment)
+        assertEquals("14", row.assignment)
+    }
 }

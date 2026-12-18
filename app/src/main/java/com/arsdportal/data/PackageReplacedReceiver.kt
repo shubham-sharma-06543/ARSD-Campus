@@ -19,6 +19,7 @@ class PackageReplacedReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        UpdateInstallState.cleanPendingApk(context)
         val versionName = installedVersionName(context)
         // Android 10+ silently drops background startActivity from a BroadcastReceiver without throwing.
         val opened = if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {

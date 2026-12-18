@@ -367,7 +367,7 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
             val currentMarkers = listOf(
                 session.academicYear,
                 "$startYear-${startYear + 1}",
-                startYear.toString()
+                "$startYear-${(startYear + 1) % 100}"
             )
             doc.select("table tr").forEach { tr ->
                 val cells = tr.select("td")
@@ -378,7 +378,8 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
                 if (title.isBlank() || href.isBlank()) return@forEach
                 val url = resolveSafeHttps(ACADEMIC_CALENDAR_URL, href) ?: return@forEach
                 if (!seen.add(url)) return@forEach
-                val current = currentMarkers.any { marker -> title.contains(marker) }
+                val current = currentMarkers.any { marker -> title.contains(marker) } ||
+                    Regex("(?<!\\d-)$startYear(?!-\\d)").containsMatchIn(title)
                 out.add(AcademicCalendarItem(title = title, url = url, isCurrent = current))
             }
             return out
@@ -705,10 +706,10 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
                 .replace("m. a.", "ma")
                 .replace("m.a.", "ma")
                 .replace("m. a", "ma")
-                .replace("hons.", "hons")
-                .replace("(h)", "hons")
-                .replace("prog.", "prog")
-                .replace("programme", "prog")
+                .replace("hons.", " hons ")
+                .replace("(h)", " hons ")
+                .replace("prog.", " prog ")
+                .replace("programme", " prog ")
                 .replace(Regex("[^a-z0-9\\s]"), " ")
                 .replace(Regex("\\s+"), " ")
                 .trim()
@@ -750,6 +751,20 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
                     score += hits * 22
                     if (degreeMatch != null && degreeMatch !in hayWords) score -= 15
                     if (score > 20) reasons.add("Related course")
+                }
+            } else if (degreeMatch != null && degreeMatch in hayWords) {
+                val wantHons = "hons" in normCourseWords
+                val wantProg = "prog" in normCourseWords
+                val hasHons = "hons" in hayWords
+                val hasProg = "prog" in hayWords
+                val parityMatches = when {
+                    wantHons -> hasHons || !hasProg
+                    wantProg -> hasProg || !hasHons
+                    else -> !hasHons
+                }
+                if (parityMatches) {
+                    score += 85
+                    reasons.add("My course")
                 }
             }
 

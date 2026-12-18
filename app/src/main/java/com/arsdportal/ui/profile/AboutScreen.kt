@@ -315,11 +315,24 @@ fun AboutScreen(
         ) {
             MultiParagraphBody(LegalContent.noticeToAdministration)
             Spacer(Modifier.height(8.dp))
+            var emailNote by rememberSaveable { mutableStateOf("") }
             TextButton(
-                onClick = { runCatching { uriHandler.openUri(LegalContent.DEVELOPER_EMAIL) } },
+                onClick = {
+                    val opened = runCatching { uriHandler.openUri(LegalContent.DEVELOPER_EMAIL) }.isSuccess
+                    if (!opened) {
+                        emailNote = "No email app found. You can write to ${LegalContent.DEVELOPER_EMAIL.removePrefix("mailto:")}."
+                    }
+                },
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Text("Email the developer")
+            }
+            if (emailNote.isNotBlank()) {
+                Text(
+                    text = emailNote,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
 

@@ -291,17 +291,15 @@ object ExamsRepository {
      * spacing, punctuation and a name broken across a line wrap are the same paper. A different
      * name is not, and neither side is thrown away on that account.
      */
+    private fun containsNonLatinLetter(raw: String): Boolean =
+        raw.any { ch -> ch.isLetter() && ch.code > 0x024F }
+
     internal fun samePaperName(rowName: String, portalName: String): NameVerdict {
         val a = nameWords(rowName)
         val b = nameWords(portalName)
         if (a.isEmpty() || b.isEmpty()) return NameVerdict.UNKNOWN
         if (a == b) return NameVerdict.SAME
-        // A paper the portal transliterates and the sheet prints in Devanagari cannot be compared
-        // by its words at all, so the row is neither confirmed nor rejected on the name.
-        // Any non-Latin script, not only Devanagari: Sanskrit and Hindi are printed in Devanagari,
-        // Punjabi in Gurmukhi, Urdu in Arabic script, and the portal names the same paper in
-        // English. Two different scripts cannot be compared by their words at all.
-        if (nonLatinRe.containsMatchIn(rowName) != nonLatinRe.containsMatchIn(portalName)) {
+        if (containsNonLatinLetter(rowName) != containsNonLatinLetter(portalName)) {
             return NameVerdict.UNVERIFIABLE
         }
         // A name broken by a line wrap or cut short is the same paper: it is a prefix of the
@@ -343,13 +341,6 @@ object ExamsRepository {
 
     private val nonLatinRe = Regex("[^\\p{ASCII}]")
 
-    /**
-     * Whether a row whose paper name cannot be compared across scripts may still be shown, on its
-     * code, semester and printed time alone. His Hindi AEC paper is the case: the portal prints
-     * "HINDI OPCHARIK LEKHAN - HINDI-B" and the sheet prints the same code in Devanagari, so the
-     * names cannot be checked against each other. It is a switch rather than a rule because the
-     * owner decides the trade, and the rest of the fail-closed rule does not move either way.
-     */
     internal var acceptUnverifiableNames: Boolean = true
 
     private fun editDistance(x: String, y: String): Int {
@@ -370,11 +361,12 @@ object ExamsRepository {
         val v = raw.trim().uppercase(Locale.US)
         if (v.isEmpty()) return ""
         v.toIntOrNull()?.let { return it.toString() }
-        return when (v) {
-            "I" -> "1"; "II" -> "2"; "III" -> "3"; "IV" -> "4"
-            "V" -> "5"; "VI" -> "6"; "VII" -> "7"; "VIII" -> "8"
-            else -> ""
+        when (v) {
+            "I" -> return "1"; "II" -> return "2"; "III" -> return "3"; "IV" -> return "4"
+            "V" -> return "5"; "VI" -> return "6"; "VII" -> return "7"; "VIII" -> return "8"
         }
+        if (v.contains("PART")) return ""
+        return CourseTimetableEngine.parseSemesterToken(raw)?.toString().orEmpty()
     }
 
     internal fun isPostgraduateCourse(course: String): Boolean {
@@ -792,7 +784,7 @@ object ExamsRepository {
             val words = nameWords(cleaned)
             if (cleaned.isNotBlank() && words.isNotEmpty()) {
                 out.add(BlockFragment(cleaned, words, isMixedCol = mixed, isAfterCode = false))
-            } else if (nonLatinRe.containsMatchIn(cleaned)) {
+            } else if (containsNonLatinLetter(cleaned)) {
                 out.add(BlockFragment(cleaned, emptyList(), isMixedCol = mixed, isAfterCode = false))
             }
         }
@@ -806,7 +798,7 @@ object ExamsRepository {
             val words = nameWords(cleaned)
             if (cleaned.isNotBlank() && words.isNotEmpty()) {
                 out.add(BlockFragment(cleaned, words, isMixedCol = mixed, isAfterCode = false))
-            } else if (nonLatinRe.containsMatchIn(cleaned)) {
+            } else if (containsNonLatinLetter(cleaned)) {
                 out.add(BlockFragment(cleaned, emptyList(), isMixedCol = mixed, isAfterCode = false))
             }
         }
@@ -936,7 +928,7 @@ object ExamsRepository {
             if (v == NameVerdict.SAME || v == NameVerdict.UNVERIFIABLE) return v
         } else if (rawDirectLine.isNotBlank()) {
             // Check raw direct line only when no mixed-column lines contradict, e.g. non-Latin on line.
-            if (nonLatinRe.containsMatchIn(rawDirectLine) != nonLatinRe.containsMatchIn(expectedName)) {
+            if (containsNonLatinLetter(rawDirectLine) != containsNonLatinLetter(expectedName)) {
                 return NameVerdict.UNVERIFIABLE
             }
         }
@@ -952,7 +944,7 @@ object ExamsRepository {
             val allVerdict = samePaperName(allText, expectedName)
             if (allVerdict == NameVerdict.SAME) return NameVerdict.SAME
             if (allVerdict == NameVerdict.UNVERIFIABLE &&
-                nonLatinRe.containsMatchIn(allText) != nonLatinRe.containsMatchIn(expectedName)
+                containsNonLatinLetter(allText) != containsNonLatinLetter(expectedName)
             ) {
                 return NameVerdict.UNVERIFIABLE
             }
@@ -1144,20 +1136,24 @@ object ExamsRepository {
                 if (out.any { it.code == code && it.dateText == date }) continue
 
                 val rowSemester = resolveRowSemester(lines, lineIdx, codeMatch)
-                if (hisSemester.isBlank() || rowSemester.isBlank()) continue
-                if (rowSemester.trimStart('0') != hisSemester.trimStart('0')) continue
+                val normalizedHisSem = arabicSemester(hisSemester)
+                if (normalizedHisSem.isBlank() || rowSemester.isBlank()) continue
+                if (rowSemester.trimStart('0') != normalizedHisSem.trimStart('0')) continue
 
                 val expectedName = expectedNames[code].orEmpty()
                 val fragments = extractRowFragments(lines, lineIdx, sectionStartIdx, codeMatch)
                 val blockText = joinFragmentsWithMidWordMerge(fragments, nameWords(expectedName))
-                val isDualRegularAndSolRow = line.contains('/') &&
-                    (regularWordRe.containsMatchIn(line) || regularWordRe.containsMatchIn(blockText) ||
-                        codesOnLine.size >= 2 || line.substring(codeMatch.range.last + 1).trimStart().startsWith("/"))
-                if (!isDualRegularAndSolRow &&
-                    (SOL_ONLY_ROW_RE.containsMatchIn(line) || SOL_ONLY_ROW_RE.containsMatchIn(blockText)) &&
-                    !regularWordRe.containsMatchIn(line) && !regularWordRe.containsMatchIn(blockText)
-                ) {
-                    continue
+                val beforeThisCode = line.substring(0, codeMatch.range.first).trimEnd()
+                val isPartnerAfterSlash = beforeThisCode.endsWith("/") ||
+                    (lineIdx >= 2 && lines[lineIdx - 2].contains('/') && lineYearPrefixRe.containsMatchIn(line))
+                val rowMentionsSol = SOL_ONLY_ROW_RE.containsMatchIn(line) || SOL_ONLY_ROW_RE.containsMatchIn(blockText)
+                val rowMentionsRegular = regularWordRe.containsMatchIn(line) || regularWordRe.containsMatchIn(blockText)
+                if (rowMentionsSol && !rowMentionsRegular) {
+                    // In regular SEC/VAC sheets, "code1 / code2 (MEANT FOR SOL STUDENTS ONLY)" pairs
+                    // regular code1 before '/' with SOL-only code2 after '/'. Only code1 is regular.
+                    val isFirstRegularHalf = !isPartnerAfterSlash &&
+                        line.substring(codeMatch.range.last + 1).trimStart().startsWith("/")
+                    if (!isFirstRegularHalf) continue
                 }
                 if (ESSENTIAL_REPEAT_ROW_RE.containsMatchIn(line) || ESSENTIAL_REPEAT_ROW_RE.containsMatchIn(blockText)) {
                     continue
@@ -1357,6 +1353,9 @@ object ExamsRepository {
                 put("sheet", e.sheet)
                 put("sheetUrl", e.sheetUrl)
                 put("when", e.whenMillis)
+                put("sem", e.semesterText)
+                put("semUnverified", e.semesterUnverified)
+                put("nameUnverified", e.nameUnverified)
             })
         }
         o.put("entries", arr)
@@ -1378,6 +1377,9 @@ object ExamsRepository {
                 put("sheet", e.sheet)
                 put("sheetUrl", e.sheetUrl)
                 put("when", e.whenMillis)
+                put("sem", e.semesterText)
+                put("semUnverified", e.semesterUnverified)
+                put("nameUnverified", e.nameUnverified)
             })
         }
         o.put("catalog", catArr)
@@ -1401,7 +1403,10 @@ object ExamsRepository {
                     timeText = e.optString("time"),
                     sheet = e.optString("sheet"),
                     sheetUrl = e.optString("sheetUrl"),
-                    whenMillis = e.optLong("when")
+                    whenMillis = e.optLong("when"),
+                    semesterText = e.optString("sem"),
+                    semesterUnverified = e.optBoolean("semUnverified", false),
+                    nameUnverified = e.optBoolean("nameUnverified", false)
                 )
             )
         }

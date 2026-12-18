@@ -229,8 +229,11 @@ fun ProfileScreen(
                             if (exporting) return@CompactActionRow
                             scope.launch {
                                 exporting = true
-                                val outcome = onExportPdf()
-                                exporting = false
+                                val outcome = try {
+                                    onExportPdf()
+                                } finally {
+                                    exporting = false
+                                }
                                 when (outcome) {
                                     is PdfExportOutcome.Ready -> runCatching {
                                         val uri = FileProvider.getUriForFile(
@@ -693,8 +696,20 @@ internal fun rememberProfileBitmap(has: Boolean, signature: Boolean): ImageBitma
                     if (bytes == null) {
                         null
                     } else {
+                        val bounds = android.graphics.BitmapFactory.Options().apply {
+                            inJustDecodeBounds = true
+                        }
+                        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                        var sample = 1
+                        val maxDim = 512
+                        while (bounds.outWidth / sample > maxDim || bounds.outHeight / sample > maxDim) {
+                            sample *= 2
+                        }
+                        val opts = android.graphics.BitmapFactory.Options().apply {
+                            inSampleSize = sample
+                        }
                         android.graphics.BitmapFactory
-                            .decodeByteArray(bytes, 0, bytes.size)
+                            .decodeByteArray(bytes, 0, bytes.size, opts)
                             ?.asImageBitmap()
                     }
                 }.getOrNull()

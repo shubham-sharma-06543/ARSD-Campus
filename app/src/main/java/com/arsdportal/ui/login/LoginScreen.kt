@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
@@ -349,7 +350,7 @@ fun LoginScreen(
                             accessibilityLabel = "Theme",
                             expanded = themeMenuOpen,
                             onExpandedChange = { themeMenuOpen = it },
-                            modifier = Modifier.widthIn(min = 136.dp)
+                            modifier = Modifier.width(136.dp)
                         )
                     }
                     Spacer(Modifier.height(6.dp))
@@ -366,7 +367,7 @@ fun LoginScreen(
             // Main Sign-In Card
             CleanSurfaceCard(shadowElevation = 2.dp) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
+                    Column {
                         Text(
                             text = "Sign in to your portal",
                             style = MaterialTheme.typography.titleMedium,

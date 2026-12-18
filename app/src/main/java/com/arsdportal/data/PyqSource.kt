@@ -115,18 +115,20 @@ object PyqSource {
         val wanted = studentPaperNames.map { normalizeName(it) }.filter { it.isNotBlank() }.distinct()
         if (wanted.isEmpty()) return emptyList()
         val inSemester = if (semester > 0) papers.filter { it.semester == semester } else papers
-        val exact = inSemester.filter { paper -> wanted.any { it == normalizeName(paper.title) } }
-        if (exact.isNotEmpty()) return exact.distinctBy { it.pdfUrl }
-        // The portal has its own misspellings, so a paper that is the same set of words in the
-        // same semester still counts. Anything less than that is not his paper.
-        return inSemester.filter { paper ->
-            val tokens = tokensOf(paper.title)
-            wanted.any { want ->
+        val matched = LinkedHashMap<String, Paper>()
+        for (want in wanted) {
+            val exact = inSemester.filter { normalizeName(it.title) == want }
+            if (exact.isNotEmpty()) {
+                exact.forEach { matched.getOrPut(it.pdfUrl) { it } }
+            } else {
                 val wTokens = want.split(' ')
-                val pTokens = tokens.split(' ')
-                overlap(wTokens, pTokens) >= 0.8 && overlap(pTokens, wTokens) >= 0.75
+                inSemester.filter { paper ->
+                    val pTokens = tokensOf(paper.title).split(' ')
+                    overlap(wTokens, pTokens) >= 0.8 && overlap(pTokens, wTokens) >= 0.75
+                }.forEach { matched.getOrPut(it.pdfUrl) { it } }
             }
-        }.distinctBy { it.pdfUrl }
+        }
+        return matched.values.toList()
     }
 
     /**

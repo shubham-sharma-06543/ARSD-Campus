@@ -73,6 +73,14 @@ data class AppUpdateInfo(
     }
 }
 
+/** Typed updater failure carrying student-facing wording and recovery flags. */
+class UpdateActionException(
+    message: String,
+    val manualInstall: Boolean = false,
+    val discardApk: Boolean = false,
+    val retryable: Boolean = false
+) : Exception(message)
+
 sealed interface UpdateCheckResult {
     data class Available(val info: AppUpdateInfo) : UpdateCheckResult
     data class UpToDate(val latestTag: String) : UpdateCheckResult
@@ -382,8 +390,10 @@ object AppUpdater {
         onStage: (UpdateStage) -> Unit = {}
     ): File = withContext(Dispatchers.IO) {
         val dir = File(cacheDir, "updates").apply { if (!exists()) mkdirs() }
-        val safeName = info.apkFileName.replace(Regex("[^A-Za-z0-9._-]"), "_")
-            .ifBlank { "arsd-campus-${info.versionName}.apk" }
+        val baseName = info.apkFileName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .ifBlank { "arsd-campus.apk" }
+        val verTag = normalizeVersionString(info.versionName).replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val safeName = if (verTag.isNotBlank() && !baseName.contains(verTag)) "v${verTag}_$baseName" else baseName
         val finalFile = File(dir, safeName)
         val partFile = File(dir, "$safeName.part")
         val metaFile = File(dir, "$safeName.part.meta")
@@ -392,7 +402,7 @@ object AppUpdater {
         // act on, instead of failing halfway with a vague storage error.
         val neededBytes = if (info.apkSizeBytes > 0L) info.apkSizeBytes + 4L * 1024L * 1024L else 0L
         if (neededBytes > 0L && dir.usableSpace in 1 until neededBytes) {
-            throw IllegalStateException(
+            throw UpdateActionException(
                 "Not enough free space to download this update. It needs about " +
                     "${formatSize(neededBytes)} and this phone has ${formatSize(dir.usableSpace)} free. " +
                     "Free some space, then tap Try again."
@@ -446,7 +456,21 @@ object AppUpdater {
                 partFile.delete()
                 metaFile.delete()
                 throw e
+            } catch (e: UpdateActionException) {
+                if (e.discardApk) {
+                    partFile.delete()
+                    metaFile.delete()
+                }
+                if (!e.retryable) throw e
+                lastError = e
+                if (attempt < 2 && !isCancelled()) {
+                    delay(700L * (attempt + 1))
+                }
             } catch (e: SecurityException) {
+                partFile.delete()
+                metaFile.delete()
+                throw e
+            } catch (e: IllegalArgumentException) {
                 partFile.delete()
                 metaFile.delete()
                 throw e
@@ -526,13 +550,14 @@ object AppUpdater {
                 }
                 if (code == 429 || code == 503) {
                     val waitSeconds = conn.getHeaderField("Retry-After")?.trim()?.toLongOrNull()
-                    throw IllegalStateException(
+                    throw UpdateActionException(
                         "GitHub is limiting downloads right now. Try again in " +
-                            (waitSeconds?.let { "$it seconds" } ?: "a minute") + "."
+                            (waitSeconds?.let { "$it seconds" } ?: "a minute") + ".",
+                        retryable = false
                     )
                 }
                 if (code !in 200..299) {
-                    throw IllegalStateException("Could not download the update right now. Try again in a moment.")
+                    throw UpdateActionException("Could not download the update right now. Try again in a moment.", retryable = true)
                 }
 
                 // A 200 answer to a ranged request means the file changed on the server, so the
@@ -553,7 +578,7 @@ object AppUpdater {
                     else -> info.apkSizeBytes
                 }
                 if (expectedTotal > MAX_APK_BYTES) {
-                    throw IllegalStateException("Release APK size exceeds safe limit.")
+                    throw UpdateActionException("Release APK size exceeds safe limit.")
                 }
                 val etag = conn.getHeaderField("ETag")?.trim()
                 if (!etag.isNullOrBlank()) writeResumeMeta(metaFile, etag)
@@ -581,9 +606,10 @@ object AppUpdater {
                 }
 
                 if (expectedTotal > 0L && totalRead != expectedTotal) {
-                    throw IllegalStateException(
+                    throw UpdateActionException(
                         "The download stopped at ${formatSize(totalRead)} of " +
-                            "${formatSize(expectedTotal)}. Tap Try again to carry on from there."
+                            "${formatSize(expectedTotal)}. Tap Try again to carry on from there.",
+                        retryable = true
                     )
                 }
                 return
@@ -605,7 +631,7 @@ object AppUpdater {
 
     private fun verifyApkFile(context: Context, apkFile: File, info: AppUpdateInfo) {
         if (!apkFile.exists() || apkFile.length() < 4L) {
-            throw IllegalStateException("Downloaded file is missing or empty.")
+            throw UpdateActionException("Downloaded file is missing or empty.", discardApk = true)
         }
         val header = ByteArray(4)
         val headerRead = apkFile.inputStream().use { it.read(header) }
@@ -616,7 +642,7 @@ object AppUpdater {
             header[3] != 0x04.toByte()
         ) {
             apkFile.delete()
-            throw IllegalStateException("Downloaded file is not a valid Android APK archive.")
+            throw UpdateActionException("Downloaded file is not a valid Android APK archive.", discardApk = true)
         }
 
         val expectedSha = info.apkSha256?.trim()?.lowercase(Locale.US)
@@ -633,9 +659,10 @@ object AppUpdater {
             val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
             if (actualSha != expectedSha) {
                 apkFile.delete()
-                throw SecurityException(
+                throw UpdateActionException(
                     "The downloaded file does not match the SHA-256 published for this release, " +
-                        "so it was deleted and nothing was installed. Try the download again."
+                        "so it was deleted and nothing was installed. Try the download again.",
+                    discardApk = true
                 )
             }
         }
@@ -643,11 +670,19 @@ object AppUpdater {
         // Verify Android package metadata & signing certificate compatibility when PackageManager parses the archive.
         val pm = context.packageManager
         val archiveInfo = readPackageArchiveInfo(pm, apkFile.absolutePath)
-            ?: throw IllegalStateException("Downloaded APK package metadata could not be read.")
+            ?: throw UpdateActionException("Downloaded APK package metadata could not be read.", discardApk = true)
         val pkgName = archiveInfo.packageName
         if (pkgName != "com.arsdportal" && pkgName != context.packageName) {
             apkFile.delete()
-            throw SecurityException("Downloaded APK package ($pkgName) does not belong to ARSD Campus.")
+            throw UpdateActionException("Downloaded APK package ($pkgName) does not belong to ARSD Campus.", discardApk = true)
+        }
+        val expectedVer = normalizeVersionString(info.versionName)
+        val archiveVerName = normalizeVersionString(archiveInfo.versionName.orEmpty())
+        if (expectedSha.isNullOrBlank() && expectedVer.isNotBlank() && archiveVerName.isNotBlank() &&
+            compareVersions(archiveVerName, expectedVer) < 0
+        ) {
+            apkFile.delete()
+            throw UpdateActionException("Downloaded APK is older than release v$expectedVer.", discardApk = true)
         }
 
         val installedInfo = readInstalledPackageInfo(pm, context.packageName)
@@ -665,13 +700,14 @@ object AppUpdater {
                 archiveInfo.versionCode.toLong()
             }
             if (archiveVer < installedVer) {
-                throw IllegalStateException("Downloaded APK is older than the installed version.")
+                throw UpdateActionException("Downloaded APK is older than the installed version.", discardApk = true)
             }
             val installedCerts = extractSignerDigests(installedInfo)
             val archiveCerts = extractSignerDigests(archiveInfo)
             if (installedCerts.isNotEmpty() && (archiveCerts.isEmpty() || installedCerts != archiveCerts)) {
-                throw SecurityException(
-                    "Update signing certificate does not match the installed app. Install via GitHub Releases if switching build types."
+                throw UpdateActionException(
+                    "Update signing certificate does not match the installed app. Install via GitHub Releases if switching build types.",
+                    manualInstall = true
                 )
             }
         }

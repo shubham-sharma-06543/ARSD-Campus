@@ -196,12 +196,13 @@ class PortalRepository(
                 attSuccess = true
                 attendanceRows.addAll(rows)
                 val type = opt.replace("'", "")
+                val hasRecordedClasses = rows.any { it.finalHeld > 0 || it.held > 0 }
                 typeFigures.add(
                     AttendanceTypeFigure(
                         paperType = type,
                         label = PaperCategory.fromCode(type).label,
-                        collegePercent = if (rows.isNotEmpty()) PortalParser.attendancePercentage(doc) else null,
-                        hasRows = rows.isNotEmpty()
+                        collegePercent = if (hasRecordedClasses) PortalParser.attendancePercentage(doc) else null,
+                        hasRows = hasRecordedClasses
                     )
                 )
             }
@@ -222,7 +223,7 @@ class PortalRepository(
         }
 
         val attendanceTypes = if (typeFigures.isNotEmpty()) {
-            typeFigures.distinctBy { it.label }
+            typeFigures.sortedByDescending { it.hasRows }.distinctBy { it.label }
         } else {
             previous?.attendanceTypes ?: emptyList()
         }
@@ -343,8 +344,14 @@ class PortalRepository(
             if (!force && fresh) return@withContext cached to fetchedAt
 
             coroutineScope {
-                val collegeDef = async { runCatching { website.fetchNotices() } }
-                val duDef = async { runCatching { website.fetchDuExamNotices() } }
+                val collegeDef = async {
+                    runCatching { website.fetchNotices() }
+                        .onFailure { if (it is CancellationException || it is RequestCancelledException) throw it }
+                }
+                val duDef = async {
+                    runCatching { website.fetchDuExamNotices() }
+                        .onFailure { if (it is CancellationException || it is RequestCancelledException) throw it }
+                }
                 val collegeRes = collegeDef.await()
                 val duRes = duDef.await()
                 if (collegeRes.isFailure && duRes.isFailure && cached.isEmpty()) {

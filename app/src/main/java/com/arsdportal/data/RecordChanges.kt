@@ -62,7 +62,7 @@ object RecordDiff {
         if (previous == null) return RecordChanges()
 
         val attendance = changedAttendance(previous.attendance, fresh.attendance)
-        val marks = changedMarks(previous.marks, fresh.marks)
+        val marks = (changedMarks(previous.marks, fresh.marks) + changedMarks(previous.classTest, fresh.classTest)).distinct()
         val exams = changedExams(examsBefore, examsAfter)
         val timetable = changedTimetable(classesBefore, classesAfter)
         return RecordChanges(attendance, marks, exams, timetable)

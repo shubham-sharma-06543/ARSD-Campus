@@ -126,17 +126,23 @@ internal fun StudyAndPyqTab(
 
             if (paperNames.isNotEmpty()) {
                 var subjectMenuOpen by rememberSaveable { mutableStateOf(false) }
-                val activeSub = paperNames.firstOrNull { it.equals(query, ignoreCase = true) }
+                val cleanQuery = remember(query) {
+                    query.replace(Regex("\\([^)]*\\)"), " ").replace(Regex("\\s+"), " ").trim()
+                }
                 val subjectOptions = remember(paperNames) {
                     paperNames.map { subject ->
                         val clean = subject.replace(Regex("\\([^)]*\\)"), " ").replace(Regex("\\s+"), " ").trim()
                         clean to subject
                     }
                 }
+                val activeMatch = subjectOptions.firstOrNull {
+                    it.first.equals(cleanQuery, ignoreCase = true) ||
+                        it.second.equals(query, ignoreCase = true)
+                }
                 CompactDropdownSelector(
-                    activeLabel = activeSub ?: "My subjects (${paperNames.size})",
+                    activeLabel = activeMatch?.second ?: "My subjects (${paperNames.size})",
                     options = subjectOptions,
-                    selectedKey = query,
+                    selectedKey = activeMatch?.first ?: cleanQuery,
                     onSelect = { cleanSubject ->
                         query = cleanSubject
                         onSearchNotes(cleanSubject)

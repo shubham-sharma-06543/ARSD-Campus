@@ -97,4 +97,23 @@ class RecordChangesTest {
         )
         assertTrue(changes.isEmpty)
     }
+
+    @Test
+    fun classTestMarksChangeTriggersDiff() {
+        val before = Snapshot(
+            profile = Profile(name = "AARAV"),
+            attendance = emptyList(),
+            classTest = listOf(MarksRow("2342", "Data Structures", classTest = "8", maxClassTest = "10")),
+            fetchedAt = 1L
+        )
+        val after = Snapshot(
+            profile = Profile(name = "AARAV"),
+            attendance = emptyList(),
+            classTest = listOf(MarksRow("2342", "Data Structures", classTest = "10", maxClassTest = "10")),
+            fetchedAt = 2L
+        )
+        val changes = RecordDiff.between(previous = before, fresh = after)
+        assertEquals(listOf("Data Structures"), changes.marks)
+        assertFalse(changes.isEmpty)
+    }
 }

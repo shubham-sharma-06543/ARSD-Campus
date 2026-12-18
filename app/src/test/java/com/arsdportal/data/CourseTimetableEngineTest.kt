@@ -48,4 +48,36 @@ class CourseTimetableEngineTest {
         )
         assertNull(noMatch)
     }
+
+    @Test
+    fun pickCourseWorkbookDoesNotMatchCsInsidePhysicsOrMathematics() {
+        val session = CourseTimetableEngine.AcademicSessionInfo("2026-27", true, "Odd Sem (Jul–Dec)")
+        val onlyPhysics = listOf(
+            DepartmentTimetableLink("B.Sc. (Hons.) Physics", "https://arsdcollege.ac.in/time-table/phy.xlsx"),
+            DepartmentTimetableLink("B.Sc. (Hons.) Mathematics", "https://arsdcollege.ac.in/time-table/math.xlsx")
+        )
+        assertNull(CourseTimetableEngine.pickCourseWorkbook(onlyPhysics, "B.Sc. (Hons.) Computer Science", session))
+
+        val withCs = onlyPhysics + DepartmentTimetableLink(
+            "B.Sc. (Hons.) Computer Science",
+            "https://arsdcollege.ac.in/time-table/cs.xlsx"
+        )
+        assertEquals(
+            "B.Sc. (Hons.) Computer Science",
+            CourseTimetableEngine.pickCourseWorkbook(withCs, "B.Sc. (Hons.) Computer Science", session)?.title
+        )
+    }
+
+    @Test
+    fun collectRegisteredPapersKeepsMultipleUncodedPapersSeparate() {
+        val snap = Snapshot(
+            papers = listOf(
+                PaperDetail("", "Environmental Studies"),
+                PaperDetail("", "Communication Skills")
+            )
+        )
+        val collected = CourseTimetableEngine.collectRegisteredPapers(snap)
+        assertEquals(2, collected.size)
+        assertEquals(setOf("Environmental Studies", "Communication Skills"), collected.map { it.second }.toSet())
+    }
 }

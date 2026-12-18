@@ -429,22 +429,31 @@ object CourseTimetableEngine {
 
         return links.mapNotNull { link ->
             val hay = CollegeWebsiteClient.normalizeCourseText("${link.title} ${link.url}")
+            val hayWords = hay.split(' ').filter { it.isNotBlank() }.toSet()
             if (Regex("\\b(?:sec|vac|aec|evs)\\b").containsMatchIn(hay) ||
-                (Regex("\\bge\\b").containsMatchIn(hay) && !hay.contains("english"))
+                (Regex("\\bge\\b").containsMatchIn(hay) && !hayWords.contains("english"))
             ) {
                 return@mapNotNull null
             }
             var score = 0
+            var nonDegHits = 0
             nonDegTokens.forEach { tok ->
-                if (hay.contains(tok)) score += 45
+                if (tok in hayWords) {
+                    score += 45
+                    nonDegHits++
+                } else if (tok.length >= 5 && hay.contains(tok)) {
+                    score += 35
+                    nonDegHits++
+                }
             }
+            if (nonDegTokens.isNotEmpty() && nonDegHits == 0) return@mapNotNull null
             listOf("ba", "bsc", "bcom", "ma", "mcom").forEach { deg ->
-                if (deg in tokens && hay.contains(deg)) score += 35
+                if (deg in tokens && deg in hayWords) score += 35
             }
-            if (isHons && hay.contains("hons")) score += 25
-            if (isProg && (hay.contains("prog") || hay.contains("programme"))) score += 25
-            if (isHons && !isProg && hay.contains("prog") && !hay.contains("hons")) score -= 45
-            if (isProg && !isHons && hay.contains("hons") && !hay.contains("prog")) score -= 45
+            if (isHons && "hons" in hayWords) score += 25
+            if (isProg && "prog" in hayWords) score += 25
+            if (isHons && !isProg && "prog" in hayWords && "hons" !in hayWords) score -= 45
+            if (isProg && !isHons && "hons" in hayWords && "prog" !in hayWords) score -= 45
 
             // Prefer links matching current academic year & parity
             if (link.title.contains(session.academicYear, true) || link.url.contains(session.academicYear, true)) {
@@ -522,7 +531,7 @@ object CourseTimetableEngine {
             if (secUpper.isNotBlank()) {
                 val secMatch = toks.lastOrNull() == secUpper ||
                     toks.any { it == secUpper || it == "SEC$secUpper" } ||
-                    Regex("(?:SEC|SEM|\\))\\s*$secUpper\\b").containsMatchIn(u)
+                    Regex("(?:SEC|SEM|\\bH)\\s*$secUpper\\b").containsMatchIn(u)
                 if (secMatch) score += 40
             }
             if (sheet.daySchedules.isNotEmpty()) score += 10
@@ -862,19 +871,20 @@ object CourseTimetableEngine {
         return map.mapValues { it.value.toList() }
     }
 
-    private fun collectRegisteredPapers(snapshot: Snapshot?): List<Pair<String, String>> {
+    internal fun collectRegisteredPapers(snapshot: Snapshot?): List<Pair<String, String>> {
         if (snapshot == null) return emptyList()
         val map = LinkedHashMap<String, String>()
-        snapshot.papers.forEach { if (it.paperName.isNotBlank()) map[normalizePaperCode(it.paperCode)] = it.paperName.trim() }
-        snapshot.tentative.forEach {
-            val c = normalizePaperCode(it.paperCode)
-            if (it.paperName.isNotBlank() && !map.containsKey(c)) map[c] = it.paperName.trim()
+        fun addPaper(rawCode: String, rawName: String) {
+            val name = rawName.trim()
+            if (name.isBlank()) return
+            val code = normalizePaperCode(rawCode)
+            val key = code.ifBlank { "NAME:${name.lowercase(Locale.US)}" }
+            if (!map.containsKey(key)) map[key] = name
         }
-        snapshot.attendance.forEach {
-            val c = normalizePaperCode(it.paperCode)
-            if (it.paperName.isNotBlank() && !map.containsKey(c)) map[c] = it.paperName.trim()
-        }
-        return map.entries.map { it.key to it.value }
+        snapshot.papers.forEach { addPaper(it.paperCode, it.paperName) }
+        snapshot.tentative.forEach { addPaper(it.paperCode, it.paperName) }
+        snapshot.attendance.forEach { addPaper(it.paperCode, it.paperName) }
+        return map.entries.map { (k, v) -> (if (k.startsWith("NAME:")) "" else k) to v }
     }
 
     internal fun normalizePaperCode(raw: String): String {

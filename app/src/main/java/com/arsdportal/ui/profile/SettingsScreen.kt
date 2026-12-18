@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -150,13 +151,18 @@ fun SettingsScreen(
     }
 
     fun openAppSettings() {
-        runCatching {
-            context.startActivity(
-                Intent(
-                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.parse("package:${context.packageName}")
-                )
-            )
+        val notifIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            }
+        } else null
+        val detailsIntent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.parse("package:${context.packageName}")
+        )
+        val launched = notifIntent != null && runCatching { context.startActivity(notifIntent) }.isSuccess
+        if (!launched) {
+            runCatching { context.startActivity(detailsIntent) }
         }
     }
 
@@ -295,7 +301,7 @@ fun SettingsScreen(
             // otherwise three switches read on and nothing can ever arrive.
             val anyNotificationOn = state.alertsEnabled || state.examRemindersEnabled ||
                 state.updateAlertsEnabled || state.recordNotifications
-            if (permissionDenied || (!notificationsGranted && anyNotificationOn)) {
+            if (permissionDenied || (!notificationsOn && anyNotificationOn)) {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                     Text(
                         text = "Android did not allow notifications, so these switches cannot send anything. You can allow them in your phone settings.",
@@ -341,7 +347,7 @@ fun SettingsScreen(
             // Off here does not mean the phone never checks: a notification switch that is on
             // still needs a check to fire, and it runs twice a day. Saying so here is what keeps
             // "Off" from reading as a promise the app does not keep.
-            if (state.recordSyncMinutes <= 0 && (state.alertsEnabled || state.examRemindersEnabled)) {
+            if (state.recordSyncMinutes <= 0 && (state.alertsEnabled || state.examRemindersEnabled || state.recordNotifications)) {
                 Text(
                     text = "An alert switch above is on, so the phone still checks twice a day. This setting is about your own clock, not about turning the alerts off.",
                     style = MaterialTheme.typography.bodySmall,
@@ -502,7 +508,7 @@ private fun SettingsDropdownRow(
     selector: @Composable (Modifier) -> Unit
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val stacked = maxWidth < 330.dp
+        val stacked = LocalDensity.current.fontScale >= 1.4f || maxWidth < 330.dp
         if (stacked) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column {

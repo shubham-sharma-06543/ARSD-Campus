@@ -124,4 +124,24 @@ class PyqSourceTest {
         assertTrue(sentence.contains("Semester 1"))
         assertTrue(sentence.contains("scanned"))
     }
+
+    @Test
+    fun exactMatchOnFirstPaperStillFindsFuzzyMatchForSecondPaper() {
+        val papers = listOf(
+            PyqSource.Paper("Understanding Political Theory", 1, "u1", "f1"),
+            PyqSource.Paper("Ideas and Institutions in Indian Political Thought", 1, "u2", "f2")
+        )
+        val matched = PyqSource.matchStudent(
+            papers = papers,
+            studentPaperNames = listOf(
+                "UNDERSTANDING POLITICAL THEORY",
+                "IDEAS AND INSTITUTAION IN INDIAN POLITICAL THOUGHT"
+            ),
+            semester = 1
+        )
+        assertEquals(
+            setOf("Understanding Political Theory", "Ideas and Institutions in Indian Political Thought"),
+            matched.map { it.title }.toSet()
+        )
+    }
 }

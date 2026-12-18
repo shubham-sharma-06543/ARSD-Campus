@@ -32,9 +32,23 @@ object RequestPolicy {
         return credentialHosts.any { h == it || h.endsWith(".$it") }
     }
 
-    /** The host of a URL, or null when the URL cannot be read at all. */
-    fun hostOf(url: String): String? =
-        runCatching { URL(url).host?.lowercase(Locale.US) }.getOrNull()
+    /**
+     * The host of a URL, or null when the URL is malformed or contains userinfo (`@`),
+     * backslashes (`\`), or whitespace/control characters that cause parser differentials.
+     */
+    fun hostOf(url: String): String? {
+        val trimmed = url.trim()
+        if (trimmed.isEmpty()) return null
+        if (trimmed.any { it.isWhitespace() || it.code < 0x20 || it == '\\' }) return null
+        val authorityAndRest = trimmed.substringAfter("://", "")
+        val authority = authorityAndRest.substringBefore('/').substringBefore('?').substringBefore('#')
+        if (authority.contains('@')) return null
+        return runCatching {
+            val parsed = URL(trimmed)
+            if (!parsed.userInfo.isNullOrEmpty()) return@runCatching null
+            parsed.host?.lowercase(Locale.US)?.takeIf { it.isNotBlank() }
+        }.getOrNull()
+    }
 
     /**
      * Whether a form post holding the student's details may be sent to this address: HTTPS, and

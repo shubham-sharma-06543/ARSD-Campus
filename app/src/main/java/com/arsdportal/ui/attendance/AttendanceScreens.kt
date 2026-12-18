@@ -53,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -112,8 +113,17 @@ fun AttendanceListScreen(
                     .verticalScroll(rememberScrollState())
             ) {
                 if (state.syncing) LinearProgressIndicator(Modifier.fillMaxWidth())
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PortalStatusBanners(
+                        sessionExpired = state.sessionExpired,
+                        isOffline = state.isOffline,
+                        syncError = state.syncError,
+                        onRefresh = onRefresh,
+                        onSignInAgain = onSignInAgain
+                    )
+                }
                 EmptyOrErrorState(
-                    title = "Attendance unavailable",
+                    title = if (state.syncing) "Loading attendance..." else "Attendance unavailable",
                     body = state.syncError ?: "Pull down or tap Refresh to load your attendance from the college portal.",
                     actionLabel = if (!state.syncing) "Refresh" else null,
                     onAction = onRefresh
@@ -313,11 +323,7 @@ fun AttendanceListScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(
-                            Modifier
-                                .weight(1f)
-                                .semantics(mergeDescendants = true) {}
-                        ) {
+                        Column(Modifier.weight(1f)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -491,29 +497,56 @@ fun AttendanceListScreen(
                         }
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "${filteredPapers.size} subject${if (filteredPapers.size == 1) "" else "s"}",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .weight(1f)
-                                .semantics { heading() }
-                        )
-                        CompactDropdownSelector(
-                            activeLabel = sortOption.label,
-                            options = AttendanceSortOption.entries.map { it to it.label },
-                            selectedKey = sortOption,
-                            onSelect = { sortOption = it },
-                            accessibilityLabel = "Sort subjects",
-                            expanded = sortMenuOpen,
-                            onExpandedChange = { sortMenuOpen = it },
-                            modifier = Modifier.widthIn(min = 172.dp)
-                        )
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val stackSort = LocalDensity.current.fontScale >= 1.4f || maxWidth < 330.dp
+                        if (stackSort) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "${filteredPapers.size} subject${if (filteredPapers.size == 1) "" else "s"}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.semantics { heading() }
+                                )
+                                CompactDropdownSelector(
+                                    activeLabel = sortOption.label,
+                                    options = AttendanceSortOption.entries.map { it to it.label },
+                                    selectedKey = sortOption,
+                                    onSelect = { sortOption = it },
+                                    accessibilityLabel = "Sort subjects",
+                                    expanded = sortMenuOpen,
+                                    onExpandedChange = { sortMenuOpen = it },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${filteredPapers.size} subject${if (filteredPapers.size == 1) "" else "s"}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .semantics { heading() }
+                                )
+                                CompactDropdownSelector(
+                                    activeLabel = sortOption.label,
+                                    options = AttendanceSortOption.entries.map { it to it.label },
+                                    selectedKey = sortOption,
+                                    onSelect = { sortOption = it },
+                                    accessibilityLabel = "Sort subjects",
+                                    expanded = sortMenuOpen,
+                                    onExpandedChange = { sortMenuOpen = it },
+                                    modifier = Modifier.width(172.dp)
+                                )
+                            }
+                        }
                     }
 
                     if (snap.attendance.size > 4) {
@@ -604,7 +637,10 @@ fun AttendanceListScreen(
                                 )
                             }
                         }
-                        Column(horizontalAlignment = Alignment.End) {
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            modifier = Modifier.widthIn(max = 132.dp)
+                        ) {
                             Text(
                                 text = if (paper.hasClasses) formatPercent(paper.percentExact) else "--",
                                 style = MaterialTheme.typography.titleMedium,
@@ -625,6 +661,8 @@ fun AttendanceListScreen(
                                         text = if (isShort) "Need ${plan.mustAttend} more" else "Can miss ${plan.canMiss}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = if (isShort) sem.warning else sem.success,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
                                 }
@@ -715,7 +753,7 @@ fun SubjectDetailScreen(
                         )
                     }
             ) {
-                Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
@@ -796,7 +834,7 @@ fun SubjectDetailScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (isShort) sem.warning else sem.success
                         )
-                        val iaMax = state.snapshot?.marks?.firstOrNull { markRow ->
+                        val iaMax = state.snapshot.marks.firstOrNull { markRow ->
                             (paper.paperCode.isNotBlank() && markRow.paperCode.equals(paper.paperCode, ignoreCase = true)) ||
                                 markRow.paperName.equals(paper.paperName, ignoreCase = true)
                         }?.maxIa?.trim()?.toDoubleOrNull()?.toInt()
@@ -868,7 +906,9 @@ fun SubjectDetailScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                SectionHeader("What-if attendance planner")
+                Box(Modifier.weight(1f).padding(end = 8.dp)) {
+                    SectionHeader("What-if attendance planner")
+                }
                 Text(
                     text = "Target ${state.targetAttendancePercent}%",
                     style = MaterialTheme.typography.labelLarge,

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -26,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,7 +71,7 @@ fun FeedPostDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().systemBarsPadding()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -233,7 +235,7 @@ private fun FeedMediaRow(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember(media.url) { mutableStateOf(false) }
-    var showPhoto by remember(media.url) { mutableStateOf(false) }
+    var showPhoto by rememberSaveable(media.url) { mutableStateOf(false) }
     val name = media.fileName ?: defaultName(media, position)
     val size = sizeText(media.sizeBytes)
     val kindWord = when (media.kind) {
@@ -278,7 +280,10 @@ private fun FeedMediaRow(
                     modifier = Modifier.fillMaxWidth(),
                     maxSizePx = 1440
                 )
-                TextButton(onClick = { showPhoto = true }) { Text("Open $label") }
+                TextButton(
+                    onClick = { showPhoto = true },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Open $label") }
             }
             if (showPhoto) {
                 PhotoDialog(
@@ -444,7 +449,7 @@ private fun PhotoDialog(
     }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().systemBarsPadding()) {
                 Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(
                         onClick = onClose,

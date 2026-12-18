@@ -2,7 +2,10 @@ package com.arsdportal.ui.profile
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,6 +50,7 @@ import kotlinx.coroutines.withContext
  * would rather send it another way. The GitHub page is there for students who already have an
  * account, and it says so instead of pretending otherwise.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HelpAndFeedbackCard() {
     val context = LocalContext.current
@@ -83,11 +87,14 @@ fun HelpAndFeedbackCard() {
         CompactActionRow(
             title = "The project on GitHub",
             subtitle = "Read the code and the change list, or open an issue there. Posting on GitHub needs a GitHub account.",
-            onClick = { runCatching { uriHandler.openUri(AppUpdater.REPO_URL) } }
+            onClick = {
+                val opened = runCatching { uriHandler.openUri(AppUpdater.REPO_URL) }.isSuccess
+                if (!opened) {
+                    note = "Could not open a browser on this phone."
+                }
+            }
         )
-        if (note.isNotBlank()) {
-            AnnouncementLine(note)
-        }
+        AnnouncementLine(note)
     }
 
     if (showReport) {
@@ -135,14 +142,20 @@ fun HelpAndFeedbackCard() {
                 ) { Text("Open email") }
             },
             dismissButton = {
-                TextButton(
-                    onClick = {
-                        clipboard.setText(AnnotatedString(report))
-                        showReport = false
-                        note = "Report copied."
-                    },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text("Copy") }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(
+                        onClick = {
+                            clipboard.setText(AnnotatedString(report))
+                            showReport = false
+                            note = "Report copied."
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text("Copy") }
+                    TextButton(
+                        onClick = { showReport = false },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text("Cancel") }
+                }
             }
         )
     }

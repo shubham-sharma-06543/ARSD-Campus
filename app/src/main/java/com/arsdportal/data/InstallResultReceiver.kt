@@ -49,19 +49,27 @@ class InstallResultReceiver : BroadcastReceiver() {
                     return
                 }
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                UpdateInstallState.reportPending()
                 val allowDirectLaunch = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || isAppInForeground(context)
                 val opened = allowDirectLaunch && runCatching {
                     context.startActivity(confirm)
                     true
                 }.getOrDefault(false)
                 if (!opened) {
-                    ArsdAlerts.notifyUpdateActionRequired(
-                        context = context,
-                        title = "Confirm ARSD Campus update",
-                        body = "Tap to finish installing the downloaded update.",
-                        confirmIntent = confirm
-                    )
+                    if (ArsdAlerts.canPostNotifications(context)) {
+                        UpdateInstallState.reportPending()
+                        ArsdAlerts.notifyUpdateActionRequired(
+                            context = context,
+                            title = "Confirm ARSD Campus update",
+                            body = "Tap to finish installing the downloaded update.",
+                            confirmIntent = confirm
+                        )
+                    } else {
+                        UpdateInstallState.reportFailure(
+                            "Tap Install to open the Android update confirmation prompt."
+                        )
+                    }
+                } else {
+                    UpdateInstallState.reportPending()
                 }
             }
 

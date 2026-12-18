@@ -27,7 +27,8 @@
         android:textColor="#F4F7FC"
         android:textSize="18sp"
         android:textStyle="bold"
-        android:maxLines="2" />
+        android:maxLines="2"
+        android:ellipsize="end" />
 
     <TextView
         android:id="@+id/next_widget_time"
@@ -49,5 +50,6 @@
         android:text=""
         android:textColor="#9AA7BD"
         android:textSize="13sp"
-        android:maxLines="1" />
+        android:maxLines="1"
+        android:ellipsize="end" />
 </LinearLayout>

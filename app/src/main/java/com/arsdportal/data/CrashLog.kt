@@ -114,6 +114,7 @@ object CrashLog {
         else file.readText().trim().takeIf { it.isNotBlank() }
     }.getOrNull()
 
+    @Synchronized
     private fun writeText(context: Context, name: String, text: String) {
         runCatching {
             val target = File(dir(context), name)
@@ -127,6 +128,7 @@ object CrashLog {
         }
     }
 
+    @Synchronized
     private fun appendLine(context: Context, name: String, line: String, keep: Int) {
         runCatching {
             val file = File(dir(context), name)

@@ -153,7 +153,7 @@ class AttendanceWidget : AppWidgetProvider() {
             if (Looper.myLooper() == Looper.getMainLooper()) {
                 widgetScope.launch { runCatching { paintAllOffMain(appCtx, manager, ids) } }
             } else {
-                paintAllOffMain(appCtx, manager, ids)
+                runCatching { paintAllOffMain(appCtx, manager, ids) }
             }
         }
 

@@ -348,4 +348,41 @@ class RealDuDatesheetFormatsTest {
         )
         assertTrue(wrongRows.isEmpty())
     }
+
+    @Test
+    fun formattedSemesterStringsAndVerificationFlagsRoundTripCleanly() {
+        val text = """
+            DATE OF EXAM: 18TH DECEMBER, 2026 (FRIDAY) | SESSION: MORNING | TIME: 09:30 AM TO 12:30 PM
+            18-12-2026 09:30 AM 5 2342013501 DATABASE MANAGEMENT SYSTEMS
+        """.trimIndent()
+        listOf("Sem 5", "V (2026-27)", "5th").forEach { semText ->
+            val rows = ExamsRepository.parsePdfText(
+                text = text,
+                sheet = "B.Sc. (Hons.) Computer Science",
+                sheetUrl = "https://misc.exam.du.ac.in/datesheetnd26/assets/NEP/bsc_cs.pdf",
+                targets = listOf("2342013501"),
+                hisSemester = semText,
+                expectedNames = mapOf("2342013501" to "DATABASE MANAGEMENT SYSTEMS")
+            )
+            assertEquals("Expected match for $semText", 1, rows.size)
+        }
+
+        val original = ExamResult(
+            entries = listOf(
+                ExamEntry(
+                    code = "2342013501",
+                    paperName = "DATABASE MANAGEMENT SYSTEMS",
+                    dateText = "18-12-2026",
+                    timeText = "09:30 AM",
+                    sheet = "CS",
+                    semesterText = "5",
+                    semesterUnverified = true,
+                    nameUnverified = true
+                )
+            ),
+            fetchedAt = 12345L
+        )
+        val decoded = ExamsRepository.decode(ExamsRepository.encode(original))
+        assertEquals(original.entries.single(), decoded?.entries?.single())
+    }
 }

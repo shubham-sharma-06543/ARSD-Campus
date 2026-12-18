@@ -36,6 +36,7 @@ object PushRegistration {
     private val inFlight = java.util.concurrent.atomic.AtomicBoolean(false)
     private val queuedRetry = java.util.concurrent.atomic.AtomicBoolean(false)
     private val queuedForce = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val sessionEpoch = java.util.concurrent.atomic.AtomicLong(0L)
 
     /**
      * Whether this run should try. Kept as a plain function so the rule is tested without a
@@ -92,9 +93,11 @@ object PushRegistration {
         // nothing is sent anywhere.
         if (!notificationsGranted(context)) return
         val app = context.applicationContext
+        val startEpoch = sessionEpoch.get()
         runCatching {
             com.google.firebase.messaging.FirebaseMessaging.getInstance().token
                 .addOnCompleteListener { task ->
+                    if (sessionEpoch.get() != startEpoch) return@addOnCompleteListener
                     if (task.isSuccessful) {
                         val token = task.result.orEmpty()
                         if (token.isNotBlank()) {
@@ -108,12 +111,13 @@ object PushRegistration {
                         store.pushLastError = task.exception?.javaClass?.simpleName ?: "Firebase failed"
                     }
                 }
-        }.onFailure { store.pushLastError = it.javaClass.simpleName }
+        }.onFailure { if (sessionEpoch.get() == startEpoch) store.pushLastError = it.javaClass.simpleName }
         maybeRegister(app, store)
     }
 
     fun maybeRegister(context: Context, store: SecureStore, force: Boolean = false) {
         if (!notificationsGranted(context)) return
+        val startEpoch = sessionEpoch.get()
         val token = store.pushToken
         val now = System.currentTimeMillis()
         if (!shouldAttempt(
@@ -137,15 +141,18 @@ object PushRegistration {
         store.pushAttemptedAt = now
         scope.launch {
             try {
+                if (sessionEpoch.get() != startEpoch) return@launch
                 when (val outcome = runCatching { post(token) }
                     .getOrElse { PushOutcome.Retry(it.javaClass.simpleName) }) {
                     is PushOutcome.Accepted -> {
+                        if (sessionEpoch.get() != startEpoch) return@launch
                         store.pushRegisteredAt = System.currentTimeMillis()
                         store.pushRegisteredToken = token
                         store.pushFailures = 0
                         store.pushLastError = ""
                     }
                     is PushOutcome.Rejected -> {
+                        if (sessionEpoch.get() != startEpoch) return@launch
                         // The server will not take this token, so it is dropped and asked for
                         // again. Sitting on a token the server refuses would leave notifications
                         // broken until the next install.
@@ -158,6 +165,7 @@ object PushRegistration {
                         }
                     }
                     is PushOutcome.Retry -> {
+                        if (sessionEpoch.get() != startEpoch) return@launch
                         store.pushFailures = store.pushFailures + 1
                         store.pushLastError = outcome.reason
                     }
@@ -166,7 +174,9 @@ object PushRegistration {
                 inFlight.set(false)
                 if (queuedRetry.getAndSet(false)) {
                     val followForce = queuedForce.getAndSet(false)
-                    maybeRegister(appCtx, store, force = followForce)
+                    if (sessionEpoch.get() == startEpoch) {
+                        maybeRegister(appCtx, store, force = followForce)
+                    }
                 }
             }
         }
@@ -193,6 +203,9 @@ object PushRegistration {
      */
     @Suppress("UNUSED_PARAMETER")
     suspend fun forget(context: Context, store: SecureStore) {
+        sessionEpoch.incrementAndGet()
+        queuedRetry.set(false)
+        queuedForce.set(false)
         // The token is read before anything is cleared, and the server is told before the local
         // copy goes. Deleting it from Firebase alone is not enough: Firebase would forget it while
         // this phone kept the string, and the server would keep sending until a push bounced.

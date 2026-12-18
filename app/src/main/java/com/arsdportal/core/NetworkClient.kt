@@ -225,7 +225,7 @@ class NetworkClient(
             val result = runCatching { downloadBytesAttempt(url, maxBytes, readTimeoutMs, forceClose = attempt > 0) }
             val bytes = result.getOrNull()
             if (bytes != null) return bytes
-            val err = result.exceptionOrNull()
+            val err = result.exceptionOrNull() ?: return null
             if (err is javax.net.ssl.SSLException || err is java.security.cert.CertificateException) {
                 throw CertificateProblemException("The college site's certificate has a problem.", err)
             }
@@ -503,7 +503,7 @@ class NetworkClient(
 
     private fun parseCharset(contentType: String?): Charset {
         if (contentType.isNullOrBlank()) return Charsets.UTF_8
-        val match = Regex("charset=([A-Za-z0-9._-]+)", RegexOption.IGNORE_CASE).find(contentType)
+        val match = Regex("charset=\\s*\"?([A-Za-z0-9._-]+)\"?", RegexOption.IGNORE_CASE).find(contentType)
         val raw = match?.groupValues?.get(1)?.trim() ?: return Charsets.UTF_8
         return runCatching { Charset.forName(raw) }.getOrDefault(Charsets.UTF_8)
     }

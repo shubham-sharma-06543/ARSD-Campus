@@ -40,4 +40,15 @@ class RequestPolicyTest {
         assertTrue(RequestPolicy.mayFollowRedirect(page, "https://example.org/paper.pdf", carriesBody = false))
         assertFalse(RequestPolicy.mayFollowRedirect(page, "http://example.org/paper.pdf", carriesBody = false))
     }
+
+    @Test
+    fun urlConfusionWithBackslashesUserInfoOrWhitespaceIsRejected() {
+        val login = "https://arsdcollege.in/Student/Login.aspx"
+        assertFalse(RequestPolicy.maySendCredentialsTo("https://evil.com\\@arsdcollege.in/login"))
+        assertFalse(RequestPolicy.maySendCredentialsTo("https://evil.com@arsdcollege.in/login"))
+        assertFalse(RequestPolicy.maySendCredentialsTo("https://arsdcollege.in\\evil.com/login"))
+        assertFalse(RequestPolicy.maySendCredentialsTo("https://arsdcollege.in /login"))
+        assertFalse(RequestPolicy.mayFollowRedirect(login, "https://evil.com\\@arsdcollege.in/home", carriesBody = true))
+        assertFalse(RequestPolicy.mayFollowRedirect(login, "https://evil.com@arsdcollege.in/home", carriesBody = true))
+    }
 }

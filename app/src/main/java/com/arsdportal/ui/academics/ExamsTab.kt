@@ -118,8 +118,12 @@ internal fun ExamsTab(
     }
     val examsFetchedAt = exams?.fetchedAt ?: 0L
     val examsEntries = exams?.entries.orEmpty()
-    val now = remember(examsFetchedAt) { System.currentTimeMillis() }
-    val upcoming = remember(examsEntries, now) { ExamsRepository.upcomingExams(examsEntries, now) }
+    val now = remember(examsFetchedAt, examsEntries.size) { System.currentTimeMillis() }
+    val datedUpcoming = remember(examsEntries, now) { ExamsRepository.upcomingExams(examsEntries, now) }
+    val undated = remember(examsEntries) { examsEntries.filter { it.whenMillis <= 0L } }
+    val upcoming = remember(datedUpcoming, undated) { datedUpcoming + undated }
+    val exportableUpcoming = remember(upcoming) { upcoming.filter { it.whenMillis > 0L && !it.unsettled } }
+    var exportingAllIcs by rememberSaveable { mutableStateOf(false) }
     val past = remember(examsEntries, now) { examsEntries.filter { it.whenMillis in 1 until now } }
     val filteredSheets = remember(allSheets, sheetType, trimmed, studentCourse) {
         val byType = when (sheetType) {
@@ -261,7 +265,9 @@ internal fun ExamsTab(
                                         )
                                     }
                                 },
-                                onAddToCalendar = { openExamCalendar(entry) }
+                                onAddToCalendar = if (entry.whenMillis > 0L) {
+                                    { openExamCalendar(entry) }
+                                } else null
                             )
                         }
                 }
@@ -281,69 +287,75 @@ internal fun ExamsTab(
                         item(key = "sec_upcoming") {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 SectionHeader("Upcoming exams")
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    OutlinedButton(
-                                        onClick = {
-                                            scope.launch {
-                                                val result = withContext(Dispatchers.IO) {
-                                                    runCatching {
-                                                        val exportDir = ExportCache.dir(context)
-                                                        val icsFile = File(exportDir, "arsd_upcoming_exams.ics")
-                                                        val fmtUtc = SimpleDateFormat("yyyyMMdd'T'HHmmss'Z'", Locale.US).apply {
-                                                            timeZone = TimeZone.getTimeZone("UTC")
-                                                        }
-                                                        val ics = buildString {
-                                                            appendLine("BEGIN:VCALENDAR")
-                                                            appendLine("VERSION:2.0")
-                                                            appendLine("PRODID:-//ARSD Campus//Exam Schedule//EN")
-                                                            upcoming.forEach { e ->
-                                                                if (e.whenMillis > 0L) {
-                                                                    appendLine("BEGIN:VEVENT")
-                                                                    appendLine("UID:${e.code}-${e.whenMillis}@arsdcampus")
-                                                                    appendLine("DTSTART:${fmtUtc.format(Date(e.whenMillis))}")
-                                                                    appendLine("DTEND:${fmtUtc.format(Date(e.whenMillis + 3L * 3600_000L))}")
-                                                                    val escapedPaper = com.arsdportal.data.IcsText.escape(e.paperName.ifBlank { "Exam paper" })
-                                                                    appendLine("SUMMARY:$escapedPaper Exam")
-                                                                    appendLine("DESCRIPTION:ARSD / DU Exam")
-                                                                    appendLine("END:VEVENT")
-                                                                }
-                                                            }
-                                                            appendLine("END:VCALENDAR")
-                                                        }
-                                                        icsFile.writeText(ics)
-                                                        FileProvider.getUriForFile(
-                                                            context,
-                                                            "${context.packageName}.fileprovider",
-                                                            icsFile
-                                                        )
-                                                    }.getOrNull()
-                                                }
-                                                if (result != null) {
-                                                    val calView = Intent(Intent.ACTION_VIEW).apply {
-                                                        setDataAndType(result, "text/calendar")
-                                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                                    }
-                                                    runCatching { context.startActivity(calView) }
-                                                        .onFailure { upcoming.firstOrNull()?.let(::openExamCalendar) }
-                                                } else {
-                                                    upcoming.firstOrNull()?.let(::openExamCalendar)
-                                                }
-                                            }
-                                        },
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 48.dp)
+                                if (exportableUpcoming.isNotEmpty()) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.EventAvailable,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                        Text("Add all to calendar")
+                                        OutlinedButton(
+                                            enabled = !exportingAllIcs,
+                                            onClick = {
+                                                scope.launch {
+                                                    exportingAllIcs = true
+                                                    try {
+                                                        val result = withContext(Dispatchers.IO) {
+                                                            runCatching {
+                                                                val exportDir = ExportCache.dir(context)
+                                                                val icsFile = File(exportDir, "arsd_upcoming_exams.ics")
+                                                                val fmtUtc = SimpleDateFormat("yyyyMMdd'T'HHmmss'Z'", Locale.US).apply {
+                                                                    timeZone = TimeZone.getTimeZone("UTC")
+                                                                }
+                                                                val ics = buildString {
+                                                                    appendLine("BEGIN:VCALENDAR")
+                                                                    appendLine("VERSION:2.0")
+                                                                    appendLine("PRODID:-//ARSD Campus//Exam Schedule//EN")
+                                                                    exportableUpcoming.forEach { e ->
+                                                                        appendLine("BEGIN:VEVENT")
+                                                                        appendLine("UID:${e.code}-${e.whenMillis}@arsdcampus")
+                                                                        appendLine("DTSTART:${fmtUtc.format(Date(e.whenMillis))}")
+                                                                        appendLine("DTEND:${fmtUtc.format(Date(e.whenMillis + 3L * 3600_000L))}")
+                                                                        val escapedPaper = com.arsdportal.data.IcsText.escape(e.paperName.ifBlank { "Exam paper" })
+                                                                        appendLine("SUMMARY:$escapedPaper Exam")
+                                                                        appendLine("DESCRIPTION:ARSD / DU Exam")
+                                                                        appendLine("END:VEVENT")
+                                                                    }
+                                                                    appendLine("END:VCALENDAR")
+                                                                }
+                                                                icsFile.writeText(ics)
+                                                                FileProvider.getUriForFile(
+                                                                    context,
+                                                                    "${context.packageName}.fileprovider",
+                                                                    icsFile
+                                                                )
+                                                            }.getOrNull()
+                                                        }
+                                                        if (result != null) {
+                                                            val calView = Intent(Intent.ACTION_VIEW).apply {
+                                                                setDataAndType(result, "text/calendar")
+                                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                            }
+                                                            runCatching { context.startActivity(calView) }
+                                                                .onFailure { exportableUpcoming.firstOrNull()?.let(::openExamCalendar) }
+                                                        } else {
+                                                            exportableUpcoming.firstOrNull()?.let(::openExamCalendar)
+                                                        }
+                                                    } finally {
+                                                        exportingAllIcs = false
+                                                    }
+                                                }
+                                            },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 48.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.EventAvailable,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(if (exportingAllIcs) "Preparing calendar..." else "Add all to calendar")
+                                        }
                                     }
                                 }
                             }
@@ -365,7 +377,9 @@ internal fun ExamsTab(
                                         )
                                     }
                                 },
-                                onAddToCalendar = { openExamCalendar(entry) }
+                                onAddToCalendar = if (entry.whenMillis > 0L) {
+                                    { openExamCalendar(entry) }
+                                } else null
                             )
                         }
                     }
@@ -568,7 +582,28 @@ private fun ExamEntryCard(
     val urgent = !isPast && entry.whenMillis > 0L && daysLeft <= 2
     CleanSurfaceCard(
         borderColor = if (urgent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-        onClick = if (entry.sheetUrl.isNotBlank()) onOpenPdf else null
+        onClick = if (entry.sheetUrl.isNotBlank()) onOpenPdf else null,
+        modifier = Modifier.semantics {
+            val actions = buildList {
+                if (entry.sheetUrl.isNotBlank()) {
+                    add(
+                        CustomAccessibilityAction("Open exam date sheet") {
+                            onOpenPdf()
+                            true
+                        }
+                    )
+                }
+                if (onAddToCalendar != null && !entry.unsettled) {
+                    add(
+                        CustomAccessibilityAction("Add to calendar") {
+                            onAddToCalendar()
+                            true
+                        }
+                    )
+                }
+            }
+            if (actions.isNotEmpty()) customActions = actions
+        }
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -578,27 +613,6 @@ private fun ExamEntryCard(
                 Modifier
                     .weight(1f)
                     .padding(end = 8.dp)
-                    .semantics(mergeDescendants = true) {
-                        val actions = buildList {
-                            if (entry.sheetUrl.isNotBlank()) {
-                                add(
-                                    CustomAccessibilityAction("Open exam date sheet") {
-                                        onOpenPdf()
-                                        true
-                                    }
-                                )
-                            }
-                            if (onAddToCalendar != null && !entry.unsettled) {
-                                add(
-                                    CustomAccessibilityAction("Add to calendar") {
-                                        onAddToCalendar()
-                                        true
-                                    }
-                                )
-                            }
-                        }
-                        if (actions.isNotEmpty()) customActions = actions
-                    }
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,

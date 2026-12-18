@@ -157,32 +157,24 @@ class MainActivity : FragmentActivity() {
             val state by vm.state.collectAsState()
             val lifecycleOwner = LocalLifecycleOwner.current
 
-            // The three things this app actually needs, asked where they belong: after signing
-            // in, one at a time, each with its reason said in plain words before the system's own
-            // screen, and asked again on a later open while it is still missing. Declining costs
-            // only what the line says it costs; the app keeps working.
-            PermissionAsks(
-                signedIn = state.signedIn && state.onboardingComplete,
-                onAskNotifications = { askForNotificationsOnce() }
-            )
-
             DisposableEffect(lifecycleOwner) {
                 val observer = LifecycleEventObserver { _, event ->
                     when (event) {
                         Lifecycle.Event.ON_RESUME -> {
                             ignoreNextStopLock = false
-                            // Coming back is a reason to ask the college what is new, his record
-                            // included, with a floor so a quick app switch is not a sign-in.
+                            if (vm.hasPendingBiometricToggle()) {
+                                vm.clearPendingBiometricToggle()
+                                vm.lockNow()
+                            }
+                            vm.refreshBiometricAvailability()
                             vm.refreshOnOpen()
                             vm.refreshInstallPermissionFlagIfGranted()
-                            vm.refreshBiometricAvailability()
-                            // Coming back to the app is a good moment to notice a new version.
                             vm.checkForUpdates(manual = false)
                         }
-                        // Leaving the app re-arms the lock. It used to stay unlocked for
-                        // the life of the process, so a handed-over phone was open.
                         Lifecycle.Event.ON_STOP -> {
-                            if (!isChangingConfigurations && !ignoreNextStopLock) {
+                            val skipLock = ignoreNextStopLock
+                            ignoreNextStopLock = false
+                            if (!isChangingConfigurations && !skipLock) {
                                 vm.lockNow()
                             }
                         }
@@ -197,6 +189,10 @@ class MainActivity : FragmentActivity() {
                 themeMode = state.themeMode,
                 highContrast = state.highContrast
             ) {
+                PermissionAsks(
+                    signedIn = state.signedIn && state.onboardingComplete && (!state.biometricLock || state.unlocked),
+                    onAskNotifications = { askForNotificationsOnce(fromPrompt = true) }
+                )
                 Surface(color = MaterialTheme.colorScheme.background) {
                     when {
                         state.signedIn && state.biometricLock && !state.unlocked -> {
@@ -395,17 +391,15 @@ class MainActivity : FragmentActivity() {
      * gets the update. A request that cannot be made at all is written to the Diagnostics row
      * rather than closing the app.
      */
-    private fun askForNotificationsOnce() {
+    private fun askForNotificationsOnce(fromPrompt: Boolean = false) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         val granted = ContextCompat.checkSelfPermission(
             this,
             Manifest.permission.POST_NOTIFICATIONS
         ) == android.content.pm.PackageManager.PERMISSION_GRANTED
         if (granted) return
-        // Asked once. A refusal is an answer, and the app does not ask again; turning it on in the
-        // phone's own Settings is what brings it back, and that needs no prompt from here.
         val store = com.arsdportal.data.SecureStore(this)
-        if (store.pushAskedOnce) return
+        if (!fromPrompt && store.pushAskedOnce) return
         store.pushAskedOnce = true
         runCatching {
             ActivityCompat.requestPermissions(

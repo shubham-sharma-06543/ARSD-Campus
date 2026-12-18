@@ -332,7 +332,20 @@ fun NoticesScreen(
                                 isNew -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
                                 else -> MaterialTheme.colorScheme.outlineVariant
                             },
-                            modifier = Modifier.animateContentSize()
+                            modifier = Modifier
+                                .animateContentSize()
+                                .semantics {
+                                    customActions = listOf(
+                                        CustomAccessibilityAction("Open notice") {
+                                            onOpenNotice(notice)
+                                            true
+                                        },
+                                        CustomAccessibilityAction("Share notice") {
+                                            shareNotice()
+                                            true
+                                        }
+                                    )
+                                }
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -403,20 +416,7 @@ fun NoticesScreen(
                                     )
                                 }
                             }
-                            Column(
-                                modifier = Modifier.semantics(mergeDescendants = true) {
-                                    customActions = listOf(
-                                        CustomAccessibilityAction("Open notice") {
-                                            onOpenNotice(notice)
-                                            true
-                                        },
-                                        CustomAccessibilityAction("Share notice") {
-                                            shareNotice()
-                                            true
-                                        }
-                                    )
-                                }
-                            ) {
+                            Column {
                                 Text(
                                     text = notice.title,
                                     style = MaterialTheme.typography.bodyLarge,

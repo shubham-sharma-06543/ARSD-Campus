@@ -44,8 +44,9 @@ enum class PaperCategory(val label: String) {
             val u = raw.trim().trim('\'').uppercase()
             return when {
                 u.contains("PR") || u == "PE" || u.contains("PRACT") -> PRACTICAL
+                u.contains("TH") || u == "TE" || u.contains("THEORY") ||
+                    (u.contains("TE") && u.contains("TU")) -> THEORY
                 u.contains("TU") || u.contains("TUT") -> TUTORIAL
-                u.contains("TH") || u == "TE" || u.contains("THEORY") -> THEORY
                 else -> OTHER
             }
         }

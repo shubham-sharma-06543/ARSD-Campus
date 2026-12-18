@@ -164,7 +164,7 @@ object AttendanceSummary {
             secondaryText = secondary,
             note = note,
             hasAnyClasses = lines.isNotEmpty(),
-            statusPercent = collegeFigures.mapNotNull { line ->
+            statusPercent = lines.mapNotNull { line ->
                 line.percentText.removeSuffix("%").toDoubleOrNull()
             }.minOrNull() ?: if (snapshot.overallHeld > 0) snapshot.overallPercentExact else null
         )

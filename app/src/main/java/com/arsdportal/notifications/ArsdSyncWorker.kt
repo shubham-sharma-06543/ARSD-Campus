@@ -106,8 +106,8 @@ class ArsdSyncWorker(
             ArsdAlerts.notifyShortagesAndDigestIfChanged(ctx, store, snapshot)
         }
         ArsdAlerts.notifyUpcomingExams(ctx, store, store.loadExams())
-        AttendanceWidget.refresh(ctx)
-        NextClassWidget.refresh(ctx)
+        runCatching { AttendanceWidget.refresh(ctx) }
+        runCatching { NextClassWidget.refresh(ctx) }
         return Result.success()
     }
 
@@ -141,10 +141,11 @@ class ArsdSyncWorker(
             recordSyncMinutes: Int,
             shortageAlerts: Boolean,
             examReminders: Boolean,
-            recordNotifications: Boolean = false
+            recordNotifications: Boolean = false,
+            widgetPlaced: Boolean = false
         ): Int? = when {
             recordSyncMinutes > 0 -> recordSyncMinutes
-            shortageAlerts || examReminders || recordNotifications -> ALERT_CHECK_MINUTES
+            shortageAlerts || examReminders || recordNotifications || widgetPlaced -> ALERT_CHECK_MINUTES
             else -> null
         }
 
@@ -157,7 +158,8 @@ class ArsdSyncWorker(
                 recordSyncMinutes = store?.recordSyncMinutes ?: 0,
                 shortageAlerts = store?.shortageAlerts ?: false,
                 examReminders = store?.examReminders ?: false,
-                recordNotifications = store?.recordNotifications ?: false
+                recordNotifications = store?.recordNotifications ?: false,
+                widgetPlaced = hasHomeScreenWidget(context.applicationContext)
             )
             if (minutes == null) {
                 runCatching { wm.cancelUniqueWork(WORK_NAME) }

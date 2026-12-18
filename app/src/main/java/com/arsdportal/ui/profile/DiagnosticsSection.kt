@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -225,8 +226,15 @@ internal fun AnnouncementLine(text: String) {
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 20.dp)
-            .padding(top = 4.dp)
-            .semantics { liveRegion = LiveRegionMode.Polite }
+            .then(
+                if (text.isNotBlank()) {
+                    Modifier
+                        .heightIn(min = 20.dp)
+                        .padding(top = 4.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite }
+                } else {
+                    Modifier.clearAndSetSemantics {}
+                }
+            )
     )
 }

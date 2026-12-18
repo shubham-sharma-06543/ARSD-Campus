@@ -20,6 +20,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -56,14 +57,21 @@ internal fun SlotEditorDialog(
     val is24Hour = android.text.format.DateFormat.is24HourFormat(context)
     // What the student typed is kept across a rotation: a half-filled slot is work in progress,
     // and turning the phone should not empty it.
-    var day by rememberSaveable(existing?.id, initialDay) { mutableIntStateOf(initialDay) }
+    var day by rememberSaveable(existing?.id, initialDay) { mutableIntStateOf(initialDay.coerceIn(1, 7)) }
     var subject by rememberSaveable(existing?.id) { mutableStateOf(existing?.subject ?: "") }
     var start by rememberSaveable(existing?.id) { mutableStateOf(existing?.start ?: "09:30") }
     var end by rememberSaveable(existing?.id) { mutableStateOf(existing?.end ?: "10:30") }
     var room by rememberSaveable(existing?.id) { mutableStateOf(existing?.room ?: "") }
     var teacher by rememberSaveable(existing?.id) { mutableStateOf(existing?.teacher ?: "") }
     var classType by rememberSaveable(existing?.id) { mutableStateOf(existing?.type ?: "Theory") }
-    var error by remember(existing?.id) { mutableStateOf<String?>(null) }
+    var error by rememberSaveable(existing?.id) { mutableStateOf<String?>(null) }
+    var activeTimePicker by remember { mutableStateOf<TimePickerDialog?>(null) }
+    DisposableEffect(Unit) {
+        onDispose {
+            activeTimePicker?.dismiss()
+            activeTimePicker = null
+        }
+    }
     var subjectMenuOpen by rememberSaveable { mutableStateOf(false) }
     var periodMenuOpen by rememberSaveable { mutableStateOf(false) }
     var editorDayMenuOpen by rememberSaveable { mutableStateOf(false) }
@@ -176,7 +184,9 @@ internal fun SlotEditorDialog(
                     OutlinedButton(
                         onClick = {
                             val curMin = TimetableCodec.minutes(start).takeIf { it >= 0 } ?: (9 * 60 + 30)
-                            TimePickerDialog(
+                            activeTimePicker?.dismiss()
+                            lateinit var dlg: TimePickerDialog
+                            dlg = TimePickerDialog(
                                 context,
                                 { _, h, m ->
                                     start = TimetableCodec.format24(h * 60 + m)
@@ -189,7 +199,11 @@ internal fun SlotEditorDialog(
                                 curMin / 60,
                                 curMin % 60,
                                 is24Hour
-                            ).show()
+                            ).apply {
+                                setOnDismissListener { if (activeTimePicker === dlg) activeTimePicker = null }
+                            }
+                            activeTimePicker = dlg
+                            dlg.show()
                         },
                         modifier = Modifier
                             .weight(1f, fill = true)
@@ -200,7 +214,9 @@ internal fun SlotEditorDialog(
                     OutlinedButton(
                         onClick = {
                             val curMin = TimetableCodec.minutes(end).takeIf { it >= 0 } ?: (10 * 60 + 30)
-                            TimePickerDialog(
+                            activeTimePicker?.dismiss()
+                            lateinit var dlg: TimePickerDialog
+                            dlg = TimePickerDialog(
                                 context,
                                 { _, h, m ->
                                     end = TimetableCodec.format24(h * 60 + m)
@@ -209,7 +225,11 @@ internal fun SlotEditorDialog(
                                 curMin / 60,
                                 curMin % 60,
                                 is24Hour
-                            ).show()
+                            ).apply {
+                                setOnDismissListener { if (activeTimePicker === dlg) activeTimePicker = null }
+                            }
+                            activeTimePicker = dlg
+                            dlg.show()
                         },
                         modifier = Modifier
                             .weight(1f, fill = true)
@@ -240,7 +260,8 @@ internal fun SlotEditorDialog(
                     Text(
                         text = "Overlaps with ${overlappingSlot.subject} (${TimetableCodec.formatRange(overlappingSlot, is24Hour)})",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     )
                 }
 
@@ -288,7 +309,7 @@ internal fun SlotEditorDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 CompactDropdownSelector(
-                    activeLabel = TimetableCodec.dayNames[day - 1],
+                    activeLabel = TimetableCodec.dayNames.getOrElse(day - 1) { TimetableCodec.dayNames.first() },
                     options = TimetableCodec.dayNames.mapIndexed { idx, name -> (idx + 1) to name },
                     selectedKey = day,
                     onSelect = { day = it },

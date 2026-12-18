@@ -350,12 +350,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     @Volatile private var pyqJob: Job? = null
     @Volatile private var syllabiJob: Job? = null
     @Volatile private var deptTimetablesJob: Job? = null
+    @Volatile private var scholarshipsJob: Job? = null
+    @Volatile private var calendarJob: Job? = null
+    @Volatile private var eventsJob: Job? = null
+    @Volatile private var helpDeskJob: Job? = null
+    @Volatile private var societiesJob: Job? = null
+    @Volatile private var departmentsJob: Job? = null
+    @Volatile private var qbankJob: Job? = null
+    @Volatile private var studyOpenJob: Job? = null
     @Volatile private var updateCheckJob: Job? = null
     @Volatile private var updateDownloadJob: Job? = null
     @Volatile private var activeDownloadCancelToken: AtomicBoolean? = null
     @Volatile private var manualUpdateRequested = false
     @Volatile private var pendingBiometricToggle: Boolean? = null
     @Volatile private var pendingTimetableImport: String? = null
+    private val accountEpoch = java.util.concurrent.atomic.AtomicLong(0L)
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
     /** When the public pages were last read because the app came to the front. */
@@ -420,9 +429,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         ExamsRepository.init(app)
-        // A quiet, off-thread word to the push endpoint about where this phone is. Failure changes
-        // nothing a student sees: every post is in the app either way.
-        runCatching { PushRegistration.start(app, store) }
+        if (initialSignedIn) {
+            runCatching { PushRegistration.start(app, store) }
+        }
         if (store.biometricLock && !biometricAvailable) {
             store.biometricLock = false
         }
@@ -460,6 +469,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val file = path?.let { File(it) }?.takeIf { it.exists() && it.length() > 0L }
             if (file == null || AppUpdater.compareVersions(info.versionName, BuildConfig.VERSION_NAME) <= 0) {
                 store.pendingUpdateJson = ""
+                if (file != null) runCatching { file.delete() }
                 return@runCatching null
             }
             base.copy(
@@ -772,8 +782,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun activePortalCookies(): String = repo.activeCookies()
 
     fun loadScholarships(force: Boolean = false) {
-        if (_state.value.scholarshipsLoading) return
-        viewModelScope.launch {
+        if (!force && (scholarshipsJob?.isActive == true || _state.value.scholarshipsLoading)) return
+        if (force) scholarshipsJob?.cancel()
+        lateinit var launched: Job
+        launched = viewModelScope.launch {
             _state.update { it.copy(scholarshipsLoading = true) }
             try {
                 val fetched = repo.fetchScholarships(force = force)
@@ -798,14 +810,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             } finally {
-                _state.update { it.copy(scholarshipsLoading = false) }
+                if (scholarshipsJob === launched) {
+                    _state.update { it.copy(scholarshipsLoading = false) }
+                }
             }
         }
+        scholarshipsJob = launched
     }
 
     fun loadCalendar(force: Boolean = false) {
-        if (_state.value.calendarLoading) return
-        viewModelScope.launch {
+        if (!force && (calendarJob?.isActive == true || _state.value.calendarLoading)) return
+        if (force) calendarJob?.cancel()
+        lateinit var launched: Job
+        launched = viewModelScope.launch {
             _state.update { it.copy(calendarLoading = true) }
             try {
                 val fetched = repo.fetchCalendar(force = force)
@@ -830,49 +847,58 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             } finally {
-                _state.update { it.copy(calendarLoading = false) }
+                if (calendarJob === launched) {
+                    _state.update { it.copy(calendarLoading = false) }
+                }
             }
         }
+        calendarJob = launched
     }
 
-    /**
-     * Reads the channel feed. The file carries two channels: the app's own, which every student
-     * sees, and the college's first-year batch channel, which is gated by year where it is shown.
-     * So the file is read for every student and nothing here is hidden by the batch: gating the
-     * whole read is what left a second- or third-year student on an empty Updates tab while the
-     * app's own channel had posts for them.
-     *
-     * It is read from the saved copy first, so a student with no network still sees the posts that
-     * were already read, with the line saying when they were fetched.
-     */
     fun loadFeed(force: Boolean = false) {
         if (!force && (_state.value.feedLoading || _state.value.feed != null)) return
         if (force) feedJob?.cancel()
-        feedJob = viewModelScope.launch {
+        lateinit var launched: Job
+        launched = viewModelScope.launch {
             _state.update { it.copy(feedLoading = true) }
-            val cached = CollegeFeedRepository.readCached(getApplication())
-            if (cached != null && _state.value.feed == null) {
-                _state.update {
-                    it.copy(
-                        feed = cached,
-                        feedFetchedAt = CollegeFeedRepository.cachedAtMillis(getApplication())
-                    )
+            try {
+                val cached = CollegeFeedRepository.readCached(getApplication())
+                if (cached != null && _state.value.feed == null) {
+                    _state.update {
+                        it.copy(
+                            feed = cached,
+                            feedFetchedAt = CollegeFeedRepository.cachedAtMillis(getApplication())
+                        )
+                    }
+                }
+                val read = try {
+                    CollegeFeedRepository.refresh(getApplication())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
+                when (read) {
+                    is FeedRead.Read -> _state.update {
+                        it.copy(feed = read.feed, feedProblem = null, feedFetchedAt = System.currentTimeMillis())
+                    }
+                    is FeedRead.Unreadable -> _state.update { it.copy(feedProblem = read.reason) }
+                    null -> _state.update { it.copy(feedProblem = "The channel could not be read just now.") }
+                }
+            } finally {
+                if (feedJob === launched) {
+                    _state.update { it.copy(feedLoading = false) }
                 }
             }
-            when (val read = runCatching { CollegeFeedRepository.refresh(getApplication()) }.getOrNull()) {
-                is FeedRead.Read -> _state.update {
-                    it.copy(feed = read.feed, feedProblem = null, feedFetchedAt = System.currentTimeMillis())
-                }
-                is FeedRead.Unreadable -> _state.update { it.copy(feedProblem = read.reason) }
-                null -> _state.update { it.copy(feedProblem = "The channel could not be read just now.") }
-            }
-            _state.update { it.copy(feedLoading = false) }
         }
+        feedJob = launched
     }
 
     fun loadEvents(force: Boolean = false) {
-        if (_state.value.eventsLoading) return
-        viewModelScope.launch {
+        if (!force && (eventsJob?.isActive == true || _state.value.eventsLoading)) return
+        if (force) eventsJob?.cancel()
+        lateinit var launched: Job
+        launched = viewModelScope.launch {
             _state.update { it.copy(eventsLoading = true) }
             try {
                 val fetched = repo.fetchEvents(force = force)
@@ -897,14 +923,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             } finally {
-                _state.update { it.copy(eventsLoading = false) }
+                if (eventsJob === launched) {
+                    _state.update { it.copy(eventsLoading = false) }
+                }
             }
         }
+        eventsJob = launched
     }
 
     fun loadHelpDesk(force: Boolean = false) {
-        if (_state.value.helpDeskLoading) return
-        viewModelScope.launch {
+        if (!force && (helpDeskJob?.isActive == true || _state.value.helpDeskLoading)) return
+        if (force) helpDeskJob?.cancel()
+        lateinit var launched: Job
+        launched = viewModelScope.launch {
             _state.update { it.copy(helpDeskLoading = true) }
             try {
                 val fetched = repo.fetchHelpDesk(force = force)
@@ -929,15 +960,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             } finally {
-                _state.update { it.copy(helpDeskLoading = false) }
+                if (helpDeskJob === launched) {
+                    _state.update { it.copy(helpDeskLoading = false) }
+                }
             }
         }
+        helpDeskJob = launched
     }
 
     fun loadSyllabi(force: Boolean = false) {
         if (force) syllabiJob?.cancel()
         else if (syllabiJob?.isActive == true || _state.value.syllabiLoading) return
-        syllabiJob = viewModelScope.launch {
+        lateinit var launched: Job
+        launched = viewModelScope.launch {
             _state.update { it.copy(syllabiLoading = true) }
             try {
                 val fetched = repo.fetchSyllabi(force = force)
@@ -962,14 +997,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             } finally {
-                _state.update { it.copy(syllabiLoading = false) }
+                if (syllabiJob === launched) {
+                    _state.update { it.copy(syllabiLoading = false) }
+                }
             }
         }
+        syllabiJob = launched
     }
 
     fun loadSocieties(force: Boolean = false) {
-        if (_state.value.societiesLoading) return
-        viewModelScope.launch {
+        if (!force && (societiesJob?.isActive == true || _state.value.societiesLoading)) return
+        if (force) societiesJob?.cancel()
+        lateinit var launched: Job
+        launched = viewModelScope.launch {
             _state.update { it.copy(societiesLoading = true) }
             try {
                 val fetched = repo.fetchSocieties(force = force)
@@ -994,14 +1034,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             } finally {
-                _state.update { it.copy(societiesLoading = false) }
+                if (societiesJob === launched) {
+                    _state.update { it.copy(societiesLoading = false) }
+                }
             }
         }
+        societiesJob = launched
     }
 
     fun loadDepartments(force: Boolean = false) {
-        if (_state.value.departmentsLoading) return
-        viewModelScope.launch {
+        if (!force && (departmentsJob?.isActive == true || _state.value.departmentsLoading)) return
+        if (force) departmentsJob?.cancel()
+        lateinit var launched: Job
+        launched = viewModelScope.launch {
             _state.update { it.copy(departmentsLoading = true) }
             try {
                 val online = NetworkClient.isOnline(getApplication())
@@ -1028,9 +1073,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             } finally {
-                _state.update { it.copy(departmentsLoading = false) }
+                if (departmentsJob === launched) {
+                    _state.update { it.copy(departmentsLoading = false) }
+                }
             }
         }
+        departmentsJob = launched
     }
 
     private fun defaultStudyQuery(): String {
@@ -1063,7 +1111,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         studyJob?.cancel()
-        studyJob = viewModelScope.launch {
+        lateinit var launched: Job
+        launched = viewModelScope.launch {
+            val epoch = accountEpoch.get()
             _state.update { it.copy(studyQuery = q, studyNotesLoading = true) }
             try {
                 val items = try {
@@ -1073,11 +1123,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 } catch (_: Exception) {
                     emptyList()
                 }
-                _state.update { it.copy(studyNotes = items) }
+                if (accountEpoch.get() == epoch) {
+                    _state.update { it.copy(studyNotes = items) }
+                }
             } finally {
-                _state.update { it.copy(studyNotesLoading = false) }
+                if (studyJob === launched) {
+                    _state.update { it.copy(studyNotesLoading = false) }
+                }
             }
         }
+        studyJob = launched
     }
 
     /**
@@ -1100,15 +1155,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         pyqJob?.cancel()
-        pyqJob = viewModelScope.launch {
+        val epoch = accountEpoch.get()
+        lateinit var launched: Job
+        launched = viewModelScope.launch {
             _state.update { it.copy(pyqLoading = true) }
             val paperNames = (snap.papers.map { it.paperName } + snap.attendance.map { it.paperName })
                 .map { it.trim() }
                 .filter { it.isNotBlank() }
                 .distinct()
-            // A third year student's semester reads "V", and a digits-only read left this at 0,
-            // which means no semester filter at all: papers matched on name alone and could come
-            // from another semester.
             val semester = CourseTimetableEngine.parseSemesterToken(snap.profile.semester) ?: 0
             val result = try {
                 repo.fetchPyqPapers(snap.profile.courseName, paperNames, semester)
@@ -1117,6 +1171,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } catch (_: Exception) {
                 CollegeWebsiteClient.PyqResult.Failed("Could not read the question paper library.")
             }
+            if (accountEpoch.get() != epoch || pyqJob !== launched) return@launch
             when (result) {
                 is CollegeWebsiteClient.PyqResult.Papers -> {
                     store.pyqCache = PyqSource.encodeCache(result.papers)
@@ -1150,23 +1205,33 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
+        pyqJob = launched
     }
 
     fun loadDuQBank() {
-        if (_state.value.qbankLoading) return
-        viewModelScope.launch {
+        if (qbankJob?.isActive == true || _state.value.qbankLoading) return
+        val epoch = accountEpoch.get()
+        lateinit var launched: Job
+        launched = viewModelScope.launch {
             _state.update { it.copy(qbankLoading = true) }
             try {
-                val items = runCatching { repo.fetchLatestDuQBank() }.getOrElse { emptyList() }
-                // The university question bank lists every paper it has ever set, for
-                // every course. Showing that whole list put other students' papers in
-                // front of him, so the list is cut down to the papers he is actually
-                // registered for via strict QBankMatcher equality.
-                _state.update { it.copy(qbankItems = papersThatAreHis(items)) }
+                val items = try {
+                    repo.fetchLatestDuQBank()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    emptyList()
+                }
+                if (accountEpoch.get() == epoch) {
+                    _state.update { it.copy(qbankItems = papersThatAreHis(items)) }
+                }
             } finally {
-                _state.update { it.copy(qbankLoading = false) }
+                if (qbankJob === launched) {
+                    _state.update { it.copy(qbankLoading = false) }
+                }
             }
         }
+        qbankJob = launched
     }
 
     /** Student's papers normalized cleanly for strict QBankMatcher matching. */
@@ -1199,9 +1264,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun openStudyNote(note: StudyNoteItem) {
-        viewModelScope.launch {
+        val epoch = accountEpoch.get()
+        studyOpenJob?.cancel()
+        studyOpenJob = viewModelScope.launch {
             showTransient("Opening ${note.title.take(32)}...")
-            val pdfUrl = runCatching { repo.resolveStudyNotePdf(note.detailUrl) }.getOrNull()
+            val pdfUrl = try {
+                repo.resolveStudyNotePdf(note.detailUrl)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            if (accountEpoch.get() != epoch || !_state.value.signedIn) return@launch
             if (!pdfUrl.isNullOrBlank()) {
                 openDocument(
                     title = note.title,
@@ -1217,9 +1291,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun openQBankPaper(item: QuestionPaperItem) {
-        viewModelScope.launch {
+        val epoch = accountEpoch.get()
+        studyOpenJob?.cancel()
+        studyOpenJob = viewModelScope.launch {
             showTransient("Opening ${item.upc.ifBlank { "PYQ" }}...")
-            val pdfUrl = runCatching { repo.resolveQBankPdf(item.detailUrl) }.getOrNull()
+            val pdfUrl = try {
+                repo.resolveQBankPdf(item.detailUrl)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            if (accountEpoch.get() != epoch || !_state.value.signedIn) return@launch
             if (!pdfUrl.isNullOrBlank()) {
                 openDocument(
                     title = item.title,
@@ -1304,6 +1387,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         loginJob = viewModelScope.launch {
+            val prevRoll = _state.value.snapshot?.profile?.collegeRoll?.trim().orEmpty()
+            val epoch = accountEpoch.incrementAndGet()
             _state.update {
                 it.copy(
                     loginBusy = true,
@@ -1316,9 +1401,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val snap = repo.signIn(cleanRoll, cleanName, password) { stage ->
                     _state.update { it.copy(loginStage = stage) }
                 }
+                val newRoll = snap.profile.collegeRoll.trim().ifBlank { cleanRoll }
+                val switchedAccount = prevRoll.isNotBlank() && !prevRoll.equals(newRoll, ignoreCase = true)
+                if (switchedAccount) {
+                    store.timetableJson = ""
+                    store.saveExams(ExamResult())
+                    store.saveAutoTimetable(AutoTimetableResult())
+                    store.pyqCache = ""
+                    store.pyqCacheAt = 0L
+                    store.lastShortageSignature = ""
+                    store.lastExamReminderSignature = ""
+                    store.lastWeeklyDigestAt = 0L
+                    store.teacherDirectory = ""
+                    store.teacherDirectoryAt = 0L
+                    com.arsdportal.data.ProfileImages.forget(getApplication())
+                }
                 val firstLogin = !store.firstLoginWelcomeShown
-                _state.update {
-                    it.copy(
+                _state.update { cur ->
+                    cur.copy(
                         onboardingComplete = true,
                         showFirstLoginWelcome = firstLogin,
                         loginBusy = false,
@@ -1332,6 +1432,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         savedName = if (store.rememberIdentity) cleanName else "",
                         unlocked = true,
                         snapshot = snap,
+                        hasPhoto = if (switchedAccount) false else cur.hasPhoto,
+                        hasSignature = if (switchedAccount) false else cur.hasSignature,
+                        classes = if (switchedAccount) emptyList() else cur.classes,
+                        exams = if (switchedAccount) null else cur.exams,
+                        autoTimetable = if (switchedAccount) null else cur.autoTimetable,
+                        pyqPapers = if (switchedAccount) emptyList() else cur.pyqPapers,
+                        pyqCourseLabel = if (switchedAccount) "" else cur.pyqCourseLabel,
+                        pyqMessage = if (switchedAccount) null else cur.pyqMessage,
+                        qbankItems = if (switchedAccount) emptyList() else cur.qbankItems,
+                        studyNotes = if (switchedAccount) emptyList() else cur.studyNotes,
+                        studyQuery = if (switchedAccount) "" else cur.studyQuery,
                         freshness = DataFreshness.FRESH,
                         syncError = null,
                         backStack = listOf(AppRoute.Home)
@@ -1342,11 +1453,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching { PushRegistration.start(getApplication(), store) }
                 launch {
                     ProfileImages.refresh(getApplication(), snap.profile.collegeRoll)
-                    _state.update {
-                        it.copy(
-                            hasPhoto = ProfileImages.has(getApplication(), signature = false),
-                            hasSignature = ProfileImages.has(getApplication(), signature = true)
-                        )
+                    if (accountEpoch.get() == epoch && _state.value.signedIn) {
+                        _state.update {
+                            it.copy(
+                                hasPhoto = ProfileImages.has(getApplication(), signature = false),
+                                hasSignature = ProfileImages.has(getApplication(), signature = true)
+                            )
+                        }
                     }
                 }
                 loadFeed(force = false)
@@ -1432,7 +1545,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun signOut() {
-        showTransient("Signed out. Saved portal data has been cleared from this phone.")
+        accountEpoch.incrementAndGet()
         pendingBiometricToggle = null
         pendingTimetableImport = null
         loginJob?.cancel()
@@ -1445,49 +1558,57 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         pyqJob?.cancel()
         syllabiJob?.cancel()
         deptTimetablesJob?.cancel()
+        scholarshipsJob?.cancel()
+        calendarJob?.cancel()
+        eventsJob?.cancel()
+        helpDeskJob?.cancel()
+        societiesJob?.cancel()
+        departmentsJob?.cancel()
+        qbankJob?.cancel()
+        studyOpenJob?.cancel()
+
+        val app = getApplication<Application>()
+        store.clearAccountData()
+        ArsdSyncWorker.cancel(app)
+        ArsdAlerts.cancelAll(app)
+        ChannelPush.resetUnreadCount(app)
+        com.arsdportal.data.CrashLog.clear(app)
+        com.arsdportal.data.ProfileImages.forget(app)
+
+        _state.update { prev ->
+            AppUiState(
+                onboardingComplete = store.disclaimerAccepted && store.acceptedDisclaimerVersion >= LegalContent.CURRENT_LEGAL_VERSION,
+                signedIn = false,
+                savedRoll = if (store.rememberIdentity) store.lastRoll else "",
+                savedName = if (store.rememberIdentity) store.lastName else "",
+                rememberIdentity = store.rememberIdentity,
+                unlocked = true,
+                biometricLock = false,
+                biometricAvailable = biometricAvailable,
+                isOffline = !NetworkClient.isOnline(app),
+                notices = prev.notices,
+                newNoticeIds = prev.newNoticeIds,
+                noticesFetchedAt = prev.noticesFetchedAt,
+                deptTimetables = prev.deptTimetables,
+                events = prev.events,
+                calendarItems = prev.calendarItems,
+                themeMode = store.themeMode,
+                highContrast = store.highContrast,
+                alertsEnabled = store.shortageAlerts,
+                examRemindersEnabled = store.examReminders,
+                updateAlertsEnabled = store.updateAlerts,
+                targetAttendancePercent = store.targetAttendancePercent,
+                recordSyncMinutes = store.recordSyncMinutes,
+                recordNotifications = store.recordNotifications,
+                whatsNew = prev.whatsNew,
+                updateState = prev.updateState,
+                transientMessage = "Signed out. Saved portal data has been cleared from this phone."
+            )
+        }
+        refreshWidgetsAsync()
         viewModelScope.launch {
-            repo.signOut()
-            ArsdSyncWorker.cancel(getApplication())
-            // The notifications already in the tray are about the student who just left, so they
-            // go with the rest of the record instead of staying on the lock screen.
-            ArsdAlerts.cancelAll(getApplication())
-            ChannelPush.resetUnreadCount(getApplication())
-            // The notification token belongs to the student who just left, not to the phone.
-            runCatching { PushRegistration.forget(getApplication(), store) }
-            // Signing out leaves nothing behind that describes this student, including the local
-            // diagnostics: a crash trace can carry a page address with a roll number in it.
-            com.arsdportal.data.CrashLog.clear(getApplication())
-            com.arsdportal.data.ProfileImages.forget(getApplication())
-            _state.update { prev ->
-                AppUiState(
-                    onboardingComplete = store.disclaimerAccepted && store.acceptedDisclaimerVersion >= LegalContent.CURRENT_LEGAL_VERSION,
-                    signedIn = false,
-                    savedRoll = if (store.rememberIdentity) store.lastRoll else "",
-                    savedName = if (store.rememberIdentity) store.lastName else "",
-                    rememberIdentity = store.rememberIdentity,
-                    unlocked = true,
-                    biometricLock = false,
-                    biometricAvailable = biometricAvailable,
-                    isOffline = !NetworkClient.isOnline(getApplication()),
-                    notices = prev.notices,
-                    newNoticeIds = prev.newNoticeIds,
-                    noticesFetchedAt = prev.noticesFetchedAt,
-                    deptTimetables = prev.deptTimetables,
-                    events = prev.events,
-                    calendarItems = prev.calendarItems,
-                    themeMode = store.themeMode,
-                    highContrast = store.highContrast,
-                    alertsEnabled = store.shortageAlerts,
-                    examRemindersEnabled = store.examReminders,
-                    updateAlertsEnabled = store.updateAlerts,
-                    targetAttendancePercent = store.targetAttendancePercent,
-                    recordSyncMinutes = store.recordSyncMinutes,
-                    recordNotifications = store.recordNotifications,
-                    whatsNew = prev.whatsNew,
-                    updateState = prev.updateState
-                )
-            }
-            refreshWidgetsAsync()
+            runCatching { PushRegistration.forget(app, store) }
+            runCatching { repo.signOut() }
         }
     }
 
@@ -1537,6 +1658,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * to the portal again for nothing.
      */
     fun refreshOnOpen() {
+        val cur = _state.value
+        if (!cur.onboardingComplete) return
+        if (cur.signedIn && cur.biometricLock && !cur.unlocked) return
         val now = System.currentTimeMillis()
         if (!OpenRefresh.due(lastPublicReadAt, now)) return
         lastPublicReadAt = now
@@ -1599,17 +1723,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             return
         }
+        val epoch = accountEpoch.get()
         syncJob = viewModelScope.launch {
             val previousSnap = _state.value.snapshot
             _state.update { it.copy(syncing = true, syncStage = "Connecting to portal...", syncError = null) }
-            // The one status channel: a plain line on screen, announced as it changes. Every
-            // refresh control ends up here, so a student never taps and hears nothing. The line
-            // that starts the refresh is announced before this, so it is not stated twice.
-            // The certificate is checked before anything is sent, so a bad certificate is never
-            // mistaken for a wrong password or for being offline.
             val certState = withContext(Dispatchers.IO) { PortalCertificate.check() }
             if (certState == PortalCertificateState.PROBLEM) {
-                repo.clearAuthOnly()
                 _state.update { cur ->
                     cur.copy(
                         syncing = false,
@@ -1625,6 +1744,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val snap = repo.refresh(force = force) { stage ->
                     _state.update { it.copy(syncStage = stage) }
                 }
+                if (accountEpoch.get() != epoch || !_state.value.signedIn) return@launch
                 if (snap != null) {
                     val semChanged = previousSnap != null &&
                         previousSnap.profile.semester.isNotBlank() &&
@@ -1641,6 +1761,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         cur.copy(
                             syncing = false,
                             syncStage = null,
+                            certificateProblem = false,
                             sessionExpired = false,
                             snapshot = snap,
                             freshness = if (force || repo.isSyncNeeded(snap.fetchedAt)) DataFreshness.FRESH else DataFreshness.CACHED,
@@ -1650,21 +1771,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             autoTimetable = if (academicCycleChanged) null else cur.autoTimetable
                         )
                     }
-                    // What actually changed, for the one notification that says so. A sync that
-                    // found nothing reports nothing.
                     val changes = RecordDiff.between(previous = previousSnap, fresh = snap)
                     if (!changes.isEmpty) {
                         ArsdAlerts.notifyRecordChanged(getApplication(), store, changes)
                     }
-                    // The photograph and the signature are fetched from the portal after the
-                    // record, and a student who has uploaded neither keeps the quiet empty state.
                     launch {
                         ProfileImages.refresh(getApplication(), snap.profile.collegeRoll)
-                        _state.update {
-                            it.copy(
-                                hasPhoto = ProfileImages.has(getApplication(), signature = false),
-                                hasSignature = ProfileImages.has(getApplication(), signature = true)
-                            )
+                        if (accountEpoch.get() == epoch && _state.value.signedIn) {
+                            _state.update {
+                                it.copy(
+                                    hasPhoto = ProfileImages.has(getApplication(), signature = false),
+                                    hasSignature = ProfileImages.has(getApplication(), signature = true)
+                                )
+                            }
                         }
                     }
                     refreshWidgetsAsync()
@@ -1687,13 +1806,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     _state.update { it.copy(syncing = false, syncStage = null) }
                 }
             } catch (e: CertificateProblemException) {
-                repo.clearAuthOnly()
                 _state.update { cur ->
                     cur.copy(
                         syncing = false,
                         syncStage = null,
                         certificateProblem = true,
-                        sessionExpired = cur.signedIn,
                         freshness = if (cur.snapshot != null) DataFreshness.CACHED else DataFreshness.FAILED,
                         syncError = com.arsdportal.core.PlainLanguage.forFailure(e)
                     )
@@ -2081,6 +2198,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         pendingBiometricToggle = enabled
     }
 
+    fun hasPendingBiometricToggle(): Boolean = pendingBiometricToggle != null
+
+    fun clearPendingBiometricToggle() {
+        pendingBiometricToggle = null
+    }
+
     fun completePendingBiometricAuth() {
         val toggle = pendingBiometricToggle
         pendingBiometricToggle = null
@@ -2131,7 +2254,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun refreshBiometricAvailability() {
         val available = checkBiometricSupport(getApplication())
-        if (available != _state.value.biometricAvailable) {
+        if (!available && _state.value.biometricLock) {
+            store.biometricLock = false
+            _state.update {
+                it.copy(
+                    biometricAvailable = false,
+                    biometricLock = false,
+                    unlocked = true,
+                    lockMessage = null
+                )
+            }
+        } else if (available != _state.value.biometricAvailable) {
             _state.update { it.copy(biometricAvailable = available) }
         }
     }
@@ -2240,6 +2373,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         store.acceptedDisclaimerVersion = LegalContent.CURRENT_LEGAL_VERSION
         store.acceptedAtMillis = System.currentTimeMillis()
         _state.update { it.copy(onboardingComplete = true) }
+        refreshOnOpen()
+        checkForUpdates(manual = false)
     }
 
     fun dismissFirstLoginWelcome(openAbout: Boolean = false) {
@@ -2262,6 +2397,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun checkForUpdates(manual: Boolean = true) {
+        if (!manual && !_state.value.onboardingComplete) return
+        if (!manual && _state.value.signedIn && _state.value.biometricLock && !_state.value.unlocked) return
         if (updateCheckJob?.isActive == true) {
             if (manual) manualUpdateRequested = true
             return
@@ -2325,7 +2462,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                                 // the old one must not keep this prompt on the release page.
                                 manualInstallNeeded = if (sameRelease) cur.updateState.manualInstallNeeded else false,
                                 manualInstallReason = if (sameRelease) cur.updateState.manualInstallReason else null,
-                                showDialog = if (showInteractive) true else !silenced,
+                                showDialog = when {
+                                    showInteractive -> true
+                                    cur.updateState.downloading || cur.updateState.installing -> true
+                                    sameRelease && cur.updateState.showDialog -> true
+                                    else -> !silenced
+                                },
                                 error = null
                             )
                         )
@@ -2423,8 +2565,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val cancelToken = AtomicBoolean(false)
         activeDownloadCancelToken = cancelToken
         UpdateInstallState.reset()
-        CrashLog.recordStep(app, "download-start", "v${info.versionName} ${info.apkFileName}")
         updateDownloadJob = viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                CrashLog.recordStep(app, "download-start", "v${info.versionName} ${info.apkFileName}")
+            }
             if (previousJob != null) {
                 runCatching { previousJob.cancelAndJoin() }
             }
@@ -2524,8 +2668,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         )
                     )
                 }
+            } catch (e: com.arsdportal.data.UpdateActionException) {
+                withContext(Dispatchers.IO) { CrashLog.recordStep(app, "download-failed", e.toString()) }
+                if (e.discardApk) {
+                    withContext(Dispatchers.IO) { UpdateInstallState.cleanPendingApk(app) }
+                }
+                _state.update { cur ->
+                    val us = cur.updateState
+                    cur.copy(
+                        updateState = us.copy(
+                            downloading = false,
+                            installing = false,
+                            downloadedApkPath = if (e.discardApk) null else us.downloadedApkPath,
+                            manualInstallNeeded = e.manualInstall || us.manualInstallNeeded,
+                            manualInstallReason = if (e.manualInstall) e.message else us.manualInstallReason,
+                            error = if (e.manualInstall) null else e.message,
+                            stage = if (e.manualInstall) UpdateStage.ReadyToInstall else UpdateStage.Failed,
+                            failedStep = if (e.manualInstall) null else "Download",
+                            speedBytesPerSecond = 0L,
+                            etaSeconds = -1L
+                        )
+                    )
+                }
             } catch (e: Exception) {
-                CrashLog.recordStep(app, "download-failed", e.toString())
+                withContext(Dispatchers.IO) { CrashLog.recordStep(app, "download-failed", e.toString()) }
                 _state.update {
                     it.copy(
                         updateState = it.updateState.copy(
@@ -2540,10 +2706,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             } catch (t: Throwable) {
-                // Nothing in this flow may close the app. A failure that is not an Exception is
-                // written down and shown in the dialog as an honest message instead.
-                CrashLog.recordStep(app, "download-crashed", t.toString())
-                runCatching { CrashLog.record(app, Thread.currentThread(), t) }
+                withContext(Dispatchers.IO) {
+                    CrashLog.recordStep(app, "download-crashed", t.toString())
+                    runCatching { CrashLog.record(app, Thread.currentThread(), t) }
+                }
                 _state.update {
                     it.copy(
                         updateState = it.updateState.copy(
@@ -2628,14 +2794,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 )
             )
         }
-        when (val result = runCatching { AppUpdater.launchApkInstaller(app, apkFile) }
-            .getOrElse { error ->
-                CrashLog.recordStep(app, "install-launch", error.toString())
-                InstallLaunchResult.Failed(
-                    error.message?.takeIf { it.isNotBlank() }
-                        ?: "The installer could not be started. Tap Install again."
-                )
-            }) {
+        val launchResult = try {
+            AppUpdater.launchApkInstaller(app, apkFile)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (error: Exception) {
+            withContext(Dispatchers.IO) { CrashLog.recordStep(app, "install-launch", error.toString()) }
+            InstallLaunchResult.Failed(
+                error.message?.takeIf { it.isNotBlank() }
+                    ?: "The installer could not be started. Tap Install again."
+            )
+        }
+        when (launchResult) {
             InstallLaunchResult.Launched -> {
                 persistPendingUpdate(info, apkFile.absolutePath, needsPerm = false)
                 _state.update {
@@ -2671,7 +2841,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         updateState = it.updateState.copy(
                             needsInstallPermission = false,
                             installing = false,
-                            error = result.message,
+                            error = launchResult.message,
                             stage = UpdateStage.Failed,
                             failedStep = "Install"
                         )

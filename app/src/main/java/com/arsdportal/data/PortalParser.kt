@@ -106,8 +106,38 @@ object PortalParser {
             }
             rawRows.add(RawRow(parsed, cells.all { it.tagName().equals("th", ignoreCase = true) }))
         }
-        val width = rawRows.maxOfOrNull { r -> r.cells.sumOf { it.colspan } } ?: return emptyList()
+        var width = rawRows.maxOfOrNull { r -> r.cells.sumOf { it.colspan } } ?: return emptyList()
         if (width == 0) return emptyList()
+        run {
+            val simHeld = HashMap<Int, Int>()
+            rawRows.forEach { r ->
+                var col = 0
+                var next = 0
+                val simCarry = HashMap<Int, Int>()
+                while (next < r.cells.size) {
+                    val down = simHeld[col]
+                    if (down != null) {
+                        if (down > 1) simCarry[col] = down - 1
+                        col++
+                        continue
+                    }
+                    val c = r.cells[next++]
+                    repeat(c.colspan) {
+                        while (simHeld.containsKey(col)) {
+                            val d = simHeld[col]!!
+                            if (d > 1) simCarry[col] = d - 1
+                            col++
+                        }
+                        if (c.rowspan > 1) simCarry[col] = c.rowspan - 1
+                        col++
+                    }
+                }
+                simHeld.forEach { (k, v) -> if (v > 1 && !simCarry.containsKey(k)) simCarry[k] = v - 1 }
+                if (col > width) width = col
+                simHeld.clear()
+                simHeld.putAll(simCarry)
+            }
+        }
         val held = HashMap<Int, Pair<String, Int>>()
         val out = ArrayList<GridRow>(rawRows.size)
         rawRows.forEach { r ->
@@ -196,6 +226,22 @@ object PortalParser {
         }
         names.forEach { want ->
             val i = header.indexOfFirst { clean(it).contains(want, ignoreCase = true) }
+            if (i >= 0) return i
+        }
+        return -1
+    }
+
+    private fun indexOfWordSafe(header: List<String>, excludeMax: Boolean, vararg names: String): Int {
+        names.forEach { want ->
+            val i = header.indexOfFirst { clean(it).equals(want, ignoreCase = true) }
+            if (i >= 0) return i
+        }
+        names.forEach { want ->
+            val pat = Regex("\\b" + Regex.escape(want) + "\\b", RegexOption.IGNORE_CASE)
+            val i = header.indexOfFirst { h ->
+                val c = clean(h)
+                (!excludeMax || !c.contains("max", ignoreCase = true)) && pat.containsMatchIn(c)
+            }
             if (i >= 0) return i
         }
         return -1
@@ -550,10 +596,10 @@ object PortalParser {
         if (header.isEmpty()) return emptyList()
         val iName = indexOf(header, "PAPER_NAME", "Paper Name")
         val iCode = indexOf(header, "PAPER_ID", "PAPER_CODE", "Paper Code")
-        val iMaxCt = indexOf(header, "Max CT", "Max Test", "Max Class Test", "Max CA")
-        val iCt = indexOf(header, "CT Marks", "Class Test", "Test Marks", "CA Marks", "CT")
-        val iMaxAss = indexOf(header, "Max Ass", "Max Assignment")
-        val iAss = indexOf(header, "Assignment Marks", "Assi Marks", "Ass Marks", "Assignment", "ASSI")
+        val iMaxCt = indexOfWordSafe(header, excludeMax = false, "Max CT", "Max Test", "Max Class Test", "Max CA")
+        val iCt = indexOfWordSafe(header, excludeMax = true, "CT Marks", "Class Test", "Test Marks", "CA Marks", "CT")
+        val iMaxAss = indexOfWordSafe(header, excludeMax = false, "Max Ass", "Max Assignment", "Max ASSI")
+        val iAss = indexOfWordSafe(header, excludeMax = true, "Assignment Marks", "Assi Marks", "Ass Marks", "Assignment", "ASSI")
         if (iName < 0) return emptyList()
 
         return rows.mapNotNull { r ->
