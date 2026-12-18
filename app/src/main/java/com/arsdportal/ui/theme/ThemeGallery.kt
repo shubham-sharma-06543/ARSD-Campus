@@ -29,7 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -238,31 +238,58 @@ fun ThemeModeRow(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
-    Row(
-        modifier = modifier.selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    // Three options stacked, each as wide as the screen, rather than three chips in a row.
+    // A chip cannot shrink its text, so at a large font the row squeezed "Dark" into one letter
+    // per line. A stacked option takes whatever width its words need, at any font size, and its
+    // tick and its label never compete for the same space.
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .selectableGroup(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         ThemeMode.entries.forEach { mode ->
             val selected = mode == themeMode
-            FilterChip(
-                selected = selected,
-                enabled = enabled,
-                onClick = { onSelectThemeMode(mode) },
-                label = {
-                    Text(
-                        text = if (mode == ThemeMode.SYSTEM) "Follow phone" else mode.label,
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                },
-                leadingIcon = if (selected) {
-                    { Icon(Icons.Filled.Check, contentDescription = null, Modifier.size(18.dp)) }
-                } else {
-                    null
-                },
+            val label = if (mode == ThemeMode.SYSTEM) "Follow phone" else mode.label
+            Row(
                 modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .semantics { contentDescription = if (mode == ThemeMode.SYSTEM) "Follow phone" else mode.label }
-            )
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.small)
+                    .selectable(
+                        selected = selected,
+                        enabled = enabled,
+                        role = Role.RadioButton,
+                        onClick = { onSelectThemeMode(mode) }
+                    )
+                    .semantics {
+                        contentDescription = label
+                        stateDescription = if (selected) "Selected" else "Not selected"
+                    }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = if (selected) Icons.Filled.Check else Icons.Outlined.Circle,
+                    contentDescription = null,
+                    tint = if (selected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (enabled) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
 }

@@ -42,10 +42,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -299,7 +295,7 @@ fun HomeScreen(
         modifier = Modifier.fillMaxSize()
     ) {
         LazyColumn(
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxSize()
         ) {
@@ -332,26 +328,13 @@ fun HomeScreen(
                     updatedClock.isNotBlank() -> "Updated $updatedClock"
                     else -> "Not synced yet"
                 }
-                // One short entrance, once, when Home opens. The nodes exist from the first
-                // frame, so a screen reader is not kept waiting by it, and with "remove
-                // animations" on it does not happen at all.
-                var settled by remember { mutableStateOf(false) }
-                LaunchedEffect(Unit) { settled = true }
-                val entrance by animateFloatAsState(
-                    targetValue = if (settled) 1f else 0f,
-                    animationSpec = tween(durationMillis = motionMillis(260)),
-                    label = "heroEntrance"
-                )
-                val rise by animateDpAsState(
-                    targetValue = if (settled) 0.dp else 8.dp,
-                    animationSpec = tween(durationMillis = motionMillis(260)),
-                    label = "heroRise"
-                )
+                // No entrance animation here. It was tried and it was wrong: for the first
+                // frame the card was transparent, which left a blank band a quarter of the
+                // screen tall exactly where the greeting belongs. A greeting is the first thing
+                // a student reads; it arrives visible.
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset(y = rise)
-                        .alpha(entrance)
                         .clip(MaterialTheme.shapes.large)
                         .background(
                             when (hero.pattern) {
