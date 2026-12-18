@@ -84,7 +84,9 @@ fun WellbeingScreen(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "The college describes this counselling as confidential, held in a private room.",
+                        text = "The college describes this counselling as confidential, held in a " +
+                            "private room. The counsellor is ${SupportContent.COUNSELLOR_NAME}. " +
+                            SupportContent.CENTRE_MOTTO,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -110,29 +112,6 @@ fun WellbeingScreen(
                     icon = ArsdIcons.Email,
                     onClick = { openEmail() }
                 )
-            }
-        }
-
-        item(key = "wellbeing_counselling_header") {
-            SectionHeader("Counselling")
-        }
-        item(key = "wellbeing_counselling") {
-            CleanSurfaceCard {
-                Column(Modifier.padding(16.dp)) {
-                    Text(
-                        text = "The centre offers confidential counselling in a private room, and " +
-                            "the college's own page asks students to come with any worry, not only a " +
-                            "diagnosed one. ${SupportContent.CENTRE_MOTTO}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    FactLine("Days", SupportContent.COUNSELLING_DAYS)
-                    FactLine("Time", SupportContent.COUNSELLING_TIME)
-                    FactLine("Room", SupportContent.COUNSELLING_ROOM)
-                    FactLine("Counsellor", SupportContent.COUNSELLOR_NAME)
-                    FactLine("Online sessions", "During examinations and preparation leave, on WhatsApp ${SupportContent.COUNSELLING_WHATSAPP}")
-                }
             }
         }
 
