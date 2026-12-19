@@ -45,7 +45,7 @@ class InstallResultReceiver : BroadcastReceiver() {
                     intent.getParcelableExtra(Intent.EXTRA_INTENT) as? Intent
                 }
                 if (confirm == null) {
-                    UpdateInstallState.reportFailure("The Android installer prompt was unavailable. Tap Install again.")
+                    UpdateInstallState.reportFailure(UpdateCopy.INSTALL_PROMPT_GONE)
                     return
                 }
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -59,14 +59,12 @@ class InstallResultReceiver : BroadcastReceiver() {
                         UpdateInstallState.reportPending()
                         ArsdAlerts.notifyUpdateActionRequired(
                             context = context,
-                            title = "Confirm ARSD Campus update",
-                            body = "Tap to finish installing the downloaded update.",
+                            title = "Confirm the update",
+                            body = "Tap to finish installing the update you downloaded.",
                             confirmIntent = confirm
                         )
                     } else {
-                        UpdateInstallState.reportFailure(
-                            "Tap Install to open the Android update confirmation prompt."
-                        )
+                        UpdateInstallState.reportFailure(UpdateCopy.INSTALL_CONFIRM_NEEDED)
                     }
                 } else {
                     UpdateInstallState.reportPending()
@@ -79,38 +77,34 @@ class InstallResultReceiver : BroadcastReceiver() {
             }
 
             PackageInstaller.STATUS_FAILURE_ABORTED -> {
-                UpdateInstallState.reportFailure("Update installation was cancelled. Tap Install when ready.")
+                UpdateInstallState.reportFailure(UpdateCopy.INSTALL_CANCELLED)
             }
 
             PackageInstaller.STATUS_FAILURE_CONFLICT -> {
                 UpdateInstallState.reportFailure(
-                    "This release cannot install over the app on this phone, because that copy " +
-                        "came from somewhere else. Uninstall the existing app first, or install " +
-                        "this release once from the release page in a browser.",
+                    UpdateCopy.INSTALL_CONFLICT,
                     manualInstall = true
                 )
             }
 
             PackageInstaller.STATUS_FAILURE_STORAGE -> {
-                UpdateInstallState.reportFailure(
-                    "Not enough free storage space to install the update. Free some space, " +
-                        "then tap Install again. The downloaded file is still here."
-                )
+                UpdateInstallState.reportFailure(UpdateCopy.INSTALL_NEEDS_SPACE)
             }
 
             PackageInstaller.STATUS_FAILURE_INVALID,
             PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> {
                 UpdateInstallState.reportFailure(
-                    "This update package is incompatible or corrupted. Try downloading it again.",
+                    UpdateCopy.INSTALL_BAD_FILE,
                     discardApk = true
                 )
             }
 
             else -> {
+                // The system's own explanation is written for a developer. It goes to the
+                // diagnostics row, and the student gets a sentence they can act on.
                 val detail = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty().trim()
-                UpdateInstallState.reportFailure(
-                    detail.ifBlank { "The update could not be installed. Try again." }
-                )
+                if (detail.isNotBlank()) CrashLog.recordStep(context, "install-failed", detail)
+                UpdateInstallState.reportFailure(UpdateCopy.INSTALL_FAILED)
             }
         }
     }

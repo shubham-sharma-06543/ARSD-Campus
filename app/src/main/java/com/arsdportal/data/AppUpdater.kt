@@ -89,7 +89,11 @@ sealed interface UpdateCheckResult {
 }
 
 sealed interface InstallLaunchResult {
-    data object Launched : InstallLaunchResult
+    /**
+     * The install was handed to Android. [silent] is true when no confirmation was requested,
+     * which still leaves Android free to show one when this copy was not installed by the app.
+     */
+    data class Launched(val silent: Boolean) : InstallLaunchResult
     data object NeedsUnknownSourcesPermission : InstallLaunchResult
     data class Failed(val message: String) : InstallLaunchResult
 }
@@ -123,7 +127,11 @@ data class AppUpdateUiState(
     /** The step that stopped, so a failure says where it stopped as well as why. */
     val failedStep: String? = null,
     /** False when the offered release published no SHA-256 for its file. */
-    val checksumPublished: Boolean = true
+    val checksumPublished: Boolean = true,
+    /** Bytes already on disk from a download that the app closing stopped, or 0. */
+    val pausedBytes: Long = 0L,
+    /** True when this phone lets the app install its own update without a confirmation. */
+    val installsItself: Boolean = false
 )
 
 /** Every step an update goes through. The prompt names the step it is on. */
@@ -156,10 +164,7 @@ fun manualInstallNotice(manualInstallNeeded: Boolean, reason: String?): String? 
     if (!manualInstallNeeded) null
     else reason?.takeIf { it.isNotBlank() } ?: MANUAL_INSTALL_FALLBACK_NOTICE
 
-const val MANUAL_INSTALL_FALLBACK_NOTICE: String =
-    "This release cannot install over the app on this phone, because that copy came from " +
-        "somewhere else. Uninstall the existing app first, or install this release once from " +
-        "the release page in a browser."
+const val MANUAL_INSTALL_FALLBACK_NOTICE: String = UpdateCopy.INSTALL_CONFLICT
 
 /**
  * Picks the main button for the update prompt. Kept separate from the screen so it can be tested
@@ -203,7 +208,8 @@ object AppUpdater {
     @Volatile private var cachedReleaseJson: String? = null
 
     suspend fun checkForUpdate(
-        currentVersion: String = BuildConfig.VERSION_NAME
+        currentVersion: String = BuildConfig.VERSION_NAME,
+        context: Context? = null
     ): UpdateCheckResult = withContext(Dispatchers.IO) {
         var lastError: String? = null
         for (attempt in 0..1) {
@@ -215,15 +221,15 @@ object AppUpdater {
                     setRequestProperty("Accept", "application/vnd.github+json")
                     setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
                     setRequestProperty("User-Agent", "ARSD-Campus/${BuildConfig.VERSION_NAME}")
-                    val etag = cachedReleaseEtag
-                    if (!etag.isNullOrBlank() && !cachedReleaseJson.isNullOrBlank()) {
+                    val etag = storedReleaseEtag(context)
+                    if (!etag.isNullOrBlank() && !storedReleaseJson(context).isNullOrBlank()) {
                         setRequestProperty("If-None-Match", etag)
                     }
                 }
                 try {
                     val code = conn.responseCode
                     if (code == 304) {
-                        val cached = cachedReleaseJson
+                        val cached = storedReleaseJson(context)
                         if (!cached.isNullOrBlank()) {
                             return@withContext evaluateReleaseJson(cached, currentVersion)
                         }
@@ -234,25 +240,22 @@ object AppUpdater {
                         // fall back to GitHub's non-API release redirect & asset list.
                         val webFallback = checkViaReleasesRedirect(currentVersion)
                         if (webFallback != null) return@withContext webFallback
-                        return@withContext UpdateCheckResult.Failed(
-                            "Could not check for updates right now. Try again later."
-                        )
+                        return@withContext UpdateCheckResult.Failed(UpdateCopy.CHECK_FAILED)
                     }
                     if (code in 502..504 && attempt == 0) {
                         delay(500L)
                         continue
                     }
                     if (code !in 200..299) {
-                        return@withContext UpdateCheckResult.Failed("Could not check for updates. Try again later.")
+                        return@withContext UpdateCheckResult.Failed(UpdateCopy.CHECK_FAILED)
                     }
                     val raw = conn.inputStream.use { readBoundedText(it, MAX_JSON_BYTES) }
-                        ?: return@withContext UpdateCheckResult.Failed("Could not check for updates. Try again later.")
+                        ?: return@withContext UpdateCheckResult.Failed(UpdateCopy.CHECK_FAILED)
                     if (!raw.trimStart().startsWith("{")) {
-                        return@withContext UpdateCheckResult.Failed("Could not check for updates. Try again later.")
+                        return@withContext UpdateCheckResult.Failed(UpdateCopy.CHECK_FAILED)
                     }
                     conn.getHeaderField("ETag")?.trim()?.takeIf { it.isNotBlank() }?.let { etag ->
-                        cachedReleaseEtag = etag
-                        cachedReleaseJson = raw
+                        rememberReleaseResponse(context, etag, raw)
                     }
                     return@withContext evaluateReleaseJson(raw, currentVersion)
                 } finally {
@@ -261,17 +264,27 @@ object AppUpdater {
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                lastError = "Could not check for updates. Try again later."
+                lastError = UpdateCopy.CHECK_FAILED
                 if (attempt == 0) delay(500L)
             }
         }
         checkViaReleasesRedirect(currentVersion)?.let { return@withContext it }
-        UpdateCheckResult.Failed(lastError ?: "Could not check for updates. Try again later.")
+        UpdateCheckResult.Failed(lastError ?: UpdateCopy.CHECK_FAILED)
     }
 
     private fun evaluateReleaseJson(raw: String, currentVersion: String): UpdateCheckResult {
+        val release = runCatching { JSONObject(raw) }.getOrNull()
+            ?: return UpdateCheckResult.Failed(UpdateCopy.CHECK_FAILED)
+        // A tag this cannot read has to say so. Reporting "up to date" here is exactly how a
+        // release with an unexpected tag name would stop every future update in silence.
         var info = parseReleaseJson(raw)
-            ?: return UpdateCheckResult.Failed("The newest version has nothing to download yet.")
+            ?: return UpdateCheckResult.Failed(
+                if (UpdateVersions.normalize(release.optString("tag_name")).isBlank()) {
+                    UpdateCopy.UNREADABLE_RELEASE
+                } else {
+                    UpdateCopy.NO_FILE_YET
+                }
+            )
         if (info.apkSha256.isNullOrBlank()) {
             val shaUrl = findChecksumAssetUrl(raw)
             if (!shaUrl.isNullOrBlank()) {
@@ -351,7 +364,9 @@ object AppUpdater {
             tagName = tagName,
             versionName = versionName,
             releaseTitle = "ARSD Campus $tagName",
-            changelog = "Bug fixes, stability improvements, and latest campus enhancements.",
+            // No release notes are read on this path, and making some up would put invented words
+            // under "what changed". The app's own change list fills this in instead.
+            changelog = "",
             publishedDate = "",
             htmlUrl = "$RELEASES_URL/tag/$tagName",
             apkDownloadUrl = chosen.first,
@@ -389,22 +404,27 @@ object AppUpdater {
         onStage: (UpdateStage) -> Unit = {}
     ): File = withContext(Dispatchers.IO) {
         val dir = File(cacheDir, "updates").apply { if (!exists()) mkdirs() }
-        val baseName = info.apkFileName.replace(Regex("[^A-Za-z0-9._-]"), "_")
-            .ifBlank { "arsd-campus.apk" }
-        val verTag = normalizeVersionString(info.versionName).replace(Regex("[^A-Za-z0-9._-]"), "_")
-        val safeName = if (verTag.isNotBlank() && !baseName.contains(verTag)) "v${verTag}_$baseName" else baseName
+        val safeName = downloadName(info)
         val finalFile = File(dir, safeName)
         val partFile = File(dir, "$safeName.part")
         val metaFile = File(dir, "$safeName.part.meta")
 
         // A download that cannot fit is stopped before it starts, with a number the student can
         // act on, instead of failing halfway with a vague storage error.
-        val neededBytes = if (info.apkSizeBytes > 0L) info.apkSizeBytes + 4L * 1024L * 1024L else 0L
+        // The file is kept here and then handed to the system installer, which keeps its own
+        // copy while it works. A phone with room for only one copy used to download the whole
+        // file and then fail at the install, so both copies are counted before anything starts.
+        val neededBytes = if (info.apkSizeBytes > 0L) {
+            info.apkSizeBytes * 2L + 8L * 1024L * 1024L
+        } else {
+            0L
+        }
         if (neededBytes > 0L && dir.usableSpace in 1 until neededBytes) {
             throw UpdateActionException(
-                "Not enough free space to download this update. It needs about " +
-                    "${formatSize(neededBytes)} and this phone has ${formatSize(dir.usableSpace)} free. " +
-                    "Free some space, then tap Try again."
+                UpdateCopy.needsSpaceForDownload(
+                    formatSize(neededBytes),
+                    formatSize(dir.usableSpace)
+                )
             )
         }
         onStage(UpdateStage.Downloading)
@@ -452,8 +472,9 @@ object AppUpdater {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: InterruptedException) {
-                partFile.delete()
-                metaFile.delete()
+                // Stopped on purpose rather than failed. The part file and the record of which
+                // file it came from stay on disk, so the next tap carries on from here instead of
+                // pulling the whole update again over a slow campus connection.
                 throw e
             } catch (e: UpdateActionException) {
                 if (e.discardApk) {
@@ -550,13 +571,13 @@ object AppUpdater {
                 if (code == 429 || code == 503) {
                     val waitSeconds = conn.getHeaderField("Retry-After")?.trim()?.toLongOrNull()
                     throw UpdateActionException(
-                        "GitHub is limiting downloads right now. Try again in " +
-                            (waitSeconds?.let { "$it seconds" } ?: "a minute") + ".",
+                        waitSeconds?.let { "The download is busy right now. Try again in $it seconds." }
+                            ?: UpdateCopy.DOWNLOAD_BUSY,
                         retryable = false
                     )
                 }
                 if (code !in 200..299) {
-                    throw UpdateActionException("Could not download the update right now. Try again in a moment.", retryable = true)
+                    throw UpdateActionException(UpdateCopy.DOWNLOAD_FAILED, retryable = true)
                 }
 
                 // A 200 answer to a ranged request means the file changed on the server, so the
@@ -577,7 +598,7 @@ object AppUpdater {
                     else -> info.apkSizeBytes
                 }
                 if (expectedTotal > MAX_APK_BYTES) {
-                    throw UpdateActionException("Release APK size exceeds safe limit.")
+                    throw UpdateActionException(UpdateCopy.DOWNLOAD_TOO_BIG)
                 }
                 val etag = conn.getHeaderField("ETag")?.trim()
                 if (!etag.isNullOrBlank()) writeResumeMeta(metaFile, etag)
@@ -596,7 +617,7 @@ object AppUpdater {
                             output.write(buffer, 0, read)
                             totalRead += read
                             if (totalRead > MAX_APK_BYTES) {
-                                throw IllegalStateException("Downloaded APK exceeds safe limit.")
+                                throw IllegalStateException(UpdateCopy.DOWNLOAD_TOO_BIG)
                             }
                             onProgress(totalRead, expectedTotal)
                         }
@@ -606,8 +627,7 @@ object AppUpdater {
 
                 if (expectedTotal > 0L && totalRead != expectedTotal) {
                     throw UpdateActionException(
-                        "The download stopped at ${formatSize(totalRead)} of " +
-                            "${formatSize(expectedTotal)}. Tap Try again to carry on from there.",
+                        UpdateCopy.stoppedAt(formatSize(totalRead), formatSize(expectedTotal)),
                         retryable = true
                     )
                 }
@@ -630,7 +650,7 @@ object AppUpdater {
 
     private fun verifyApkFile(context: Context, apkFile: File, info: AppUpdateInfo) {
         if (!apkFile.exists() || apkFile.length() < 4L) {
-            throw UpdateActionException("Downloaded file is missing or empty.", discardApk = true)
+            throw UpdateActionException(UpdateCopy.DOWNLOAD_NOT_A_FILE, discardApk = true)
         }
         val header = ByteArray(4)
         val headerRead = apkFile.inputStream().use { it.read(header) }
@@ -641,7 +661,7 @@ object AppUpdater {
             header[3] != 0x04.toByte()
         ) {
             apkFile.delete()
-            throw UpdateActionException("Downloaded file is not a valid Android APK archive.", discardApk = true)
+            throw UpdateActionException(UpdateCopy.DOWNLOAD_NOT_A_FILE, discardApk = true)
         }
 
         val expectedSha = info.apkSha256?.trim()?.lowercase(Locale.US)
@@ -658,22 +678,18 @@ object AppUpdater {
             val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
             if (actualSha != expectedSha) {
                 apkFile.delete()
-                throw UpdateActionException(
-                    "The downloaded file does not match the SHA-256 published for this release, " +
-                        "so it was deleted and nothing was installed. Try the download again.",
-                    discardApk = true
-                )
+                throw UpdateActionException(UpdateCopy.DOWNLOAD_CHANGED, discardApk = true)
             }
         }
 
         // Verify Android package metadata & signing certificate compatibility when PackageManager parses the archive.
         val pm = context.packageManager
         val archiveInfo = readPackageArchiveInfo(pm, apkFile.absolutePath)
-            ?: throw UpdateActionException("Downloaded APK package metadata could not be read.", discardApk = true)
+            ?: throw UpdateActionException(UpdateCopy.DOWNLOAD_NOT_A_FILE, discardApk = true)
         val pkgName = archiveInfo.packageName
         if (pkgName != "com.arsdportal" && pkgName != context.packageName) {
             apkFile.delete()
-            throw UpdateActionException("Downloaded APK package ($pkgName) does not belong to ARSD Campus.", discardApk = true)
+            throw UpdateActionException(UpdateCopy.DOWNLOAD_WRONG_APP, discardApk = true)
         }
         val expectedVer = normalizeVersionString(info.versionName)
         val archiveVerName = normalizeVersionString(archiveInfo.versionName.orEmpty())
@@ -681,7 +697,7 @@ object AppUpdater {
             compareVersions(archiveVerName, expectedVer) < 0
         ) {
             apkFile.delete()
-            throw UpdateActionException("Downloaded APK is older than release v$expectedVer.", discardApk = true)
+            throw UpdateActionException(UpdateCopy.DOWNLOAD_OLDER, discardApk = true)
         }
 
         val installedInfo = readInstalledPackageInfo(pm, context.packageName)
@@ -699,15 +715,12 @@ object AppUpdater {
                 archiveInfo.versionCode.toLong()
             }
             if (archiveVer < installedVer) {
-                throw UpdateActionException("Downloaded APK is older than the installed version.", discardApk = true)
+                throw UpdateActionException(UpdateCopy.DOWNLOAD_OLDER, discardApk = true)
             }
             val installedCerts = extractSignerDigests(installedInfo)
             val archiveCerts = extractSignerDigests(archiveInfo)
             if (installedCerts.isNotEmpty() && (archiveCerts.isEmpty() || installedCerts != archiveCerts)) {
-                throw UpdateActionException(
-                    "Update signing certificate does not match the installed app. Install via GitHub Releases if switching build types.",
-                    manualInstall = true
-                )
+                throw UpdateActionException(UpdateCopy.INSTALL_CONFLICT, manualInstall = true)
             }
         }
     }
@@ -767,7 +780,7 @@ object AppUpdater {
     suspend fun launchApkInstaller(context: Context, apkFile: File): InstallLaunchResult =
         withContext(Dispatchers.IO) {
             if (!apkFile.exists() || apkFile.length() <= 0L) {
-                return@withContext InstallLaunchResult.Failed("Downloaded APK is no longer available. Download again.")
+                return@withContext InstallLaunchResult.Failed(UpdateCopy.FILE_GONE)
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                 !context.packageManager.canRequestPackageInstalls()
@@ -786,15 +799,13 @@ object AppUpdater {
             var sessionId = -1
             try {
                 val archivePkg = readPackageArchiveInfo(context.packageManager, apkFile.absolutePath)?.packageName
-                val params = PackageInstaller.SessionParams(
-                    PackageInstaller.SessionParams.MODE_FULL_INSTALL
-                ).apply {
-                    setSize(apkFile.length())
-                    if (archivePkg == context.packageName) {
-                        setAppPackageName(context.packageName)
-                    }
-                }
-                sessionId = installer.createSession(params)
+                // Ask for a quiet install wherever this phone allows one. Android still shows its
+                // own confirmation when this copy was not installed by the app, and that answer
+                // arrives as STATUS_PENDING_USER_ACTION, so nothing here depends on guessing.
+                val quiet = UpdateInstall.canAskForSilentInstall(context)
+                sessionId = installer.createSession(
+                    UpdateInstall.sessionParams(context, apkFile.length(), archivePkg)
+                )
                 val activeSession = installer.openSession(sessionId)
                 session = activeSession
                 apkFile.inputStream().use { input ->
@@ -811,7 +822,7 @@ object AppUpdater {
                 activeSession.commit(pending.intentSender)
                 activeSession.close()
                 session = null
-                InstallLaunchResult.Launched
+                InstallLaunchResult.Launched(silent = quiet)
             } catch (e: CancellationException) {
                 runCatching { session?.abandon() }
                 if (sessionId != -1) runCatching { installer.abandonSession(sessionId) }
@@ -819,7 +830,7 @@ object AppUpdater {
             } catch (error: Exception) {
                 runCatching { session?.abandon() }
                 if (sessionId != -1) runCatching { installer.abandonSession(sessionId) }
-                val msg = error.message?.takeIf { it.isNotBlank() } ?: "The update could not be installed."
+                val msg = error.message?.takeIf { it.isNotBlank() } ?: UpdateCopy.INSTALL_FAILED
                 UpdateInstallState.reportFailure(msg)
                 InstallLaunchResult.Failed(msg)
             }
@@ -1037,28 +1048,50 @@ object AppUpdater {
         }
     }.getOrNull()
 
-    internal fun compareVersions(remote: String, current: String): Int {
-        val rParts = parseVersionParts(remote)
-        val cParts = parseVersionParts(current)
-        val maxLen = maxOf(rParts.size, cParts.size)
-        for (i in 0 until maxLen) {
-            val r = rParts.getOrElse(i) { 0 }
-            val c = cParts.getOrElse(i) { 0 }
-            if (r != c) return r.compareTo(c)
-        }
-        return 0
+    internal fun compareVersions(remote: String, current: String): Int =
+        UpdateVersions.compare(remote, current)
+
+    internal fun normalizeVersionString(raw: String): String = UpdateVersions.normalize(raw)
+
+    /**
+     * The name a downloaded file is given. One function, so the download, the restart that
+     * resumes it and the cleanup after it all look for the same file.
+     */
+    internal fun downloadName(info: AppUpdateInfo): String {
+        val baseName = info.apkFileName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .ifBlank { "arsd-campus.apk" }
+        val verTag = UpdateVersions.normalize(info.versionName)
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+        return if (verTag.isNotBlank() && !baseName.contains(verTag)) "v${verTag}_$baseName" else baseName
     }
 
-    internal fun normalizeVersionString(raw: String): String {
-        val stripped = raw.trim().removePrefix("v").removePrefix("V")
-        return stripped.substringBefore('-').substringBefore('+').trim()
-    }
+    /** The half-downloaded file for [info], so a closed app can carry on where it stopped. */
+    fun partFileFor(cacheDir: File, info: AppUpdateInfo): File =
+        File(File(cacheDir, "updates"), downloadName(info) + ".part")
 
-    private fun parseVersionParts(raw: String): List<Int> {
-        val cleaned = normalizeVersionString(raw)
-        if (cleaned.isBlank()) return listOf(0)
-        return cleaned.split('.').map { seg ->
-            seg.filter { it.isDigit() }.toIntOrNull() ?: 0
+    /**
+     * The last release answer is kept on disk as well as in memory. GitHub counts every check
+     * against a limit shared by a whole campus network, and a cold start that cannot ask "has
+     * this changed?" spends one of those for nothing.
+     */
+    private fun storedReleaseEtag(context: Context?): String? =
+        context?.let { runCatching { SecureStore(it).updateReleaseEtag }.getOrNull() }
+            ?.takeIf { it.isNotBlank() }
+            ?: cachedReleaseEtag
+
+    private fun storedReleaseJson(context: Context?): String? =
+        context?.let { runCatching { SecureStore(it).updateReleaseJson }.getOrNull() }
+            ?.takeIf { it.isNotBlank() }
+            ?: cachedReleaseJson
+
+    private fun rememberReleaseResponse(context: Context?, etag: String, json: String) {
+        cachedReleaseEtag = etag
+        cachedReleaseJson = json
+        if (context == null) return
+        runCatching {
+            val store = SecureStore(context)
+            store.updateReleaseEtag = etag
+            store.updateReleaseJson = json
         }
     }
 
