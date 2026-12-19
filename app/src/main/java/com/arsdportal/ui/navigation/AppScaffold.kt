@@ -1,5 +1,7 @@
 package com.arsdportal.ui.navigation
 
+import com.arsdportal.ui.theme.ArsdIcons
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
@@ -15,24 +17,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.outlined.AccountBalance
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.DateRange
-import androidx.compose.material.icons.outlined.Email
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenu
@@ -64,7 +48,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -97,11 +84,10 @@ import com.arsdportal.data.backgroundStatusText
 import com.arsdportal.data.certificateStatusText
 import com.arsdportal.data.syncStatusText
 import com.arsdportal.ui.academics.AcademicsScreen
-import com.arsdportal.ui.academics.AdmitCardScreen
-import com.arsdportal.ui.academics.IaVerificationScreen
 import com.arsdportal.ui.academics.ResultsScreen
 import com.arsdportal.ui.attendance.AttendanceListScreen
 import com.arsdportal.ui.attendance.SubjectDetailScreen
+import com.arsdportal.ui.components.ClockText
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.openInCustomTabOrBrowser
 import com.arsdportal.ui.home.HomeScreen
@@ -109,14 +95,12 @@ import com.arsdportal.ui.notices.NoticesScreen
 import com.arsdportal.ui.profile.AboutScreen
 import com.arsdportal.ui.profile.LegalScreen
 import com.arsdportal.ui.profile.AcademicCalendarScreen
-import com.arsdportal.ui.profile.CampusGuideScreen
 import com.arsdportal.ui.profile.CampusLinksScreen
 import com.arsdportal.ui.profile.HelpDeskScreen
 import com.arsdportal.ui.profile.ProfileScreen
 import com.arsdportal.ui.profile.ScholarshipsScreen
 import com.arsdportal.ui.profile.SettingsScreen
 import com.arsdportal.ui.profile.SocietiesScreen
-import com.arsdportal.ui.profile.WellbeingScreen
 import com.arsdportal.ui.theme.IconStyle
 import com.arsdportal.ui.theme.LocalArsdTheme
 import com.arsdportal.ui.theme.ThemeGalleryScreen
@@ -309,7 +293,7 @@ fun MainAppScaffold(
                         if (showBack) {
                             TappableIconButton(onClick = { onNavigateBack() }) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    imageVector = ArsdIcons.ArrowBack,
                                     contentDescription = "Navigate back"
                                 )
                             }
@@ -422,7 +406,7 @@ fun MainAppScaffold(
                                     onClick = { quickLinksMenuOpen = true }
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Outlined.MoreVert,
+                                        imageVector = ArsdIcons.MoreVert,
                                         contentDescription = "Official portals, channels and developer menu"
                                     )
                                 }
@@ -437,7 +421,7 @@ fun MainAppScaffold(
                                                 Text("Active: ${state.themeFamily.label}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                         },
-                                        leadingIcon = { Icon(Icons.Outlined.Palette, contentDescription = null) },
+                                        leadingIcon = { Icon(ArsdIcons.Palette, contentDescription = null) },
                                         onClick = {
                                             quickLinksMenuOpen = false
                                             if (activation.allow(key = "theme")) onOpenThemeGallery()
@@ -480,7 +464,7 @@ fun MainAppScaffold(
                                                 Text("arsdcollege.in", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                         },
-                                        leadingIcon = { Icon(Icons.Outlined.AccountBalance, contentDescription = null) },
+                                        leadingIcon = { Icon(ArsdIcons.AccountBalance, contentDescription = null) },
                                         onClick = {
                                             quickLinksMenuOpen = false
                                             openInCustomTabOrBrowser(context, CollegeWebsiteClient.ARSD_STUDENT_PORTAL_URL, toolbarColor, onMessage)
@@ -616,7 +600,7 @@ fun MainAppScaffold(
                                     )
                                     DropdownMenuItem(
                                         text = { Text("All Campus Links", style = MaterialTheme.typography.bodyMedium) },
-                                        leadingIcon = { Icon(Icons.Outlined.Link, contentDescription = null) },
+                                        leadingIcon = { Icon(ArsdIcons.Link, contentDescription = null) },
                                         onClick = {
                                             quickLinksMenuOpen = false
                                             navigateOnce(AppRoute.CampusLinks)
@@ -637,7 +621,7 @@ fun MainAppScaffold(
                                                 Text("shubham-sharma-06543.github.io", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                         },
-                                        leadingIcon = { Icon(Icons.Outlined.Language, contentDescription = null) },
+                                        leadingIcon = { Icon(ArsdIcons.Language, contentDescription = null) },
                                         onClick = {
                                             quickLinksMenuOpen = false
                                             openInCustomTabOrBrowser(context, LegalContent.DEVELOPER_PORTFOLIO, toolbarColor, onMessage)
@@ -710,7 +694,7 @@ fun MainAppScaffold(
                                                 Text(LegalContent.DEVELOPER_ADDRESS, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                         },
-                                        leadingIcon = { Icon(Icons.Outlined.Email, contentDescription = null) },
+                                        leadingIcon = { Icon(ArsdIcons.Email, contentDescription = null) },
                                         onClick = {
                                             quickLinksMenuOpen = false
                                             val mailIntent = android.content.Intent(
@@ -726,7 +710,7 @@ fun MainAppScaffold(
                                     )
                                     DropdownMenuItem(
                                         text = { Text("About Developer & App", style = MaterialTheme.typography.bodyMedium) },
-                                        leadingIcon = { Icon(Icons.Outlined.Person, contentDescription = null) },
+                                        leadingIcon = { Icon(ArsdIcons.Person, contentDescription = null) },
                                         onClick = {
                                             quickLinksMenuOpen = false
                                             navigateOnce(AppRoute.About)
@@ -885,7 +869,6 @@ fun MainAppScaffold(
                     onOpenSubjectStudy = onOpenSubjectStudy,
                     onLoadAutoTimetable = onLoadAutoTimetable,
                     onImportAutoTimetable = onImportAutoTimetable,
-                    onOpenIaVerification = { navigateOnce(AppRoute.IaVerification) },
                     onOpenResults = { navigateOnce(AppRoute.Results) },
                     onSignInAgain = onSignInAgain
                 )
@@ -923,10 +906,7 @@ fun MainAppScaffold(
                     onSignOut = onSignOut,
                     onMessage = onMessage,
                     onOpenSocieties = { navigateOnce(AppRoute.Societies) },
-                    onOpenWellbeing = { navigateOnce(AppRoute.Wellbeing) },
                     onOpenResults = { navigateOnce(AppRoute.Results) },
-                    onOpenAdmitCard = { navigateOnce(AppRoute.AdmitCard) },
-                    onOpenCampusGuide = { navigateOnce(AppRoute.CampusGuide) },
                     onOpenThemeGallery = { navigateOnce(AppRoute.ThemeGallery) },
                     onRefresh = onRefreshPortal,
                     onSignInAgain = onSignInAgain,
@@ -939,20 +919,6 @@ fun MainAppScaffold(
                     onSelectPart = onSelectResultsPart,
                     onOpenWebPortal = onOpenWebPortal,
                     onSignInAgain = onSignInAgain
-                )
-                AppRoute.AdmitCard -> AdmitCardScreen(
-                    onOpenWebPortal = onOpenWebPortal
-                )
-                AppRoute.IaVerification -> IaVerificationScreen(
-                    studentSemester = state.snapshot?.profile?.semester.orEmpty(),
-                    onOpenWebPortal = onOpenWebPortal
-                )
-                AppRoute.Wellbeing -> WellbeingScreen(
-                    onOpenWebPortal = onOpenWebPortal,
-                    onMessage = onMessage
-                )
-                AppRoute.CampusGuide -> CampusGuideScreen(
-                    onOpenWebPortal = onOpenWebPortal
                 )
                 AppRoute.Settings -> SettingsScreen(
                     state = state,
@@ -1153,15 +1119,15 @@ private fun SideNavRail(
 private fun tabIcon(tab: PrimaryTab, style: IconStyle): androidx.compose.ui.graphics.vector.ImageVector =
     when (tab) {
         PrimaryTab.HOME ->
-            if (style == IconStyle.OUTLINED) Icons.Outlined.Home else Icons.Filled.Home
+            if (style == IconStyle.OUTLINED) ArsdIcons.Home else ArsdIcons.Home
         PrimaryTab.ATTENDANCE ->
-            if (style == IconStyle.OUTLINED) Icons.Outlined.CheckCircle else Icons.Filled.CheckCircle
+            if (style == IconStyle.OUTLINED) ArsdIcons.CheckCircle else ArsdIcons.CheckCircle
         PrimaryTab.ACADEMICS ->
-            if (style == IconStyle.OUTLINED) Icons.Outlined.DateRange else Icons.Filled.DateRange
+            if (style == IconStyle.OUTLINED) ArsdIcons.DateRange else ArsdIcons.DateRange
         PrimaryTab.NOTICES ->
-            if (style == IconStyle.OUTLINED) Icons.Outlined.Notifications else Icons.Filled.Notifications
+            if (style == IconStyle.OUTLINED) ArsdIcons.Notifications else ArsdIcons.Notifications
         PrimaryTab.PROFILE ->
-            if (style == IconStyle.OUTLINED) Icons.Outlined.Person else Icons.Filled.Person
+            if (style == IconStyle.OUTLINED) ArsdIcons.Person else ArsdIcons.Person
     }
 
 /**
@@ -1176,16 +1142,14 @@ private fun SyncStatusRow(
     freshness: DataFreshness,
     certificateProblem: Boolean
 ) {
-    val liveFormat = remember { java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()) }
-    val savedFormat = remember { java.text.SimpleDateFormat("d MMM, h:mm a", java.util.Locale.getDefault()) }
-    val savedClock = if (fetchedAt > 0L) savedFormat.format(java.util.Date(fetchedAt)) else ""
+    val savedClock = ClockText.stamp(fetchedAt)
     val text = message ?: if (certificateProblem) {
         certificateStatusText(savedClock, hasSavedData = fetchedAt > 0L)
     } else {
         syncStatusText(
             fetchedAt = fetchedAt,
             freshness = freshness,
-            liveClock = liveFormat.format(java.util.Date(fetchedAt)),
+            liveClock = ClockText.time(fetchedAt),
             savedClock = savedClock
         )
     }
@@ -1217,6 +1181,33 @@ private fun BottomTabBar(
     onSelect: (PrimaryTab) -> Unit
 ) {
     Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
+        // Capped at 1.2x and stepped down measured against the longest label so five tab names
+        // never break mid-word on narrow phones or huge font scales.
+        val labelMeasurer = rememberTextMeasurer()
+        val labelStyle = MaterialTheme.typography.labelSmall
+        val barFontScale = LocalDensity.current.fontScale
+        val longestLabel = stringResource(R.string.tab_attendance)
+        val screenWidth = LocalConfiguration.current.screenWidthDp.dp
+        val labelScale = with(LocalDensity.current) {
+            val width = screenWidth.toPx()
+            if (width <= 0f) {
+                barFontScale.coerceAtMost(1.2f)
+            } else {
+                val perItem = (width - 4.dp.toPx() - 8.dp.toPx()) / 5f * 0.96f
+                var candidate = barFontScale.coerceAtMost(1.2f)
+                while (candidate > 0.7f) {
+                    val measured = labelMeasurer.measure(
+                        text = longestLabel,
+                        style = labelStyle,
+                        density = Density(this.density, fontScale = candidate),
+                        maxLines = 1
+                    )
+                    if (measured.size.width <= perItem) break
+                    candidate -= 0.05f
+                }
+                candidate.coerceAtLeast(0.7f)
+            }
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1271,6 +1262,7 @@ private fun BottomTabBar(
                         Icon(
                             imageVector = tabIcon(tab, LocalArsdTheme.current.iconStyle),
                             contentDescription = null,
+                            modifier = Modifier.size(22.dp),
                             tint = if (selected) {
                                 MaterialTheme.colorScheme.primary
                             } else {
@@ -1279,22 +1271,29 @@ private fun BottomTabBar(
                         )
                     }
                     Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        // The name is never cut. It wraps, and the bar grows with it, which is the
-                        // only way five names and a large text setting can both be true.
-                        maxLines = 3,
-                        softWrap = true,
-                        textAlign = TextAlign.Center
-                    )
+                    val barDensity = LocalDensity.current
+                    CompositionLocalProvider(
+                        LocalDensity provides Density(
+                            density = barDensity.density,
+                            fontScale = labelScale
+                        )
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            maxLines = 3,
+                            softWrap = true,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
         }
     }
 }
+

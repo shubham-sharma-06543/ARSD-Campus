@@ -15,10 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.PendingActions
-import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -36,10 +32,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.arsdportal.AppUiState
+import com.arsdportal.ui.theme.ArsdIcons
+import com.arsdportal.data.CollegeWebsiteClient
 import com.arsdportal.data.DataFreshness
 import com.arsdportal.data.MarksRow
 import com.arsdportal.data.PortalParser
-import com.arsdportal.data.SamarthGuide
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.CompactActionRow
 import com.arsdportal.ui.components.DecorativeProgressBar
@@ -55,7 +52,6 @@ internal fun MarksTab(
     onRefresh: () -> Unit,
     onSignInAgain: () -> Unit = {},
     onOpenWebPortal: (String, String, Boolean) -> Unit = { _, _, _ -> },
-    onOpenIaVerification: () -> Unit = {},
     onOpenResults: () -> Unit = {}
 ) {
     val snap = state.snapshot
@@ -100,15 +96,15 @@ internal fun MarksTab(
                         CompactActionRow(
                             title = "SGPA and CGPA",
                             subtitle = "View saved or portal-recorded semester results",
-                            icon = Icons.Outlined.School,
+                            icon = ArsdIcons.School,
                             onClick = onOpenResults
                         )
                         SubtleDivider()
                         CompactActionRow(
-                            title = "IA and CA verification",
-                            subtitle = "Step-by-step guide for checking marks on DU Samarth",
-                            icon = Icons.Outlined.PendingActions,
-                            onClick = onOpenIaVerification
+                            title = "DU Samarth Student Portal",
+                            subtitle = "Open Samarth directly for marksheets and verification",
+                            icon = ArsdIcons.Language,
+                            onClick = { onOpenWebPortal("DU Samarth portal", CollegeWebsiteClient.DU_SAMARTH_URL, false) }
                         )
                     }
                 }
@@ -201,15 +197,15 @@ internal fun MarksTab(
                     CompactActionRow(
                         title = "SGPA and CGPA",
                         subtitle = "View saved or portal-recorded semester results",
-                        icon = Icons.Outlined.School,
+                        icon = ArsdIcons.School,
                         onClick = onOpenResults
                     )
                     SubtleDivider()
                     CompactActionRow(
-                        title = "IA and CA verification",
-                        subtitle = "Step-by-step guide for checking marks on DU Samarth",
-                        icon = Icons.Outlined.PendingActions,
-                        onClick = onOpenIaVerification
+                        title = "DU Samarth Student Portal",
+                        subtitle = "Open Samarth directly for marksheets and verification",
+                        icon = ArsdIcons.Language,
+                        onClick = { onOpenWebPortal("DU Samarth portal", CollegeWebsiteClient.DU_SAMARTH_URL, false) }
                     )
                 }
             }
@@ -298,7 +294,7 @@ internal fun MarksTab(
                             verticalAlignment = Alignment.Top
                         ) {
                             Icon(
-                                imageVector = if (confirmed) Icons.Outlined.CheckCircle else Icons.Outlined.PendingActions,
+                                imageVector = if (confirmed) ArsdIcons.CheckCircle else ArsdIcons.PendingActions,
                                 contentDescription = null,
                                 tint = if (confirmed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp)
@@ -317,7 +313,7 @@ internal fun MarksTab(
                                 if (!confirmed) {
                                     Spacer(Modifier.height(2.dp))
                                     Text(
-                                        text = SamarthGuide.marksConfirmationNote(),
+                                        text = "Confirm your marks on the college portal or DU Samarth once your teachers finish entering them. ARSD Campus never submits confirmation on your behalf.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -460,3 +456,4 @@ private fun MarkMetricRow(
         }
     }
 }
+

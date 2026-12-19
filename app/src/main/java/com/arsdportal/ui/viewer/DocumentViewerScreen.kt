@@ -1,5 +1,7 @@
 package com.arsdportal.ui.viewer
 
+import com.arsdportal.ui.theme.ArsdIcons
+
 import com.arsdportal.data.ExportCache
 import android.Manifest
 import android.content.Context
@@ -43,12 +45,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -385,10 +381,10 @@ private fun ViewerActionBar(
                 }
             }
             TappableIconButton(onClick = onReload) {
-                Icon(Icons.Filled.Refresh, contentDescription = "Reload document")
+                Icon(ArsdIcons.Refresh, contentDescription = "Reload document")
             }
             TappableIconButton(onClick = onShare) {
-                Icon(Icons.Filled.Share, contentDescription = "Share document")
+                Icon(ArsdIcons.Share, contentDescription = "Share document")
             }
             TextButton(
                 onClick = onOpenExternal,
@@ -606,11 +602,11 @@ private fun PdfContentView(
                     onValueChange = { textQuery = it },
                     placeholder = { Text("Search paper code, subject or text") },
                     singleLine = true,
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    leadingIcon = { Icon(ArsdIcons.Search, contentDescription = null) },
                     trailingIcon = if (textQuery.isNotEmpty()) {
                         {
                             TappableIconButton(onClick = { textQuery = "" }) {
-                                Icon(Icons.Filled.Clear, contentDescription = "Clear PDF search")
+                                Icon(ArsdIcons.Clear, contentDescription = "Clear PDF search")
                             }
                         }
                     } else null,
@@ -1004,7 +1000,7 @@ private fun XlsxContentView(
                                     onImportSlot(dayNumber, parsedRange.first, parsedRange.second, subj, teacher, room, type)
                                 }
                             ) {
-                                Icon(Icons.Filled.Add, contentDescription = "Add to my timetable")
+                                Icon(ArsdIcons.Add, contentDescription = "Add to my timetable")
                             }
                         }
                     }
@@ -1294,3 +1290,4 @@ private fun shareCurrentPayload(
 
 private fun parseSheetTimeRange(raw: String): Pair<String, String>? =
     CourseTimetableEngine.parseTimeRange(raw)
+

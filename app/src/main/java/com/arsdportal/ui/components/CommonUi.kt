@@ -1,5 +1,7 @@
 package com.arsdportal.ui.components
 
+import com.arsdportal.ui.theme.ArsdIcons
+
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
@@ -27,11 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -100,6 +97,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -396,7 +394,7 @@ fun CompactActionRow(
         // chevron promises a screen and then does something else.
         if (showsChevron) {
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                imageVector = ArsdIcons.KeyboardArrowRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp)
@@ -610,18 +608,42 @@ fun formatRelativeSyncTime(millis: Long): String {
         mins < 1 -> "Synced just now"
         mins < 60 -> "Synced $mins min ago"
         mins < 24 * 60 -> "Synced ${mins / 60} h ago"
-        else -> "Synced " + SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date(millis))
+        else -> "Synced " + ClockText.stamp(millis)
     }
+}
+
+/** Standard opacity when tinting an emphasized highlight card cleanly in light and dark themes. */
+const val HighlightCardAlpha = 0.55f
+
+/** Centralized IST time/date formatting with lowercase am/pm across the entire app. */
+object ClockText {
+
+    private val INDIA: TimeZone = TimeZone.getTimeZone("Asia/Kolkata")
+
+    fun format(millis: Long, pattern: String): String {
+        if (millis <= 0L) return ""
+        val text = SimpleDateFormat(pattern, Locale.US)
+            .apply { timeZone = INDIA }
+            .format(Date(millis))
+        return text.replace("AM", "am").replace("PM", "pm")
+    }
+
+    fun time(millis: Long): String = format(millis, "h:mm a")
+
+    fun stamp(millis: Long): String = format(millis, "d MMM, h:mm a")
+
+    fun stampWithYear(millis: Long): String = format(millis, "d MMM yyyy, h:mm a")
 }
 
 fun formatClockUpdateTime(millis: Long): String {
     if (millis <= 0L) return ""
-    val now = java.util.Calendar.getInstance()
-    val then = java.util.Calendar.getInstance().apply { timeInMillis = millis }
+    val ist = TimeZone.getTimeZone("Asia/Kolkata")
+    val now = java.util.Calendar.getInstance(ist)
+    val then = java.util.Calendar.getInstance(ist).apply { timeInMillis = millis }
     val sameDay = now.get(java.util.Calendar.YEAR) == then.get(java.util.Calendar.YEAR) &&
         now.get(java.util.Calendar.DAY_OF_YEAR) == then.get(java.util.Calendar.DAY_OF_YEAR)
     val pattern = if (sameDay) "h:mm a" else "d MMM, h:mm a"
-    return SimpleDateFormat(pattern, Locale.US).format(Date(millis)).lowercase(Locale.US)
+    return ClockText.format(millis, pattern)
 }
 
 private object RemoteThumbnailCache {
@@ -697,11 +719,11 @@ fun SearchBarField(
         onValueChange = onQueryChange,
         placeholder = { Text(placeholder) },
         singleLine = true,
-        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+        leadingIcon = { Icon(ArsdIcons.Search, contentDescription = null) },
         trailingIcon = if (query.isNotEmpty()) {
             {
                 TappableIconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Filled.Clear, contentDescription = clearDescription)
+                    Icon(ArsdIcons.Clear, contentDescription = clearDescription)
                 }
             }
         } else null,
@@ -729,7 +751,8 @@ fun <K> CompactDropdownSelector(
     accessibilityLabel: String,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    spokenValue: String? = null
 ) {
     Box(modifier = modifier) {
         OutlinedButton(
@@ -738,7 +761,7 @@ fun <K> CompactDropdownSelector(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .semantics { contentDescription = "$accessibilityLabel: $activeLabel" }
+                .semantics { contentDescription = "$accessibilityLabel: ${spokenValue ?: activeLabel}" }
         ) {
             Text(
                 text = activeLabel,
@@ -748,7 +771,7 @@ fun <K> CompactDropdownSelector(
                     .weight(1f)
                     .clearAndSetSemantics { }
             )
-            Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+            Icon(ArsdIcons.ArrowDropDown, contentDescription = null)
         }
         DropdownMenu(
             expanded = expanded,
@@ -895,3 +918,4 @@ fun TappableIconButton(
         }
     }
 }
+

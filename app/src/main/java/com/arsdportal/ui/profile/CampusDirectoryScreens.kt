@@ -1,5 +1,7 @@
 package com.arsdportal.ui.profile
 
+import com.arsdportal.ui.theme.ArsdIcons
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
@@ -16,10 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -114,7 +112,7 @@ fun SocietiesScreen(
                         modifier = Modifier.weight(1f)
                     )
                     TappableIconButton(onClick = onRefresh, enabled = !loading) {
-                        Icon(Icons.Filled.Refresh, contentDescription = "Refresh societies directory")
+                        Icon(ArsdIcons.Refresh, contentDescription = "Refresh societies directory")
                     }
                 }
                 if (categories.size > 2) {
@@ -243,7 +241,7 @@ fun AcademicCalendarScreen(
                                     .semantics { heading() }
                             )
                             TappableIconButton(onClick = onRefresh, enabled = !loading) {
-                                Icon(Icons.Filled.Refresh, contentDescription = "Refresh calendar")
+                                Icon(ArsdIcons.Refresh, contentDescription = "Refresh calendar")
                             }
                         }
                     }
@@ -404,7 +402,7 @@ fun HelpDeskScreen(
                                         context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${contact.phone}")))
                                     }
                                 }) {
-                                    Icon(Icons.Filled.Call, contentDescription = "Call ${contact.officerName}")
+                                    Icon(ArsdIcons.Call, contentDescription = "Call ${contact.officerName}")
                                 }
                             }
                                 if (contact.email.isNotBlank()) {
@@ -413,7 +411,7 @@ fun HelpDeskScreen(
                                             context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${contact.email}")))
                                         }
                                     }) {
-                                        Icon(Icons.Filled.Email, contentDescription = "Email ${contact.officerName}")
+                                        Icon(ArsdIcons.Email, contentDescription = "Email ${contact.officerName}")
                                     }
                                 }
                             }
@@ -471,7 +469,7 @@ fun ScholarshipsScreen(
                                 .semantics { heading() }
                         )
                         TappableIconButton(onClick = onRefresh, enabled = !loading) {
-                            Icon(Icons.Filled.Refresh, contentDescription = "Refresh scholarships")
+                            Icon(ArsdIcons.Refresh, contentDescription = "Refresh scholarships")
                         }
                     }
                 }
@@ -566,3 +564,4 @@ fun ScholarshipsScreen(
         }
     }
 }
+

@@ -53,7 +53,6 @@ fun AcademicsScreen(
     onOpenSubjectStudy: (String) -> Unit = {},
     onLoadAutoTimetable: (Boolean, String, Int?, String) -> Unit = { _, _, _, _ -> },
     onImportAutoTimetable: () -> Unit = {},
-    onOpenIaVerification: () -> Unit = {},
     onOpenResults: () -> Unit = {},
     onSignInAgain: () -> Unit = {}
 ) {
@@ -151,7 +150,6 @@ fun AcademicsScreen(
                 onRefresh = onRefreshPortal,
                 onSignInAgain = onSignInAgain,
                 onOpenWebPortal = onOpenWebPortal,
-                onOpenIaVerification = onOpenIaVerification,
                 onOpenResults = onOpenResults
             )
             AcademicsTab.PAPERS -> PapersAndFacultyTab(

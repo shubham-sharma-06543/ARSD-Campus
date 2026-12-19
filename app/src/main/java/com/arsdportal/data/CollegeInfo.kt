@@ -1,215 +1,144 @@
 package com.arsdportal.data
 
-/** One row that opens one of the college's own pages. */
+/** One row that opens one of the college's own live pages. */
 data class CollegeLink(
     val title: String,
     val subtitle: String,
-    val url: String
+    val url: String,
+    val inAppArticle: Boolean = true
 )
 
 /**
- * The college's own information pages, grouped the way the college groups them.
+ * Evergreen directory of official ARSD College pages.
  *
- * Every address here was read from the college's menus on 18 December 2026. These are links to
- * the college's pages rather than copies of them, because a bulletin or a committee list changes
- * and a copy inside the app would quietly go stale.
+ * Every entry opens the live college website page directly (in-app reader or browser) so the app
+ * never carries static dates, committee convenor names, schedules, or year-tagged snapshots that
+ * go stale.
  */
 object CollegeInfo {
 
-    const val ADD_ON_COURSES_PDF = "https://arsdcollege.ac.in/course/Add-On_Courses_ARSD_Report.pdf"
+    val CAMPUS_LIFE: List<CollegeLink> = listOf(
+        CollegeLink(
+            "Well-being and Counselling Centre",
+            "Live counselling timings, room details & support on arsdcollege.ac.in",
+            "https://arsdcollege.ac.in/wellbeing.aspx"
+        ),
+        CollegeLink(
+            "Committees and Cells",
+            "Live directory of college committees and convenors",
+            "https://arsdcollege.ac.in/committees.aspx"
+        ),
+        CollegeLink(
+            "Campus and Accessibility Facilities",
+            "Live accessibility & campus infrastructure details",
+            "https://arsdcollege.ac.in/facilities.aspx"
+        ),
+        CollegeLink(
+            "ARSD College Library Portal",
+            "Live library catalogue, timings & digital services",
+            "https://library.arsdcollege.ac.in/",
+            inAppArticle = false
+        )
+    )
 
-    /** Admissions, in the order a student meets them. */
     val ADMISSIONS: List<CollegeLink> = listOf(
         CollegeLink(
-            "Latest news and updates",
-            "What the college has posted about admissions now",
+            "Admissions news & updates",
+            "Latest official admission notifications on arsdcollege.ac.in",
             "https://arsdcollege.ac.in/admission.aspx"
         ),
         CollegeLink(
-            "Undergraduate bulletin 2026",
-            "The college's undergraduate admission information",
+            "Undergraduate bulletin",
+            "Official undergraduate admission information",
             "https://arsdcollege.ac.in/ug_bulletin.aspx"
         ),
         CollegeLink(
-            "Postgraduate bulletin 2026",
-            "The college's postgraduate admission information",
+            "Postgraduate bulletin",
+            "Official postgraduate admission information",
             "https://arsdcollege.ac.in/pg_bulletin.aspx"
         ),
         CollegeLink(
             "Admission grievance redressal",
-            "Where to take a problem with an admission",
+            "Admission help & grievance committee details",
             "https://arsdcollege.ac.in/Admission_Grievance_Redressal.aspx"
         ),
         CollegeLink(
-            "Central admission committee 2026-2027",
-            "The committee that handles admissions this year",
+            "Central admission committee",
+            "Admission committee & contact directory",
             "https://arsdcollege.ac.in/Central_Admission_Committee.aspx"
         ),
         CollegeLink(
             "Admission forms",
-            "The college's own forms, including the ECA and sports undertakings",
+            "Official ECA, sports & admission forms",
             "https://arsdcollege.ac.in/admission_forms.aspx"
         )
     )
 
-    /** Research at the college, starting with the two things a student can take part in. */
     val RESEARCH: List<CollegeLink> = listOf(
         CollegeLink(
-            "PRABODH, the in-house research scheme",
-            "The college's own scheme, which funds teachers and students to research together",
+            "PRABODH in-house research scheme",
+            "College-funded teacher and student research projects",
             "https://arsdcollege.ac.in/about_prabodh.aspx"
         ),
         CollegeLink(
-            "Undergraduate research publication",
-            "Papers published by ARSD students, with the journal and the year",
+            "Undergraduate research publications",
+            "Student research papers published with college departments",
             "https://arsdcollege.ac.in/research_UG.aspx"
         ),
         CollegeLink(
-            "Research excellence",
-            "What the college counts as its research work",
+            "Research excellence & publications",
+            "Official research outputs, projects & patents",
             "https://arsdcollege.ac.in/research_excellence.aspx"
         ),
         CollegeLink(
-            "Research publications",
-            "The college's published papers",
-            "https://arsdcollege.ac.in/research_publication.aspx"
-        ),
-        CollegeLink(
-            "Research projects",
-            "Projects running at the college",
-            "https://arsdcollege.ac.in/research_projects.aspx"
-        ),
-        CollegeLink(
-            "Patents",
-            "Patents filed by the college",
-            "https://arsdcollege.ac.in/research_patent.aspx"
-        ),
-        CollegeLink(
-            "Research facilities",
-            "The equipment and laboratories research uses",
-            "https://arsdcollege.ac.in/research_facilities.aspx"
-        ),
-        CollegeLink(
-            "Central Instrument Facility",
-            "The shared instruments, and how they are booked",
+            "Research facilities & Central Instrument Facility",
+            "Equipment, labs & instrument booking information",
             "https://arsdcollege.ac.in/research_cif.aspx"
         ),
         CollegeLink(
-            "Star College Scheme",
-            "The DBT scheme the college runs under",
-            "https://arsdcollege.ac.in/research_star_college_scheme.aspx"
-        ),
-        CollegeLink(
-            "Conferences at ARSD",
-            "Conferences the college has held",
-            "https://arsdcollege.ac.in/research_conferences.aspx"
-        ),
-        CollegeLink(
-            "Research guide",
-            "The college's guide to doing research here",
+            "Research guide & collaborations",
+            "Guidelines and institutional partnerships",
             "https://arsdcollege.ac.in/research_guide.aspx"
-        ),
-        CollegeLink(
-            "Collaborations",
-            "Institutions the college works with",
-            "https://arsdcollege.ac.in/research_collaborations.aspx"
         )
     )
 
-    /** How the college is run. */
     val GOVERNANCE: List<CollegeLink> = listOf(
         CollegeLink(
             "Vision and mission",
-            "What the college says it is for",
+            "Official college statement and goals",
             "https://arsdcollege.ac.in/vision_and_mission.aspx"
         ),
         CollegeLink(
-            "Principal's welcome",
-            "The Principal's own message",
+            "Principal's message",
+            "Official message on arsdcollege.ac.in",
             "https://arsdcollege.ac.in/principal_message.aspx"
         ),
         CollegeLink(
-            "Chairperson's message",
-            "The Governing Body chairperson's message",
-            "https://arsdcollege.ac.in/chairperson_message.aspx"
-        ),
-        CollegeLink(
-            "Governing Body",
-            "Who sits on the college's Governing Body",
-            "https://arsdcollege.ac.in/governing_body.aspx"
-        ),
-        CollegeLink(
-            "Administration",
-            "The college's administrative offices",
+            "Governing Body & Administration",
+            "Administrative offices and governance details",
             "https://arsdcollege.ac.in/administration.aspx"
         ),
         CollegeLink(
-            "Organogram",
-            "How the offices fit together",
-            "https://arsdcollege.ac.in/ORGANOGRAM.aspx"
-        ),
-        CollegeLink(
-            "Staff Council",
-            "The college's Staff Council",
+            "Staff Council & Organogram",
+            "Institutional structure and council directory",
             "https://arsdcollege.ac.in/staff_council.aspx"
-        ),
-        CollegeLink(
-            "Milestones",
-            "The college's history, in dates",
-            "https://arsdcollege.ac.in/milestones_arsd.aspx"
-        ),
-        CollegeLink(
-            "Hall of Fame",
-            "Students and staff the college honours",
-            "https://arsdcollege.ac.in/hall-of-fame.aspx"
         )
     )
 
-    /** The college's quality record: the papers an inspector, or a future employer, would ask for. */
     val QUALITY: List<CollegeLink> = listOf(
         CollegeLink(
             "NIRF",
-            "The college's National Institutional Ranking Framework submissions",
+            "National Institutional Ranking Framework submissions",
             "https://arsdcollege.ac.in/nirf.aspx"
         ),
         CollegeLink(
-            "IQAC",
-            "The Internal Quality Assurance Cell",
+            "IQAC & NAAC",
+            "Internal Quality Assurance Cell & accreditation records",
             "https://arsdcollege.ac.in/iqac.aspx"
         ),
         CollegeLink(
-            "IQAC committee",
-            "Who sits on the IQAC",
-            "https://arsdcollege.ac.in/iqac_committee.aspx"
-        ),
-        CollegeLink(
-            "NAAC IIQA",
-            "The college's NAAC submission",
-            "https://arsdcollege.ac.in/naac_iiqa.aspx"
-        ),
-        CollegeLink(
-            "Self Study Report",
-            "The college's self study report for NAAC",
-            "https://arsdcollege.ac.in/self_study_report.aspx"
-        ),
-        CollegeLink(
-            "AQAR reports",
-            "The college's yearly quality reports",
-            "https://arsdcollege.ac.in/aqar_reports_iqac.aspx"
-        ),
-        CollegeLink(
-            "College distinctiveness",
-            "What the college says sets it apart",
-            "https://arsdcollege.ac.in/college_distinctiveness.aspx"
-        ),
-        CollegeLink(
-            "Best practices",
-            "The practices the college reports to NAAC",
-            "https://arsdcollege.ac.in/best_practices.aspx"
-        ),
-        CollegeLink(
             "Programme and course outcomes",
-            "What each programme is meant to leave you able to do",
+            "Official learning outcomes by programme",
             "https://arsdcollege.ac.in/pos_cos.aspx"
         )
     )
@@ -217,28 +146,13 @@ object CollegeInfo {
     val ALUMNI: List<CollegeLink> = listOf(
         CollegeLink(
             "Alumni Association",
-            "The college's alumni association",
+            "Official ARSD alumni network and events",
             "https://arsdcollege.ac.in/alumni_association.aspx"
         ),
         CollegeLink(
-            "Distinguished alumni",
-            "Alumni the college honours",
-            "https://arsdcollege.ac.in/alumni_distinguished.aspx"
-        ),
-        CollegeLink(
             "Find your alumni",
-            "Look up former students",
+            "Alumni directory & registration",
             "https://arsdcollege.ac.in/find-alumni.aspx"
-        ),
-        CollegeLink(
-            "Confluentia",
-            "The college's alumni meet",
-            "https://arsdcollege.ac.in/Confluentia.aspx"
-        ),
-        CollegeLink(
-            "Support the college",
-            "Ways alumni give back",
-            "https://arsdcollege.ac.in/support-us.aspx"
         )
     )
 }

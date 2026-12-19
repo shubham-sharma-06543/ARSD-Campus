@@ -1,5 +1,7 @@
 package com.arsdportal.ui.onboarding
 
+import com.arsdportal.ui.theme.ArsdIcons
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -28,17 +30,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.outlined.AccessibilityNew
-import androidx.compose.material.icons.outlined.Badge
-import androidx.compose.material.icons.outlined.CloudDone
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.NotificationsNone
-import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -229,7 +220,7 @@ fun FirstLaunchOnboardingScreen(
                                 modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Code,
+                                    imageVector = ArsdIcons.Code,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -241,7 +232,7 @@ fun FirstLaunchOnboardingScreen(
                                 modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Language,
+                                    imageVector = ArsdIcons.Language,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -272,7 +263,7 @@ fun FirstLaunchOnboardingScreen(
                             .heightIn(min = 52.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            imageVector = ArsdIcons.ArrowBack,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
@@ -298,7 +289,7 @@ fun FirstLaunchOnboardingScreen(
                     if (!isLast) {
                         Spacer(Modifier.width(6.dp))
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            imageVector = ArsdIcons.ArrowForward,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
@@ -492,22 +483,22 @@ private fun SecurityLedgerCard() {
     CleanSurfaceCard(shadowElevation = 1.dp) {
         val items = listOf(
             Triple(
-                Icons.Outlined.Badge,
+                ArsdIcons.Badge,
                 "Roll number & name",
                 "Used only to open your own college portal account."
             ),
             Triple(
-                Icons.Outlined.Lock,
+                ArsdIcons.Lock,
                 "Portal password",
                 "Locked safely on this phone and sent only to the college's website (arsdcollege.in)."
             ),
             Triple(
-                Icons.Outlined.CloudDone,
+                ArsdIcons.CloudDone,
                 "Saved record & photo",
                 "Your attendance, marks, timetable and photo stay safely on your phone for offline viewing."
             ),
             Triple(
-                Icons.Outlined.NotificationsNone,
+                ArsdIcons.NotificationsNone,
                 "Alerts (your choice)",
                 "Only turned on if you allow them — no ads and no tracking."
             )
@@ -571,7 +562,7 @@ private fun DualAudienceCard() {
         borderColor = MaterialTheme.colorScheme.outlineVariant
     ) {
         LedgerItemRow(
-            icon = Icons.Outlined.Visibility,
+            icon = ArsdIcons.Visibility,
             title = "Easy to read and use",
             detail = "Clean text, Light & Dark themes, and an optional High Contrast mode."
         )
@@ -579,9 +570,10 @@ private fun DualAudienceCard() {
         SubtleDivider()
         Spacer(Modifier.height(10.dp))
         LedgerItemRow(
-            icon = Icons.Outlined.AccessibilityNew,
+            icon = ArsdIcons.AccessibilityNew,
             title = "Built for TalkBack too",
             detail = "Clear headings, spoken status updates, easy-to-tap buttons, and custom TalkBack actions."
         )
     }
 }
+

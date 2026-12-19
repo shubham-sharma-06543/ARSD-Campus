@@ -1,6 +1,8 @@
 package com.arsdportal.ui.profile
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,19 +19,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ContactSupport
-import androidx.compose.material.icons.outlined.AccessibilityNew
-import androidx.compose.material.icons.outlined.CloudQueue
-import androidx.compose.material.icons.outlined.Copyright
-import androidx.compose.material.icons.outlined.Email
-import androidx.compose.material.icons.outlined.Gavel
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Security
+import com.arsdportal.ui.theme.ArsdIcons
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -42,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
@@ -155,15 +148,21 @@ fun AboutScreen(
             // phone's font size and can be read out.
             BrandLockup()
             Spacer(Modifier.height(10.dp))
-            // The college's own crest, at a size where the motto can be read. It is the college's
-            // mark, and this screen says plainly that the app is not the college's.
-            Image(
-                painter = androidx.compose.ui.res.painterResource(id = com.arsdportal.R.drawable.arsd_college_crest),
-                contentDescription = "The crest of Atma Ram Sanatan Dharma College",
+            // Fixed pale plaque keeps the dark-outlined crest crisp across dark themes and tall/large screens.
+            Box(
                 modifier = Modifier
-                    .size(120.dp)
                     .align(androidx.compose.ui.Alignment.CenterHorizontally)
-            )
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color.White)
+                    .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
+                    .padding(8.dp)
+            ) {
+                Image(
+                    painter = androidx.compose.ui.res.painterResource(id = com.arsdportal.R.drawable.arsd_college_crest),
+                    contentDescription = "The crest of Atma Ram Sanatan Dharma College",
+                    modifier = Modifier.size(120.dp)
+                )
+            }
             Spacer(Modifier.height(6.dp))
             Text(
                 text = "Student-made app. Not an official ARSD College app.",
@@ -278,7 +277,7 @@ fun AboutScreen(
             CompactActionRow(
                 title = "Portfolio Website",
                 subtitle = "shubham-sharma-06543.github.io",
-                icon = Icons.Outlined.Language,
+                icon = ArsdIcons.Language,
                 showsChevron = false,
                 trailingText = "Open",
                 onClick = { openExternalUrl("Portfolio", LegalContent.DEVELOPER_PORTFOLIO) }
@@ -323,7 +322,7 @@ fun AboutScreen(
             CompactActionRow(
                 title = "Email",
                 subtitle = LegalContent.DEVELOPER_ADDRESS,
-                icon = Icons.Outlined.Email,
+                icon = ArsdIcons.Email,
                 showsChevron = false,
                 trailingText = "Send",
                 onClick = {
@@ -373,63 +372,63 @@ fun AboutScreen(
             CompactActionRow(
                 title = "Terms and Conditions",
                 subtitle = "What this app is, what it does not promise, and your account",
-                icon = Icons.Outlined.Gavel,
+                icon = ArsdIcons.Gavel,
                 onClick = onOpenTerms
             )
             SubtleDivider()
             CompactActionRow(
                 title = "Privacy Policy",
                 subtitle = "What stays on your phone, what leaves it, and how to delete it",
-                icon = Icons.Outlined.Lock,
+                icon = ArsdIcons.Lock,
                 onClick = onOpenPrivacy
             )
             SubtleDivider()
             CompactActionRow(
                 title = "Disclaimer",
                 subtitle = "Not an official college app, and where the official record is",
-                icon = Icons.Outlined.Info,
+                icon = ArsdIcons.Info,
                 onClick = onOpenDisclaimer
             )
             SubtleDivider()
             CompactActionRow(
                 title = "About Us",
                 subtitle = "Who made it, why, and how to reach him",
-                icon = Icons.Outlined.Person,
+                icon = ArsdIcons.Person,
                 onClick = onOpenAboutUs
             )
             SubtleDivider()
             CompactActionRow(
                 title = "Data and permissions",
                 subtitle = "Every permission this app asks for, why, and what a refusal costs",
-                icon = Icons.Outlined.Security,
+                icon = ArsdIcons.Security,
                 onClick = onOpenPermissions
             )
             SubtleDivider()
             CompactActionRow(
                 title = "Grievance and contact",
                 subtitle = "What is kept, how to report an issue, and how to reach the developer",
-                icon = Icons.AutoMirrored.Outlined.ContactSupport,
+                icon = ArsdIcons.ContactSupport,
                 onClick = onOpenGrievance
             )
             SubtleDivider()
             CompactActionRow(
                 title = "Third-party services",
                 subtitle = "College sites, GitHub releases and notification delivery",
-                icon = Icons.Outlined.CloudQueue,
+                icon = ArsdIcons.CloudQueue,
                 onClick = onOpenThirdParties
             )
             SubtleDivider()
             CompactActionRow(
                 title = "Accessibility statement",
                 subtitle = "What works with TalkBack and large text, and honest limitations",
-                icon = Icons.Outlined.AccessibilityNew,
+                icon = ArsdIcons.AccessibilityNew,
                 onClick = onOpenAccessibility
             )
             SubtleDivider()
             CompactActionRow(
                 title = "Copyright and trademark",
                 subtitle = "ARSD College and DU ownership and student project notice",
-                icon = Icons.Outlined.Copyright,
+                icon = ArsdIcons.Copyright,
                 onClick = onOpenCopyright
             )
             Spacer(Modifier.height(6.dp))

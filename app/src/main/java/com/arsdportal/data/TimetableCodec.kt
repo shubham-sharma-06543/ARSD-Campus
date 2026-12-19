@@ -112,7 +112,7 @@ object TimetableCodec {
         if (is24Hour) {
             return String.format(Locale.US, "%02d:%02d", h24, m)
         }
-        val suffix = if (h24 < 12) "AM" else "PM"
+        val suffix = if (h24 < 12) "am" else "pm"
         val h12 = if (h24 % 12 == 0) 12 else h24 % 12
         return String.format(Locale.US, "%d:%02d %s", h12, m, suffix)
     }

@@ -22,8 +22,8 @@ class TimetableCodecTest {
 
     @Test
     fun formatRespects12And24HourPreferences() {
-        assertEquals("9:30 AM", TimetableCodec.formatDisplay("09:30", is24Hour = false))
-        assertEquals("1:30 PM", TimetableCodec.formatDisplay("13:30", is24Hour = false))
+        assertEquals("9:30 am", TimetableCodec.formatDisplay("09:30", is24Hour = false))
+        assertEquals("1:30 pm", TimetableCodec.formatDisplay("13:30", is24Hour = false))
         assertEquals("13:30", TimetableCodec.formatDisplay("13:30", is24Hour = true))
     }
 

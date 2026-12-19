@@ -1,5 +1,7 @@
 package com.arsdportal.ui.profile
 
+import com.arsdportal.ui.theme.ArsdIcons
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -26,10 +28,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DeleteSweep
-import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -185,7 +183,7 @@ fun SettingsScreen(
             CompactActionRow(
                 title = "Theme gallery",
                 subtitle = "${state.themeFamily.label}. ${state.themeFamily.meaning}",
-                icon = Icons.Outlined.Palette,
+                icon = ArsdIcons.Palette,
                 trailingText = state.themeFamily.label,
                 onClick = onOpenThemeGallery
             )
@@ -273,7 +271,7 @@ fun SettingsScreen(
                 } else {
                     "Off. Tap to turn them on in the phone's settings."
                 },
-                icon = Icons.Outlined.NotificationsActive,
+                icon = ArsdIcons.NotificationsActive,
                 onClick = { openAppSettings() }
             )
             SubtleDivider()
@@ -483,7 +481,7 @@ fun SettingsScreen(
                 // off is the part that reassures him: what stays. The row says the short truth
                 // and the confirm dialog, which has room, carries the whole list.
                 subtitle = "Removes saved college pages and downloaded documents.",
-                icon = Icons.Outlined.DeleteSweep,
+                icon = ArsdIcons.DeleteSweep,
                 onClick = { confirmClear = true }
             )
         }
@@ -577,3 +575,4 @@ private fun syncIntervalLabel(minutes: Int): String = when (minutes) {
     240 -> "4 hours"
     else -> if (minutes < 60) "$minutes min" else "${minutes / 60} hr"
 }
+

@@ -1,5 +1,7 @@
 package com.arsdportal.ui.academics
 
+import com.arsdportal.ui.theme.ArsdIcons
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,9 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.outlined.CalendarViewWeek
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -102,6 +101,14 @@ internal fun AutoTimetableBetaTab(
     }
     val activeSecLabel = state.autoTimetableSectionOverride.ifBlank {
         res?.section?.let { "Auto (Sec $it)" } ?: "Auto Sec"
+    }
+    val activeSemSpoken = state.autoTimetableSemOverride?.let { "Semester $it" }
+        ?: res?.semester?.let { "Semester $it, detected automatically" }
+        ?: "Semester not chosen"
+    val activeSecSpoken = if (state.autoTimetableSectionOverride.isNotBlank()) {
+        "Section ${state.autoTimetableSectionOverride}"
+    } else {
+        res?.section?.let { "Section $it, detected automatically" } ?: "Section not chosen"
     }
 
     val dayClasses = remember(res?.classes, selectedDay) {
@@ -229,7 +236,7 @@ internal fun AutoTimetableBetaTab(
                             },
                             enabled = !state.autoTimetableLoading
                         ) {
-                            Icon(Icons.Filled.Refresh, contentDescription = "Refresh course timetable")
+                            Icon(ArsdIcons.Refresh, contentDescription = "Refresh course timetable")
                         }
                     }
                 }
@@ -281,6 +288,7 @@ internal fun AutoTimetableBetaTab(
                                     onLoad(false, state.autoTimetableCourseOverride, if (sem == 0) null else sem, state.autoTimetableSectionOverride)
                                 },
                                 accessibilityLabel = "Select semester",
+                                spokenValue = activeSemSpoken,
                                 expanded = semMenuOpen,
                                 onExpandedChange = { semMenuOpen = it },
                                 modifier = Modifier.fillMaxWidth()
@@ -293,6 +301,7 @@ internal fun AutoTimetableBetaTab(
                                     onLoad(false, state.autoTimetableCourseOverride, state.autoTimetableSemOverride, sec)
                                 },
                                 accessibilityLabel = "Select section",
+                                spokenValue = activeSecSpoken,
                                 expanded = secMenuOpen,
                                 onExpandedChange = { secMenuOpen = it },
                                 modifier = Modifier.fillMaxWidth()
@@ -311,6 +320,7 @@ internal fun AutoTimetableBetaTab(
                                     onLoad(false, state.autoTimetableCourseOverride, if (sem == 0) null else sem, state.autoTimetableSectionOverride)
                                 },
                                 accessibilityLabel = "Select semester",
+                                spokenValue = activeSemSpoken,
                                 expanded = semMenuOpen,
                                 onExpandedChange = { semMenuOpen = it },
                                 modifier = Modifier.weight(1f)
@@ -323,6 +333,7 @@ internal fun AutoTimetableBetaTab(
                                     onLoad(false, state.autoTimetableCourseOverride, state.autoTimetableSemOverride, sec)
                                 },
                                 accessibilityLabel = "Select section",
+                                spokenValue = activeSecSpoken,
                                 expanded = secMenuOpen,
                                 onExpandedChange = { secMenuOpen = it },
                                 modifier = Modifier.weight(1f)
@@ -420,7 +431,7 @@ internal fun AutoTimetableBetaTab(
                             onClick = { weekView = !weekView },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.Outlined.CalendarViewWeek,
+                                    imageVector = ArsdIcons.CalendarViewWeek,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -673,3 +684,4 @@ private fun AutoElectiveCard(
         }
     }
 }
+

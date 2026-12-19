@@ -11,6 +11,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,16 +22,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.Circle
+import com.arsdportal.ui.theme.ArsdIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -275,7 +273,7 @@ fun ThemeModeRow(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = if (selected) Icons.Filled.Check else Icons.Outlined.Circle,
+                    imageVector = if (selected) ArsdIcons.Check else ArsdIcons.Circle,
                     contentDescription = null,
                     tint = if (selected) {
                         MaterialTheme.colorScheme.primary
@@ -356,7 +354,7 @@ private fun ThemeChoiceCard(
                 if (selected) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.Filled.Check,
+                            imageVector = ArsdIcons.Check,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
@@ -523,6 +521,7 @@ private fun PreviewPill(text: String, container: Color, content: Color, shape: a
  * Each chip carries its theme's name as text, so the choice never depends on telling two coloured
  * dots apart, and the chip says whether it is the theme in use.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ThemeSwatchRow(
     currentFamily: ThemeFamily,
@@ -530,12 +529,12 @@ fun ThemeSwatchRow(
     modifier: Modifier = Modifier
 ) {
     val current = LocalArsdTheme.current
-    Row(
+    FlowRow(
         modifier = modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
             .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         ArsdThemes.families.forEach { family ->
             val selected = family == currentFamily
@@ -615,7 +614,7 @@ fun ThemePaletteButton(
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            imageVector = Icons.Outlined.Palette,
+            imageVector = ArsdIcons.Palette,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurface
         )

@@ -33,6 +33,7 @@ import com.arsdportal.data.CollegeFeed
 import com.arsdportal.data.ChannelPostParser
 import com.arsdportal.data.FeedMediaKind
 import com.arsdportal.data.FeedPost
+import com.arsdportal.ui.components.ClockText
 import com.arsdportal.ui.components.CleanSurfaceCard
 import com.arsdportal.ui.components.LoadingLine
 import com.arsdportal.ui.components.RemoteThumbnailImage
@@ -226,9 +227,7 @@ fun FeedPostRow(post: FeedPost, onClick: () -> Unit) {
 fun postedLine(post: FeedPost): String {
     val millis = post.postedAtMillis
     if (millis <= 0L) return post.postedAtText
-    val format = SimpleDateFormat("d MMM yyyy, h:mm a", Locale.US)
-    format.timeZone = java.util.TimeZone.getTimeZone("Asia/Kolkata")
-    return format.format(Date(millis))
+    return ClockText.stampWithYear(millis)
 }
 
 /** What came with a post, in words, so a reader knows what opens before they open it. */
@@ -250,8 +249,4 @@ fun mediaSummary(post: FeedPost): String? {
     return parts.joinToString(", ") + suffix
 }
 
-private fun clockOf(millis: Long): String {
-    val format = SimpleDateFormat("d MMM, h:mm a", Locale.US)
-    format.timeZone = java.util.TimeZone.getTimeZone("Asia/Kolkata")
-    return format.format(Date(millis))
-}
+private fun clockOf(millis: Long): String = ClockText.stamp(millis)

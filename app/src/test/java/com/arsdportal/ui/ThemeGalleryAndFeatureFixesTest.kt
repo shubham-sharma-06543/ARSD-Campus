@@ -9,18 +9,20 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.arsdportal.AppUiState
-import com.arsdportal.data.Greeting
+import com.arsdportal.data.CollegeInfo
+import com.arsdportal.data.FeedGate
 import com.arsdportal.data.ResultEntry
 import com.arsdportal.data.ResultEntryCodec
 import com.arsdportal.data.ResultSemester
-import com.arsdportal.data.SamarthGuide
 import com.arsdportal.data.ThemeFamily
 import com.arsdportal.data.ThemeMode
+import com.arsdportal.data.parseEventDateMillis
 import com.arsdportal.ui.academics.ResultsScreen
-import com.arsdportal.ui.profile.CampusGuideScreen
+import com.arsdportal.ui.components.ClockText
 import com.arsdportal.ui.theme.ArsdCampusTheme
 import com.arsdportal.ui.theme.ThemeGalleryScreen
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,6 +32,7 @@ import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import java.time.Duration
 import java.util.Calendar
+import java.util.TimeZone
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
@@ -73,24 +76,34 @@ class ThemeGalleryAndFeatureFixesTest {
     }
 
     @Test
-    fun samarthGuide_adaptsCopyBeforeOnAndAfterDeadline() {
-        fun istCalendar(year: Int, month: Int, day: Int): Calendar =
-            Calendar.getInstance(Greeting.INDIA).apply {
-                set(year, month - 1, day, 11, 0, 0)
-            }
+    fun collegeDirectoryLinks_containLiveUrlsWithoutStaleYearTags() {
+        val all = CollegeInfo.CAMPUS_LIFE + CollegeInfo.ADMISSIONS +
+            CollegeInfo.RESEARCH + CollegeInfo.GOVERNANCE +
+            CollegeInfo.QUALITY + CollegeInfo.ALUMNI
+        assertTrue(all.isNotEmpty())
+        all.forEach { link ->
+            assertFalse("Stale year in ${link.title}", link.title.contains("2026"))
+            assertFalse("Stale year in ${link.title}", link.title.contains("2025"))
+            assertFalse("Stale year in ${link.title}", link.title.contains("2024"))
+            assertTrue("Expected https URL for ${link.title}", link.url.startsWith("https://"))
+        }
+        assertTrue(CollegeInfo.CAMPUS_LIFE.any { it.url.endsWith("/wellbeing.aspx") && it.inAppArticle })
+        assertTrue(CollegeInfo.CAMPUS_LIFE.any { it.url.endsWith("/committees.aspx") && it.inAppArticle })
+        assertTrue(CollegeInfo.CAMPUS_LIFE.any { it.url.endsWith("/facilities.aspx") && it.inAppArticle })
+    }
 
-        val before = istCalendar(2026, 12, 19)
-        assertEquals(SamarthGuide.DeadlinePhase.BEFORE, SamarthGuide.deadlinePhase(before))
-        assertEquals(2, SamarthGuide.daysUntilDeadline(before))
-        assertTrue(SamarthGuide.marksConfirmationNote(before).contains("last date 21 December 2026"))
+    @Test
+    fun feedGateAndClockText_workDynamicallyInIst() {
+        val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata"))
+        val startYear = cal.get(Calendar.YEAR) - if (cal.get(Calendar.MONTH) < Calendar.JULY) 1 else 0
+        val currentPrefix = (startYear % 100).toString().padStart(2, '0')
+        assertTrue(FeedGate.visible("$currentPrefix/12345", "I"))
+        assertFalse(FeedGate.visible("21/99999", "VI"))
+        assertTrue(FeedGate.visible("", "II"))
 
-        val today = istCalendar(2026, 12, 21)
-        assertEquals(SamarthGuide.DeadlinePhase.TODAY, SamarthGuide.deadlinePhase(today))
-        assertTrue(SamarthGuide.marksConfirmationNote(today).contains("Today"))
-
-        val after = istCalendar(2026, 12, 22)
-        assertEquals(SamarthGuide.DeadlinePhase.PASSED, SamarthGuide.deadlinePhase(after))
-        assertTrue(SamarthGuide.marksConfirmationNote(after).contains("speak with your subject teacher"))
+        val millis = parseEventDateMillis("25 Dec 2026")
+        assertTrue(millis != null && ClockText.stamp(millis).lowercase().contains("am"))
+        assertTrue(millis != null && (ClockText.time(millis).endsWith("am") || ClockText.time(millis).endsWith("pm")))
     }
 
     @Test
@@ -138,7 +151,7 @@ class ThemeGalleryAndFeatureFixesTest {
     }
 
     @Test
-    fun resultsStorageAndViewModel_clearCachedResultsOnSignOutAndAccountSwitch() {
+    fun resultsStorageAndViewModel_clearCachedResultsAndRefreshRespectsCacheTtl() {
         val entry = ResultEntry(
             examSession = "Nov-Dec 2026",
             courseCode = "22527",
@@ -169,6 +182,14 @@ class ThemeGalleryAndFeatureFixesTest {
         val signInBody = vmSource.substringAfter("fun signIn(").substringBefore("fun signOut()")
         assertTrue("account switch must clear results cache", signInBody.contains("store.clearResults()"))
         assertTrue("account switch must clear results state", signInBody.contains("if (switchedAccount) null else cur.results"))
+
+        val refreshOnOpenBody = vmSource.substringAfter("fun refreshOnOpen()").substringBefore("fun setRecordNotifications")
+        assertFalse("refreshOnOpen should respect cache TTL instead of force=true", refreshOnOpenBody.contains("loadNotices(force = true)"))
+        assertTrue("refreshOnOpen should use refreshIfStale", refreshOnOpenBody.contains("refreshIfStale()"))
+
+        val clearPublicBody = vmSource.substringAfter("fun clearPublicCaches()").substringBefore("suspend fun exportPdfRecord")
+        assertTrue("clearPublicCaches must clear CollegeFeedRepository cache", clearPublicBody.contains("CollegeFeedRepository.clearCache"))
+        assertTrue("clearPublicCaches must reset feed state", clearPublicBody.contains("feed = null"))
 
         val loadResultsBody = vmSource.substringAfter("fun loadResults(").substringBefore("fun loadCalendar(")
         assertTrue("loadResults must capture accountEpoch", loadResultsBody.contains("accountEpoch.get()"))
@@ -206,37 +227,5 @@ class ThemeGalleryAndFeatureFixesTest {
         val allText = collectNodes(activity.window.decorView).joinToString(" ") { textOf(it) }
         assertTrue(allText.contains("No result has been published for you yet"))
         assertTrue(allText.contains("Not published yet"))
-    }
-
-    @Test
-    fun campusGuide_switchesBetweenLibraryFacilitiesAndCommittees() {
-        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
-        activity.setContent {
-            ArsdCampusTheme {
-                CampusGuideScreen(onOpenWebPortal = { _, _, _ -> })
-            }
-        }
-        pump()
-
-        val initial = collectNodes(activity.window.decorView).joinToString(" ") { textOf(it) }
-        assertTrue(initial.contains("Computer cabin for visually impaired students"))
-
-        val facilitiesTab = collectNodes(activity.window.decorView).first {
-            it.config.contains(SemanticsActions.OnClick) &&
-                it.config.getOrNull(SemanticsProperties.Text).orEmpty().any { t -> t.text == "Facilities" }
-        }
-        facilitiesTab.config[SemanticsActions.OnClick].action?.invoke()
-        pump()
-        val afterFacilities = collectNodes(activity.window.decorView).joinToString(" ") { textOf(it) }
-        assertTrue(afterFacilities.contains("Tactile pathways"))
-
-        val committeesTab = collectNodes(activity.window.decorView).first {
-            it.config.contains(SemanticsActions.OnClick) &&
-                it.config.getOrNull(SemanticsProperties.Text).orEmpty().any { t -> t.text == "Committees" }
-        }
-        committeesTab.config[SemanticsActions.OnClick].action?.invoke()
-        pump()
-        val afterCommittees = collectNodes(activity.window.decorView).joinToString(" ") { textOf(it) }
-        assertTrue(afterCommittees.contains("Grievance Redressal Cell"))
     }
 }

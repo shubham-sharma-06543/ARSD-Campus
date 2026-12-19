@@ -1,5 +1,7 @@
 package com.arsdportal.ui.academics
 
+import com.arsdportal.ui.theme.ArsdIcons
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,13 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.PictureAsPdf
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -115,7 +110,7 @@ internal fun StudyAndPyqTab(
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Search,
+                        imageVector = ArsdIcons.Search,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
@@ -207,7 +202,7 @@ internal fun StudyAndPyqTab(
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            imageVector = Icons.Outlined.PictureAsPdf,
+                                            imageVector = ArsdIcons.PictureAsPdf,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                             modifier = Modifier.size(18.dp)
@@ -223,7 +218,7 @@ internal fun StudyAndPyqTab(
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                    imageVector = ArsdIcons.KeyboardArrowRight,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -280,7 +275,7 @@ internal fun StudyAndPyqTab(
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            imageVector = Icons.Outlined.Description,
+                                            imageVector = ArsdIcons.Description,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                             modifier = Modifier.size(18.dp)
@@ -302,7 +297,7 @@ internal fun StudyAndPyqTab(
                                 }
                                 Spacer(Modifier.width(6.dp))
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                    imageVector = ArsdIcons.KeyboardArrowRight,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -323,7 +318,7 @@ internal fun StudyAndPyqTab(
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                                imageVector = ArsdIcons.OpenInNew,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -337,7 +332,7 @@ internal fun StudyAndPyqTab(
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                                imageVector = ArsdIcons.OpenInNew,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -388,7 +383,7 @@ internal fun StudyAndPyqTab(
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            imageVector = Icons.AutoMirrored.Outlined.MenuBook,
+                                            imageVector = ArsdIcons.MenuBook,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(18.dp)
@@ -415,7 +410,7 @@ internal fun StudyAndPyqTab(
                                 }
                                 Spacer(Modifier.width(6.dp))
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                    imageVector = ArsdIcons.KeyboardArrowRight,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -427,3 +422,4 @@ internal fun StudyAndPyqTab(
         }
     }
 }
+

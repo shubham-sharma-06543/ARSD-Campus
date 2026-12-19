@@ -278,10 +278,14 @@ object CollegeFeedParser {
 object FeedGate {
     fun visible(enrolment: String, semester: String): Boolean {
         val e = enrolment.trim()
-        if (e.startsWith("26")) return true
+        val cal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Kolkata"))
+        val academicStartYear = cal.get(java.util.Calendar.YEAR) -
+            if (cal.get(java.util.Calendar.MONTH) < java.util.Calendar.JULY) 1 else 0
+        val currentBatchPrefix = (academicStartYear % 100).toString().padStart(2, '0')
+        if (e.startsWith(currentBatchPrefix)) return true
         if (e.isNotEmpty()) return false
         val s = semester.trim().trimStart('0')
-        return s == "1" || s.equals("I", ignoreCase = true)
+        return s == "1" || s == "2" || s.equals("I", ignoreCase = true) || s.equals("II", ignoreCase = true)
     }
 }
 
@@ -311,6 +315,11 @@ object CollegeFeedRepository {
 
     fun cachedAtMillis(ctx: android.content.Context): Long =
         runCatching { stampFile(ctx).readText().trim().toLong() }.getOrDefault(0L)
+
+    fun clearCache(ctx: android.content.Context) {
+        runCatching { cacheFile(ctx).delete() }
+        runCatching { stampFile(ctx).delete() }
+    }
 
     /**
      * Reads the feed from the host and keeps a copy. A host that cannot be reached is not an empty

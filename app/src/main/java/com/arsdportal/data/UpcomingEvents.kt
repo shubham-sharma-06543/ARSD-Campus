@@ -3,6 +3,7 @@ package com.arsdportal.data
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import java.util.TimeZone
 
 /**
  * The college's event list split for display: what is still ahead, and how much of the list has
@@ -67,13 +68,17 @@ fun nothingUpcomingSentence(events: UpcomingEvents): String? {
 internal fun parseEventDateMillis(raw: String): Long? {
     val text = raw.trim().replace(Regex("\\s+"), " ")
     if (text.isBlank()) return null
+    val ist = TimeZone.getTimeZone("Asia/Kolkata")
     val patterns = listOf(
         "d MMM yyyy", "d MMMM yyyy", "dd MMM yyyy", "dd MMMM yyyy",
         "d-MM-yyyy", "dd-MM-yyyy", "d/M/yyyy", "dd/MM/yyyy", "yyyy-MM-dd"
     )
     patterns.forEach { pattern ->
         val parsed = runCatching {
-            SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }.parse(text)
+            val fmt = SimpleDateFormat(pattern, Locale.US)
+            fmt.isLenient = false
+            fmt.timeZone = ist
+            fmt.parse(text)
         }.getOrNull()
         if (parsed != null) return parsed.time
     }
@@ -81,7 +86,7 @@ internal fun parseEventDateMillis(raw: String): Long? {
 }
 
 private fun startOfDayMillis(millis: Long): Long {
-    val calendar = Calendar.getInstance()
+    val calendar = Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata"))
     calendar.timeInMillis = millis
     calendar.set(Calendar.HOUR_OF_DAY, 0)
     calendar.set(Calendar.MINUTE, 0)

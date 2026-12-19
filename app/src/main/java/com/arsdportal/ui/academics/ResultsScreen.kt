@@ -1,5 +1,7 @@
 package com.arsdportal.ui.academics
 
+import com.arsdportal.ui.theme.ArsdIcons
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,9 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -234,7 +233,7 @@ fun ResultsScreen(
                     CompactActionRow(
                         title = "Open result page on portal",
                         subtitle = "The college's own page, signed in as you",
-                        icon = Icons.Outlined.Language,
+                        icon = ArsdIcons.Language,
                         onClick = {
                             onOpenWebPortal(
                                 "Result Entry (SGPA and CGPA)",
@@ -251,7 +250,7 @@ fun ResultsScreen(
                         } else {
                             "Not read yet"
                         },
-                        icon = Icons.Outlined.Refresh,
+                        icon = ArsdIcons.Refresh,
                         showsChevron = false,
                         onClick = { onLoad(activePart.ifBlank { null }) }
                     )
@@ -337,7 +336,8 @@ private fun ResultStatusNote(title: String, body: String) {
 }
 
 private fun formatReadTime(millis: Long): String =
-    SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date(millis))
+    com.arsdportal.ui.components.ClockText.stamp(millis)
 
 private const val FRESH_FOR_MILLIS = 24L * 60L * 60L * 1000L
 private const val PORTAL_RESULT_URL = "https://arsdcollege.in/Internet/Student/STD_Result_Entry.aspx"
+

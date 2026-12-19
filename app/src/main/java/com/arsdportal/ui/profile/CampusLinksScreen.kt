@@ -1,5 +1,7 @@
 package com.arsdportal.ui.profile
 
+import com.arsdportal.ui.theme.ArsdIcons
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,13 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -81,9 +76,8 @@ private val nativePortalPaths = setOf(
 internal val libraryAndStudyLinks = listOf(
     OfficialLink("College Library", "Library department, timings & services", CollegeWebsiteClient.LIBRARY_URL, inAppArticle = true),
     OfficialLink("Library Infrastructure & E-Resources", "Digital resources, DELNET & N-LIST", CollegeWebsiteClient.LIBRARY_FACILITIES_URL, inAppArticle = true),
-    OfficialLink("DU CRL E-Resources", "Subscribed academic databases", CollegeWebsiteClient.DU_E_RESOURCES_URL),
-    OfficialLink("Prospectus (2026-27)", "Opens the prospectus to download", "https://arsdcollege.ac.in/pdf/ARSDC%20Prospectus%202026-27-1.pdf", externalBrowserOnly = true),
-    OfficialLink("Student Handbook (~66 MB)", "Opens the student handbook to download", "https://arsdcollege.ac.in/pdf/Student%20Handbook%202024-25.pdf", externalBrowserOnly = true)
+    OfficialLink("ARSD Library Portal", "Live catalogue & library site (library.arsdcollege.ac.in)", "https://library.arsdcollege.ac.in/"),
+    OfficialLink("DU CRL E-Resources", "Subscribed academic databases", CollegeWebsiteClient.DU_E_RESOURCES_URL)
 )
 
 private val portalAndExamLinks = listOf(
@@ -108,6 +102,9 @@ private val portalAndExamLinks = listOf(
 )
 
 private val supportAndGrievanceLinks = listOf(
+    OfficialLink("Well-being and Counselling Centre", "Live counselling timings, room details & support", "https://arsdcollege.ac.in/wellbeing.aspx", inAppArticle = true),
+    OfficialLink("Committees and Cells", "Live college committees & convenors directory", "https://arsdcollege.ac.in/committees.aspx", inAppArticle = true),
+    OfficialLink("Campus and Accessibility Facilities", "Live campus infrastructure & accessibility list", "https://arsdcollege.ac.in/facilities.aspx", inAppArticle = true),
     OfficialLink("Frequently Asked Questions (FAQ)", "Official ARSD student portal & admission FAQs", CollegeWebsiteClient.FAQ_URL, inAppArticle = true),
     OfficialLink("Principal ARSD Internship Scheme", "Student internship scheme details", CollegeWebsiteClient.INTERNSHIP_URL, inAppArticle = true),
     OfficialLink("Grievance Redressal", "Official student grievance mechanism", CollegeWebsiteClient.GRIEVANCE_URL, inAppArticle = true),
@@ -147,11 +144,11 @@ fun CampusLinksScreen(
         buildList {
             add("ALL" to "All services")
             add("FORMS" to "Forms, fees & official socials")
-            add("ADMISSIONS" to "Admissions & add-on courses")
+            add("ADMISSIONS" to "Admissions & programmes")
             add("RESEARCH" to "Research & PRABODH")
             add("GOVERNANCE" to "Governance, IQAC & alumni")
-            add("LIBRARY" to "Library & handbooks")
-            add("SUPPORT" to "Support, FAQs & grievances")
+            add("LIBRARY" to "Library & e-resources")
+            add("SUPPORT" to "Support, committees & wellbeing")
             add("DEPTS" to "Academic departments")
             if (nonNativePortalLinks.isNotEmpty()) add("PORTAL" to "Additional portal pages")
         }
@@ -189,15 +186,8 @@ fun CampusLinksScreen(
             courseTokens.count { norm.contains(it) }
         }
     }
-    val admissionAndAddonLinks = remember {
-        CollegeInfo.ADMISSIONS + com.arsdportal.data.CollegeLink(
-            "Add-on courses at ARSD (PDF)",
-            "Skill and certificate courses alongside a degree",
-            CollegeInfo.ADD_ON_COURSES_PDF
-        )
-    }
     val filteredAdmissions = remember(q) {
-        if (q.isEmpty()) admissionAndAddonLinks else admissionAndAddonLinks.filter {
+        if (q.isEmpty()) CollegeInfo.ADMISSIONS else CollegeInfo.ADMISSIONS.filter {
             it.title.contains(q, true) || it.subtitle.contains(q, true)
         }
     }
@@ -219,8 +209,8 @@ fun CampusLinksScreen(
     }
 
     fun openCollegeDirectoryLink(link: com.arsdportal.data.CollegeLink) {
-        if (link.url.endsWith(".pdf", ignoreCase = true)) {
-            onOpenDocument(
+        when {
+            link.url.endsWith(".pdf", ignoreCase = true) -> onOpenDocument(
                 InAppDocument(
                     title = link.title,
                     url = link.url,
@@ -228,8 +218,15 @@ fun CampusLinksScreen(
                     kind = DocumentKind.PDF
                 )
             )
-        } else {
-            onOpenWebPortal(link.title, link.url, false)
+            link.inAppArticle -> onOpenDocument(
+                InAppDocument(
+                    title = link.title,
+                    url = link.url,
+                    sourceLabel = "College Website",
+                    kind = DocumentKind.ARTICLE
+                )
+            )
+            else -> onOpenWebPortal(link.title, link.url, false)
         }
     }
 
@@ -289,7 +286,7 @@ fun CampusLinksScreen(
                     CompactActionRow(
                         title = link.title,
                         subtitle = link.detail,
-                        icon = if (link.brandDrawable == null) Icons.Filled.AccountBalance else null,
+                        icon = if (link.brandDrawable == null) ArsdIcons.AccountBalance else null,
                         painter = link.brandDrawable?.let { painterResource(it) },
                         onClick = { openLink(link) }
                     )
@@ -304,7 +301,7 @@ fun CampusLinksScreen(
                     CompactActionRow(
                         title = link.title,
                         subtitle = link.subtitle,
-                        icon = Icons.Filled.School,
+                        icon = ArsdIcons.School,
                         onClick = { openCollegeDirectoryLink(link) }
                     )
                 }
@@ -318,7 +315,7 @@ fun CampusLinksScreen(
                     CompactActionRow(
                         title = link.title,
                         subtitle = link.subtitle,
-                        icon = Icons.Filled.Description,
+                        icon = ArsdIcons.Description,
                         onClick = { openCollegeDirectoryLink(link) }
                     )
                 }
@@ -332,7 +329,7 @@ fun CampusLinksScreen(
                     CompactActionRow(
                         title = link.title,
                         subtitle = link.subtitle,
-                        icon = Icons.Filled.AccountBalance,
+                        icon = ArsdIcons.AccountBalance,
                         onClick = { openCollegeDirectoryLink(link) }
                     )
                 }
@@ -346,7 +343,7 @@ fun CampusLinksScreen(
                     CompactActionRow(
                         title = link.title,
                         subtitle = link.detail,
-                        icon = Icons.AutoMirrored.Filled.MenuBook,
+                        icon = ArsdIcons.MenuBook,
                         onClick = { openLink(link) }
                     )
                 }
@@ -360,7 +357,7 @@ fun CampusLinksScreen(
                     CompactActionRow(
                         title = link.title,
                         subtitle = link.detail,
-                        icon = Icons.Filled.Description,
+                        icon = ArsdIcons.Description,
                         onClick = { openLink(link) }
                     )
                 }
@@ -378,7 +375,7 @@ fun CampusLinksScreen(
                         SectionHeader("Academic departments (${filteredDepts.size})")
                     }
                     TappableIconButton(onClick = onRefreshDepartments, enabled = !departmentsLoading) {
-                        Icon(Icons.Filled.Refresh, contentDescription = "Refresh departments directory")
+                        Icon(ArsdIcons.Refresh, contentDescription = "Refresh departments directory")
                     }
                 }
             }
@@ -406,7 +403,7 @@ fun CampusLinksScreen(
                         CompactActionRow(
                             title = "Load department directory",
                             subtitle = "Checks the college website for a published list",
-                            icon = Icons.Filled.School,
+                            icon = ArsdIcons.School,
                             onClick = onRefreshDepartments
                         )
                     }
@@ -425,7 +422,7 @@ fun CampusLinksScreen(
                         CompactActionRow(
                             title = if (isMine) "Department of ${dept.name} (My course)" else "Department of ${dept.name}",
                             subtitle = "Open department overview in app",
-                            icon = Icons.Filled.School,
+                            icon = ArsdIcons.School,
                             onClick = {
                                 onOpenDocument(
                                     InAppDocument(
@@ -449,7 +446,7 @@ fun CampusLinksScreen(
                     CompactActionRow(
                         title = link.title,
                         subtitle = "Opens inside the app, already signed in",
-                        icon = Icons.Filled.Public,
+                        icon = ArsdIcons.Public,
                         onClick = { onOpenWebPortal(link.title, PortalClient.URL_STUDENT + link.path, true) }
                     )
                 }
@@ -485,3 +482,4 @@ fun CampusLinksScreen(
         }
     }
 }
+

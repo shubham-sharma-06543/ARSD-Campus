@@ -112,12 +112,10 @@ class ReleaseFixesVerificationTest {
 
     @Test
     fun bothLargeCampusPdfsOpenExternallyAndTooLargeExceptionExists() {
-        val prospectus = libraryAndStudyLinks.firstOrNull { it.title.contains("Prospectus", ignoreCase = true) }
-        val handbook = libraryAndStudyLinks.firstOrNull { it.title.contains("Handbook", ignoreCase = true) }
-        assertNotNull(prospectus)
-        assertNotNull(handbook)
-        assertTrue(prospectus!!.externalBrowserOnly)
-        assertTrue(handbook!!.externalBrowserOnly)
+        assertTrue(
+            "Static year-tagged Prospectus/Handbook PDF links should be removed",
+            libraryAndStudyLinks.none { it.url.endsWith(".pdf", ignoreCase = true) }
+        )
         val ex = DocumentTooLargeException(15_000_000, "Too big")
         assertEquals(15_000_000, ex.maxBytes)
     }

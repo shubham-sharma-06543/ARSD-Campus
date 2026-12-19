@@ -1,5 +1,7 @@
 package com.arsdportal.ui.profile
 
+import com.arsdportal.ui.theme.ArsdIcons
+
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,25 +23,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Gavel
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -111,10 +94,7 @@ fun ProfileScreen(
     onSignOut: () -> Unit,
     onMessage: (String) -> Unit,
     onOpenSocieties: () -> Unit = {},
-    onOpenWellbeing: () -> Unit = {},
     onOpenResults: () -> Unit = {},
-    onOpenAdmitCard: () -> Unit = {},
-    onOpenCampusGuide: () -> Unit = {},
     onOpenThemeGallery: () -> Unit = {},
     onRefresh: () -> Unit = {},
     onSignInAgain: () -> Unit = {},
@@ -221,7 +201,7 @@ fun ProfileScreen(
                             )
                         }
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            imageVector = ArsdIcons.KeyboardArrowRight,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -235,7 +215,7 @@ fun ProfileScreen(
                     CompactActionRow(
                         title = if (exporting) stringResource(R.string.you_export_busy) else stringResource(R.string.you_export_title),
                         subtitle = stringResource(R.string.you_export_subtitle),
-                        icon = Icons.Filled.Share,
+                        icon = ArsdIcons.Share,
                         onClick = {
                             if (exporting) return@CompactActionRow
                             scope.launch {
@@ -270,22 +250,15 @@ fun ProfileScreen(
                     CompactActionRow(
                         title = stringResource(R.string.you_calendar_title),
                         subtitle = stringResource(R.string.you_calendar_subtitle),
-                        icon = Icons.Filled.DateRange,
+                        icon = ArsdIcons.DateRange,
                         onClick = onOpenCalendar
                     )
                     SubtleDivider()
                     CompactActionRow(
                         title = "SGPA & CGPA results",
                         subtitle = "Semester marksheets & results from the college portal",
-                        icon = Icons.Filled.School,
+                        icon = com.arsdportal.ui.theme.ArsdIcons.School,
                         onClick = onOpenResults
-                    )
-                    SubtleDivider()
-                    CompactActionRow(
-                        title = "Exam admit cards",
-                        subtitle = "Where to download and stamping instructions",
-                        icon = Icons.Filled.Description,
-                        onClick = onOpenAdmitCard
                     )
                 }
             }
@@ -296,42 +269,28 @@ fun ProfileScreen(
                     CompactActionRow(
                         title = stringResource(R.string.you_services_title),
                         subtitle = stringResource(R.string.you_services_subtitle),
-                        icon = Icons.Filled.AccountBalance,
+                        icon = com.arsdportal.ui.theme.ArsdIcons.AccountBalance,
                         onClick = onOpenCampusLinks
-                    )
-                    SubtleDivider()
-                    CompactActionRow(
-                        title = "Well-being & counselling",
-                        subtitle = "Counselling hours, WhatsApp sessions & medical room",
-                        icon = Icons.Filled.Favorite,
-                        onClick = onOpenWellbeing
-                    )
-                    SubtleDivider()
-                    CompactActionRow(
-                        title = "Library, committees & facilities",
-                        subtitle = "NVDA computer cabin, campus accessibility & convenors",
-                        icon = Icons.AutoMirrored.Filled.MenuBook,
-                        onClick = onOpenCampusGuide
                     )
                     SubtleDivider()
                     CompactActionRow(
                         title = stringResource(R.string.you_helpdesk_title),
                         subtitle = stringResource(R.string.you_helpdesk_subtitle),
-                        icon = Icons.Filled.Call,
+                        icon = ArsdIcons.Call,
                         onClick = onOpenHelpDesk
                     )
                     SubtleDivider()
                     CompactActionRow(
                         title = stringResource(R.string.you_scholarships_title),
                         subtitle = stringResource(R.string.you_scholarships_subtitle),
-                        icon = Icons.Filled.School,
+                        icon = ArsdIcons.School,
                         onClick = onOpenScholarships
                     )
                     SubtleDivider()
                     CompactActionRow(
                         title = stringResource(R.string.you_societies_title),
                         subtitle = stringResource(R.string.you_societies_subtitle),
-                        icon = Icons.Filled.Groups,
+                        icon = ArsdIcons.Groups,
                         onClick = onOpenSocieties
                     )
                 }
@@ -342,14 +301,14 @@ fun ProfileScreen(
                     CompactActionRow(
                         title = "Appearance & themes",
                         subtitle = "Active theme: ${state.themeFamily.label}. Live theme gallery & auto day/night",
-                        icon = Icons.Outlined.Palette,
+                        icon = ArsdIcons.Palette,
                         onClick = onOpenThemeGallery
                     )
                     SubtleDivider()
                     CompactActionRow(
                         title = stringResource(R.string.you_settings_title),
                         subtitle = stringResource(R.string.you_settings_subtitle),
-                        icon = Icons.Filled.Settings,
+                        icon = ArsdIcons.Settings,
                         onClick = onOpenSettings
                     )
                     SubtleDivider()
@@ -367,7 +326,7 @@ fun ProfileScreen(
                             state.updateState.upToDate -> stringResource(R.string.you_update_subtitle_newest)
                             else -> stringResource(R.string.you_update_subtitle_ask)
                         },
-                        icon = Icons.Filled.Refresh,
+                        icon = ArsdIcons.Refresh,
                         onClick = {
                             if (availableUpdate != null) onOpenUpdateDialog() else onCheckForUpdates()
                         }
@@ -376,42 +335,42 @@ fun ProfileScreen(
                     CompactActionRow(
                         title = stringResource(R.string.you_about_title),
                         subtitle = stringResource(R.string.you_about_subtitle),
-                        icon = Icons.Filled.Description,
+                        icon = ArsdIcons.Description,
                         onClick = onOpenAbout
                     )
                     SubtleDivider()
                     CompactActionRow(
                         title = "Credits and testers",
                         subtitle = "Who helped with this app, and what they did",
-                        icon = Icons.Filled.Groups,
+                        icon = ArsdIcons.Groups,
                         onClick = onOpenCredits
                     )
                     SubtleDivider()
                     CompactActionRow(
                         title = "Privacy Policy",
                         subtitle = "What is kept on your phone, what leaves it, and how to delete it",
-                        icon = Icons.Filled.Lock,
+                        icon = ArsdIcons.Lock,
                         onClick = onOpenPrivacy
                     )
                     SubtleDivider()
                     CompactActionRow(
                         title = "Terms and Conditions",
                         subtitle = "What this app is for, and what it does not promise",
-                        icon = Icons.Filled.Gavel,
+                        icon = ArsdIcons.Gavel,
                         onClick = onOpenTerms
                     )
                     SubtleDivider()
                     CompactActionRow(
                         title = "Disclaimer",
                         subtitle = "Not an official college app, and where the official record is",
-                        icon = Icons.Filled.Info,
+                        icon = ArsdIcons.Info,
                         onClick = onOpenDisclaimer
                     )
                     SubtleDivider()
                     CompactActionRow(
                         title = stringResource(R.string.you_logout_title),
                         subtitle = stringResource(R.string.you_logout_subtitle),
-                        icon = Icons.AutoMirrored.Filled.ExitToApp,
+                        icon = ArsdIcons.ExitToApp,
                         // Logging out does not open a screen, and it is not an ordinary action:
                         // it keeps the red treatment and loses the chevron.
                         showsChevron = false,
@@ -432,7 +391,7 @@ fun ProfileScreen(
                     }
                 )
                 Text(
-                    text = "© 2026 Shubham Sharma. Built by a student; not an official college app.",
+                    text = "Built by Shubham Sharma. Not an official college app.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -592,7 +551,7 @@ internal fun RecordDialog(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TappableIconButton(onClick = onDismiss) {
                     Icon(
-                        imageVector = Icons.Filled.Close,
+                        imageVector = ArsdIcons.Close,
                         contentDescription = stringResource(R.string.you_close)
                     )
                 }
@@ -767,3 +726,4 @@ internal fun rememberProfileBitmap(has: Boolean, signature: Boolean): ImageBitma
     }
     return bitmap
 }
+

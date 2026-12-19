@@ -1,5 +1,7 @@
 package com.arsdportal.ui.components
 
+import com.arsdportal.ui.theme.ArsdIcons
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,8 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -59,7 +59,7 @@ fun EntryLegalReader(page: EntryLegalPage, onClose: () -> Unit) {
             ) {
                 TappableIconButton(onClick = onClose) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        imageVector = ArsdIcons.ArrowBack,
                         contentDescription = "Navigate back"
                     )
                 }
@@ -70,3 +70,4 @@ fun EntryLegalReader(page: EntryLegalPage, onClose: () -> Unit) {
         }
     }
 }
+

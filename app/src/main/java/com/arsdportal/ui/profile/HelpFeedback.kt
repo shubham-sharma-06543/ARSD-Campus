@@ -1,5 +1,7 @@
 package com.arsdportal.ui.profile
 
+import com.arsdportal.ui.theme.ArsdIcons
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
@@ -17,8 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -84,7 +84,7 @@ fun HelpAndFeedbackCard() {
         CompactActionRow(
             title = "Report a problem or send feedback",
             subtitle = "Write what happened. It opens your email app with the details filled in.",
-            icon = Icons.Outlined.BugReport,
+            icon = ArsdIcons.BugReport,
             onClick = { showReport = true }
         )
         SubtleDivider()
@@ -182,3 +182,4 @@ private fun buildReport(whatHappened: String, crashSummary: String?): String {
     lines.append("\nSent from the app's help screen. Nothing else was attached.")
     return lines.toString()
 }
+

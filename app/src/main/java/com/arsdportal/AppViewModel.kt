@@ -142,25 +142,9 @@ sealed interface AppRoute {
         override val parentTab = PrimaryTab.PROFILE
         override val title = "You"
     }
-    data object Wellbeing : AppRoute {
-        override val parentTab = PrimaryTab.PROFILE
-        override val title = "Well-being and counselling"
-    }
     data object Results : AppRoute {
         override val parentTab = PrimaryTab.ACADEMICS
         override val title = "Results (SGPA & CGPA)"
-    }
-    data object AdmitCard : AppRoute {
-        override val parentTab = PrimaryTab.ACADEMICS
-        override val title = "Exam admit cards"
-    }
-    data object IaVerification : AppRoute {
-        override val parentTab = PrimaryTab.ACADEMICS
-        override val title = "IA and CA verification"
-    }
-    data object CampusGuide : AppRoute {
-        override val parentTab = PrimaryTab.PROFILE
-        override val title = "Library, committees & facilities"
     }
     data object Settings : AppRoute {
         override val parentTab = PrimaryTab.PROFILE
@@ -364,8 +348,7 @@ data class AppUiState(
     val isSecondaryRoute: Boolean
         get() = when (currentRoute) {
             is AppRoute.SubjectDetail, AppRoute.Settings, AppRoute.ThemeGallery, AppRoute.CampusLinks,
-            AppRoute.Wellbeing, AppRoute.Results, AppRoute.IaVerification,
-            AppRoute.AdmitCard, AppRoute.CampusGuide,
+            AppRoute.Results,
             AppRoute.HelpDesk, AppRoute.Scholarships,
             AppRoute.AcademicCalendar, AppRoute.Societies, AppRoute.About,
             AppRoute.Terms, AppRoute.Privacy, AppRoute.Disclaimer,
@@ -1771,17 +1754,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val now = System.currentTimeMillis()
         if (!OpenRefresh.due(lastPublicReadAt, now)) return
         lastPublicReadAt = now
-        loadNotices(force = true)
-        loadEvents(force = true)
-        loadCalendar(force = true)
-        loadScholarships(force = true)
-        // The channel is only for a batch it belongs to, so it is read once there is a record to
-        // decide that from.
-        if (_state.value.snapshot != null) loadFeed(force = true)
-        // His own record too. The sign-in itself is what the student asked for; a saved record with
-        // no credentials still opens the app, and the pages above are already being read.
+        loadNotices(force = false)
+        loadEvents(force = false)
+        loadCalendar(force = false)
+        loadScholarships(force = false)
+        if (_state.value.snapshot != null) loadFeed(force = false)
         if (_state.value.signedIn && store.hasLogin() && syncJob?.isActive != true) {
-            refresh(force = true, userInitiated = false)
+            refreshIfStale()
         }
     }
 
@@ -2474,6 +2453,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearPublicCaches() {
         store.clearPublicCaches()
+        CollegeFeedRepository.clearCache(getApplication())
         _state.update {
             it.copy(
                 notices = emptyList(),
@@ -2489,7 +2469,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 calendarItems = emptyList(),
                 events = emptyList(),
                 helpDeskContacts = emptyList(),
-                autoTimetable = null
+                autoTimetable = null,
+                feed = null,
+                feedFetchedAt = 0L,
+                feedProblem = null
             )
         }
         showTransient("Cached notices and offline documents cleared.")
@@ -2525,10 +2508,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(transientMessage = null) }
     }
 
-    /** The time as a student reads it, used in the status line and its announcement. */
+    /** The time as a student reads it, in college time with lowercase am/pm. */
     private fun clockTime(): String =
-        java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault())
-            .format(java.util.Date(System.currentTimeMillis()))
+        com.arsdportal.ui.components.ClockText.time(System.currentTimeMillis())
 
     fun showTransient(msg: String) {
         _state.update { it.copy(transientMessage = msg) }

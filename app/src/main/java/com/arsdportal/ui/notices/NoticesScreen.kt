@@ -1,5 +1,7 @@
 package com.arsdportal.ui.notices
 
+import com.arsdportal.ui.theme.ArsdIcons
+
 import android.content.Intent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
@@ -19,9 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -163,7 +162,7 @@ fun NoticesScreen(
                         modifier = Modifier.weight(1f)
                     )
                     TappableIconButton(onClick = onRefresh, enabled = !state.noticesLoading) {
-                        Icon(Icons.Filled.Refresh, contentDescription = "Refresh notices")
+                        Icon(ArsdIcons.Refresh, contentDescription = "Refresh notices")
                     }
                 }
 
@@ -410,7 +409,7 @@ fun NoticesScreen(
                                     onClick = shareNotice
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Filled.Share,
+                                        imageVector = ArsdIcons.Share,
                                         contentDescription = "Share notice ${notice.title}",
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -437,3 +436,4 @@ fun NoticesScreen(
         }
     }
 }
+
