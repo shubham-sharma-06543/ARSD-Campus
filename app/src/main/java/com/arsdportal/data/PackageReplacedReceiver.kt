@@ -21,6 +21,14 @@ class PackageReplacedReceiver : BroadcastReceiver() {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         UpdateInstallState.cleanPendingApk(context)
         val versionName = installedVersionName(context)
+        // Which release is on the phone now. If a later release ever forgets to raise its own
+        // version, the check finds this tag and says so instead of offering the same update in a
+        // loop, which is the one failure that would look like the app updating itself forever.
+        runCatching {
+            if (versionName.isNotBlank()) {
+                SecureStore(context).updateInstalledTag = "v$versionName"
+            }
+        }
         // Android 10+ silently drops background startActivity from a BroadcastReceiver without throwing.
         val opened = if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
             runCatching {
@@ -39,7 +47,13 @@ class PackageReplacedReceiver : BroadcastReceiver() {
             false
         }
         if (!opened) {
-            ArsdAlerts.notifyUpdateFinished(context, versionName)
+            val store = runCatching { SecureStore(context) }.getOrNull()
+            val wantsIt = store?.updateOpenItself ?: true
+            ArsdAlerts.notifyUpdateFinished(
+                context = context,
+                versionName = versionName,
+                openItself = wantsIt && UpdateInstall.canOpenItselfWhenUpdateFinishes(context)
+            )
         }
     }
 

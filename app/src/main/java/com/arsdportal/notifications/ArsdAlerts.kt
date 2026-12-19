@@ -19,6 +19,7 @@ import com.arsdportal.data.AttendanceSummary
 import com.arsdportal.data.ExamResult
 import com.arsdportal.data.ExamsRepository
 import com.arsdportal.data.SecureStore
+import com.arsdportal.data.UpdateCopy
 import com.arsdportal.data.RecordChanges
 import com.arsdportal.data.Snapshot
 import java.util.Locale
@@ -47,6 +48,13 @@ object ArsdAlerts {
     private const val CHANNEL_ATTENDANCE = "attendance"
     private const val CHANNEL_EXAMS = "exams"
     private const val CHANNEL_UPDATES = "updates"
+
+    /**
+     * Its own channel, at high importance, for the one note that may open the app by itself.
+     * It is kept separate so the student can silence the "update finished" note without also
+     * silencing the ordinary "an update is ready" one.
+     */
+    private const val CHANNEL_UPDATE_FINISHED = "updates_finished"
     private const val CHANNEL_RECORD = "record"
     private const val WEEKLY_DIGEST_INTERVAL_MS = 7L * 24L * 60L * 60L * 1000L
 
@@ -87,6 +95,15 @@ object ArsdAlerts {
                 context.getString(R.string.notif_channel_updates),
                 NotificationManager.IMPORTANCE_HIGH
             )
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_UPDATE_FINISHED,
+                "Updates that finished",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Says when an update is installed, and offers to open the app again."
+            }
         )
     }
 
@@ -376,54 +393,65 @@ object ArsdAlerts {
             openApp,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val body = "Version $label is ready. Tap to read what changed and install it."
+        val body = UpdateCopy.updateReadyNotification(label)
         val notif = NotificationCompat.Builder(context, CHANNEL_UPDATES)
             .setSmallIcon(R.drawable.ic_school)
             .setLargeIcon(appMark(context))
-            .setContentTitle("A new version is ready")
+            .setContentTitle(UpdateCopy.NOTIFICATION_UPDATE_READY_TITLE)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(pending)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
-            .addAction(0, "Update", pending)
+            .addAction(0, UpdateCopy.BUTTON_UPDATE, pending)
             .build()
         runCatching { manager.notify(1005, notif) }
     }
 
     /**
-     * Says the update finished, for the case where Android refused to reopen the app after the
-     * package was replaced. Tapping it opens the app.
+     * Says the update finished, and is the app's way of coming back on its own.
+     *
+     * When [openItself] is true the note carries a full-screen intent. With the screen off, locked
+     * or on an always-on display, Android launches the app itself, so it is simply there when the
+     * student looks. When they are already using the phone Android deliberately shows a heads-up
+     * instead of taking the screen, which is one tap. Neither case is a promise: this is the
+     * mechanism the phone offers, and the notification is always there as the floor.
      */
-    fun notifyUpdateFinished(context: Context, versionName: String) {
+    fun notifyUpdateFinished(
+        context: Context,
+        versionName: String,
+        openItself: Boolean = false
+    ) {
         if (!canPostNotifications(context)) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         ensureChannels(context, manager)
-        val body = if (versionName.isBlank()) {
-            "The update is installed. Tap to open the app."
-        } else {
-            "Version $versionName is installed. Tap to open the app."
-        }
+        val body = UpdateCopy.updatedNotification(versionName)
         val openApp = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or
                 Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
-        val notif = NotificationCompat.Builder(context, CHANNEL_UPDATES)
+        val pending = PendingIntent.getActivity(
+            context,
+            1005,
+            openApp,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val builder = NotificationCompat.Builder(context, CHANNEL_UPDATE_FINISHED)
             .setSmallIcon(R.drawable.ic_school)
-            .setContentTitle("ARSD Campus updated")
+            .setLargeIcon(appMark(context))
+            .setContentTitle(UpdateCopy.NOTIFICATION_UPDATED_TITLE)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setContentIntent(
-                PendingIntent.getActivity(
-                    context,
-                    1005,
-                    openApp,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-            )
+            .setContentIntent(pending)
+            .addAction(0, UpdateCopy.NOTIFICATION_OPEN, pending)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_EVENT)
             .setAutoCancel(true)
-            .build()
-        runCatching { manager.notify(1005, notif) }
+        if (openItself) {
+            // Same mechanism as a two-step verification prompt. Android shows this as a heads-up
+            // when the student is using the phone, and launches the app when they are not.
+            builder.setFullScreenIntent(pending, true)
+        }
+        runCatching { manager.notify(1005, builder.build()) }
     }
 }
