@@ -274,7 +274,9 @@ class NoticesAndProfileAccessibilityTest {
         pump()
 
         val restoredNoticesTab = collectNodes(activity.window.decorView).first { node ->
-            node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == "Notices" }
+            node.config.contains(SemanticsActions.OnClick) &&
+                node.config.contains(SemanticsProperties.Selected) &&
+                node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == "Notices" }
         }
         assertEquals(true, restoredNoticesTab.config.getOrNull(SemanticsProperties.Selected))
     }
