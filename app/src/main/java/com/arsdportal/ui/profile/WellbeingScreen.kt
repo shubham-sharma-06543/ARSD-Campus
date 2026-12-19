@@ -134,7 +134,6 @@ fun WellbeingScreen(
                     FactLine("Days", SupportContent.COUNSELLING_DAYS)
                     FactLine("Time", SupportContent.COUNSELLING_TIME)
                     FactLine("Room", SupportContent.COUNSELLING_ROOM)
-                    FactLine("Counsellor", SupportContent.COUNSELLOR_NAME)
                     FactLine("Online sessions", "During examinations and preparation leave, on WhatsApp ${SupportContent.COUNSELLING_WHATSAPP}")
                 }
             }

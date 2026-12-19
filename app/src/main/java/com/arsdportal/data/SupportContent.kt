@@ -22,7 +22,6 @@ object SupportContent {
     const val COUNSELLING_DAYS = "Monday, Wednesday and Friday"
     const val COUNSELLING_TIME = "12:30 PM to 2:30 PM"
     const val COUNSELLING_ROOM = "NSS Room 61"
-    const val COUNSELLOR_NAME = "the college counsellor"
     const val COUNSELLOR_EMAIL = "counsellor@arsd.du.ac.in"
 
     // The college's "Mental Support during Examination" notice of 11 December 2026 tells students

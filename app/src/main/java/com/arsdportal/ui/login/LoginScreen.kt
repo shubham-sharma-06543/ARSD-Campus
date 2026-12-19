@@ -677,7 +677,7 @@ fun LoginScreen(
                             text = "1. Type your College Roll No. (e.g. 24/12345) and full Name just as printed on your college ID card.\n" +
                                 "2. First-time students should tap 'Create or reset portal password' above (you will need your Roll No., Name, and Date of Birth).\n" +
                                 "3. After signing in the first time, change your starter password on the official portal to keep your account safe.\n" +
-                                "4. Still having trouble? Contact the ARSD College office (principal@example.com or +91 11 24113436).",
+                                "4. Still having trouble? Check the ARSD College Contact page on arsdcollege.ac.in or visit the college office during working hours.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
