@@ -85,7 +85,7 @@ fun WellbeingScreen(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = "The college describes this counselling as confidential, held in a " +
-                            "private room. The counsellor is ${SupportContent.COUNSELLOR_NAME}. " +
+                            "private room. " +
                             SupportContent.CENTRE_MOTTO,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
