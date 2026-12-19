@@ -34,6 +34,9 @@ object UpdateCopy {
 
     const val BUTTON_UPDATE = "Update"
     const val BUTTON_LATER = "Later"
+    const val BUTTON_SKIP = "Skip this version"
+    const val BUTTON_CHECK_NOW = "Check now"
+    const val BUTTON_UPDATE_NOW = "Update now"
     const val BUTTON_CANCEL = "Cancel"
     const val BUTTON_TRY_AGAIN = "Try again"
     const val BUTTON_INSTALL = "Install"
@@ -109,6 +112,32 @@ object UpdateCopy {
         UpdateStage.Installing -> INSTALLING
         UpdateStage.Failed -> CHECK_FAILED
     }
+
+    /** How long ago the app last asked, said the way a person would say it. */
+    fun checkedAgo(nowMillis: Long, checkedAtMillis: Long): String {
+        if (checkedAtMillis <= 0L || checkedAtMillis > nowMillis) return "Not checked yet"
+        val seconds = (nowMillis - checkedAtMillis) / 1000L
+        return when {
+            seconds < 60L -> "Checked just now"
+            seconds < 3600L -> {
+                val minutes = (seconds / 60L).toInt()
+                "Checked $minutes ${if (minutes == 1) "minute" else "minutes"} ago"
+            }
+            seconds < 24L * 3600L -> {
+                val hours = (seconds / 3600L).toInt()
+                "Checked $hours ${if (hours == 1) "hour" else "hours"} ago"
+            }
+            seconds < 48L * 3600L -> "Checked yesterday"
+            else -> {
+                val days = (seconds / (24L * 3600L)).toInt()
+                "Checked $days days ago"
+            }
+        }
+    }
+
+    fun skippedVersion(version: String): String =
+        if (version.isBlank()) "You skipped this version. Tap to see it again."
+        else "You skipped version $version. Tap to see it again."
 
     fun updatedTo(version: String): String =
         if (version.isBlank()) "The app is updated." else "Updated to version $version."

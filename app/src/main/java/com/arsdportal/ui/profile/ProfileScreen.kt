@@ -99,7 +99,8 @@ fun ProfileScreen(
     onRefresh: () -> Unit = {},
     onSignInAgain: () -> Unit = {},
     onCheckForUpdates: () -> Unit = {},
-    onOpenUpdateDialog: () -> Unit = {}
+    onOpenUpdateDialog: () -> Unit = {},
+    onUnskipUpdate: () -> Unit = {}
 ) {
     val snap = state.snapshot
     val p = snap?.profile
@@ -313,6 +314,12 @@ fun ProfileScreen(
                     )
                     SubtleDivider()
                     val availableUpdate = state.updateState.available
+                    // A version the student skipped keeps a way back here, so skipping never
+                    // hides an update with no route to it.
+                    val skippedHere = availableUpdate != null && com.arsdportal.data.AppUpdater.isSkipped(
+                        availableUpdate.tagName,
+                        state.updateState.skippedTag
+                    )
                     CompactActionRow(
                         title = if (availableUpdate != null) {
                             stringResource(R.string.you_update_ready, availableUpdate.versionName)
@@ -321,14 +328,24 @@ fun ProfileScreen(
                         },
                         subtitle = when {
                             state.updateState.checking -> stringResource(R.string.you_checking)
+                            skippedHere -> com.arsdportal.data.UpdateCopy.skippedVersion(
+                                availableUpdate?.versionName.orEmpty()
+                            )
                             availableUpdate != null -> stringResource(R.string.you_update_subtitle_ready)
                             !state.updateState.error.isNullOrBlank() -> state.updateState.error
-                            state.updateState.upToDate -> stringResource(R.string.you_update_subtitle_newest)
+                            state.updateState.upToDate -> com.arsdportal.data.UpdateCopy.checkedAgo(
+                                nowMillis = System.currentTimeMillis(),
+                                checkedAtMillis = state.updateState.checkedAtMillis
+                            )
                             else -> stringResource(R.string.you_update_subtitle_ask)
                         },
                         icon = ArsdIcons.Refresh,
                         onClick = {
-                            if (availableUpdate != null) onOpenUpdateDialog() else onCheckForUpdates()
+                            when {
+                                skippedHere -> onUnskipUpdate()
+                                availableUpdate != null -> onOpenUpdateDialog()
+                                else -> onCheckForUpdates()
+                            }
                         }
                     )
                     SubtleDivider()

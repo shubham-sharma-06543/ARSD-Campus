@@ -462,7 +462,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             whatsNew = ChangelogNotes.installed(app, BuildConfig.VERSION_NAME),
             results = store.loadResults(),
             updateWifiOnly = store.updateWifiOnly,
-            updateState = restoredPendingUpdate.copy(wifiOnly = store.updateWifiOnly)
+            updateState = restoredPendingUpdate.copy(
+                wifiOnly = store.updateWifiOnly,
+                skippedTag = store.skippedUpdateTag
+            )
         )
     )
     val state: StateFlow<AppUiState> = _state
@@ -2835,6 +2838,40 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 )
             )
         }
+    }
+
+    /**
+     * "Skip this version" means this one release, not updates in general. The tag is kept so the
+     * same release stops being offered, and the Profile row keeps a way back to it.
+     */
+    fun skipOfferedUpdate() {
+        val tag = _state.value.updateState.available?.tagName ?: return
+        store.skippedUpdateTag = tag
+        _state.update {
+            it.copy(
+                updateState = it.updateState.copy(
+                    showDialog = false,
+                    error = null,
+                    skippedTag = tag,
+                    dismissedBannerTag = tag
+                )
+            )
+        }
+    }
+
+    /** Undoes a skip, so the version the student passed on is offered again. */
+    fun offerSkippedUpdateAgain() {
+        store.skippedUpdateTag = ""
+        _state.update {
+            it.copy(
+                updateState = it.updateState.copy(
+                    skippedTag = "",
+                    dismissedBannerTag = "",
+                    showDialog = it.updateState.available != null
+                )
+            )
+        }
+        if (_state.value.updateState.available == null) checkForUpdates(manual = true)
     }
 
     fun dismissUpdateBanner() {

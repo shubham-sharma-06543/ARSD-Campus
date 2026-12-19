@@ -346,6 +346,7 @@ class MainActivity : FragmentActivity() {
                                 onSetUpdateAlerts = vm::setUpdateAlertsEnabled,
                                 onSetUpdateOpenItself = vm::setUpdateOpenItself,
                                 onSetUpdateWifiOnly = vm::setUpdateWifiOnly,
+                                onUnskipUpdate = vm::offerSkippedUpdateAgain,
                                 onSetRecordSyncMinutes = vm::setRecordSyncMinutes,
                                 onSetRecordNotifications = vm::setRecordNotifications,
                                 onSetRememberIdentity = vm::setRememberIdentity,
@@ -402,6 +403,8 @@ class MainActivity : FragmentActivity() {
                                     onCancelDownload = vm::cancelUpdateDownload,
                                     onInstallReadyApk = vm::installReadyUpdateApk,
                                     onRequestNotificationPermission = { askForNotificationsOnce() },
+                                    onCheckNow = { vm.checkForUpdates(manual = true) },
+                                    onSkipVersion = vm::skipOfferedUpdate,
                                     onDismiss = vm::dismissUpdateDialog
                                 )
                             }

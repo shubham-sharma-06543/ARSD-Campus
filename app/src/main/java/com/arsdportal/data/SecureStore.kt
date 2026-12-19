@@ -158,6 +158,11 @@ class SecureStore(context: Context) {
         get() = prefs.getString("dismissedUpdateTag", "") ?: ""
         set(v) = prefs.edit().putString("dismissedUpdateTag", v).apply()
 
+    /** The one release the student asked not to be shown again. A newer release still appears. */
+    var skippedUpdateTag: String
+        get() = prefs.getString("skippedUpdateTag", "") ?: ""
+        set(v) = prefs.edit().putString("skippedUpdateTag", v).apply()
+
     var lastNotifiedUpdateTag: String
         get() = prefs.getString("lastNotifiedUpdateTag", "") ?: ""
         set(v) = prefs.edit().putString("lastNotifiedUpdateTag", v).apply()

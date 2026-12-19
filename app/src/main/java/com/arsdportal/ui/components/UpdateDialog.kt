@@ -79,6 +79,7 @@ fun UpdateAvailableBar(
     onDismiss: () -> Unit
 ) {
     val info = updateState.available ?: return
+    if (AppUpdater.isSkipped(info.tagName, updateState.skippedTag)) return
     if (info.tagName == updateState.dismissedBannerTag) return
     if (updateState.showDialog || updateState.downloading || updateState.installing) return
     Surface(
@@ -104,7 +105,7 @@ fun UpdateAvailableBar(
                 modifier = Modifier.weight(1f, fill = false)
             )
             Button(onClick = onOpenDialog, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(UpdateCopy.BUTTON_UPDATE)
+                Text(UpdateCopy.BUTTON_UPDATE_NOW)
             }
             TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(UpdateCopy.BUTTON_LATER)
@@ -125,6 +126,7 @@ fun UpdateBannerCard(
     onDismiss: () -> Unit
 ) {
     val info = updateState.available ?: return
+    if (AppUpdater.isSkipped(info.tagName, updateState.skippedTag)) return
     if (info.tagName == updateState.dismissedBannerTag) return
 
     CleanSurfaceCard(
@@ -158,7 +160,7 @@ fun UpdateBannerCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Button(onClick = onOpenDialog, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(UpdateCopy.BUTTON_UPDATE)
+                    Text(UpdateCopy.BUTTON_UPDATE_NOW)
                 }
                 TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(UpdateCopy.BUTTON_LATER)
@@ -180,6 +182,8 @@ fun UpdateDialog(
     onCancelDownload: () -> Unit,
     onInstallReadyApk: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
+    onCheckNow: () -> Unit = {},
+    onSkipVersion: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val info = updateState.available ?: return
@@ -356,6 +360,34 @@ fun UpdateDialog(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    // When the app last asked, so "up to date" is a fact with a time on it rather
+                    // than a claim, and the student can ask again without leaving the screen.
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = if (updateState.checking) {
+                                UpdateCopy.CHECKING
+                            } else {
+                                UpdateCopy.checkedAgo(
+                                    nowMillis = System.currentTimeMillis(),
+                                    checkedAtMillis = updateState.checkedAtMillis
+                                )
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (!isBusy) {
+                            TextButton(
+                                onClick = { runCatching { onCheckNow() } },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text(UpdateCopy.BUTTON_CHECK_NOW)
+                            }
+                        }
+                    }
+
                     // The step the update is on. It changes rarely, so it is the one line that is
                     // announced as it changes; the byte counter below is not.
                     val stageLine = when {
@@ -685,8 +717,18 @@ fun UpdateDialog(
                     Text(UpdateCopy.BUTTON_CANCEL)
                 }
             } else if (!updateState.installing) {
-                TextButton(onClick = dismissDialog, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(UpdateCopy.BUTTON_LATER)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = dismissDialog, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(UpdateCopy.BUTTON_LATER)
+                    }
+                    // Skipping is per release and reversible from the Profile row, so it can never
+                    // silence updates the way a remembered "Later" used to.
+                    TextButton(
+                        onClick = { runCatching { onSkipVersion() } },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text(UpdateCopy.BUTTON_SKIP)
+                    }
                 }
             }
         }

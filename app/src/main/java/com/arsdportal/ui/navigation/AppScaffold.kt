@@ -159,6 +159,7 @@ fun MainAppScaffold(
     onSetUpdateAlerts: (Boolean) -> Unit = {},
     onSetUpdateOpenItself: (Boolean) -> Unit = {},
     onSetUpdateWifiOnly: (Boolean) -> Unit = {},
+    onUnskipUpdate: () -> Unit = {},
     onSetRecordSyncMinutes: (Int) -> Unit = {},
     onSetRecordNotifications: (Boolean) -> Unit = {},
     onSetAlerts: (Boolean) -> Unit,
@@ -923,7 +924,8 @@ fun MainAppScaffold(
                     onRefresh = onRefreshPortal,
                     onSignInAgain = onSignInAgain,
                     onCheckForUpdates = onCheckForUpdates,
-                    onOpenUpdateDialog = onOpenUpdateDialog
+                    onOpenUpdateDialog = onOpenUpdateDialog,
+                    onUnskipUpdate = onUnskipUpdate
                 )
                 AppRoute.Results -> ResultsScreen(
                     state = state,

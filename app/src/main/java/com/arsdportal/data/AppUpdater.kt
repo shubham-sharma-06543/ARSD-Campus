@@ -134,7 +134,9 @@ data class AppUpdateUiState(
     /** True when this phone lets the app install its own update without a confirmation. */
     val installsItself: Boolean = false,
     /** True when the student asked updates to wait for Wi-Fi rather than use mobile data. */
-    val wifiOnly: Boolean = false
+    val wifiOnly: Boolean = false,
+    /** The one release the student asked not to be shown again, or an empty string. */
+    val skippedTag: String = ""
 )
 
 /** Every step an update goes through. The prompt names the step it is on. */
@@ -1123,6 +1125,13 @@ object AppUpdater {
             conn.disconnect()
         }
     }.getOrNull()
+
+    /**
+     * Whether the student has asked not to be shown this exact release again. Skipping is per
+     * release on purpose: a newer one is still offered, so skipping can never silence updates.
+     */
+    fun isSkipped(tagName: String, skippedTag: String): Boolean =
+        tagName.isNotBlank() && tagName.equals(skippedTag.trim(), ignoreCase = true)
 
     internal fun compareVersions(remote: String, current: String): Int =
         UpdateVersions.compare(remote, current)
