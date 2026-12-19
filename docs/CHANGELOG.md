@@ -1,5 +1,19 @@
 # Changelog
 
+## [4.3.0] - 2026-12-19 (Updates that finish on their own)
+
+### Changed
+- **The update installs itself**: on Android 12 and later the app now installs its own update without a confirmation, and the prompt says plainly which of the two will happen on this phone.
+- **Every step is named**: checking, downloading with real speed and time left, checking the file, installing, and done. Nothing is carried by a spinner alone.
+- **A stopped download carries on**: closing the app or losing the network no longer throws away what was already downloaded. The prompt says where it stopped and continues from there.
+- **One permissions screen**: every permission the app uses is listed in Settings with what it enables, what stops working without it, and its current state. Each one can be changed from there.
+
+### Fixed
+- **Not enough space is caught before the download**, not after it, and the message gives the space needed and the space free.
+- **A release whose version cannot be read** now says so instead of quietly reporting the app as up to date.
+- **After an update, the app can come back on its own**: on Android 14 and later the app asks once for the setting that allows it, and always leaves a notification as the fallback.
+- **The update bar appears on every screen and every open**, so an update is never silently missed.
+
 ## [4.2.1] - 2026-12-19 (Accurate Exam Date Sheets)
 
 ### Fixed
