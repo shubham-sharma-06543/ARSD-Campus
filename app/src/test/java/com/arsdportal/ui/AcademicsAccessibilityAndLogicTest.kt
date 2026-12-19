@@ -117,14 +117,14 @@ class AcademicsAccessibilityAndLogicTest {
             signedIn = true,
             snapshot = Snapshot(
                 profile = Profile(name = "Aarav Sharma", collegeRoll = "24/10001", courseName = "B.A. (Hons.) Political Science", semester = "III"),
-                mentor = Mentor(name = "Dr. Ananya Rao", department = "Political Science", email = "arao@example.edu"),
+                mentor = Mentor(name = "Dr. Ananya Rao", department = "Political Science", email = "arao@example.org"),
                 marks = listOf(
                     MarksRow(paperCode = "2322101101", paperName = "Political Theory", ia = "20", maxIa = "25", tu = "8", maxTu = "10"),
                     MarksRow(paperCode = "", paperName = "Duplicate Blank Row", ia = "15", maxIa = "25"),
                     MarksRow(paperCode = "", paperName = "Duplicate Blank Row", ia = "18", maxIa = "25")
                 ),
                 classTest = listOf(
-                    MarksRow(paperCode = "9999999999", paperName = "Orphan Class Test", classTest = "9", maxClassTest = "10")
+                    MarksRow(paperCode = "2425109999", paperName = "Orphan Class Test", classTest = "9", maxClassTest = "10")
                 ),
                 iaConfirmStatus = "Nil",
                 papers = listOf(

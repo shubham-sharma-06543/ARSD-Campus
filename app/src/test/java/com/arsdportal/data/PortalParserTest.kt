@@ -340,13 +340,13 @@ class PortalParserTest {
                 collegeRoll = "24/10001",
                 name = "AARAV SHARMA",
                 dateOfBirth = "15-08-2005",
-                collegeEmail = "24.10001@arsd.du.ac.in"
+                collegeEmail = "24.10001@example.com"
             ),
             fetchedAt = 1_700_000_000_000L
         )
         val restored = SnapshotJson.decode(SnapshotJson.encode(original))
         assertEquals("15-08-2005", restored.profile.dateOfBirth)
-        assertEquals("24.10001@arsd.du.ac.in", restored.profile.collegeEmail)
+        assertEquals("24.10001@example.com", restored.profile.collegeEmail)
     }
 
     @Test

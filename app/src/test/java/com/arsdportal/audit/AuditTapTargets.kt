@@ -306,7 +306,7 @@ open class AuditTapTargets {
         gender = "Male",
         homeState = "Delhi",
         studentMobile = "0000000000",
-        collegeEmail = "60001@ARSD.DU.AC.IN",
+        collegeEmail = "60001@EXAMPLE.COM",
         dateOfBirth = "12 Mar 2006"
     )
 
@@ -612,7 +612,7 @@ open class AuditTapTargets {
     @Test
     fun papers() = render("papers") {
         val snap = demoState.snapshot?.copy(
-            mentor = com.arsdportal.data.Mentor("Dr. Ananya Rao", "Political Science", "arao@example.edu"),
+            mentor = com.arsdportal.data.Mentor("Dr. Ananya Rao", "Political Science", "arao@example.org"),
             papers = listOf(
                 com.arsdportal.data.PaperDetail(
                     paperCode = "1234",
