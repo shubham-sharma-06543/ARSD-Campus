@@ -119,7 +119,7 @@ import androidx.compose.foundation.layout.heightIn
 
 internal object DocumentViewerLogic {
     const val SCANNED_PDF_NOTICE =
-        "This paper is a scan with no selectable text inside it, so it cannot be read as text. Showing page images below."
+        "Scanned PDF — text selection is unavailable; viewing page images below."
 
     fun hasReadableText(extractedText: List<String>): Boolean =
         extractedText.any { it.isNotBlank() }
@@ -624,8 +624,8 @@ private fun PdfContentView(
                 if (nonBlankPages.isEmpty()) {
                     item(key = "scanned_notice") {
                         EmptyOrErrorState(
-                            title = "This paper is a scan",
-                            body = "The paper has no text inside it that can be selected or copied. The pages are shown instead."
+                            title = "Scanned document",
+                            body = "This PDF contains page images without selectable text."
                         )
                     }
                 } else if (matchingPages.isEmpty()) {
@@ -661,7 +661,7 @@ private fun PdfContentView(
                             val isHit = trimmedQuery.isNotEmpty() && line.contains(trimmedQuery, ignoreCase = true)
                             Surface(
                                 shape = MaterialTheme.shapes.extraSmall,
-                                color = if (isHit) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+                                color = if (isHit) MaterialTheme.colorScheme.secondaryContainer else com.arsdportal.ui.theme.LocalArsdTheme.current.cardContainer,
                                 tonalElevation = if (lineIdx % 2 == 0) 0.dp else 1.dp,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -1158,6 +1158,7 @@ private suspend fun loadPdfPayload(
     }
 
     val extracted = runCatching {
+        com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context.applicationContext)
         PDDocument.load(file, MemoryUsageSetting.setupTempFileOnly()).use { pd ->
             val stripper = PDFTextStripper().apply {
                 sortByPosition = true

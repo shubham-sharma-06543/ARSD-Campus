@@ -22,10 +22,22 @@ internal object PushUnregister {
         val accepted = if (token.isBlank()) {
             false
         } else {
-            runCatching { send(token) }.getOrDefault(false)
+            try {
+                send(token)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                false
+            }
         }
         runCatching { clearLocal() }
-        runCatching { deleteFirebaseToken() }
+        try {
+            deleteFirebaseToken()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            Unit
+        }
         return accepted
     }
 }

@@ -1,9 +1,17 @@
-# Keep PdfBox Android resources and classes used via reflection
+# Keep PdfBox Android & FontBox resources and classes used via reflection
 -keep class com.tom_roush.pdfbox.** { *; }
+-keep class com.tom_roush.fontbox.** { *; }
 -dontwarn com.tom_roush.pdfbox.**
+-dontwarn com.tom_roush.fontbox.**
 -dontwarn org.bouncycastle.**
 -dontwarn java.awt.**
 -dontwarn javax.imageio.**
+
+# Preserve source/line numbers and ViewModel constructors for crash traces & ViewModelProvider
+-keepattributes SourceFile,LineNumberTable,*Annotation*,Signature,InnerClasses,EnclosingMethod
+-keepclassmembers class * extends androidx.lifecycle.AndroidViewModel {
+    <init>(android.app.Application);
+}
 
 # Keep Jsoup
 -keep class org.jsoup.** { *; }

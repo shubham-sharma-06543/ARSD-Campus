@@ -616,6 +616,7 @@ internal fun TimetableTab(
                             putExtra(Intent.EXTRA_TEXT, "My ARSD Campus timetable:\n$shareUri")
                         }
                         runCatching { context.startActivity(Intent.createChooser(send, "Share timetable")) }
+                            .onFailure { onMessage("No app available to share.") }
                     },
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) { Text("Share link") }
@@ -640,6 +641,7 @@ internal fun TimetableTab(
                                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                         }
                                         runCatching { context.startActivity(Intent.createChooser(send, "Export .ics calendar")) }
+                                            .onFailure { onMessage("No calendar or share app available.") }
                                         showShareDialog = false
                                     } else {
                                         onMessage("Could not export calendar file.")

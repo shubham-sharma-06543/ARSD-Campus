@@ -164,7 +164,7 @@ object XlsxWorkbookParser {
                 val ref = cEl.getAttribute("r")
                 val parsed = parseCellRef(ref)
                 val rowNum = parsed?.first ?: fallbackRowNum
-                val colIdx = parsed?.second ?: j
+                val colIdx = (parsed?.second ?: j).coerceAtMost(MAX_COL_INDEX)
                 val type = cEl.getAttribute("t")
 
                 val value = if (type == "inlineStr") {
@@ -194,7 +194,7 @@ object XlsxWorkbookParser {
         merges: List<MergeRange>
     ): XlsxSheetContent {
         val allRowsSorted = rowMap.entries.map { (_, cols) ->
-            val maxC = cols.keys.maxOrNull() ?: 0
+            val maxC = (cols.keys.maxOrNull() ?: 0).coerceAtMost(MAX_COL_INDEX)
             (0..maxC).map { c -> cols[c].orEmpty() }
         }
         val subtitle = allRowsSorted.take(4)
@@ -376,4 +376,6 @@ object XlsxWorkbookParser {
 
     private fun clean(s: String): String =
         s.replace('\u00a0', ' ').replace(Regex("\\s+"), " ").trim()
+
+    private const val MAX_COL_INDEX = 128
 }

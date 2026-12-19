@@ -343,6 +343,7 @@ class PortalRepository(
      * never write a result on the student's behalf.
      */
     suspend fun fetchResults(part: String? = null): ResultEntry = withContext(Dispatchers.IO) {
+        val epoch = sessionEpoch.get()
         syncMutex.withLock {
             portal.beginOperation()
             val first = portal.studentGet("STD_Result_Entry.aspx")
@@ -386,6 +387,9 @@ class PortalRepository(
                 if (yearObtainedCgpa.isBlank() && parsed.obtainedCgpa.isNotBlank()) {
                     yearObtainedCgpa = parsed.obtainedCgpa
                 }
+            }
+            if (sessionEpoch.get() != epoch || !store.hasLogin()) {
+                throw SessionExpiredException()
             }
             store.cookies = portal.exportCookies()
             partState.copy(
@@ -448,7 +452,9 @@ class PortalRepository(
             if (!force && cached.isNotEmpty() && !hasStaleGenericTitles && isPublicFresh("dept_timetables")) {
                 return@withContext cached
             }
-            val latest = runCatching { website.fetchDepartmentTimetables() }.getOrElse { emptyList() }
+            val attempt = runCatching { website.fetchDepartmentTimetables() }
+            attempt.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+            val latest = attempt.getOrNull().orEmpty()
             if (latest.isNotEmpty()) {
                 store.saveDepartmentTimetables(latest)
                 store.markPublicCacheFetched("dept_timetables")
@@ -628,6 +634,11 @@ class PortalRepository(
             portal.clearSession()
             store.clearAuthOnly()
         }
+    }
+
+    fun beginSignOutSession() {
+        sessionEpoch.incrementAndGet()
+        portal.cancelLogin()
     }
 
     suspend fun signOut() {

@@ -168,4 +168,52 @@ class PatchAuditRegressionTest {
         assertFalse(RequestPolicy.isCollegeOrUniversityUrl("https://example.com/phishing.pdf"))
         assertFalse(RequestPolicy.isCollegeOrUniversityUrl("https://fake-arsdcollege.in/"))
     }
+
+    @Test
+    fun examsRepositorySeasonFoldersOrderHandlesJanFebWrapAndSpring() {
+        fun cal(year: Int, month: Int): java.util.Calendar = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.YEAR, year)
+            set(java.util.Calendar.MONTH, month)
+            set(java.util.Calendar.DAY_OF_MONTH, 15)
+        }
+        assertEquals(
+            "https://misc.exam.du.ac.in/datesheetnd25/",
+            ExamsRepository.seasonFolders(cal(2026, java.util.Calendar.JANUARY)).first()
+        )
+        assertEquals(
+            "https://misc.exam.du.ac.in/datesheetnd26/",
+            ExamsRepository.seasonFolders(cal(2026, java.util.Calendar.DECEMBER)).first()
+        )
+        assertEquals(
+            "https://misc.exam.du.ac.in/datesheetmj26/",
+            ExamsRepository.seasonFolders(cal(2026, java.util.Calendar.MARCH)).first()
+        )
+    }
+
+    @Test
+    fun xlsxWorkbookParserCapsExcessiveColumnSpanWithoutOom() {
+        val baos = java.io.ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(baos).use { zos ->
+            fun entry(name: String, xml: String) {
+                zos.putNextEntry(java.util.zip.ZipEntry(name))
+                zos.write(xml.toByteArray(Charsets.UTF_8))
+                zos.closeEntry()
+            }
+            entry(
+                "xl/_rels/workbook.xml.rels",
+                """<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>"""
+            )
+            entry(
+                "xl/workbook.xml",
+                """<workbook><sheets><sheet name="SemI" r:id="rId1"/></sheets></workbook>"""
+            )
+            entry(
+                "xl/worksheets/sheet1.xml",
+                """<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Period</t></is></c><c r="XFD1" t="inlineStr"><is><t>Far</t></is></c></row></sheetData></worksheet>"""
+            )
+        }
+        val parsed = XlsxWorkbookParser.parse(baos.toByteArray())
+        assertEquals(1, parsed.sheets.size)
+        assertTrue(parsed.sheets.single().fallbackRows.first().size <= 129)
+    }
 }

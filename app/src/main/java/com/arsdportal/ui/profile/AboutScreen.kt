@@ -258,7 +258,7 @@ fun AboutScreen(
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "ARSD Campus was built by Shubham Sharma, a visually impaired student of Atma Ram Sanatan Dharma College.",
+                text = "ARSD Campus is an independent student-built app created by Shubham Sharma at Atma Ram Sanatan Dharma College.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -420,7 +420,7 @@ fun AboutScreen(
             SubtleDivider()
             CompactActionRow(
                 title = "Accessibility statement",
-                subtitle = "What works with TalkBack and large text, and honest limitations",
+                subtitle = "Screen reader support, text scaling, and supported features",
                 icon = ArsdIcons.AccessibilityNew,
                 onClick = onOpenAccessibility
             )

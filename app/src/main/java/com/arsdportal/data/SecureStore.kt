@@ -344,7 +344,7 @@ class SecureStore(context: Context) {
             val arr = o.optJSONArray("items") ?: JSONArray()
             val out = ArrayList<CollegeNotice>(arr.length())
             for (i in 0 until arr.length()) {
-                val n = arr.getJSONObject(i)
+                val n = arr.optJSONObject(i) ?: continue
                 val cat = runCatching { NoticeCategory.valueOf(n.optString("category")) }
                     .getOrDefault(NoticeCategory.GENERAL)
                 out.add(
@@ -378,8 +378,8 @@ class SecureStore(context: Context) {
         val raw = prefs.getString("dept_timetables", null) ?: return emptyList()
         return runCatching {
             val arr = JSONArray(raw)
-            (0 until arr.length()).map { i ->
-                val o = arr.getJSONObject(i)
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
                 DepartmentTimetableLink(o.optString("title"), o.optString("url"))
             }
         }.getOrElse { emptyList() }
@@ -486,8 +486,8 @@ class SecureStore(context: Context) {
         val raw = prefs.getString("scholarships_cache", null) ?: return emptyList()
         return runCatching {
             val arr = JSONArray(raw)
-            (0 until arr.length()).map { i ->
-                val o = arr.getJSONObject(i)
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
                 ScholarshipInfo(o.optString("name"), o.optString("criteria"), o.optString("course"))
             }
         }.getOrElse { emptyList() }
@@ -509,8 +509,8 @@ class SecureStore(context: Context) {
         val raw = prefs.getString("calendar_cache", null) ?: return emptyList()
         return runCatching {
             val arr = JSONArray(raw)
-            (0 until arr.length()).map { i ->
-                val o = arr.getJSONObject(i)
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
                 AcademicCalendarItem(o.optString("title"), o.optString("url"), o.optBoolean("isCurrent"))
             }
         }.getOrElse { emptyList() }
@@ -537,8 +537,8 @@ class SecureStore(context: Context) {
         val raw = prefs.getString("events_cache", null) ?: return emptyList()
         return runCatching {
             val arr = JSONArray(raw)
-            (0 until arr.length()).map { i ->
-                val o = arr.getJSONObject(i)
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
                 CampusEventItem(
                     id = o.optString("id"),
                     title = o.optString("title"),
@@ -570,8 +570,8 @@ class SecureStore(context: Context) {
         val raw = prefs.getString("help_desk_cache", null) ?: return emptyList()
         return runCatching {
             val arr = JSONArray(raw)
-            (0 until arr.length()).map { i ->
-                val o = arr.getJSONObject(i)
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
                 HelpDeskContact(o.optString("stream"), o.optString("officerName"), o.optString("phone"), o.optString("email"))
             }
         }.getOrElse { emptyList() }
@@ -608,8 +608,8 @@ class SecureStore(context: Context) {
         val raw = prefs.getString("syllabi_cache", null) ?: return emptyList()
         return runCatching {
             val arr = JSONArray(raw)
-            (0 until arr.length()).map { i ->
-                val o = arr.getJSONObject(i)
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
                 SyllabusItem(
                     course = o.optString("course"),
                     department = o.optString("department"),
@@ -637,8 +637,8 @@ class SecureStore(context: Context) {
         val raw = prefs.getString("societies_cache", null) ?: return emptyList()
         return runCatching {
             val arr = JSONArray(raw)
-            (0 until arr.length()).map { i ->
-                val o = arr.getJSONObject(i)
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
                 CollegeSocietyItem(
                     name = o.optString("name"),
                     category = o.optString("category"),
@@ -663,8 +663,8 @@ class SecureStore(context: Context) {
         val raw = prefs.getString("departments_cache", null) ?: return emptyList()
         return runCatching {
             val arr = JSONArray(raw)
-            (0 until arr.length()).map { i ->
-                val o = arr.getJSONObject(i)
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
                 DepartmentInfo(name = o.optString("name"), url = o.optString("url"))
             }
         }.getOrElse { emptyList() }
@@ -731,8 +731,8 @@ class SecureStore(context: Context) {
                 return (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() }
             }
             val clsArr = o.optJSONArray("classes") ?: JSONArray()
-            val classes = (0 until clsArr.length()).map { i ->
-                val c = clsArr.getJSONObject(i)
+            val classes = (0 until clsArr.length()).mapNotNull { i ->
+                val c = clsArr.optJSONObject(i) ?: return@mapNotNull null
                 AutoTimetableClass(
                     day = c.optInt("day", 1),
                     start = c.optString("start"),
@@ -747,8 +747,8 @@ class SecureStore(context: Context) {
                 )
             }
             val elArr = o.optJSONArray("electives") ?: JSONArray()
-            val electives = (0 until elArr.length()).map { i ->
-                val e = elArr.getJSONObject(i)
+            val electives = (0 until elArr.length()).mapNotNull { i ->
+                val e = elArr.optJSONObject(i) ?: return@mapNotNull null
                 AutoElectiveSchedule(
                     category = e.optString("category"),
                     paperCode = e.optString("paperCode"),
@@ -1150,7 +1150,9 @@ object SnapshotJson {
         }
         val warnings = ArrayList<String>()
         o.optJSONArray("partialWarnings")?.let { arr ->
-            for (i in 0 until arr.length()) warnings.add(arr.getString(i))
+            for (i in 0 until arr.length()) {
+                arr.optString(i).takeIf { it.isNotBlank() }?.let { warnings.add(it) }
+            }
         }
         val portalLinks = ArrayList<PortalLink>()
         o.optJSONArray("portalLinks")?.let { arr ->

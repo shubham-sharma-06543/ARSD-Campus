@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -551,7 +552,7 @@ fun HomeScreen(
                     containerColor = if (isShortOverall) {
                         sem.warningContainer.copy(alpha = 0.35f)
                     } else {
-                        MaterialTheme.colorScheme.surface
+                        com.arsdportal.ui.theme.LocalArsdTheme.current.cardContainer
                     },
                     borderColor = if (isShortOverall) {
                         sem.warning
@@ -1302,7 +1303,7 @@ private fun AllEventsDialog(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        items(events, key = { it.id.ifBlank { it.url } }) { ev ->
+                        itemsIndexed(events, key = { idx, it -> "ev_${idx}_${it.id.ifBlank { it.url }}" }) { _, ev ->
                             CleanSurfaceCard {
                                 EventRow(
                                     event = ev,
@@ -1357,7 +1358,7 @@ private fun NextUpCard(
         containerColor = if (running) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
         } else {
-            MaterialTheme.colorScheme.surface
+            com.arsdportal.ui.theme.LocalArsdTheme.current.cardContainer
         },
         borderColor = if (running) {
             MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
@@ -1387,7 +1388,7 @@ private fun NextUpCard(
                         imageVector = ArsdIcons.Schedule,
                         contentDescription = null,
                         tint = if (running) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.size(13.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(

@@ -101,7 +101,7 @@ fun DiagnosticsSection() {
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "The app keeps the last crash on this phone and sends it nowhere. If it closes again, this is what to read out or send.",
+            text = "The app keeps the last crash on this phone and sends it nowhere. If it closes again, you can copy or share these details.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

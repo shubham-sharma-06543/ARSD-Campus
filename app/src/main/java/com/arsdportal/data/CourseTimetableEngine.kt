@@ -423,7 +423,7 @@ object CourseTimetableEngine {
         val normCourse = CollegeWebsiteClient.normalizeCourseText(courseName)
         val tokens = normCourse.split(' ')
             .filter { it.length >= 2 && it !in setOf("of", "and", "in", "the", "with") }
-        val nonDegTokens = tokens.filter { it !in setOf("ba", "bsc", "bcom", "ma", "mcom", "hons", "prog") }
+        val nonDegTokens = tokens.filter { it !in setOf("ba", "bsc", "bcom", "bba", "bms", "bvoc", "ma", "msc", "mcom", "hons", "prog") }
         val isHons = "hons" in tokens
         val isProg = "prog" in tokens
 
@@ -447,7 +447,7 @@ object CourseTimetableEngine {
                 }
             }
             if (nonDegTokens.isNotEmpty() && nonDegHits == 0) return@mapNotNull null
-            listOf("ba", "bsc", "bcom", "ma", "mcom").forEach { deg ->
+            listOf("ba", "bsc", "bcom", "bba", "bms", "bvoc", "ma", "msc", "mcom").forEach { deg ->
                 if (deg in tokens && deg in hayWords) score += 35
             }
             if (isHons && "hons" in hayWords) score += 25

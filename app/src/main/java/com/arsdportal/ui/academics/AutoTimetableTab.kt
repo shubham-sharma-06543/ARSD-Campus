@@ -453,7 +453,7 @@ internal fun AutoTimetableBetaTab(
                     keyedClasses.forEachIndexed { clsIdx, (itemKey, cls) ->
                         if (weekView && cls.day != lastDay) {
                             lastDay = cls.day
-                            item(key = "beta_day_hdr_${cls.day}") {
+                            item(key = "beta_day_hdr_${clsIdx}_${cls.day}") {
                                 SectionHeader(TimetableCodec.dayNames.getOrElse(cls.day - 1) { "Day ${cls.day}" })
                             }
                         }

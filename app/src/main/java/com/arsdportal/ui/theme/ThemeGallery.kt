@@ -100,8 +100,7 @@ fun ThemeGalleryScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = "Pick a look. It changes as soon as you tap it, and every theme keeps the same " +
-                "text sizes, the same controls and the same readable contrast.",
+            text = "Pick a look. Changes apply right away in both light and dark modes.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -218,13 +217,7 @@ fun ThemeGalleryScreen(
             )
         }
 
-        Text(
-            text = "Themes are checked for contrast every time the app is built, in light and in " +
-                "dark, so no theme can ship with text that is hard to read.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
-        )
+        Spacer(Modifier.height(12.dp))
     }
     }
 }
@@ -326,7 +319,7 @@ private fun ThemeChoiceCard(
 
     Surface(
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
+        color = LocalArsdTheme.current.cardContainer,
         border = BorderStroke(borderWidth, border),
         modifier = Modifier
             .fillMaxWidth()
@@ -419,7 +412,7 @@ private fun ThemePreview(spec: ArsdThemeSpec, modifier: Modifier = Modifier) {
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "Good morning, Shubham",
+                            text = "Good morning, Student",
                             style = MaterialTheme.typography.titleSmall,
                             color = spec.hero.onHero,
                             maxLines = 1,

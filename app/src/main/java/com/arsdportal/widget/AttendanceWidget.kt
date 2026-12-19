@@ -147,8 +147,10 @@ class AttendanceWidget : AppWidgetProvider() {
 
         fun refresh(context: Context) {
             val appCtx = context.applicationContext
-            val manager = AppWidgetManager.getInstance(appCtx) ?: return
-            val ids = manager.getAppWidgetIds(ComponentName(appCtx, AttendanceWidget::class.java))
+            val manager = runCatching { AppWidgetManager.getInstance(appCtx) }.getOrNull() ?: return
+            val ids = runCatching {
+                manager.getAppWidgetIds(ComponentName(appCtx, AttendanceWidget::class.java))
+            }.getOrNull() ?: return
             if (ids.isEmpty()) return
             if (Looper.myLooper() == Looper.getMainLooper()) {
                 widgetScope.launch { runCatching { paintAllOffMain(appCtx, manager, ids) } }

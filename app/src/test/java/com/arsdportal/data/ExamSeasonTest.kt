@@ -28,9 +28,9 @@ class ExamSeasonTest {
     }
 
     @Test
-    fun januaryStillBelongsToTheWinterSessionOfItsOwnYear() {
+    fun januaryLooksAtPreviousYearsWinterSessionFirst() {
         val folders = ExamsRepository.seasonFolders(at(2027, Calendar.JANUARY))
-        assertEquals("https://misc.exam.du.ac.in/datesheetnd27/", folders.first())
+        assertEquals("https://misc.exam.du.ac.in/datesheetnd26/", folders.first())
     }
 
     @Test

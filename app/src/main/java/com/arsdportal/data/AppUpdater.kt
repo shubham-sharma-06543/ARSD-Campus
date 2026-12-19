@@ -245,9 +245,8 @@ object AppUpdater {
                     if (code !in 200..299) {
                         return@withContext UpdateCheckResult.Failed("Could not check for updates. Try again later.")
                     }
-                    val raw = conn.inputStream.use { stream ->
-                        BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).readText()
-                    }
+                    val raw = conn.inputStream.use { readBoundedText(it, MAX_JSON_BYTES) }
+                        ?: return@withContext UpdateCheckResult.Failed("Could not check for updates. Try again later.")
                     if (!raw.trimStart().startsWith("{")) {
                         return@withContext UpdateCheckResult.Failed("Could not check for updates. Try again later.")
                     }
@@ -889,9 +888,7 @@ object AppUpdater {
         tagName: String = ""
     ): List<String> =
         withContext(Dispatchers.IO) {
-            runCatching {
-                // Read the change list as it was at the release tag, so a later edit to a past
-                // entry cannot change what an older version's prompt shows.
+            try {
                 val url = if (tagName.isBlank()) CHANGELOG_RAW_URL else changelogRawUrlForTag(tagName)
                 val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                     connectTimeout = CONNECT_TIMEOUT_MS
@@ -900,19 +897,37 @@ object AppUpdater {
                     setRequestProperty("User-Agent", "ARSD-Campus/${BuildConfig.VERSION_NAME}")
                 }
                 try {
-                    if (conn.responseCode !in 200..299) return@runCatching emptyList()
-                    val text = conn.inputStream.bufferedReader().use { it.readText() }
+                    if (conn.responseCode !in 200..299) return@withContext emptyList()
+                    val text = conn.inputStream.use { readBoundedText(it, MAX_JSON_BYTES) } ?: return@withContext emptyList()
                     val wanted = normalizeVersionString(versionName)
                     val body = ChangelogNotes.parse(text)
                         .firstOrNull { normalizeVersionString(it.first) == wanted }
                         ?.second
-                        ?: return@runCatching emptyList()
+                        ?: return@withContext emptyList()
                     plainNotes(body, "", limit = limit, maxLineLength = null)
                 } finally {
                     conn.disconnect()
                 }
-            }.getOrDefault(emptyList())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                emptyList()
+            }
         }
+
+    private const val MAX_JSON_BYTES = 2 * 1024 * 1024
+
+    private fun readBoundedText(stream: java.io.InputStream, maxBytes: Int): String? {
+        val buf = ByteArray(8192)
+        val out = java.io.ByteArrayOutputStream()
+        while (true) {
+            val n = stream.read(buf)
+            if (n < 0) break
+            if (out.size() + n > maxBytes) return null
+            out.write(buf, 0, n)
+        }
+        return out.toString(Charsets.UTF_8.name())
+    }
 
     internal fun parseReleaseJson(jsonText: String): AppUpdateInfo? {
         val obj = runCatching { JSONObject(jsonText) }.getOrNull() ?: return null

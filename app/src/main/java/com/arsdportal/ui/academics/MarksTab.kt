@@ -323,7 +323,7 @@ internal fun MarksTab(
                                     onClick = {
                                         onOpenWebPortal(
                                             "IA Confirmation",
-                                            "https://arsdcollege.in/Internet/Student/Submit_Confirmation_Of_IA_Marks.aspx",
+                                            "${com.arsdportal.data.PortalClient.URL_STUDENT}Submit_Confirmation_Of_IA_Marks.aspx",
                                             true
                                         )
                                     },

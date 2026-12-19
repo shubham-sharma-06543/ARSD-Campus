@@ -33,7 +33,6 @@ android {
         targetSdk = 35
         versionCode = 194
         versionName = "4.1.3"
-        multiDexEnabled = true
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -94,6 +93,7 @@ android {
         unitTests {
             // Robolectric needs the app's resources to draw a screen.
             isIncludeAndroidResources = true
+            isReturnDefaultValues = true
             all { test ->
                 // Write the PNGs rather than comparing them, so CI always has pictures to publish.
                 test.systemProperty("roborazzi.test.record", "true")
@@ -114,10 +114,6 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
-    }
-
-    testOptions {
-        unitTests.isReturnDefaultValues = true
     }
 }
 
@@ -144,8 +140,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.2")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.2")
     implementation("androidx.work:work-runtime-ktx:2.9.1")
-    implementation("androidx.compose.material:material-icons-extended")
     implementation(platform("androidx.compose:compose-bom:2024.06.00"))
+    implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui-tooling-preview")
@@ -172,5 +168,4 @@ dependencies {
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.1")
-    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

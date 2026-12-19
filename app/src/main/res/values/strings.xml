@@ -28,8 +28,6 @@
     <string name="action_refresh">Refresh</string>
     <string name="action_save">Save</string>
     <string name="action_share">Share</string>
-    <string name="action_listen">Listen</string>
-    <string name="action_stop_listening">Stop</string>
 
     <!-- Alerts & notifications -->
     <string name="notif_channel_attendance">Attendance Alerts</string>
@@ -83,7 +81,4 @@
     <string name="you_photo_description">Your photograph</string>
     <string name="you_signature_description">Your signature</string>
     <string name="you_open_record">Open your full record</string>
-    <string name="welcome_identity">Built by Shubham Sharma, a visually impaired student of Atma Ram Sanatan Dharma College.</string>
-    <string name="welcome_what_it_is">Your attendance, marks, timetable and papers, straight from the ARSD student portal.</string>
-    <string name="welcome_not_run_by_college">The college does not run this app.</string>
 </resources>

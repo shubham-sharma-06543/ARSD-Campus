@@ -22,8 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -72,6 +70,7 @@ import com.arsdportal.ui.navigation.MainAppScaffold
 import com.arsdportal.ui.onboarding.FirstLaunchOnboardingScreen
 import com.arsdportal.ui.profile.ArsdAppMark
 import com.arsdportal.ui.theme.ArsdCampusTheme
+import com.arsdportal.ui.theme.ArsdIcons
 
 class MainActivity : FragmentActivity() {
 
@@ -585,7 +584,7 @@ private fun AppLockScreen(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Outlined.Lock,
+                                imageVector = ArsdIcons.Lock,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.size(26.dp)

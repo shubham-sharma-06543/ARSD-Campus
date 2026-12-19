@@ -322,6 +322,13 @@ fun NoticesScreen(
                                 putExtra(Intent.EXTRA_TEXT, "${notice.title}\n${notice.url}")
                             }
                             runCatching { context.startActivity(Intent.createChooser(share, "Share notice")) }
+                                .onFailure {
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        "No app available to share this notice.",
+                                        android.widget.Toast.LENGTH_SHORT
+                                    ).show()
+                                }
                             Unit
                         }
                         CleanSurfaceCard(

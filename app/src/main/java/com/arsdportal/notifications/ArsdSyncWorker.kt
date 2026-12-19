@@ -93,6 +93,8 @@ class ArsdSyncWorker(
                     SyncLog.record(ctx, "background sync stopped after retries (portal unavailable)")
                     Result.success()
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (_: Exception) {
                 store.loadSnapshot()
             }

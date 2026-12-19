@@ -115,7 +115,10 @@ object ProfileImages {
             if (code != HttpURLConnection.HTTP_OK) return FetchStatus.TRANSIENT_ERROR
             // A missing picture comes back as a page, so the type is checked and not only the code.
             if (!conn.contentType.orEmpty().lowercase().startsWith("image/")) return FetchStatus.NOT_FOUND
-            val bytes = conn.inputStream.use { it.readBytes() }
+            val declaredLength = conn.getHeaderField("Content-Length")?.trim()?.toLongOrNull()
+                ?: conn.contentLength.toLong()
+            if (declaredLength > MAX_IMAGE_BYTES) return FetchStatus.TRANSIENT_ERROR
+            val bytes = readBounded(conn.inputStream, MAX_IMAGE_BYTES) ?: return FetchStatus.TRANSIENT_ERROR
             if (bytes.isEmpty()) return FetchStatus.TRANSIENT_ERROR
             kotlin.coroutines.coroutineContext.ensureActive()
             if (store(ctx, signature, bytes)) FetchStatus.OK else FetchStatus.TRANSIENT_ERROR
@@ -126,5 +129,21 @@ object ProfileImages {
         } finally {
             conn?.disconnect()
         }
+    }
+
+    private const val MAX_IMAGE_BYTES = 5 * 1024 * 1024
+
+    private fun readBounded(stream: java.io.InputStream, maxBytes: Int): ByteArray? {
+        val buf = ByteArray(8192)
+        val out = java.io.ByteArrayOutputStream()
+        stream.use { input ->
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                if (out.size() + n > maxBytes) return null
+                out.write(buf, 0, n)
+            }
+        }
+        return out.toByteArray()
     }
 }

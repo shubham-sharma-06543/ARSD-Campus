@@ -97,8 +97,8 @@ private val portalAndExamLinks = listOf(
     OfficialLink("ARSD WhatsApp Channel", "College updates channel on WhatsApp", CollegeWebsiteClient.WHATSAPP_CHANNEL_URL, externalBrowserOnly = true, brandDrawable = R.drawable.ic_brand_whatsapp),
     OfficialLink("ARSD DIGITAL Helpdesk", "WhatsApp helpdesk group chat", CollegeWebsiteClient.HELPDESK_WHATSAPP_GROUP_URL, externalBrowserOnly = true, brandDrawable = R.drawable.ic_brand_whatsapp),
     OfficialLink("ARSD DIGITAL (Instagram)", "@arsd_digital on Instagram", CollegeWebsiteClient.ARSD_DIGITAL_INSTAGRAM_URL, externalBrowserOnly = true, brandDrawable = R.drawable.ic_brand_instagram),
-    OfficialLink("Update Basic Details", "Edit portal contact/basic details", "https://arsdcollege.in/Internet/Student/Update_Mandatory_Basic_Details.aspx", authenticatedPortal = true),
-    OfficialLink("Change Portal Password", "Update your student portal password", "https://arsdcollege.in/Internet/Student/Change_Password.aspx", authenticatedPortal = true)
+    OfficialLink("Update Basic Details", "Edit portal contact/basic details", "${com.arsdportal.data.PortalClient.URL_STUDENT}Update_Mandatory_Basic_Details.aspx", authenticatedPortal = true),
+    OfficialLink("Change Portal Password", "Update your student portal password", "${com.arsdportal.data.PortalClient.URL_STUDENT}Change_Password.aspx", authenticatedPortal = true)
 )
 
 private val supportAndGrievanceLinks = listOf(

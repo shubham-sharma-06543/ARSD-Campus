@@ -286,7 +286,7 @@ fun AttendanceListScreen(
                     containerColor = if (isShort) {
                         sem.warningContainer.copy(alpha = 0.3f)
                     } else {
-                        MaterialTheme.colorScheme.surface
+                        com.arsdportal.ui.theme.LocalArsdTheme.current.cardContainer
                     },
                     borderColor = if (isShort) sem.warning else MaterialTheme.colorScheme.outlineVariant,
                     shadowElevation = 2.dp,
@@ -468,7 +468,7 @@ fun AttendanceListScreen(
                                 color = if (selected) {
                                     MaterialTheme.colorScheme.primaryContainer
                                 } else {
-                                    MaterialTheme.colorScheme.surface
+                                    com.arsdportal.ui.theme.LocalArsdTheme.current.cardContainer
                                 },
                                 border = BorderStroke(
                                     1.dp,
@@ -662,8 +662,7 @@ fun AttendanceListScreen(
                                         text = if (isShort) "Need ${plan.mustAttend} more" else "Can miss ${plan.canMiss}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = if (isShort) sem.warning else sem.success,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
+                                        maxLines = 2,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
                                 }

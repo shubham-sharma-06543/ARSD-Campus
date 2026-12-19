@@ -27,28 +27,34 @@ class UpdateCheckWorker(
 ) : CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
-        val store = runCatching { SecureStore(applicationContext) }.getOrNull() ?: return Result.success()
-        if (!store.updateAlerts) return Result.success()
-        // A refused notification permission is not a failure: there is simply nothing to say.
-        if (!ArsdAlerts.canPostNotifications(applicationContext)) return Result.success()
-        return when (val result = AppUpdater.checkForUpdate()) {
-            is UpdateCheckResult.Available -> {
-                val tag = result.info.tagName
-                val alreadyHandled = tag.equals(store.dismissedUpdateTag, ignoreCase = true) ||
-                    tag.equals(store.lastNotifiedUpdateTag, ignoreCase = true)
-                if (!alreadyHandled) {
-                    ArsdAlerts.notifyUpdateAvailable(
-                        context = applicationContext,
-                        versionName = result.info.versionName,
-                        tagName = tag
-                    )
-                    store.lastNotifiedUpdateTag = tag
+        return try {
+            val store = runCatching { SecureStore(applicationContext) }.getOrNull() ?: return Result.success()
+            if (!store.updateAlerts) return Result.success()
+            // A refused notification permission is not a failure: there is simply nothing to say.
+            if (!ArsdAlerts.canPostNotifications(applicationContext)) return Result.success()
+            when (val result = AppUpdater.checkForUpdate()) {
+                is UpdateCheckResult.Available -> {
+                    val tag = result.info.tagName
+                    val alreadyHandled = tag.equals(store.dismissedUpdateTag, ignoreCase = true) ||
+                        tag.equals(store.lastNotifiedUpdateTag, ignoreCase = true)
+                    if (!alreadyHandled) {
+                        ArsdAlerts.notifyUpdateAvailable(
+                            context = applicationContext,
+                            versionName = result.info.versionName,
+                            tagName = tag
+                        )
+                        store.lastNotifiedUpdateTag = tag
+                    }
+                    Result.success()
                 }
-                Result.success()
+                // Every other answer means there is nothing worth a notification. A failed check is
+                // not retried straight away: the next scheduled run tries again.
+                else -> Result.success()
             }
-            // Every other answer means there is nothing worth a notification. A failed check is
-            // not retried straight away: the next scheduled run tries again.
-            else -> Result.success()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            Result.success()
         }
     }
 

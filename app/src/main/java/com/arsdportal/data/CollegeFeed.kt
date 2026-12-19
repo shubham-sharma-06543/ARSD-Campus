@@ -329,7 +329,15 @@ object CollegeFeedRepository {
 
     suspend fun refresh(ctx: android.content.Context): FeedRead =
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        val fresh = runCatching { http.get(FEED_URL).body }.getOrNull()
+        val fresh = try {
+            http.get(FEED_URL).body
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: com.arsdportal.core.RequestCancelledException) {
+            throw e
+        } catch (_: Throwable) {
+            null
+        }
         if (fresh.isNullOrBlank()) {
             val cached = readCached(ctx)
             return@withContext if (cached != null) {

@@ -1652,6 +1652,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         qbankJob?.cancel()
         studyOpenJob?.cancel()
 
+        repo.beginSignOutSession()
         val app = getApplication<Application>()
         store.clearAccountData()
         ArsdSyncWorker.cancel(app)
@@ -1697,8 +1698,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         refreshWidgetsAsync()
         viewModelScope.launch {
-            runCatching { PushRegistration.forget(app, store) }
-            runCatching { repo.signOut() }
+            try {
+                PushRegistration.forget(app, store)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                Unit
+            }
+            try {
+                repo.signOut()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                Unit
+            }
         }
     }
 
@@ -1963,10 +1976,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun loadNotices(force: Boolean = false) {
         if (force) noticeJob?.cancel()
         else if (noticeJob?.isActive == true) return
-        noticeJob = viewModelScope.launch {
+        val epoch = accountEpoch.get()
+        lateinit var launched: Job
+        launched = viewModelScope.launch {
             _state.update { it.copy(noticesLoading = true, noticesError = null) }
             try {
                 val (items, fetchedAt) = repo.fetchNotices(force = force)
+                if (accountEpoch.get() != epoch || noticeJob !== launched) return@launch
                 val seen = store.loadSeenNoticeIds()
                 val newIds = if (seen.isEmpty() && items.isNotEmpty()) {
                     store.saveSeenNoticeIds(items.map { it.id }.toSet())
@@ -1986,18 +2002,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                _state.update { cur ->
-                    cur.copy(
-                        noticesLoading = false,
-                        noticesError = if (cur.notices.isEmpty()) {
-                            "Could not load official notices from arsdcollege.ac.in."
-                        } else {
-                            "Could not refresh notices. Showing saved notices."
-                        }
-                    )
+                if (noticeJob === launched) {
+                    _state.update { cur ->
+                        cur.copy(
+                            noticesLoading = false,
+                            noticesError = if (cur.notices.isEmpty()) {
+                                "Could not load official notices from arsdcollege.ac.in."
+                            } else {
+                                "Could not refresh notices. Showing saved notices."
+                            }
+                        )
+                    }
                 }
             }
         }
+        noticeJob = launched
     }
 
     fun markNoticeSeen(id: String) {
@@ -2048,7 +2067,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (code.isNotBlank() && !papers.containsKey(code)) papers[code] = it.paperName
         }
 
-        examJob = viewModelScope.launch {
+        val epoch = accountEpoch.get()
+        lateinit var launched: Job
+        launched = viewModelScope.launch {
             _state.update { it.copy(examBusy = true, examProblem = null) }
             val courseLabel = snap.profile.courseName.ifBlank { snap.profile.courseCode }
             val result = try {
@@ -2063,6 +2084,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } catch (_: Exception) {
                 ExamResult(problem = "Could not load date sheets from exam.du.ac.in right now.")
             }
+            if (accountEpoch.get() != epoch || examJob !== launched) return@launch
             val hasUsefulData = result.entries.isNotEmpty() || result.catalog.isNotEmpty() || result.allSheets.isNotEmpty()
             if (hasUsefulData) {
                 store.saveExams(result)
@@ -2076,6 +2098,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
         }
+        examJob = launched
     }
 
     // ---- Timetable ----
@@ -2083,7 +2106,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun loadDepartmentTimetables(force: Boolean = false) {
         if (force) deptTimetablesJob?.cancel()
         else if (deptTimetablesJob?.isActive == true || _state.value.deptTimetablesLoading) return
-        deptTimetablesJob = viewModelScope.launch {
+        lateinit var launched: Job
+        launched = viewModelScope.launch {
             _state.update { it.copy(deptTimetablesLoading = true, deptTimetablesError = null) }
             val result = try {
                 Result.success(repo.fetchDepartmentTimetables(force = force))
@@ -2092,6 +2116,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } catch (t: Throwable) {
                 Result.failure(t)
             }
+            if (deptTimetablesJob !== launched) return@launch
             result.onSuccess { links ->
                 _state.update {
                     it.copy(
@@ -2109,6 +2134,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
+        deptTimetablesJob = launched
     }
 
     fun upsertClassSlot(
@@ -2193,7 +2219,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (cacheFresh) return
 
         autoTimetableJob?.cancel()
-        autoTimetableJob = viewModelScope.launch {
+        val epoch = accountEpoch.get()
+        lateinit var launched: Job
+        launched = viewModelScope.launch {
             _state.update { it.copy(autoTimetableLoading = true, autoTimetableError = null) }
             val result = try {
                 CourseTimetableEngine.buildForStudent(
@@ -2214,6 +2242,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         ?: "Could not build timetable from college Excel sheets."
                 )
             }
+            if (accountEpoch.get() != epoch || autoTimetableJob !== launched) return@launch
             if (result.problem.isBlank() && result.classes.isNotEmpty()) {
                 store.saveAutoTimetable(result)
             }
@@ -2226,6 +2255,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
         }
+        autoTimetableJob = launched
     }
 
     fun importAutoTimetableToPersonal() {
@@ -2480,13 +2510,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun exportPdfRecord(): PdfExportOutcome {
         val snapshot = _state.value.snapshot ?: return PdfExportOutcome.NoRecord
-        return runCatching { PdfExporter.writeAttendanceAndMarks(getApplication(), snapshot) }
-            .fold(
-                onSuccess = { PdfExportOutcome.Ready(it) },
-                onFailure = {
-                    PdfExportOutcome.Failed(com.arsdportal.core.PlainLanguage.PDF_NOT_WRITTEN)
-                }
-            )
+        return try {
+            PdfExportOutcome.Ready(PdfExporter.writeAttendanceAndMarks(getApplication(), snapshot))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            PdfExportOutcome.Failed(com.arsdportal.core.PlainLanguage.PDF_NOT_WRITTEN)
+        }
     }
 
     fun acceptDisclaimer() {
@@ -2690,7 +2720,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 CrashLog.recordStep(app, "download-start", "v${info.versionName} ${info.apkFileName}")
             }
             if (previousJob != null) {
-                runCatching { previousJob.cancelAndJoin() }
+                try {
+                    previousJob.cancelAndJoin()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                    Unit
+                }
             }
             if (cancelToken.get()) return@launch
             _state.update {
@@ -2876,9 +2912,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             downloadAndInstallUpdate()
             return
         }
+        _state.update { it.copy(updateState = it.updateState.copy(installing = true, error = null)) }
         viewModelScope.launch {
             try {
                 launchInstallerForFile(info, file)
+            } catch (e: CancellationException) {
+                throw e
             } catch (t: Throwable) {
                 CrashLog.recordStep(getApplication(), "install-crashed", t.toString())
                 _state.update {

@@ -700,6 +700,12 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
                 .replace("b. a.", "ba")
                 .replace("b.a.", "ba")
                 .replace("b. a", "ba")
+                .replace("b.b.a.", "bba")
+                .replace("b.b.a", "bba")
+                .replace("b.m.s.", "bms")
+                .replace("b.m.s", "bms")
+                .replace("b.voc.", "bvoc")
+                .replace("b.voc", "bvoc")
                 .replace("m. sc.", "msc")
                 .replace("m.sc.", "msc")
                 .replace("m. sc", "msc")
@@ -736,7 +742,7 @@ class CollegeWebsiteClient(private val http: NetworkClient = NetworkClient()) {
             val hayWords = hay.split(' ').filter { it.isNotBlank() }.toSet()
             val normCourse = normalizeCourseText(studentCourse)
             val normCourseWords = normCourse.split(' ').filter { it.isNotBlank() }.toSet()
-            val degrees = setOf("ba", "bsc", "bcom", "ma", "msc", "mcom")
+            val degrees = setOf("ba", "bsc", "bcom", "bba", "bms", "bvoc", "ma", "msc", "mcom")
             val courseTokens = normCourseWords
                 .filter { it.length >= 2 && it !in SYLLABUS_STOP_WORDS && it !in degrees }
             val degreeMatch = degrees.firstOrNull { it in normCourseWords }

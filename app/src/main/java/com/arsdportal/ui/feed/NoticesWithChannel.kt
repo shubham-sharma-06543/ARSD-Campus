@@ -157,7 +157,7 @@ fun NoticesWithChannel(
                     color = if (isSelected) {
                         MaterialTheme.colorScheme.primaryContainer
                     } else {
-                        MaterialTheme.colorScheme.surface
+                        com.arsdportal.ui.theme.LocalArsdTheme.current.cardContainer
                     },
                     border = BorderStroke(
                         1.dp,

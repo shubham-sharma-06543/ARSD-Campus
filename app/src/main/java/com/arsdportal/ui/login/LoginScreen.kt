@@ -51,6 +51,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
@@ -321,12 +322,12 @@ fun LoginScreen(
                         modifier = Modifier.semantics { heading() }
                     )
                     Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                    val themeStacked = LocalDensity.current.fontScale >= 1.4f
+                    if (themeStacked) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Text(
                                 text = "Theme",
                                 style = MaterialTheme.typography.bodyLarge,
@@ -338,17 +339,47 @@ fun LoginScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            CompactDropdownSelector(
+                                activeLabel = themeMode.label,
+                                options = ThemeMode.entries.map { it to it.label },
+                                selectedKey = themeMode,
+                                onSelect = onSetThemeMode,
+                                accessibilityLabel = "Theme",
+                                expanded = themeMenuOpen,
+                                onExpandedChange = { themeMenuOpen = it },
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
-                        CompactDropdownSelector(
-                            activeLabel = themeMode.label,
-                            options = ThemeMode.entries.map { it to it.label },
-                            selectedKey = themeMode,
-                            onSelect = onSetThemeMode,
-                            accessibilityLabel = "Theme",
-                            expanded = themeMenuOpen,
-                            onExpandedChange = { themeMenuOpen = it },
-                            modifier = Modifier.width(136.dp)
-                        )
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                                Text(
+                                    text = "Theme",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Light, dark, or follow the phone",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            CompactDropdownSelector(
+                                activeLabel = themeMode.label,
+                                options = ThemeMode.entries.map { it to it.label },
+                                selectedKey = themeMode,
+                                onSelect = onSetThemeMode,
+                                accessibilityLabel = "Theme",
+                                expanded = themeMenuOpen,
+                                onExpandedChange = { themeMenuOpen = it },
+                                modifier = Modifier.width(136.dp)
+                            )
+                        }
                     }
                     Spacer(Modifier.height(6.dp))
                     SubtleDivider()
@@ -383,7 +414,7 @@ fun LoginScreen(
                         value = roll,
                         onValueChange = { if (it.length <= 20) roll = it; rollError = null },
                         label = { Text("College roll number") },
-                        placeholder = { Text("e.g. 24/12345") },
+                        placeholder = { Text("Enter your roll number") },
                         leadingIcon = {
                             Icon(ArsdIcons.Badge, contentDescription = null)
                         },
@@ -527,13 +558,11 @@ fun LoginScreen(
                                 enabled = !busy
                             ) {
                                 Icon(
-                                    painter = painterResource(
-                                        id = if (passwordVisible) {
-                                            R.drawable.ic_visibility_off
-                                        } else {
-                                            R.drawable.ic_visibility
-                                        }
-                                    ),
+                                    imageVector = if (passwordVisible) {
+                                        ArsdIcons.VisibilityOff
+                                    } else {
+                                        ArsdIcons.Visibility
+                                    },
                                     contentDescription = if (passwordVisible) {
                                         "Hide password"
                                     } else {

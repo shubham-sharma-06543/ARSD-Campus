@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -204,10 +205,11 @@ fun ResultsScreen(
                         }
                     }
                 } else {
-                    results.semesters.forEach { semester ->
-                        item(key = "results_sem_${semester.semester}") {
-                            SemesterCard(semester)
-                        }
+                    itemsIndexed(
+                        results.semesters,
+                        key = { idx, semester -> "results_sem_${idx}_${semester.semester}" }
+                    ) { _, semester ->
+                        SemesterCard(semester)
                     }
                 }
             }
@@ -339,5 +341,5 @@ private fun formatReadTime(millis: Long): String =
     com.arsdportal.ui.components.ClockText.stamp(millis)
 
 private const val FRESH_FOR_MILLIS = 24L * 60L * 60L * 1000L
-private const val PORTAL_RESULT_URL = "https://arsdcollege.in/Internet/Student/STD_Result_Entry.aspx"
+private const val PORTAL_RESULT_URL = "${com.arsdportal.data.PortalClient.URL_STUDENT}STD_Result_Entry.aspx"
 

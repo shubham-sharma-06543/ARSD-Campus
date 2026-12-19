@@ -563,16 +563,16 @@ private fun DualAudienceCard() {
     ) {
         LedgerItemRow(
             icon = ArsdIcons.Visibility,
-            title = "Easy to read and use",
-            detail = "Clean text, Light & Dark themes, and an optional High Contrast mode."
+            title = "Clear themes & contrast",
+            detail = "Clean typography with Light, Dark, and High Contrast options."
         )
         Spacer(Modifier.height(10.dp))
         SubtleDivider()
         Spacer(Modifier.height(10.dp))
         LedgerItemRow(
             icon = ArsdIcons.AccessibilityNew,
-            title = "Built for TalkBack too",
-            detail = "Clear headings, spoken status updates, easy-to-tap buttons, and custom TalkBack actions."
+            title = "Comfortable for everyone",
+            detail = "Supports system font scaling, large tap targets, and screen readers."
         )
     }
 }

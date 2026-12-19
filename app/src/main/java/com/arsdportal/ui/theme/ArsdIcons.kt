@@ -14,7 +14,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
  * screen asks for a name and never picks a style, and changing the weight of the whole app is one
  * edit here.
  *
- * Weight: Outlined throughout. The arrows and the menu book are the auto-mirrored versions, so
+ * Weight: Rounded throughout. The arrows and the menu book are the auto-mirrored versions, so
  * they flip in a right-to-left layout instead of pointing the wrong way.
  */
 object ArsdIcons {
@@ -84,4 +84,5 @@ object ArsdIcons {
     val SupervisorAccount: ImageVector get() = Icons.Rounded.SupervisorAccount
     val Tune: ImageVector get() = Icons.Rounded.Tune
     val Visibility: ImageVector get() = Icons.Rounded.Visibility
+    val VisibilityOff: ImageVector get() = Icons.Rounded.VisibilityOff
 }

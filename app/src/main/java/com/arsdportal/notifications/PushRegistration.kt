@@ -247,7 +247,7 @@ object PushRegistration {
         }
         return try {
             OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { writer ->
-                writer.write("{\"token\":\"" + token.replace("\"", "") + "\"}")
+                writer.write(org.json.JSONObject().put("token", token).toString())
             }
             connection.responseCode in 200..299
         } finally {
@@ -266,7 +266,7 @@ object PushRegistration {
         }
         try {
             OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { writer ->
-                writer.write("{\"token\":\"" + token.replace("\"", "") + "\"}")
+                writer.write(org.json.JSONObject().put("token", token).toString())
             }
             return outcomeFor(connection.responseCode)
         } finally {

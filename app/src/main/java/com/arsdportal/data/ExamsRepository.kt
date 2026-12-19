@@ -7,6 +7,7 @@ import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -33,13 +34,14 @@ object ExamsRepository {
      * fallback does not expire with the session it was written for.
      */
     fun seasonFolders(now: java.util.Calendar = java.util.Calendar.getInstance()): List<String> {
-        val yy = now.get(java.util.Calendar.YEAR) % 100
+        val yyNum = now.get(java.util.Calendar.YEAR) % 100
+        val yy = yyNum.toString().padStart(2, '0')
+        val prevYy = ((yyNum + 99) % 100).toString().padStart(2, '0')
         val month = now.get(java.util.Calendar.MONTH) + 1
-        val winter = month >= 9 || month <= 2
-        val order = if (winter) {
-            listOf("nd$yy", "mj$yy", "nd${yy - 1}", "mj${yy - 1}")
-        } else {
-            listOf("mj$yy", "nd$yy", "mj${yy - 1}", "nd${yy - 1}")
+        val order = when {
+            month <= 2 -> listOf("nd$prevYy", "mj$yy", "nd$yy", "mj$prevYy")
+            month >= 9 -> listOf("nd$yy", "mj$yy", "nd$prevYy", "mj$prevYy")
+            else -> listOf("mj$yy", "nd$yy", "mj$prevYy", "nd$prevYy")
         }
         return order.map { "https://misc.exam.du.ac.in/datesheet$it/" }
     }
@@ -89,7 +91,15 @@ object ExamsRepository {
         val hisSemester = arabicSemester(semester)
         val preferCbcs = targets.isNotEmpty() && targets.all { it.length == 8 }
         val indexUrl = discoverActiveDatesheetIndex(course)
-        val html = runCatching { http.get(indexUrl, retries = 2).body }.getOrNull()
+        val html = try {
+            http.get(indexUrl, retries = 2).body
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: com.arsdportal.core.RequestCancelledException) {
+            throw e
+        } catch (_: Throwable) {
+            null
+        }
             ?: return@withContext ExamResult(
                 sourceIndexUrl = indexUrl,
                 problem = "Could not reach the Delhi University date sheet page."
@@ -118,6 +128,7 @@ object ExamsRepository {
         var total = 0
 
         for (sheet in scanList) {
+            kotlin.coroutines.coroutineContext.ensureActive()
             val foundCodes = found.values.mapTo(HashSet()) { it.code }
             if (targets.isNotEmpty() && foundCodes.containsAll(targets)) break
             if (!com.arsdportal.core.RequestPolicy.isCollegeOrUniversityUrl(sheet.url)) {
@@ -129,17 +140,30 @@ object ExamsRepository {
                 continue
             }
             val cachedBytes = if (!forceRefresh) cacheStore?.loadCachedDocBytes(sheet.url) else null
-            val bytes = cachedBytes ?: runCatching {
-                http.getBytes(sheet.url, MAX_SHEET_BYTES, readTimeoutMs = 90_000, retries = 2)
-            }.getOrNull()?.also { fresh ->
-                cacheStore?.saveCachedDocBytes(sheet.url, fresh)
+            val bytes = cachedBytes ?: try {
+                http.getBytes(sheet.url, MAX_SHEET_BYTES, readTimeoutMs = 90_000, retries = 2)?.also { fresh ->
+                    cacheStore?.saveCachedDocBytes(sheet.url, fresh)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: com.arsdportal.core.RequestCancelledException) {
+                throw e
+            } catch (_: Throwable) {
+                null
             }
             if (bytes == null) {
                 skipped.add(sheet.label)
                 continue
             }
             total += bytes.size
-            val text = runCatching { textOf(bytes) }.getOrNull()
+            val text = try {
+                kotlin.coroutines.coroutineContext.ensureActive()
+                textOf(bytes)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                null
+            }
             if (text.isNullOrBlank()) {
                 skipped.add(sheet.label)
                 continue

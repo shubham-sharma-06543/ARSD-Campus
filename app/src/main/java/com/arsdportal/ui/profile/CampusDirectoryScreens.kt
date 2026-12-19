@@ -360,6 +360,8 @@ fun HelpDeskScreen(
                                                 CustomAccessibilityAction("Call ${contact.officerName}") {
                                                     runCatching {
                                                         context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${contact.phone}")))
+                                                    }.onFailure {
+                                                        android.widget.Toast.makeText(context, "No phone app found.", android.widget.Toast.LENGTH_SHORT).show()
                                                     }
                                                     true
                                                 }
@@ -370,6 +372,8 @@ fun HelpDeskScreen(
                                                 CustomAccessibilityAction("Email ${contact.officerName}") {
                                                     runCatching {
                                                         context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${contact.email}")))
+                                                    }.onFailure {
+                                                        android.widget.Toast.makeText(context, "No email app found.", android.widget.Toast.LENGTH_SHORT).show()
                                                     }
                                                     true
                                                 }
@@ -400,6 +404,8 @@ fun HelpDeskScreen(
                                 TappableIconButton(onClick = {
                                     runCatching {
                                         context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${contact.phone}")))
+                                    }.onFailure {
+                                        android.widget.Toast.makeText(context, "No phone app found.", android.widget.Toast.LENGTH_SHORT).show()
                                     }
                                 }) {
                                     Icon(ArsdIcons.Call, contentDescription = "Call ${contact.officerName}")
@@ -409,6 +415,8 @@ fun HelpDeskScreen(
                                     TappableIconButton(onClick = {
                                         runCatching {
                                             context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${contact.email}")))
+                                        }.onFailure {
+                                            android.widget.Toast.makeText(context, "No email app found.", android.widget.Toast.LENGTH_SHORT).show()
                                         }
                                     }) {
                                         Icon(ArsdIcons.Email, contentDescription = "Email ${contact.officerName}")
