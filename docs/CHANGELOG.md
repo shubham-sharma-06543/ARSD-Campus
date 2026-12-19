@@ -1,5 +1,22 @@
 # Changelog
 
+## [4.2.0] - 2026-12-19 (Custom Themes, Live Results & Stability Upgrade)
+
+### Added
+- **5 Color Themes & Auto Day/Night Mode**: Pick your favorite look (**Campus**, **Monsoon**, **Terracotta**, **Saffron**, or **Indigo**) in Settings, or turn on automatic Light-by-day and Dark-by-night switching.
+- **Live University Results**: View your semester SGPA, CGPA, and result status directly inside the **Academics** tab.
+- **Live Campus & Student Guides**: Campus facilities, student committees, and the well-being centre now load live from the official ARSD website instead of fixed pages.
+
+### Improved
+- **Cleaner Visual Look & App Icon**: Refreshed the app icon, consistent rounded icons across all screens, responsive menus at large font sizes, and clearer, simpler English across every screen.
+- **India Time (IST) Everywhere**: Home greetings, next-class cards, and campus events always stay accurate in Indian Standard Time (`IST`), no matter your phone timezone.
+- **More Degree Support**: Automatic timetables, datesheets, and past question papers now work smoothly for **BBA**, **BMS**, **B.Voc**, and **M.Sc** students too.
+- **Better Performance & Battery Life**: Screens refresh smartly only when data is out of date, keeping loading fast and battery usage low.
+
+### Fixed
+- **Crash & Reliability Fixes**: Improved PDF loading safety, large Excel timetable parsing, January–February exam folder lookup, safe logout cleanup, and Android 6+ download compatibility.
+- **Share & Contact Alerts**: Shows a helpful message if no email, phone, or share app is available on the phone.
+
 ## [4.1.3] - 2026-12-18 (Community Links, Brand Icons, TalkBack Refresh & Notices Fix)
 
 ### Fixed
