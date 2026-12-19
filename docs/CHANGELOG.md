@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.2.1] - 2026-12-19 (Accurate Exam Date Sheets)
+
+### Fixed
+- **Only your current registered papers are checked for exam dates**: Upcoming semester selections (such as pre-selected SEC/VAC subjects) and older records no longer appear in your exam dates.
+- **Subjects without a date sheet are skipped cleanly**: Practical, project, or other subjects without a written university exam are skipped instead of showing an unmatched warning card.
+- **Better date sheet & syllabus accuracy**: Improved matching for multi-semester date sheet rows (`1/3/5`), improved NEP date sheet ordering, and automatic cleanup of old cached exam lists after updating.
+
 ## [4.2.0] - 2026-12-19 (Custom Themes, Live Results & Stability Upgrade)
 
 ### Added
