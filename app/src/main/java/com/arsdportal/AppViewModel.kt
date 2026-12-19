@@ -72,6 +72,9 @@ import com.arsdportal.data.ThemeFamily
 import com.arsdportal.data.ThemeMode
 import com.arsdportal.data.TimetableCodec
 import com.arsdportal.data.UpdateCheckResult
+import com.arsdportal.data.UpdateCopy
+import com.arsdportal.data.UpdateInstall
+import com.arsdportal.data.UpdatePacing
 import com.arsdportal.data.UpdateStage
 import com.arsdportal.data.UpdateInstallState
 import com.arsdportal.data.UpdateInstallStatus
@@ -329,6 +332,11 @@ data class AppUiState(
     val alertsEnabled: Boolean = true,
     val examRemindersEnabled: Boolean = true,
     val updateAlertsEnabled: Boolean = false,
+    /**
+     * Whether the app may bring itself to the front after an update finishes. Off on a phone
+     * that has not granted it, so the switch never claims something the phone will not do.
+     */
+    val updateOpenItself: Boolean = false,
     val targetAttendancePercent: Int = 67,
     /** How often the record is checked in the background, in minutes; 0 means never. */
     val recordSyncMinutes: Int = 60,
@@ -444,6 +452,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             alertsEnabled = store.shortageAlerts,
             examRemindersEnabled = store.examReminders,
             updateAlertsEnabled = store.updateAlerts,
+            updateOpenItself = store.updateOpenItself &&
+                UpdateInstall.canOpenItselfWhenUpdateFinishes(app),
             targetAttendancePercent = store.targetAttendancePercent,
             recordSyncMinutes = store.recordSyncMinutes,
             recordNotifications = store.recordNotifications,
@@ -463,9 +473,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             store.biometricLock = false
         }
         observeInstallStatus()
-        if (store.updateAlerts) {
-            UpdateCheckWorker.schedule(app)
-        }
+        // The background check runs whether or not the student wants a notification for it: the
+        // answer is what makes the bar appear on the next open, and it costs one request twice a
+        // day. The switch below only decides whether the shade is used.
+        UpdateCheckWorker.schedule(app)
         if (initialSignedIn) {
             ArsdSyncWorker.schedule(app)
             loadExams(force = false)
@@ -484,10 +495,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun restorePendingUpdateState(): AppUpdateUiState {
         val base = AppUpdateUiState(
             checkedAtMillis = store.lastUpdateCheckAt,
-            dismissedBannerTag = store.dismissedUpdateTag
-        )
+            installsItself = UpdateInstall.canAskForSilentInstall(getApplication())
+        ).withKnownRelease()
         val raw = store.pendingUpdateJson
-        if (raw.isBlank()) return base
+        if (raw.isBlank()) return restorePausedDownload(base)
         val parsed = runCatching {
             val o = JSONObject(raw)
             val info = AppUpdateInfo.fromJsonString(o.optString("info")) ?: return@runCatching null
@@ -508,6 +519,52 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 showDialog = needsPerm
             )
         }.getOrNull()
+        return parsed ?: restorePausedDownload(base)
+    }
+
+    /**
+     * The release the last check found, read back from disk. Opening the app therefore shows the
+     * update bar immediately; the check that follows only confirms it is still the newest.
+     */
+    private fun AppUpdateUiState.withKnownRelease(): AppUpdateUiState {
+        val raw = store.updateKnownJson
+        if (raw.isBlank()) return this
+        val info = AppUpdateInfo.fromJsonString(raw) ?: run {
+            store.updateKnownJson = ""
+            return this
+        }
+        if (AppUpdater.compareVersions(info.versionName, BuildConfig.VERSION_NAME) <= 0) {
+            store.updateKnownJson = ""
+            return this
+        }
+        return copy(available = info)
+    }
+
+    /**
+     * A download that the app closing stopped leaves its half file behind. Reading it here means
+     * the prompt can say where it stopped and the next tap carries on, instead of the update
+     * quietly starting again from nothing on a slow connection.
+     */
+    private fun restorePausedDownload(base: AppUpdateUiState): AppUpdateUiState {
+        val raw = store.updateDownloadJson
+        if (raw.isBlank()) return base
+        val parsed = runCatching {
+            val o = JSONObject(raw)
+            val info = AppUpdateInfo.fromJsonString(o.optString("info")) ?: return@runCatching null
+            if (AppUpdater.compareVersions(info.versionName, BuildConfig.VERSION_NAME) <= 0) {
+                return@runCatching null
+            }
+            val part = AppUpdater.partFileFor(getApplication<Application>().cacheDir, info)
+            val have = if (part.exists()) part.length() else 0L
+            if (have <= 0L) return@runCatching null
+            base.copy(
+                available = info,
+                pausedBytes = have,
+                downloadedBytes = have,
+                totalBytes = if (info.apkSizeBytes > 0L) info.apkSizeBytes else have
+            )
+        }.getOrNull()
+        if (parsed == null) store.updateDownloadJson = ""
         return parsed ?: base
     }
 
@@ -1685,6 +1742,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 alertsEnabled = store.shortageAlerts,
                 examRemindersEnabled = store.examReminders,
                 updateAlertsEnabled = store.updateAlerts,
+                updateOpenItself = store.updateOpenItself &&
+                    UpdateInstall.canOpenItselfWhenUpdateFinishes(app),
                 targetAttendancePercent = store.targetAttendancePercent,
                 recordSyncMinutes = store.recordSyncMinutes,
                 recordNotifications = store.recordNotifications,
@@ -2449,11 +2508,38 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setUpdateAlertsEnabled(enabled: Boolean) {
         store.updateAlerts = enabled
         _state.update { it.copy(updateAlertsEnabled = enabled) }
-        if (enabled) {
-            UpdateCheckWorker.schedule(getApplication())
-        } else {
-            UpdateCheckWorker.cancel(getApplication())
+        // The check keeps running either way, so an update is still offered in the app; this
+        // switch decides only whether it is also announced in the notification shade.
+        UpdateCheckWorker.schedule(getApplication())
+    }
+
+    /**
+     * The switch for opening the app after an update. On Android 14 and later the phone only
+     * allows this once the student turns it on in a system setting, so turning it on here opens
+     * that setting rather than pretending it is already on.
+     */
+    fun setUpdateOpenItself(enabled: Boolean) {
+        val app = getApplication<Application>()
+        store.updateOpenItself = enabled
+        if (!enabled) {
+            _state.update { it.copy(updateOpenItself = false) }
+            return
         }
+        if (UpdateInstall.canOpenItselfWhenUpdateFinishes(app)) {
+            _state.update { it.copy(updateOpenItself = true) }
+            return
+        }
+        _state.update { it.copy(updateOpenItself = false) }
+        UpdateInstall.openItselfSettingsIntent(app)?.let { intent ->
+            runCatching { app.startActivity(intent) }
+                .onFailure { CrashLog.recordStep(app, "open-itself-settings", it.toString()) }
+        }
+    }
+
+    /** Re-reads the phone's answer after the student comes back from that setting. */
+    fun refreshUpdateOpenItself() {
+        val allowed = UpdateInstall.canOpenItselfWhenUpdateFinishes(getApplication())
+        _state.update { it.copy(updateOpenItself = store.updateOpenItself && allowed) }
     }
 
     fun setAlertsEnabled(enabled: Boolean) {
@@ -2549,34 +2635,64 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         if (!NetworkClient.isOnline(app)) {
             if (manual) {
-                val msg = "You are offline. Connect to the internet to check for updates."
-                _state.update { it.copy(updateState = it.updateState.copy(error = msg)) }
-                showTransient(msg)
+                _state.update {
+                    it.copy(updateState = it.updateState.copy(error = UpdateCopy.OFFLINE))
+                }
+                showTransient(UpdateCopy.OFFLINE)
             }
             return
         }
         val now = System.currentTimeMillis()
-        val minGap = if (manual) 0L else 6 * 60 * 60_000L
-        val elapsed = now - store.lastUpdateCheckAt
-        if (!manual && elapsed in 0 until minGap) {
-            return
-        }
+        // The automatic check is paced and carries this phone's own small offset, so a hall of
+        // phones opening at the same moment does not arrive at GitHub as one burst. A manual
+        // check is the student asking, so it always goes now.
+        if (!manual && now < store.nextUpdateCheckAt) return
         manualUpdateRequested = manual
         updateCheckJob = viewModelScope.launch {
-            _state.update { it.copy(updateState = it.updateState.copy(checking = true, error = null)) }
-            val result = AppUpdater.checkForUpdate(BuildConfig.VERSION_NAME)
+            _state.update {
+                it.copy(
+                    updateState = it.updateState.copy(
+                        checking = true,
+                        error = null,
+                        stage = UpdateStage.Checking,
+                        failedStep = null
+                    )
+                )
+            }
+            val result = AppUpdater.checkForUpdate(BuildConfig.VERSION_NAME, app)
             val checkedAt = System.currentTimeMillis()
+            store.lastUpdateCheckAt = checkedAt
+            store.nextUpdateCheckAt = checkedAt + UpdatePacing.nextDelayMillis()
             val showInteractive = manualUpdateRequested
             manualUpdateRequested = false
-            store.lastUpdateCheckAt = checkedAt
             when (result) {
                 is UpdateCheckResult.Available -> {
-                    val silenced = store.dismissedUpdateTag == result.info.tagName
+                    // This exact release already went through the installer and the app still
+                    // calls itself the older version, which means its build number was not
+                    // raised. Offering it again would download it forever, so say so instead.
+                    if (result.info.tagName.equals(store.updateInstalledTag, ignoreCase = true)) {
+                        store.updateDownloadJson = ""
+                        _state.update {
+                            it.copy(
+                                updateState = it.updateState.copy(
+                                    checking = false,
+                                    checkedAtMillis = checkedAt,
+                                    available = null,
+                                    upToDate = false,
+                                    stage = UpdateStage.Failed,
+                                    error = UpdateCopy.INSTALLED_BUT_STILL_OLD
+                                )
+                            )
+                        }
+                        if (showInteractive) showTransient(UpdateCopy.INSTALLED_BUT_STILL_OLD)
+                        return@launch
+                    }
                     val offeredTag = result.info.tagName
+                    store.updateKnownJson = result.info.toJsonString()
                     _state.update { cur ->
                         val prevInfo = cur.updateState.available
                         val sameRelease = prevInfo?.tagName == offeredTag
-                        val alreadyNotified = store.lastNotifiedUpdateTag.equals(offeredTag, ignoreCase = true) || silenced
+                        val alreadyNotified = store.lastNotifiedUpdateTag.equals(offeredTag, ignoreCase = true)
                         // One notification per release, even across cold restarts.
                         if (!sameRelease && !alreadyNotified) {
                             runCatching {
@@ -2590,6 +2706,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         }
                         if (!sameRelease) {
                             store.pendingUpdateJson = ""
+                            store.updateDownloadJson = ""
                         }
                         cur.copy(
                             updateState = cur.updateState.copy(
@@ -2601,23 +2718,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                                 availableNotesPending = true,
                                 downloadedApkPath = if (sameRelease) cur.updateState.downloadedApkPath else null,
                                 needsInstallPermission = if (sameRelease) cur.updateState.needsInstallPermission else false,
-                                // A different release is a different file, so a mismatch recorded for
-                                // the old one must not keep this prompt on the release page.
+                                // A different release is a different file, so a mismatch recorded
+                                // for the old one must not keep this prompt on the download page.
                                 manualInstallNeeded = if (sameRelease) cur.updateState.manualInstallNeeded else false,
                                 manualInstallReason = if (sameRelease) cur.updateState.manualInstallReason else null,
+                                // A check the student asked for opens the prompt. A check the app
+                                // did on its own raises a bar instead, which can be reached at any
+                                // time without taking the screen away from what they were doing.
                                 showDialog = when {
                                     showInteractive -> true
                                     cur.updateState.downloading || cur.updateState.installing -> true
                                     sameRelease && cur.updateState.showDialog -> true
-                                    else -> !silenced
+                                    else -> false
                                 },
+                                stage = UpdateStage.Idle,
                                 error = null
                             )
                         )
                     }
-                    // The prompt is already on screen at this point. The change list for the
-                    // offered release is read next and dropped in when it arrives, so a slow
-                    // network delays the notes rather than the prompt.
+                    // The bar is already up at this point. The change list for the offered release
+                    // is read next and dropped in when it arrives, so a slow network delays the
+                    // notes rather than the news that an update exists.
                     val notes = AppUpdater.fetchNotesForVersion(
                         versionName = result.info.versionName,
                         limit = null,
@@ -2636,6 +2757,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 is UpdateCheckResult.UpToDate,
                 UpdateCheckResult.NoReleaseYet -> {
                     store.pendingUpdateJson = ""
+                    store.updateDownloadJson = ""
+                    store.updateKnownJson = ""
+                    store.updateInstalledTag = ""
                     _state.update {
                         it.copy(
                             updateState = it.updateState.copy(
@@ -2647,11 +2771,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                                 availableNotesPending = false,
                                 downloadedApkPath = null,
                                 needsInstallPermission = false,
+                                pausedBytes = 0L,
+                                stage = UpdateStage.Idle,
                                 error = null
                             )
                         )
                     }
-                    if (showInteractive) showTransient("You are on the newest version.")
+                    if (showInteractive) showTransient(UpdateCopy.UP_TO_DATE)
                 }
                 is UpdateCheckResult.Failed -> {
                     _state.update {
@@ -2659,6 +2785,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             updateState = it.updateState.copy(
                                 checking = false,
                                 checkedAtMillis = checkedAt,
+                                stage = if (it.updateState.available == null) {
+                                    UpdateStage.Failed
+                                } else {
+                                    it.updateState.stage
+                                },
                                 error = result.message
                             )
                         )
@@ -2680,7 +2811,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun dismissUpdateDialog() {
         val tag = _state.value.updateState.available?.tagName
-        if (!tag.isNullOrBlank()) store.dismissedUpdateTag = tag
+        // "Later" is remembered for this visit, not forever. An update that is waiting is said
+        // again the next time the app opens, because otherwise it would never be mentioned again.
         _state.update {
             it.copy(
                 updateState = it.updateState.copy(
@@ -2694,7 +2826,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun dismissUpdateBanner() {
         val tag = _state.value.updateState.available?.tagName ?: return
-        store.dismissedUpdateTag = tag
         _state.update { it.copy(updateState = it.updateState.copy(dismissedBannerTag = tag)) }
     }
 
@@ -2737,11 +2868,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         failedStep = null,
                         speedBytesPerSecond = 0L,
                         etaSeconds = -1L,
+                        pausedBytes = 0L,
+                        installsItself = UpdateInstall.canAskForSilentInstall(app),
                         checksumPublished = !info.apkSha256.isNullOrBlank()
                     )
                 )
             }
             var lastUiEmit = 0L
+            // Written to disk a few times a minute, not on every block: the part file itself is
+            // the real progress, and this only records which release it belongs to.
+            var lastPersistAt = 0L
             // Speed is measured over a window rather than per chunk, so the number a reader sees
             // does not jump around on every 32 KB block.
             var speedWindowStarted = 0L
@@ -2776,6 +2912,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                                         etaSeconds = eta
                                     )
                                 )
+                            }
+                        }
+                        if (now - lastPersistAt >= 5000L) {
+                            lastPersistAt = now
+                            runCatching {
+                                store.updateDownloadJson = JSONObject().apply {
+                                    put("info", info.toJsonString())
+                                    put("bytes", read)
+                                }.toString()
                             }
                         }
                     },
@@ -2878,12 +3023,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun cancelUpdateDownload() {
         activeDownloadCancelToken?.set(true)
         updateDownloadJob?.cancel()
+        // Stopping is not throwing away: the part file stays, so tapping Update again carries on
+        // from here rather than starting the whole download over.
+        val kept = _state.value.updateState.downloadedBytes
         _state.update {
             it.copy(
                 updateState = it.updateState.copy(
                     downloading = false,
                     installing = false,
-                    downloadedBytes = 0L,
+                    pausedBytes = kept,
+                    downloadedBytes = kept,
                     error = null,
                     stage = UpdateStage.Idle,
                     failedStep = null,
@@ -2958,8 +3107,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
         when (launchResult) {
-            InstallLaunchResult.Launched -> {
+            is InstallLaunchResult.Launched -> {
                 persistPendingUpdate(info, apkFile.absolutePath, needsPerm = false)
+                store.updateDownloadJson = ""
                 _state.update {
                     it.copy(
                         updateState = it.updateState.copy(
@@ -2967,7 +3117,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             installing = true,
                             error = null,
                             stage = UpdateStage.Installing,
-                            failedStep = null
+                            failedStep = null,
+                            installsItself = launchResult.silent
                         )
                     )
                 }

@@ -167,6 +167,74 @@ class SecureStore(context: Context) {
         get() = prefs.getString("pendingUpdateJson", "") ?: ""
         set(v) = prefs.edit().putString("pendingUpdateJson", v).apply()
 
+    /**
+     * The last answer GitHub gave about the newest release, kept so the next check can ask "has
+     * this changed?" instead of spending one of a shared network's requests on an answer it
+     * already has.
+     */
+    var updateReleaseEtag: String
+        get() = prefs.getString("updateReleaseEtag", "") ?: ""
+        set(v) = prefs.edit().putString("updateReleaseEtag", v).apply()
+
+    var updateReleaseJson: String
+        get() = prefs.getString("updateReleaseJson", "") ?: ""
+        set(v) = prefs.edit().putString("updateReleaseJson", v).apply()
+
+    /** When the background check may ask again. Spread out, so a campus does not ask together. */
+    var nextUpdateCheckAt: Long
+        get() = prefs.getLong("nextUpdateCheckAt", 0L)
+        set(v) = prefs.edit().putLong("nextUpdateCheckAt", v).apply()
+
+    /**
+     * The last release the app was told about. Kept so opening the app shows the update bar at
+     * once instead of waiting for a network answer, and so the check can be paced rather than run
+     * on every return to the app.
+     */
+    var updateKnownJson: String
+        get() = prefs.getString("updateKnownJson", "") ?: ""
+        set(v) = prefs.edit().putString("updateKnownJson", v).apply()
+
+    /** The release a download is part-way through, so a closed app can carry on from it. */
+    var updateDownloadJson: String
+        get() = prefs.getString("updateDownloadJson", "") ?: ""
+        set(v) = prefs.edit().putString("updateDownloadJson", v).apply()
+
+    /** The tag the app last handed to Android, so the same release is never offered twice. */
+    var updateInstalledTag: String
+        get() = prefs.getString("updateInstalledTag", "") ?: ""
+        set(v) = prefs.edit().putString("updateInstalledTag", v).apply()
+
+    /** On by default: after an update the app should come back without being looked for. */
+    var updateOpenItself: Boolean
+        get() = prefs.getBoolean("updateOpenItself", true)
+        set(v) = prefs.edit().putBoolean("updateOpenItself", v).apply()
+
+    /** True once the student has been told, once, why Android needs a permission for that. */
+    var updateOpenItselfAsked: Boolean
+        get() = prefs.getBoolean("updateOpenItselfAsked", false)
+        set(v) = prefs.edit().putBoolean("updateOpenItselfAsked", v).apply()
+
+    // ---- Permissions ----
+
+    /** The student's last answer for one permission: allowed, declined, or blank for never asked. */
+    fun permissionAnswer(id: String): String = prefs.getString("perm_${id}_answer", "") ?: ""
+
+    fun permissionAnsweredAt(id: String): Long = prefs.getLong("perm_${id}_at", 0L)
+
+    fun setPermissionAnswer(id: String, allowed: Boolean, atMillis: Long = System.currentTimeMillis()) {
+        prefs.edit()
+            .putString("perm_${id}_answer", if (allowed) "allowed" else "declined")
+            .putLong("perm_${id}_at", atMillis)
+            .apply()
+    }
+
+    /** How many times Android's own dialog has been shown for one permission. Two is the limit. */
+    fun permissionAskCount(id: String): Int = prefs.getInt("perm_${id}_asks", 0)
+
+    fun setPermissionAskCount(id: String, count: Int) {
+        prefs.edit().putInt("perm_${id}_asks", count.coerceAtLeast(0)).apply()
+    }
+
     fun publicCacheFetchedAt(key: String): Long = prefs.getLong("pub_ts_$key", 0L)
 
     fun markPublicCacheFetched(key: String, atMillis: Long = System.currentTimeMillis()) {
