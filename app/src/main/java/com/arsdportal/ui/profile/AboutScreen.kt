@@ -114,10 +114,6 @@ private fun CollapsibleCard(
     }
 }
 
-/** A URL may break after a separator, never in the middle of a word. */
-private fun breakableUrl(url: String): String =
-    url.replace("/", "/\u200B").replace(".", ".\u200B").replace("-", "-\u200B")
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AboutScreen(
@@ -285,7 +281,7 @@ fun AboutScreen(
             Spacer(Modifier.height(4.dp))
             CompactActionRow(
                 title = "Portfolio Website",
-                subtitle = breakableUrl("shubham-sharma-06543.github.io"),
+                subtitle = "shubham-sharma-06543.github.io",
                 icon = ArsdIcons.Language,
                 showsChevron = false,
                 trailingText = "Open",
@@ -294,7 +290,7 @@ fun AboutScreen(
             SubtleDivider()
             CompactActionRow(
                 title = "Instagram",
-                subtitle = breakableUrl("@btw.shub.544"),
+                subtitle = "@btw.shub.544",
                 painter = painterResource(id = com.arsdportal.R.drawable.ic_brand_instagram),
                 showsChevron = false,
                 trailingText = "Open",
@@ -303,7 +299,7 @@ fun AboutScreen(
             SubtleDivider()
             CompactActionRow(
                 title = "LinkedIn",
-                subtitle = breakableUrl("linkedin.com/in/shubham-sharma-fullstack"),
+                subtitle = "linkedin.com/in/shubham-sharma-fullstack",
                 painter = painterResource(id = com.arsdportal.R.drawable.ic_brand_linkedin),
                 showsChevron = false,
                 trailingText = "Open",
@@ -312,7 +308,7 @@ fun AboutScreen(
             SubtleDivider()
             CompactActionRow(
                 title = "GitHub",
-                subtitle = breakableUrl("github.com/shubham-sharma-06543"),
+                subtitle = "github.com/shubham-sharma-06543",
                 painter = painterResource(id = com.arsdportal.R.drawable.ic_brand_github),
                 showsChevron = false,
                 trailingText = "Open",
