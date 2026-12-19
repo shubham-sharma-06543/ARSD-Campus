@@ -344,6 +344,8 @@ data class AppUiState(
     val recordNotifications: Boolean = true,
     val transientMessage: String? = null,
     val updateState: AppUpdateUiState = AppUpdateUiState(),
+    /** Updates wait for Wi-Fi instead of using the student's mobile data. */
+    val updateWifiOnly: Boolean = false,
     /** What the running version changed, and the few before it, from the app's own list. */
     val whatsNew: List<ChangelogNotes.Entry> = emptyList(),
     /** The SGPA and CGPA the college portal holds, as of the last read. */
@@ -459,7 +461,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             recordNotifications = store.recordNotifications,
             whatsNew = ChangelogNotes.installed(app, BuildConfig.VERSION_NAME),
             results = store.loadResults(),
-            updateState = restoredPendingUpdate
+            updateWifiOnly = store.updateWifiOnly,
+            updateState = restoredPendingUpdate.copy(wifiOnly = store.updateWifiOnly)
         )
     )
     val state: StateFlow<AppUiState> = _state
@@ -2518,6 +2521,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * allows this once the student turns it on in a system setting, so turning it on here opens
      * that setting rather than pretending it is already on.
      */
+    fun setUpdateWifiOnly(enabled: Boolean) {
+        store.updateWifiOnly = enabled
+        _state.update {
+            it.copy(
+                updateWifiOnly = enabled,
+                updateState = it.updateState.copy(wifiOnly = enabled)
+            )
+        }
+    }
+
     fun setUpdateOpenItself(enabled: Boolean) {
         val app = getApplication<Application>()
         store.updateOpenItself = enabled

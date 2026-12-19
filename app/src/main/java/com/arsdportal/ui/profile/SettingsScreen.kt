@@ -82,6 +82,7 @@ fun SettingsScreen(
     onSetRememberIdentity: (Boolean) -> Unit,
     onSetUpdateAlerts: (Boolean) -> Unit = {},
     onSetUpdateOpenItself: (Boolean) -> Unit = {},
+    onSetUpdateWifiOnly: (Boolean) -> Unit = {},
     onSetRecordSyncMinutes: (Int) -> Unit = {},
     onSetRecordNotifications: (Boolean) -> Unit = {},
     onRefreshNow: () -> Unit,
@@ -313,6 +314,15 @@ fun SettingsScreen(
                     }
                 )
             }
+            // A whole update is about thirteen megabytes, which is real money on a student's data
+            // pack, so waiting for Wi-Fi is a choice they can make once here.
+            SubtleDivider()
+            AccessibleSwitchRow(
+                title = com.arsdportal.data.UpdateCopy.WIFI_ONLY_TITLE,
+                subtitle = com.arsdportal.data.UpdateCopy.WIFI_ONLY_SUBTITLE,
+                checked = state.updateWifiOnly,
+                onCheckedChange = onSetUpdateWifiOnly
+            )
             // After an update the app can come back on its own, which Android 14 and later allow
             // only once the student turns it on. The row is here so it can be found any time.
             SubtleDivider()

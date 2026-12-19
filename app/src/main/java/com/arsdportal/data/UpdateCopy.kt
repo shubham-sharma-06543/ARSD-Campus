@@ -40,6 +40,7 @@ object UpdateCopy {
     const val BUTTON_ALLOW_AND_INSTALL = "Allow and install"
     const val BUTTON_OPEN_DOWNLOAD_PAGE = "Open the download page"
     const val BUTTON_COPY_ADDRESS = "Copy the address"
+    const val BUTTON_DOWNLOAD_ON_DATA = "Download on mobile data"
 
     const val DOWNLOAD_STOPPED_UNKNOWN =
         "The download stopped before it finished. Tap Try again and it will carry on from where it stopped."
@@ -53,6 +54,12 @@ object UpdateCopy {
         "The file did not arrive the way it was published, so it was deleted and nothing was " +
             "installed. Tap Try again."
     const val DOWNLOAD_BUSY = "The download is busy right now. Try again in a minute."
+    const val WAITING_FOR_WIFI =
+        "Waiting for Wi-Fi. This update will download by itself the next time you are on Wi-Fi."
+    const val WIFI_ONLY_TITLE = "Download updates only on Wi-Fi"
+    const val WIFI_ONLY_SUBTITLE =
+        "An update is about 13 MB. With this on, it waits for Wi-Fi instead of using your mobile " +
+            "data, and you can still download it on data from the update screen."
     const val DOWNLOAD_FAILED = "Could not download the update right now. Try again in a moment."
     const val DOWNLOAD_TOO_BIG =
         "That file is far bigger than this app should ever be, so nothing was kept. Tap Try again."
@@ -125,6 +132,11 @@ object UpdateCopy {
 
     fun stoppedAt(read: String, total: String): String =
         "The download stopped at $read of $total. Tap Try again and it will carry on from there."
+
+    /** What a download will cost in data, said before it starts rather than after. */
+    fun meteredWarning(size: String): String =
+        if (size.isBlank()) "This download will use your mobile data."
+        else "This download will use about $size of your mobile data."
 
     fun downloadAvailable(version: String, size: String): String = when {
         version.isBlank() && size.isBlank() -> "A newer version of the app is ready to install."

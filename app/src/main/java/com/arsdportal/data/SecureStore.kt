@@ -210,6 +210,11 @@ class SecureStore(context: Context) {
         set(v) = prefs.edit().putBoolean("updateOpenItself", v).apply()
 
     /** True once the student has been told, once, why Android needs a permission for that. */
+    /** Updates wait for Wi-Fi instead of using mobile data. Off unless the student turns it on. */
+    var updateWifiOnly: Boolean
+        get() = prefs.getBoolean("updateWifiOnly", false)
+        set(v) = prefs.edit().putBoolean("updateWifiOnly", v).apply()
+
     var updateOpenItselfAsked: Boolean
         get() = prefs.getBoolean("updateOpenItselfAsked", false)
         set(v) = prefs.edit().putBoolean("updateOpenItselfAsked", v).apply()

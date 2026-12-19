@@ -132,7 +132,9 @@ data class AppUpdateUiState(
     /** Bytes already on disk from a download that the app closing stopped, or 0. */
     val pausedBytes: Long = 0L,
     /** True when this phone lets the app install its own update without a confirmation. */
-    val installsItself: Boolean = false
+    val installsItself: Boolean = false,
+    /** True when the student asked updates to wait for Wi-Fi rather than use mobile data. */
+    val wifiOnly: Boolean = false
 )
 
 /** Every step an update goes through. The prompt names the step it is on. */

@@ -51,11 +51,14 @@ import com.arsdportal.data.AppUpdateUiState
 import com.arsdportal.data.AppUpdater
 import com.arsdportal.data.ChangelogNotes
 import com.arsdportal.data.CrashLog
+import com.arsdportal.data.DownloadNetworkGate
 import com.arsdportal.data.SecureStore
 import com.arsdportal.data.UpdateCopy
 import com.arsdportal.data.UpdateInstall
+import com.arsdportal.data.UpdateNetwork
 import com.arsdportal.data.UpdatePrimaryAction
 import com.arsdportal.data.UpdateStage
+import com.arsdportal.data.downloadNetworkGate
 import com.arsdportal.data.manualInstallNotice
 import com.arsdportal.data.primaryUpdateAction
 import com.arsdportal.ui.theme.LocalSemanticColors
@@ -242,6 +245,9 @@ fun UpdateDialog(
     }
     val sizeLabel = AppUpdater.formatSize(info.apkSizeBytes)
     val isBusy = updateState.downloading || updateState.installing
+    // Read once per release: whether this connection is one the student pays for by the megabyte.
+    val metered = remember(info.tagName) { UpdateNetwork.isMetered(context) }
+    val networkGate = downloadNetworkGate(metered = metered, wifiOnly = updateState.wifiOnly)
     var releasePageFailed by rememberSaveable(info.tagName) { mutableStateOf(false) }
     var addressCopied by rememberSaveable(info.tagName) { mutableStateOf(false) }
     var copyFailed by rememberSaveable(info.tagName) { mutableStateOf(false) }
@@ -373,6 +379,19 @@ fun UpdateDialog(
                         )
                     }
 
+                    // What this download will cost, said before it starts rather than after. On
+                    // mobile data the button below names the cost, so going ahead is a choice.
+                    if (metered && !isBusy && readyFile == null && updateState.error.isNullOrBlank()) {
+                        StatusBanner(
+                            message = if (networkGate == DownloadNetworkGate.WaitingForWifi) {
+                                UpdateCopy.WAITING_FOR_WIFI
+                            } else {
+                                UpdateCopy.meteredWarning(sizeLabel)
+                            },
+                            isError = false,
+                            announceOnAppear = true
+                        )
+                    }
                     if (!updateState.manualInstallNeeded && readyFile == null &&
                         !updateState.installing && !updateState.downloading &&
                         updateState.pausedBytes <= 0L
@@ -624,7 +643,13 @@ fun UpdateDialog(
                 }
                 UpdatePrimaryAction.RetryDownload -> {
                     Button(onClick = startDownload, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(UpdateCopy.BUTTON_TRY_AGAIN)
+                        Text(
+                            if (networkGate == DownloadNetworkGate.Allowed) {
+                                UpdateCopy.BUTTON_TRY_AGAIN
+                            } else {
+                                UpdateCopy.BUTTON_DOWNLOAD_ON_DATA
+                            }
+                        )
                     }
                 }
                 UpdatePrimaryAction.OpenReleasePage -> {
@@ -643,7 +668,13 @@ fun UpdateDialog(
                 }
                 UpdatePrimaryAction.Update -> {
                     Button(onClick = startDownload, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(UpdateCopy.BUTTON_UPDATE)
+                        Text(
+                            if (networkGate == DownloadNetworkGate.Allowed) {
+                                UpdateCopy.BUTTON_UPDATE
+                            } else {
+                                UpdateCopy.BUTTON_DOWNLOAD_ON_DATA
+                            }
+                        )
                     }
                 }
             }
