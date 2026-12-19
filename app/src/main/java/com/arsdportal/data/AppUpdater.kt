@@ -15,11 +15,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import okhttp3.Request
 import org.jsoup.Jsoup
-import java.io.BufferedInputStream
 import java.io.BufferedReader
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
@@ -203,6 +204,14 @@ object AppUpdater {
     private const val CONNECT_TIMEOUT_MS = 12_000
     private const val READ_TIMEOUT_MS = 25_000
     private const val MAX_APK_BYTES = 120L * 1024L * 1024L
+
+    /** How many redirects one download may follow before it gives up. */
+    private const val MAX_REDIRECTS = 5
+
+    /** One block of the file at a time, small enough to keep progress moving on a slow line. */
+    private const val DOWNLOAD_BUFFER_BYTES = 32 * 1024
+
+    private const val DOWNLOAD_CANCELLED = "Download cancelled."
 
     @Volatile private var cachedReleaseEtag: String? = null
     @Volatile private var cachedReleaseJson: String? = null
@@ -400,7 +409,7 @@ object AppUpdater {
         cacheDir: File,
         info: AppUpdateInfo,
         onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit,
-        isCancelled: () -> Boolean = { false },
+        cancelToken: UpdateCancelToken = UpdateCancelToken(),
         onStage: (UpdateStage) -> Unit = {}
     ): File = withContext(Dispatchers.IO) {
         val dir = File(cacheDir, "updates").apply { if (!exists()) mkdirs() }
@@ -456,9 +465,9 @@ object AppUpdater {
 
         var lastError: Throwable? = null
         for (attempt in 0..2) {
-            if (isCancelled()) throw InterruptedException("Download cancelled.")
+            if (cancelToken.isCancelled) throw InterruptedException(DOWNLOAD_CANCELLED)
             try {
-                downloadApkAttempt(info, partFile, metaFile, onProgress, isCancelled)
+                downloadApkAttempt(info, partFile, metaFile, onProgress, cancelToken)
                 onStage(UpdateStage.Verifying)
                 verifyApkFile(context, partFile, info)
                 if (finalFile.exists()) finalFile.delete()
@@ -483,8 +492,8 @@ object AppUpdater {
                 }
                 if (!e.retryable) throw e
                 lastError = e
-                if (attempt < 2 && !isCancelled()) {
-                    delay(700L * (attempt + 1))
+                if (attempt < 2 && !cancelToken.isCancelled) {
+                    delay(retryDelayMillis(attempt))
                 }
             } catch (e: SecurityException) {
                 partFile.delete()
@@ -496,8 +505,8 @@ object AppUpdater {
                 throw e
             } catch (t: Throwable) {
                 lastError = t
-                if (attempt < 2 && !isCancelled()) {
-                    delay(700L * (attempt + 1))
+                if (attempt < 2 && !cancelToken.isCancelled) {
+                    delay(retryDelayMillis(attempt))
                 }
             }
         }
@@ -514,128 +523,193 @@ object AppUpdater {
         partFile: File,
         metaFile: File,
         onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit,
-        isCancelled: () -> Boolean
+        cancelToken: UpdateCancelToken
     ) {
-        var existingBytes = if (partFile.exists()) partFile.length() else 0L
-        val storedEtag = readResumeEtag(metaFile)
-        if (existingBytes > MAX_APK_BYTES || (info.apkSizeBytes > 0L && existingBytes > info.apkSizeBytes)) {
+        var existingBytes = resumeStart(
+            existingBytes = if (partFile.exists()) partFile.length() else 0L,
+            expectedTotalBytes = info.apkSizeBytes
+        )
+        if (existingBytes == 0L && partFile.exists()) {
+            // A part file this big cannot belong to this release, so it is thrown away rather
+            // than appended to.
             partFile.delete()
             metaFile.delete()
-            existingBytes = 0L
         }
+        var storedEtag = readResumeEtag(metaFile)
         var currentUrl = info.apkDownloadUrl
         var redirects = 0
-        var conn: HttpURLConnection? = null
-        try {
-            while (true) {
-                if (isCancelled()) throw InterruptedException("Download cancelled.")
-                require(currentUrl.startsWith("https://", ignoreCase = true)) {
-                    "Blocked insecure download redirect."
-                }
-                conn?.disconnect()
-                conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
-                    instanceFollowRedirects = false
-                    connectTimeout = CONNECT_TIMEOUT_MS
-                    readTimeout = READ_TIMEOUT_MS * 2
-                    requestMethod = "GET"
-                    setRequestProperty("Accept", "application/octet-stream")
-                    setRequestProperty("User-Agent", "ARSD-Campus/${BuildConfig.VERSION_NAME}")
-                    if (existingBytes > 0L) {
-                        setRequestProperty("Range", "bytes=$existingBytes-")
+
+        fun fetchOnce(url: String): DownloadHop {
+            if (cancelToken.isCancelled) throw InterruptedException(DOWNLOAD_CANCELLED)
+            require(url.startsWith("https://", ignoreCase = true)) {
+                "Blocked insecure download redirect."
+            }
+            // Read once here: the two are changed later by this same function, and a request
+            // has to be built from the values as they are at the moment it is sent.
+            val resumeFrom = existingBytes
+            val resumeEtag = storedEtag.orEmpty()
+            val request = Request.Builder()
+                .url(url)
+                .header("Accept", "application/octet-stream")
+                .header("User-Agent", "ARSD-Campus/${BuildConfig.VERSION_NAME}")
+                .apply {
+                    if (resumeFrom > 0L) {
+                        header("Range", "bytes=$resumeFrom-")
                         // If-Range makes the server send the whole file when it changed, which is
                         // exactly what a resumed download needs to stay correct.
-                        if (!storedEtag.isNullOrBlank()) setRequestProperty("If-Range", storedEtag)
+                        if (resumeEtag.isNotBlank()) header("If-Range", resumeEtag)
                     }
                 }
-                val code = conn.responseCode
-                if (isCancelled()) throw InterruptedException("Download cancelled.")
-                if (code in 300..399) {
-                    val location = conn.getHeaderField("Location")?.trim().orEmpty()
-                    if (location.isBlank() || ++redirects > 5) {
-                        throw IllegalStateException("Too many redirects while downloading APK.")
-                    }
-                    currentUrl = URL(URL(currentUrl), location).toString()
-                    continue
-                }
-                if (code == 416 && existingBytes > 0L) {
-                    // Range not satisfiable: either the file is complete or the part is stale.
-                    if (info.apkSizeBytes > 0L && existingBytes == info.apkSizeBytes) {
-                        onProgress(existingBytes, info.apkSizeBytes)
-                        return
-                    }
-                    partFile.delete()
-                    metaFile.delete()
-                    existingBytes = 0L
-                    continue
-                }
-                if (code == 429 || code == 503) {
-                    val waitSeconds = conn.getHeaderField("Retry-After")?.trim()?.toLongOrNull()
-                    throw UpdateActionException(
-                        waitSeconds?.let { "The download is busy right now. Try again in $it seconds." }
-                            ?: UpdateCopy.DOWNLOAD_BUSY,
-                        retryable = false
-                    )
-                }
-                if (code !in 200..299) {
-                    throw UpdateActionException(UpdateCopy.DOWNLOAD_FAILED, retryable = true)
-                }
-
-                // A 200 answer to a ranged request means the file changed on the server, so the
-                // old part and its ETag are dropped and this attempt starts from the beginning.
-                if (code == 200 && existingBytes > 0L) {
-                    partFile.delete()
-                    metaFile.delete()
-                    existingBytes = 0L
-                }
-                val isResumed = code == 206 && existingBytes > 0L
-                val appendOffset = if (isResumed) existingBytes else 0L
-                val remainingLen = conn.getHeaderField("Content-Length")?.toLongOrNull()?.takeIf { it > 0L }
-                val expectedTotal = when {
-                    isResumed -> parseContentRangeTotal(conn.getHeaderField("Content-Range"))
-                        ?: remainingLen?.plus(appendOffset)
-                        ?: info.apkSizeBytes
-                    remainingLen != null -> remainingLen
-                    else -> info.apkSizeBytes
-                }
-                if (expectedTotal > MAX_APK_BYTES) {
-                    throw UpdateActionException(UpdateCopy.DOWNLOAD_TOO_BIG)
-                }
-                val etag = conn.getHeaderField("ETag")?.trim()
-                if (!etag.isNullOrBlank()) writeResumeMeta(metaFile, etag)
-
-                var totalRead = appendOffset
-                onProgress(totalRead, expectedTotal)
-                val buffer = ByteArray(32 * 1024)
-                BufferedInputStream(conn.inputStream).use { input ->
-                    FileOutputStream(partFile, isResumed).use { output ->
-                        while (true) {
-                            if (isCancelled()) {
-                                throw InterruptedException("Download cancelled.")
-                            }
-                            val read = input.read(buffer)
-                            if (read <= 0) break
-                            output.write(buffer, 0, read)
-                            totalRead += read
-                            if (totalRead > MAX_APK_BYTES) {
-                                throw IllegalStateException(UpdateCopy.DOWNLOAD_TOO_BIG)
-                            }
-                            onProgress(totalRead, expectedTotal)
+                .build()
+            val call = UpdateHttp.client.newCall(request)
+            cancelToken.attach(call)
+            try {
+                call.execute().use { response ->
+                    val code = response.code
+                    if (code in 300..399) {
+                        val location = response.header("Location")?.trim().orEmpty()
+                        if (location.isBlank()) {
+                            throw UpdateActionException(UpdateCopy.DOWNLOAD_FAILED, retryable = true)
                         }
-                        output.flush()
+                        return DownloadHop.Redirect(URL(URL(url), location).toString())
                     }
-                }
+                    if (code == 416 && existingBytes > 0L) {
+                        // Range not satisfiable: either the file is complete or the part is stale.
+                        if (info.apkSizeBytes > 0L && existingBytes == info.apkSizeBytes) {
+                            onProgress(existingBytes, info.apkSizeBytes)
+                            return DownloadHop.Done
+                        }
+                        partFile.delete()
+                        metaFile.delete()
+                        existingBytes = 0L
+                        return DownloadHop.Restart
+                    }
+                    if (code == 429 || code == 503) {
+                        // The server is asking for a moment, so the retry waits and comes back.
+                        throw UpdateActionException(UpdateCopy.DOWNLOAD_BUSY, retryable = true)
+                    }
+                    if (code !in 200..299) {
+                        throw UpdateActionException(UpdateCopy.DOWNLOAD_FAILED, retryable = true)
+                    }
+                    // A 200 answer to a ranged request means the file changed on the server, so
+                    // the old part and its ETag are dropped and this attempt starts from zero.
+                    if (code == 200 && existingBytes > 0L) {
+                        partFile.delete()
+                        metaFile.delete()
+                        existingBytes = 0L
+                        return DownloadHop.Restart
+                    }
+                    val body = response.body
+                        ?: throw UpdateActionException(UpdateCopy.DOWNLOAD_FAILED, retryable = true)
+                    val isResumed = code == 206 && existingBytes > 0L
+                    val appendOffset = if (isResumed) existingBytes else 0L
+                    val remainingLen = body.contentLength().takeIf { it > 0L }
+                    val expectedTotal = when {
+                        isResumed -> parseContentRangeTotal(response.header("Content-Range"))
+                            ?: remainingLen?.plus(appendOffset)
+                            ?: info.apkSizeBytes
+                        remainingLen != null -> remainingLen
+                        else -> info.apkSizeBytes
+                    }
+                    if (expectedTotal > MAX_APK_BYTES) {
+                        throw UpdateActionException(UpdateCopy.DOWNLOAD_TOO_BIG)
+                    }
+                    response.header("ETag")?.trim()?.takeIf { it.isNotBlank() }?.let { etag ->
+                        storedEtag = etag
+                        writeResumeMeta(metaFile, etag)
+                    }
 
-                if (expectedTotal > 0L && totalRead != expectedTotal) {
-                    throw UpdateActionException(
-                        UpdateCopy.stoppedAt(formatSize(totalRead), formatSize(expectedTotal)),
-                        retryable = true
-                    )
+                    var totalRead = appendOffset
+                    onProgress(totalRead, expectedTotal)
+                    val buffer = ByteArray(DOWNLOAD_BUFFER_BYTES)
+                    try {
+                        body.byteStream().use { input ->
+                            FileOutputStream(partFile, isResumed).use { output ->
+                                while (true) {
+                                    if (cancelToken.isCancelled) {
+                                        throw InterruptedException(DOWNLOAD_CANCELLED)
+                                    }
+                                    val read = input.read(buffer)
+                                    if (read <= 0) break
+                                    output.write(buffer, 0, read)
+                                    totalRead += read
+                                    if (totalRead > MAX_APK_BYTES) {
+                                        throw IllegalStateException(UpdateCopy.DOWNLOAD_TOO_BIG)
+                                    }
+                                    onProgress(totalRead, expectedTotal)
+                                }
+                                output.flush()
+                            }
+                        }
+                    } catch (e: IOException) {
+                        // A stop closes the socket, which arrives here as a failed read. That is
+                        // the stop the student asked for, not a download that went wrong.
+                        if (cancelToken.isCancelled) throw InterruptedException(DOWNLOAD_CANCELLED)
+                        throw e
+                    }
+
+                    if (expectedTotal > 0L && totalRead != expectedTotal) {
+                        throw UpdateActionException(
+                            UpdateCopy.stoppedAt(formatSize(totalRead), formatSize(expectedTotal)),
+                            retryable = true
+                        )
+                    }
+                    return DownloadHop.Done
                 }
-                return
+            } catch (e: IOException) {
+                if (cancelToken.isCancelled) throw InterruptedException(DOWNLOAD_CANCELLED)
+                throw e
+            } finally {
+                cancelToken.detach(call)
             }
-        } finally {
-            conn?.disconnect()
         }
+
+        while (true) {
+            when (val hop = fetchOnce(currentUrl)) {
+                DownloadHop.Done -> return
+                DownloadHop.Restart -> Unit
+                is DownloadHop.Redirect -> {
+                    if (++redirects > MAX_REDIRECTS) {
+                        throw UpdateActionException(UpdateCopy.DOWNLOAD_FAILED, retryable = true)
+                    }
+                    currentUrl = hop.url
+                }
+            }
+        }
+    }
+
+    /** What one request of a download did, so the loop around it knows whether to go again. */
+    private sealed interface DownloadHop {
+        data object Done : DownloadHop
+        data object Restart : DownloadHop
+        data class Redirect(val url: String) : DownloadHop
+    }
+
+    /**
+     * Where a download should carry on from. A part file larger than the file being downloaded,
+     * or larger than this app should ever receive, cannot belong to this release: it is thrown
+     * away instead of being appended to, which would produce a file that fails its check later.
+     */
+    internal fun resumeStart(
+        existingBytes: Long,
+        expectedTotalBytes: Long,
+        maxBytes: Long = MAX_APK_BYTES
+    ): Long {
+        if (existingBytes <= 0L) return 0L
+        if (existingBytes > maxBytes) return 0L
+        if (expectedTotalBytes > 0L && existingBytes > expectedTotalBytes) return 0L
+        return existingBytes
+    }
+
+    /**
+     * How long to wait before trying the same download again: one second, then two, then four,
+     * and never longer than eight. A server that said how long to wait is obeyed when the answer
+     * is short enough to be worth waiting for.
+     */
+    internal fun retryDelayMillis(attempt: Int, retryAfterSeconds: Long? = null): Long {
+        val asked = retryAfterSeconds?.takeIf { it in 1L..30L }?.times(1000L)
+        if (asked != null) return asked
+        return (1000L shl attempt.coerceIn(0, 3)).coerceAtMost(8_000L)
     }
 
     /** The ETag of the file a partial download came from, or null when there is none. */

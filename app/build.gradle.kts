@@ -148,6 +148,10 @@ dependencies {
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("org.jsoup:jsoup:1.17.2")
+    // The update download needs a real HTTP client: one connection reused across its retries, a
+    // stop that closes the socket instead of waiting for a read timeout, and Range requests that
+    // are honoured. Nothing here phones home; it fetches the release file the check already found.
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     implementation("com.google.zxing:core:3.5.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")

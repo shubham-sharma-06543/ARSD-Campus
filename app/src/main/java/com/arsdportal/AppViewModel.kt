@@ -71,6 +71,7 @@ import com.arsdportal.data.SyllabusItem
 import com.arsdportal.data.ThemeFamily
 import com.arsdportal.data.ThemeMode
 import com.arsdportal.data.TimetableCodec
+import com.arsdportal.data.UpdateCancelToken
 import com.arsdportal.data.UpdateCheckResult
 import com.arsdportal.data.UpdateCopy
 import com.arsdportal.data.UpdateInstall
@@ -97,7 +98,6 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.util.UUID
-import java.util.concurrent.atomic.AtomicBoolean
 
 enum class PrimaryTab(val label: String) {
     HOME("Home"),
@@ -392,7 +392,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     @Volatile private var studyOpenJob: Job? = null
     @Volatile private var updateCheckJob: Job? = null
     @Volatile private var updateDownloadJob: Job? = null
-    @Volatile private var activeDownloadCancelToken: AtomicBoolean? = null
+    @Volatile private var activeDownloadCancelToken: UpdateCancelToken? = null
     @Volatile private var manualUpdateRequested = false
     @Volatile private var pendingBiometricToggle: Boolean? = null
     @Volatile private var pendingTimetableImport: String? = null
@@ -2836,7 +2836,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (updateDownloadJob?.isActive == true || _state.value.updateState.installing) return
         val app = getApplication<Application>()
         val previousJob = updateDownloadJob
-        val cancelToken = AtomicBoolean(false)
+        val cancelToken = UpdateCancelToken()
         activeDownloadCancelToken = cancelToken
         UpdateInstallState.reset()
         updateDownloadJob = viewModelScope.launch {
@@ -2852,7 +2852,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     Unit
                 }
             }
-            if (cancelToken.get()) return@launch
+            if (cancelToken.isCancelled) return@launch
             _state.update {
                 it.copy(
                     updateState = it.updateState.copy(
@@ -2924,7 +2924,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             }
                         }
                     },
-                    isCancelled = { cancelToken.get() },
+                    cancelToken = cancelToken,
                     onStage = { stage ->
                         _state.update { cur ->
                             cur.copy(updateState = cur.updateState.copy(stage = stage))
@@ -3021,7 +3021,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun cancelUpdateDownload() {
-        activeDownloadCancelToken?.set(true)
+        activeDownloadCancelToken?.cancel()
         updateDownloadJob?.cancel()
         // Stopping is not throwing away: the part file stays, so tapping Update again carries on
         // from here rather than starting the whole download over.
