@@ -174,6 +174,9 @@ class MainActivity : FragmentActivity() {
                             vm.refreshBiometricAvailability()
                             vm.refreshOnOpen()
                             vm.refreshInstallPermissionFlagIfGranted()
+                            vm.refreshUpdateOpenItself()
+                            // Every return to the app looks for an update again. The answer is
+                            // cached, so this costs nothing until the refresh interval passes.
                             vm.checkForUpdates(manual = false)
                         }
                         Lifecycle.Event.ON_STOP -> {
@@ -341,6 +344,7 @@ class MainActivity : FragmentActivity() {
                                 onSetHighContrast = vm::setHighContrast,
                                 onSetBiometricLock = { enabled -> setDeviceLock(enabled) },
                                 onSetUpdateAlerts = vm::setUpdateAlertsEnabled,
+                                onSetUpdateOpenItself = vm::setUpdateOpenItself,
                                 onSetRecordSyncMinutes = vm::setRecordSyncMinutes,
                                 onSetRecordNotifications = vm::setRecordNotifications,
                                 onSetRememberIdentity = vm::setRememberIdentity,
@@ -451,6 +455,15 @@ class MainActivity : FragmentActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != NOTIFICATION_REQUEST_CODE) return
+        // The student's answer is kept, so the app never asks the same question again in a visit
+        // and the Permissions list can say what is off without guessing.
+        runCatching {
+            com.arsdportal.data.PermissionBook.record(
+                com.arsdportal.data.SecureStore(this),
+                com.arsdportal.data.AppPermissions.NOTIFICATIONS,
+                grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED
+            )
+        }
         if (grantResults.firstOrNull() != android.content.pm.PackageManager.PERMISSION_GRANTED) return
         runCatching {
             com.arsdportal.notifications.PushRegistration.start(

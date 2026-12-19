@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -50,12 +51,64 @@ import com.arsdportal.data.AppUpdateUiState
 import com.arsdportal.data.AppUpdater
 import com.arsdportal.data.ChangelogNotes
 import com.arsdportal.data.CrashLog
+import com.arsdportal.data.SecureStore
+import com.arsdportal.data.UpdateCopy
+import com.arsdportal.data.UpdateInstall
 import com.arsdportal.data.UpdatePrimaryAction
 import com.arsdportal.data.UpdateStage
 import com.arsdportal.data.manualInstallNotice
 import com.arsdportal.data.primaryUpdateAction
 import com.arsdportal.ui.theme.LocalSemanticColors
 import java.io.File
+
+/**
+ * The one line that says an update is waiting, shown above the screen the student is already on.
+ *
+ * It is not a dialog on purpose. A modal prompt takes the screen away in the middle of whatever
+ * they were doing, and the news is not that urgent: the bar can be read and used at any moment,
+ * and it is announced politely when it appears rather than cutting across a sentence.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun UpdateAvailableBar(
+    updateState: AppUpdateUiState,
+    onOpenDialog: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val info = updateState.available ?: return
+    if (info.tagName == updateState.dismissedBannerTag) return
+    if (updateState.showDialog || updateState.downloading || updateState.installing) return
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { liveRegion = LiveRegionMode.Polite }
+    ) {
+        FlowRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = UpdateCopy.downloadAvailable(
+                    version = info.versionName,
+                    size = AppUpdater.formatSize(info.apkSizeBytes)
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            Button(onClick = onOpenDialog, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(UpdateCopy.BUTTON_UPDATE)
+            }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(UpdateCopy.BUTTON_LATER)
+            }
+        }
+    }
+}
 
 /**
  * Home-screen prompt when a newer app release is available.
@@ -77,17 +130,21 @@ fun UpdateBannerCard(
         modifier = Modifier.animateContentSize()
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
+            Column(
+                modifier = Modifier.semantics(mergeDescendants = true) {},
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
                 Text(
-                    text = "A new version is ready",
+                    text = UpdateCopy.AVAILABLE_TITLE,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
-                Spacer(Modifier.height(2.dp))
-                val sizeLabel = AppUpdater.formatSize(info.apkSizeBytes)
                 Text(
-                    text = if (sizeLabel.isNotBlank()) "About $sizeLabel to download" else "Tap Update to see what changed",
+                    text = UpdateCopy.downloadAvailable(
+                        version = info.versionName,
+                        size = AppUpdater.formatSize(info.apkSizeBytes)
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -97,17 +154,22 @@ fun UpdateBannerCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Button(onClick = onOpenDialog, modifier = Modifier.heightIn(min = 48.dp)) { Text("Update") }
-                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Later") }
+                Button(onClick = onOpenDialog, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(UpdateCopy.BUTTON_UPDATE)
+                }
+                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(UpdateCopy.BUTTON_LATER)
+                }
             }
         }
     }
 }
 
 /**
- * In-app release update dialog with changelog notes, resumable download progress,
- * integrity checks, and clear installer failure/permission states.
+ * The update prompt: what changed, one step at a time, and a single button that does the next
+ * thing. Every phase has a sentence, so nothing is carried by a spinner or a colour alone.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun UpdateDialog(
     updateState: AppUpdateUiState,
@@ -119,16 +181,12 @@ fun UpdateDialog(
 ) {
     val info = updateState.available ?: return
     val sem = LocalSemanticColors.current
+    val context = LocalContext.current
     val readyFile = updateState.downloadedApkPath
         ?.let { File(it) }
         ?.takeIf { it.exists() && it.length() > 0L }
-    val context = LocalContext.current
-    // The install closes the app, and being allowed to notify is what lets the app say the update
-    // is ready and come back afterwards. The question is asked here, but the download never waits
-    // for the answer: this dialog used to register an activity-result launcher the moment it was
-    // shown, which is the kind of thing that closes an app on the tap that opens it. Asking is now
-    // a plain request the screen makes, it is asked once per run of the app, and a phone that
-    // refuses it still gets the download.
+    // Being allowed to notify is what lets the app say the update is ready and come back after it.
+    // The question is asked here, once per run of the app, and the download never waits for it.
     val notificationsAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
         PackageManager.PERMISSION_GRANTED
@@ -141,8 +199,8 @@ fun UpdateDialog(
                 .onFailure { CrashLog.recordStep(context, "permission-request", it.toString()) }
         }
     }
-    // Every button in this dialog goes through here, so nothing a tap starts can escape as an
-    // exception and take the app down with it. A step that fails says so in the dialog instead.
+    // Every button goes through here, so nothing a tap starts can escape as an exception and take
+    // the app down with it. A step that fails says so in the prompt instead.
     val startDownload: () -> Unit = {
         askForNotifications()
         runCatching { onStartDownload() }
@@ -170,7 +228,7 @@ fun UpdateDialog(
         // the app, then the release notes text. A bare link is never shown as the change list.
         val waiting = updateState.availableNotesPending && updateState.availableNotes.isEmpty()
         if (waiting) {
-            listOf("Reading the change list for this version.")
+            listOf("Reading what changed in this version.")
         } else {
             updateState.availableNotes.ifEmpty {
                 runCatching { ChangelogNotes.notesFor(context, info.versionName) }
@@ -178,10 +236,7 @@ fun UpdateDialog(
             }.ifEmpty {
                 AppUpdater.plainNotes(info.changelog, "", limit = null, maxLineLength = null)
             }.ifEmpty {
-                listOf(
-                    "The change list for this version could not be read here. " +
-                        "The download page has it."
-                )
+                listOf("What changed in this version could not be read here. The download page has it.")
             }
         }
     }
@@ -194,21 +249,44 @@ fun UpdateDialog(
         manualInstallNeeded = updateState.manualInstallNeeded,
         reason = updateState.manualInstallReason
     )
+    // Android 14 and later will only let the app open itself after an update once the student
+    // allows it in a system setting. The offer is made here, once, in plain words, and never in
+    // the middle of an install.
+    val store = remember(context) { runCatching { SecureStore(context) }.getOrNull() }
+    var offerOpenItself by remember {
+        mutableStateOf(
+            !isBusy && UpdateInstall.hasOpenItselfSetting() &&
+                !UpdateInstall.canOpenItselfWhenUpdateFinishes(context) &&
+                store?.updateOpenItselfAsked != true
+        )
+    }
+    val totalBytes = updateState.totalBytes.coerceAtLeast(info.apkSizeBytes)
+    val fraction = if (totalBytes > 0L) {
+        (updateState.downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val percent = (fraction * 100).toInt()
+    val pausedPercent = if (totalBytes > 0L && updateState.pausedBytes > 0L) {
+        ((updateState.pausedBytes.toFloat() / totalBytes.toFloat()) * 100).toInt().coerceIn(0, 99)
+    } else {
+        0
+    }
 
     AlertDialog(
         onDismissRequest = { if (!isBusy) dismissDialog() },
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = "Update ARSD Campus",
+                    text = UpdateCopy.TITLE,
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.semantics { heading() }
                 )
                 Text(
                     text = if (sizeLabel.isNotBlank()) {
-                        "Installs over your current app. Your data and sign-in stay as they are. About $sizeLabel."
+                        "Installs over the app you have now. Your data and sign-in stay as they are. About $sizeLabel."
                     } else {
-                        "Installs over your current app. Your data and sign-in stay as they are."
+                        "Installs over the app you have now. Your data and sign-in stay as they are."
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -220,13 +298,12 @@ fun UpdateDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Kept outside the scrolling body: at a large text setting the copy/retry action has
-                // to be the first thing in reach, not buried under the changelog.
+                // Kept outside the scrolling body: at a large text setting the copy or retry
+                // action has to be the first thing in reach, not buried under the change list.
                 if (releasePageFailed) {
                     StatusBanner(
-                        message = "No browser opened on this phone. Copy the address, " +
-                            "then open it on a phone or computer that has one and install the " +
-                            "update from there.",
+                        message = "No browser opened on this phone. Copy the address, then open it " +
+                            "on a phone or computer that has one and install the update from there.",
                         isError = true,
                         announceOnAppear = true
                     )
@@ -238,7 +315,7 @@ fun UpdateDialog(
                         },
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) {
-                        Text("Copy the address")
+                        Text(UpdateCopy.BUTTON_COPY_ADDRESS)
                     }
                     if (addressCopied) {
                         StatusBanner(
@@ -249,14 +326,13 @@ fun UpdateDialog(
                     }
                     if (copyFailed) {
                         StatusBanner(
-                            message = "Could not copy the address. The address is below. " +
-                                "Select it and copy it, or open the ARSD Campus download page " +
-                                "in a browser on another device.",
+                            message = "Could not copy the address. The address is below. Select it " +
+                                "and copy it, or open the ARSD Campus download page in a browser on " +
+                                "another device.",
                             isError = true,
                             announceOnAppear = true
                         )
-                        // Shown as selectable text so it can still be copied by hand when the
-                        // clipboard refuses the button.
+                        // Selectable, so it can still be copied by hand when the button cannot.
                         SelectionContainer {
                             Text(
                                 text = info.htmlUrl,
@@ -274,23 +350,49 @@ fun UpdateDialog(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    // The step the update is on. It changes rarely, so it is the one line that is
+                    // announced as it changes; the byte counter below is not.
+                    val stageLine = when {
+                        updateState.checking -> UpdateCopy.CHECKING
+                        updateState.downloading -> UpdateCopy.DOWNLOADING
+                        updateState.installing -> UpdateCopy.INSTALLING
+                        updateState.stage == UpdateStage.Verifying -> UpdateCopy.CHECKING_FILE
+                        readyFile != null && updateState.error.isNullOrBlank() &&
+                            !updateState.manualInstallNeeded -> UpdateCopy.READY
+                        updateState.pausedBytes > 0L && updateState.error.isNullOrBlank() ->
+                            "Download paused"
+                        else -> ""
+                    }
+                    if (stageLine.isNotBlank()) {
+                        Text(
+                            text = stageLine,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                        )
+                    }
+
                     if (!updateState.manualInstallNeeded && readyFile == null &&
-                        !updateState.installing
+                        !updateState.installing && !updateState.downloading &&
+                        updateState.pausedBytes <= 0L
                     ) {
                         Text(
-                            text = "The app closes to install the update and comes back on its own. " +
-                                "If it does not come back, open it from your home screen.",
+                            text = UpdateCopy.installingLine(updateState.installsItself),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        if (!updateState.downloading) {
-                            Text(
-                                text = AppUpdater.checksumSentence(updateState.checksumPublished),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                     }
+                    if (updateState.pausedBytes > 0L && !updateState.downloading &&
+                        updateState.error.isNullOrBlank()
+                    ) {
+                        StatusBanner(
+                            message = UpdateCopy.pausedAt(pausedPercent),
+                            isError = false,
+                            announceOnAppear = true
+                        )
+                    }
+
                     Surface(
                         shape = MaterialTheme.shapes.small,
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
@@ -301,7 +403,7 @@ fun UpdateDialog(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "What changed in v${info.versionName}",
+                                text = "What changed in version ${info.versionName}",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,
@@ -318,47 +420,46 @@ fun UpdateDialog(
                     }
 
                     if (updateState.downloading) {
-                        val total = updateState.totalBytes.coerceAtLeast(info.apkSizeBytes)
-                        val rawFraction = if (total > 0L) {
-                            (updateState.downloadedBytes.toFloat() / total.toFloat()).coerceIn(0f, 1f)
-                        } else 0f
                         val animatedFraction by animateFloatAsState(
-                            targetValue = rawFraction,
+                            targetValue = fraction,
                             animationSpec = tween(durationMillis = 200),
                             label = "update_download_progress"
                         )
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (total > 0L) {
+                            if (totalBytes > 0L) {
                                 LinearProgressIndicator(
                                     progress = { animatedFraction },
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(8.dp)
                                         .clip(MaterialTheme.shapes.extraSmall)
+                                        .semantics {
+                                            stateDescription = "$percent percent downloaded"
+                                        }
                                 )
                                 Text(
-                                    text = buildString {
-                                        append("Downloading ")
-                                        append(AppUpdater.formatSize(updateState.downloadedBytes))
-                                        append(" of ")
-                                        append(AppUpdater.formatSize(total))
-                                        append(", ")
-                                        append((rawFraction * 100).toInt())
-                                        append(" percent")
-                                        val speedLabel = AppUpdater.formatSpeed(updateState.speedBytesPerSecond)
-                                        if (speedLabel.isNotBlank()) {
-                                            append(", ")
-                                            append(speedLabel)
-                                        }
-                                        val etaLabel = AppUpdater.formatEta(updateState.etaSeconds)
-                                        if (etaLabel.isNotBlank()) {
-                                            append(", ")
-                                            append(etaLabel)
-                                        }
-                                    },
+                                    text = UpdateCopy.progress(
+                                        read = AppUpdater.formatSize(updateState.downloadedBytes),
+                                        total = AppUpdater.formatSize(totalBytes),
+                                        percent = percent,
+                                        speed = AppUpdater.formatSpeed(updateState.speedBytesPerSecond),
+                                        eta = AppUpdater.formatEta(updateState.etaSeconds)
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                // Announced in quarters. Every block would be noise; silence for
+                                // the whole download would leave a screen reader with nothing.
+                                if (percent in 1..99 && percent % 25 == 0) {
+                                    Text(
+                                        text = "$percent percent downloaded",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.semantics {
+                                            liveRegion = LiveRegionMode.Polite
+                                        }
+                                    )
+                                }
                             } else {
                                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                                 Text(
@@ -369,35 +470,17 @@ fun UpdateDialog(
                             }
                         }
                     } else if (updateState.stage == UpdateStage.Verifying) {
-                        Surface(
-                            shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .semantics { liveRegion = LiveRegionMode.Polite }
-                        ) {
-                            Text(
-                                text = "Downloaded. Checking the file before installing.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(10.dp)
-                            )
-                        }
+                        StatusBanner(
+                            message = UpdateCopy.CHECKING_FILE,
+                            isError = false,
+                            announceOnAppear = true
+                        )
                     } else if (updateState.installing) {
-                        Surface(
-                            shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .semantics { liveRegion = LiveRegionMode.Polite }
-                        ) {
-                            Text(
-                                text = "Preparing Android installer confirmation...",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(10.dp)
-                            )
-                        }
+                        StatusBanner(
+                            message = UpdateCopy.installingLine(updateState.installsItself),
+                            isError = false,
+                            announceOnAppear = true
+                        )
                     } else if (readyFile != null &&
                         updateState.error.isNullOrBlank() &&
                         !updateState.manualInstallNeeded
@@ -411,11 +494,9 @@ fun UpdateDialog(
                         ) {
                             Text(
                                 text = if (updateState.needsInstallPermission) {
-                                    "Downloaded and verified. Allow installs from this app in Settings, then tap Install."
+                                    UpdateCopy.NEEDS_INSTALL_PERMISSION
                                 } else {
-                                    "Downloaded and verified. Tap Install to finish. The app closes " +
-                                    "to install and comes back on its own; if it does not, open " +
-                                    "it from your home screen."
+                                    "Downloaded and checked. Tap Install to finish."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = sem.success,
@@ -447,6 +528,62 @@ fun UpdateDialog(
                             announceOnAppear = true
                         )
                     }
+
+                    if (offerOpenItself) {
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = UpdateCopy.OPEN_ITSELF_ASK,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                                Text(
+                                    text = UpdateCopy.OPEN_ITSELF_WHY,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        onClick = {
+                                            store?.updateOpenItselfAsked = true
+                                            store?.updateOpenItself = true
+                                            offerOpenItself = false
+                                            UpdateInstall.openItselfSettingsIntent(context)?.let { intent ->
+                                                runCatching { context.startActivity(intent) }
+                                                    .onFailure {
+                                                        CrashLog.recordStep(
+                                                            context,
+                                                            "open-itself-settings",
+                                                            it.toString()
+                                                        )
+                                                    }
+                                            }
+                                        },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Text("Allow")
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            store?.updateOpenItselfAsked = true
+                                            offerOpenItself = false
+                                        },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Text("Not now")
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         },
@@ -464,23 +601,31 @@ fun UpdateDialog(
                     Button(onClick = {}, enabled = false, modifier = Modifier.heightIn(min = 48.dp)) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text("Downloading")
+                        Text(UpdateCopy.DOWNLOADING)
                     }
                 }
                 UpdatePrimaryAction.Installing -> {
                     Button(onClick = {}, enabled = false, modifier = Modifier.heightIn(min = 48.dp)) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text("Installing")
+                        Text(UpdateCopy.INSTALLING)
                     }
                 }
                 UpdatePrimaryAction.Install -> {
                     Button(onClick = installReady, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(if (updateState.needsInstallPermission) "Allow and install" else "Install")
+                        Text(
+                            if (updateState.needsInstallPermission) {
+                                UpdateCopy.BUTTON_ALLOW_AND_INSTALL
+                            } else {
+                                UpdateCopy.BUTTON_INSTALL
+                            }
+                        )
                     }
                 }
                 UpdatePrimaryAction.RetryDownload -> {
-                    Button(onClick = startDownload, modifier = Modifier.heightIn(min = 48.dp)) { Text("Try again") }
+                    Button(onClick = startDownload, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(UpdateCopy.BUTTON_TRY_AGAIN)
+                    }
                 }
                 UpdatePrimaryAction.OpenReleasePage -> {
                     val uriHandler = LocalUriHandler.current
@@ -493,19 +638,25 @@ fun UpdateDialog(
                         },
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) {
-                        Text("Open the download page")
+                        Text(UpdateCopy.BUTTON_OPEN_DOWNLOAD_PAGE)
                     }
                 }
                 UpdatePrimaryAction.Update -> {
-                    Button(onClick = startDownload, modifier = Modifier.heightIn(min = 48.dp)) { Text("Update") }
+                    Button(onClick = startDownload, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(UpdateCopy.BUTTON_UPDATE)
+                    }
                 }
             }
         },
         dismissButton = {
             if (updateState.downloading) {
-                OutlinedButton(onClick = cancelDownload, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
+                OutlinedButton(onClick = cancelDownload, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(UpdateCopy.BUTTON_CANCEL)
+                }
             } else if (!updateState.installing) {
-                TextButton(onClick = dismissDialog, modifier = Modifier.heightIn(min = 48.dp)) { Text("Later") }
+                TextButton(onClick = dismissDialog, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(UpdateCopy.BUTTON_LATER)
+                }
             }
         }
     )

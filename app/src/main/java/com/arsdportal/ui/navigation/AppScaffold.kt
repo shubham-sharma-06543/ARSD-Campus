@@ -108,6 +108,7 @@ import com.arsdportal.ui.viewer.DocumentViewerScreen
 import com.arsdportal.ui.viewer.InAppWebScreen
 import java.io.File
 import com.arsdportal.ui.components.TappableIconButton
+import com.arsdportal.ui.components.UpdateAvailableBar
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.selection.selectableGroup
@@ -156,6 +157,7 @@ fun MainAppScaffold(
     onSetBiometricLock: (Boolean) -> Unit,
     onSetRememberIdentity: (Boolean) -> Unit = {},
     onSetUpdateAlerts: (Boolean) -> Unit = {},
+    onSetUpdateOpenItself: (Boolean) -> Unit = {},
     onSetRecordSyncMinutes: (Int) -> Unit = {},
     onSetRecordNotifications: (Boolean) -> Unit = {},
     onSetAlerts: (Boolean) -> Unit,
@@ -747,6 +749,15 @@ fun MainAppScaffold(
                     freshness = state.freshness,
                     certificateProblem = state.certificateProblem
                 )
+                // An update that is waiting is said on whichever screen the student is on, as a
+                // line they can act on. Home has its own card, so this does not repeat it there.
+                if (route != AppRoute.Home) {
+                    UpdateAvailableBar(
+                        updateState = state.updateState,
+                        onOpenDialog = onOpenUpdateDialog,
+                        onDismiss = onDismissUpdateBanner
+                    )
+                }
             }
         },
         bottomBar = {
@@ -932,6 +943,7 @@ fun MainAppScaffold(
                     onSetTargetPercent = onSetTargetPercent,
                     onSetRememberIdentity = onSetRememberIdentity,
                     onSetUpdateAlerts = onSetUpdateAlerts,
+                    onSetUpdateOpenItself = onSetUpdateOpenItself,
                     onSetRecordSyncMinutes = onSetRecordSyncMinutes,
                     onSetRecordNotifications = onSetRecordNotifications,
                     onRefreshNow = onRefreshPortal,

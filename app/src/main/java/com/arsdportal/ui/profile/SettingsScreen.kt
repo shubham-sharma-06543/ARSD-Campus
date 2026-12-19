@@ -81,6 +81,7 @@ fun SettingsScreen(
     onSetTargetPercent: (Int) -> Unit,
     onSetRememberIdentity: (Boolean) -> Unit,
     onSetUpdateAlerts: (Boolean) -> Unit = {},
+    onSetUpdateOpenItself: (Boolean) -> Unit = {},
     onSetRecordSyncMinutes: (Int) -> Unit = {},
     onSetRecordNotifications: (Boolean) -> Unit = {},
     onRefreshNow: () -> Unit,
@@ -312,6 +313,19 @@ fun SettingsScreen(
                     }
                 )
             }
+            // After an update the app can come back on its own, which Android 14 and later allow
+            // only once the student turns it on. The row is here so it can be found any time.
+            SubtleDivider()
+            AccessibleSwitchRow(
+                title = com.arsdportal.data.UpdateCopy.OPEN_ITSELF_TITLE,
+                subtitle = if (!com.arsdportal.data.UpdateInstall.hasOpenItselfSetting()) {
+                    com.arsdportal.data.UpdateCopy.OPEN_ITSELF_SETTINGS_MISSING
+                } else {
+                    com.arsdportal.data.UpdateCopy.OPEN_ITSELF_SUBTITLE
+                },
+                checked = state.updateOpenItself,
+                onCheckedChange = onSetUpdateOpenItself
+            )
             // Android can take the permission back at any time, not only when a switch is flipped.
             // While it is missing and any of these switches is on, the card says so, because
             // otherwise three switches read on and nothing can ever arrive.
@@ -340,6 +354,8 @@ fun SettingsScreen(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
             )
         }
+
+        PermissionsSection()
 
         SectionHeader("Background check")
         CleanSurfaceCard {
