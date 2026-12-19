@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.PendingActions
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -38,7 +39,9 @@ import com.arsdportal.AppUiState
 import com.arsdportal.data.DataFreshness
 import com.arsdportal.data.MarksRow
 import com.arsdportal.data.PortalParser
+import com.arsdportal.data.SamarthGuide
 import com.arsdportal.ui.components.CleanSurfaceCard
+import com.arsdportal.ui.components.CompactActionRow
 import com.arsdportal.ui.components.DecorativeProgressBar
 import com.arsdportal.ui.components.EmptyOrErrorState
 import com.arsdportal.ui.components.PortalStatusBanners
@@ -51,7 +54,9 @@ internal fun MarksTab(
     state: AppUiState,
     onRefresh: () -> Unit,
     onSignInAgain: () -> Unit = {},
-    onOpenWebPortal: (String, String, Boolean) -> Unit = { _, _, _ -> }
+    onOpenWebPortal: (String, String, Boolean) -> Unit = { _, _, _ -> },
+    onOpenIaVerification: () -> Unit = {},
+    onOpenResults: () -> Unit = {}
 ) {
     val snap = state.snapshot
     if (snap == null || (snap.marks.isEmpty() && snap.classTest.isEmpty())) {
@@ -89,6 +94,23 @@ internal fun MarksTab(
                         actionLabel = "Refresh",
                         onAction = onRefresh
                     )
+                }
+                item(key = "marks_empty_results") {
+                    CleanSurfaceCard {
+                        CompactActionRow(
+                            title = "SGPA and CGPA",
+                            subtitle = "View saved or portal-recorded semester results",
+                            icon = Icons.Outlined.School,
+                            onClick = onOpenResults
+                        )
+                        SubtleDivider()
+                        CompactActionRow(
+                            title = "IA and CA verification",
+                            subtitle = "Step-by-step guide for checking marks on DU Samarth",
+                            icon = Icons.Outlined.PendingActions,
+                            onClick = onOpenIaVerification
+                        )
+                    }
                 }
             }
         }
@@ -172,6 +194,23 @@ internal fun MarksTab(
                             onSignInAgain = onSignInAgain
                         )
                     }
+                }
+            }
+            item(key = "marks_results") {
+                CleanSurfaceCard {
+                    CompactActionRow(
+                        title = "SGPA and CGPA",
+                        subtitle = "View saved or portal-recorded semester results",
+                        icon = Icons.Outlined.School,
+                        onClick = onOpenResults
+                    )
+                    SubtleDivider()
+                    CompactActionRow(
+                        title = "IA and CA verification",
+                        subtitle = "Step-by-step guide for checking marks on DU Samarth",
+                        icon = Icons.Outlined.PendingActions,
+                        onClick = onOpenIaVerification
+                    )
                 }
             }
             item(key = "marks_summary") {
@@ -278,7 +317,7 @@ internal fun MarksTab(
                                 if (!confirmed) {
                                     Spacer(Modifier.height(2.dp))
                                     Text(
-                                        text = "Confirm your marks on the college portal once your teachers finish entering them. ARSD Campus never submits confirmation on your behalf.",
+                                        text = SamarthGuide.marksConfirmationNote(),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

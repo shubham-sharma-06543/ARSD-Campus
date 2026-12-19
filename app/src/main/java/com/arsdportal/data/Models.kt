@@ -297,10 +297,140 @@ data class Snapshot(
         attendance.filter { it.category == category }.sumOf { it.effectiveAttended }
 }
 
+/**
+ * The college portal's own record of SGPA and CGPA for one part.
+ *
+ * The portal keeps this on its "Result Entry (SGPA and CGPA)" page, which is a form: the student
+ * types the figures from their marksheet and the portal keeps them. A semester with nothing
+ * entered is empty, not zero, and the screen says so in those words.
+ */
+data class ResultEntry(
+    val examSession: String = "",
+    val courseCode: String = "",
+    val courseName: String = "",
+    val collegeRoll: String = "",
+    val universityRoll: String = "",
+    val part: String = "",
+    val semester: String = "",
+    val maxSgpa: String = "",
+    val obtainedSgpa: String = "",
+    val maxCgpa: String = "",
+    val obtainedCgpa: String = "",
+    /** The parts the portal offers, in its own order, with the placeholder removed. */
+    val partOptions: List<String> = emptyList(),
+    /** One line per semester the portal answered for, in the portal's own order. */
+    val semesters: List<ResultSemester> = emptyList(),
+    /**
+     * Whether the page that came back was the result page at all.
+     *
+     * False means the portal answered with something this app cannot read, which is a different
+     * fact from "no result published" and must not be shown as an empty result.
+     */
+    val recognised: Boolean = true,
+    val fetchedAt: Long = 0L
+) {
+    /** True when the portal holds at least one figure, so an empty screen never looks like a zero. */
+    val hasAnyResult: Boolean
+        get() = semesters.any { it.obtainedSgpa.isNotBlank() || it.obtainedCgpa.isNotBlank() } ||
+            obtainedSgpa.isNotBlank() || obtainedCgpa.isNotBlank()
+}
+
+/** One semester's SGPA, and the CGPA that the portal keeps against the year it belongs to. */
+data class ResultSemester(
+    val semester: String,
+    val maxSgpa: String = "",
+    val obtainedSgpa: String = "",
+    val maxCgpa: String = "",
+    val obtainedCgpa: String = ""
+) {
+    /** The portal prints the maximum SGPA but leaves the obtained one blank until a result exists. */
+    val published: Boolean get() = obtainedSgpa.isNotBlank()
+}
+
 enum class ThemeMode(val label: String) {
     SYSTEM("System"),
     LIGHT("Light"),
     DARK("Dark")
+}
+
+/**
+ * A theme is a whole look, not a tint: its own palette, corner radii, type weight and surface
+ * treatment. [meaning] describes it for screen readers and sighted browsing alike.
+ *
+ * The id is what is stored on the phone so a theme can be renamed in a later version without
+ * losing the student's choice.
+ */
+enum class ThemeFamily(
+    val id: String,
+    val label: String,
+    val meaning: String,
+    val needsWallpaper: Boolean = false
+) {
+    CAMPUS(
+        id = "campus",
+        label = "Campus",
+        meaning = "The app's own look: warm paper and navy."
+    ),
+    MONSOON(
+        id = "midnight",
+        label = "Monsoon",
+        meaning = "Rain light: cool grey-blue and soft edges."
+    ),
+    INDIGO(
+        id = "aurora",
+        label = "Indigo",
+        meaning = "Deep blue-violet for a bold screen."
+    ),
+    MARIGOLD(
+        id = "sunrise",
+        label = "Marigold",
+        meaning = "Festival warm: marigold and clay."
+    ),
+    PAPER(
+        id = "parchment",
+        label = "Paper",
+        meaning = "A warm page, never bright white."
+    ),
+    SANDSTONE(
+        id = "dusk",
+        label = "Sandstone",
+        meaning = "Warm and dry, quiet on the eyes."
+    ),
+    SAFFRON(
+        id = "ember",
+        label = "Saffron",
+        meaning = "For night, with no blue in it."
+    ),
+    INK(
+        id = "graphite",
+        label = "Ink",
+        meaning = "Minimal and sharp: black, white and grey."
+    ),
+    PEACOCK(
+        id = "verdant",
+        label = "Peacock",
+        meaning = "Rich and saturated: peacock blue-green."
+    ),
+    ROSE(
+        id = "orchid",
+        label = "Rose",
+        meaning = "Rose and plum, warm and rich."
+    ),
+    MY_COLOURS(
+        id = "wallpaper",
+        label = "My Colours",
+        meaning = "Your wallpaper's colours, on Android 12 and newer.",
+        needsWallpaper = true
+    );
+
+    companion object {
+        /** The theme the app has always shipped with, and the one a new install starts on. */
+        val DEFAULT = CAMPUS
+
+        /** Reads a stored id back, falling back to the default for anything unrecognised. */
+        fun fromId(raw: String?): ThemeFamily =
+            entries.firstOrNull { it.id == raw } ?: DEFAULT
+    }
 }
 
 data class PortalLink(val title: String, val path: String)

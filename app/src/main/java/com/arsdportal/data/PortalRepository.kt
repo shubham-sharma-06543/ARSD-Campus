@@ -336,6 +336,69 @@ class PortalRepository(
         )
     }
 
+    /**
+     * Reads the student's SGPA and CGPA from the portal's result page.
+     *
+     * Posts back only the part and semester dropdowns, never the Save button, so this read can
+     * never write a result on the student's behalf.
+     */
+    suspend fun fetchResults(part: String? = null): ResultEntry = withContext(Dispatchers.IO) {
+        syncMutex.withLock {
+            portal.beginOperation()
+            val first = portal.studentGet("STD_Result_Entry.aspx")
+            val header = PortalParser.resultEntry(first)
+            val targetPart = part.orEmpty().trim().ifBlank { header.part.trim() }
+            if (targetPart.isBlank()) {
+                return@withLock header.copy(fetchedAt = System.currentTimeMillis())
+            }
+            val partDoc = if (targetPart.equals(header.part.trim(), ignoreCase = true)) {
+                first
+            } else {
+                portal.studentPostBack(
+                    "STD_Result_Entry.aspx",
+                    "ddlpart",
+                    mapOf("ddlpart" to targetPart),
+                    first
+                )
+            }
+            val partState = PortalParser.resultEntry(partDoc)
+            val semesters = ArrayList<ResultSemester>()
+            var yearMaxCgpa = partState.maxCgpa
+            var yearObtainedCgpa = partState.obtainedCgpa
+            PortalParser.resultSemesterOptions(partDoc).forEach { semester ->
+                val semDoc = portal.studentPostBack(
+                    "STD_Result_Entry.aspx",
+                    "ddlsem",
+                    mapOf("ddlpart" to targetPart, "ddlsem" to semester),
+                    partDoc
+                )
+                val parsed = PortalParser.resultEntry(semDoc)
+                semesters.add(
+                    ResultSemester(
+                        semester = semester,
+                        maxSgpa = parsed.maxSgpa,
+                        obtainedSgpa = parsed.obtainedSgpa,
+                        maxCgpa = parsed.maxCgpa,
+                        obtainedCgpa = parsed.obtainedCgpa
+                    )
+                )
+                if (yearMaxCgpa.isBlank() && parsed.maxCgpa.isNotBlank()) yearMaxCgpa = parsed.maxCgpa
+                if (yearObtainedCgpa.isBlank() && parsed.obtainedCgpa.isNotBlank()) {
+                    yearObtainedCgpa = parsed.obtainedCgpa
+                }
+            }
+            store.cookies = portal.exportCookies()
+            partState.copy(
+                part = targetPart,
+                semester = partState.semester,
+                maxCgpa = yearMaxCgpa,
+                obtainedCgpa = yearObtainedCgpa,
+                semesters = semesters,
+                fetchedAt = System.currentTimeMillis()
+            )
+        }
+    }
+
     suspend fun fetchNotices(force: Boolean = false): Pair<List<CollegeNotice>, Long> =
         withContext(Dispatchers.IO) {
             val (cached, fetchedAt) = store.loadNotices()

@@ -29,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -60,6 +61,8 @@ import com.arsdportal.ui.components.PortalStatusBanners
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.SubtleDivider
 import com.arsdportal.ui.components.formatRelativeSyncTime
+import com.arsdportal.ui.theme.ThemeModeRow
+import com.arsdportal.ui.theme.ThemeSwatchRow
 
 /**
  * Settings, and the only way in: one row on the You tab.
@@ -71,6 +74,8 @@ import com.arsdportal.ui.components.formatRelativeSyncTime
 fun SettingsScreen(
     state: AppUiState,
     onSetThemeMode: (ThemeMode) -> Unit,
+    onSetThemeFamily: (com.arsdportal.data.ThemeFamily) -> Unit = {},
+    onOpenThemeGallery: () -> Unit = {},
     onSetHighContrast: (Boolean) -> Unit,
     onSetBiometricLock: (Boolean) -> Unit,
     onSetAlerts: (Boolean) -> Unit,
@@ -85,7 +90,6 @@ fun SettingsScreen(
     onSignInAgain: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    var themeMenuOpen by rememberSaveable { mutableStateOf(false) }
     var targetMenuOpen by rememberSaveable { mutableStateOf(false) }
     var syncMenuOpen by rememberSaveable { mutableStateOf(false) }
     // One line for a refused notification permission, whichever switch asked for it.
@@ -178,24 +182,43 @@ fun SettingsScreen(
     ) {
         SectionHeader("Appearance")
         CleanSurfaceCard {
-            SettingsDropdownRow(
-                title = "Theme",
-                subtitle = "Light, dark, or follow your phone",
-                selector = { widthModifier ->
-                    CompactDropdownSelector(
-                        activeLabel = state.themeMode.label,
-                        options = ThemeMode.entries.map { it to it.label },
-                        selectedKey = state.themeMode,
-                        onSelect = onSetThemeMode,
-                        accessibilityLabel = "Theme",
-                        expanded = themeMenuOpen,
-                        onExpandedChange = { themeMenuOpen = it },
-                        modifier = widthModifier
-                    )
-                },
-                compactWidth = 140.dp
+            CompactActionRow(
+                title = "Theme gallery",
+                subtitle = "${state.themeFamily.label}. ${state.themeFamily.meaning}",
+                icon = Icons.Outlined.Palette,
+                trailingText = state.themeFamily.label,
+                onClick = onOpenThemeGallery
             )
-            Spacer(Modifier.height(6.dp))
+            SubtleDivider()
+            Column(
+                Modifier.padding(vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Every theme",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                ThemeSwatchRow(
+                    currentFamily = state.themeFamily,
+                    onSelectFamily = onSetThemeFamily
+                )
+            }
+            SubtleDivider()
+            Column(
+                Modifier.padding(vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Light or dark",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                ThemeModeRow(
+                    themeMode = state.themeMode,
+                    onSelectThemeMode = onSetThemeMode
+                )
+            }
             SubtleDivider()
             AccessibleSwitchRow(
                 title = "High contrast",

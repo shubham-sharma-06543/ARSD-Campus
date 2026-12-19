@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot as ComposeSnapshot
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -62,8 +63,12 @@ class NoticesAndProfileAccessibilityTest {
 
     private fun pump() {
         val looper = Shadows.shadowOf(Looper.getMainLooper())
-        looper.idle()
-        looper.idleFor(Duration.ofMillis(300))
+        repeat(6) {
+            ComposeSnapshot.sendApplyNotifications()
+            looper.idle()
+            looper.idleFor(Duration.ofMillis(50))
+        }
+        ComposeSnapshot.sendApplyNotifications()
         looper.idle()
     }
 

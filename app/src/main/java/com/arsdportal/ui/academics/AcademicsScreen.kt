@@ -53,6 +53,8 @@ fun AcademicsScreen(
     onOpenSubjectStudy: (String) -> Unit = {},
     onLoadAutoTimetable: (Boolean, String, Int?, String) -> Unit = { _, _, _, _ -> },
     onImportAutoTimetable: () -> Unit = {},
+    onOpenIaVerification: () -> Unit = {},
+    onOpenResults: () -> Unit = {},
     onSignInAgain: () -> Unit = {}
 ) {
     val allTabs = AcademicsTab.entries
@@ -148,7 +150,9 @@ fun AcademicsScreen(
                 state = state,
                 onRefresh = onRefreshPortal,
                 onSignInAgain = onSignInAgain,
-                onOpenWebPortal = onOpenWebPortal
+                onOpenWebPortal = onOpenWebPortal,
+                onOpenIaVerification = onOpenIaVerification,
+                onOpenResults = onOpenResults
             )
             AcademicsTab.PAPERS -> PapersAndFacultyTab(
                 state = state,

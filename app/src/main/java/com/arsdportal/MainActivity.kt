@@ -34,8 +34,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -54,6 +58,8 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.arsdportal.data.CrashLog
+import com.arsdportal.data.DaylightTheme
+import com.arsdportal.data.Greeting
 import com.arsdportal.data.InAppDocument
 import com.arsdportal.data.LegalContent
 import com.arsdportal.notifications.ArsdAlerts
@@ -185,15 +191,35 @@ class MainActivity : FragmentActivity() {
                 onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
             }
 
+            // Auto theme switches light/dark on Indian college time while preserving whichever palette family the student picked.
+            var clockMinutes by remember { mutableIntStateOf(Greeting.minutesNow()) }
+            LaunchedEffect(Unit) {
+                while (true) {
+                    kotlinx.coroutines.delay(60_000L)
+                    clockMinutes = Greeting.minutesNow()
+                }
+            }
             ArsdCampusTheme(
-                themeMode = state.themeMode,
-                highContrast = state.highContrast
+                themeMode = if (state.autoTheme) {
+                    DaylightTheme.modeFor(clockMinutes)
+                } else {
+                    state.themeMode
+                },
+                highContrast = state.highContrast,
+                family = state.themeFamily
             ) {
                 PermissionAsks(
                     signedIn = state.signedIn && state.onboardingComplete && (!state.biometricLock || state.unlocked),
                     onAskNotifications = { askForNotificationsOnce(fromPrompt = true) }
                 )
-                Surface(color = MaterialTheme.colorScheme.background) {
+                val pageColour by androidx.compose.animation.animateColorAsState(
+                    targetValue = MaterialTheme.colorScheme.background,
+                    animationSpec = androidx.compose.animation.core.tween(
+                        durationMillis = com.arsdportal.ui.theme.motionMillis(220)
+                    ),
+                    label = "pageColour"
+                )
+                Surface(color = pageColour) {
                     when {
                         state.signedIn && state.biometricLock && !state.unlocked -> {
                             AppLockScreen(
@@ -293,6 +319,8 @@ class MainActivity : FragmentActivity() {
                                 onOpenCampusLinks = { vm.navigateTo(AppRoute.CampusLinks) },
                                 onRefreshDepartments = vm::refreshEverything,
                                 onOpenWebPortal = { title, url, auth -> vm.openWebPortal(title, url, auth) },
+                                onLoadResults = { part -> vm.loadResults(part = part, force = true) },
+                                onSelectResultsPart = vm::selectResultsPart,
                                 portalCookies = vm.activePortalCookies(),
                                 onSearchStudyNotes = vm::searchStudyNotes,
                                 onRefreshDuQBank = vm::refreshEverything,
@@ -308,6 +336,9 @@ class MainActivity : FragmentActivity() {
                                 onRefreshHelpDesk = vm::refreshEverything,
                                 onRefreshScholarships = vm::refreshEverything,
                                 onSetThemeMode = vm::setThemeMode,
+                                onSetThemeFamily = vm::setThemeFamily,
+                                onSetAutoTheme = vm::setAutoTheme,
+                                onOpenThemeGallery = { vm.navigateTo(AppRoute.ThemeGallery) },
                                 onSetHighContrast = vm::setHighContrast,
                                 onSetBiometricLock = { enabled -> setDeviceLock(enabled) },
                                 onSetUpdateAlerts = vm::setUpdateAlertsEnabled,

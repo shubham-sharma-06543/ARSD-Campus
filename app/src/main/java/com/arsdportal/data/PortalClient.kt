@@ -130,6 +130,38 @@ class PortalClient(private val http: NetworkClient = NetworkClient()) {
         return Jsoup.parse(res.body, res.finalUrl)
     }
 
+    /**
+     * Posts the page back the way the page itself does when a dropdown changes: the event target
+     * names the dropdown, and no button is pressed. The portal's result page fills its semester
+     * list and its stored figures this way, and only this way.
+     */
+    fun studentPostBack(
+        path: String,
+        eventTarget: String,
+        values: Map<String, String>,
+        initialDoc: Document? = null
+    ): Document {
+        val url = URL_STUDENT + path
+        val doc = initialDoc ?: studentGet(path)
+        val form = doc.selectFirst("form")
+        val action = if (form != null && form.attr("action").isNotBlank()) {
+            resolve(form.attr("action"), url)
+        } else url
+
+        val params = collectFields(form ?: doc).toMutableList()
+        values.forEach { (k, v) ->
+            params.removeAll { it.first == k }
+            params.add(k to v)
+        }
+        params.removeAll { it.first == "__EVENTTARGET" || it.first == "__EVENTARGUMENT" }
+        params.add("__EVENTTARGET" to eventTarget)
+        params.add("__EVENTARGUMENT" to "")
+
+        val res = http.postForm(action, params, url)
+        if (isLoginPage(res.body, res.finalUrl)) throw SessionExpiredException()
+        return Jsoup.parse(res.body, res.finalUrl)
+    }
+
     fun signOutBestEffort() {
         runCatching {
             val home = studentGet("Home.aspx")

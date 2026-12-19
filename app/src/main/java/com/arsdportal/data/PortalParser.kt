@@ -344,6 +344,70 @@ object PortalParser {
     )
 
     /**
+     * Reads the portal's "Result Entry (SGPA and CGPA)" page.
+     *
+     * Every field is read by its own element id first and falls back to the label beside it only if
+     * an id is missing. Blank figures stay blank so an unpublished semester is never shown as 0.
+     */
+    fun resultEntry(doc: Document): ResultEntry {
+        fun byId(id: String): String = clean(doc.selectFirst("#$id")?.text())
+        fun inputValue(id: String): String = clean(doc.selectFirst("#$id")?.attr("value"))
+
+        fun byLabel(vararg labels: String): String {
+            doc.select("tr").forEach { tr ->
+                val cells = tr.select("td")
+                if (cells.size >= 2) {
+                    val label = clean(cells[0].text()).trimEnd(':').trim()
+                    if (labels.any { label.equals(it, ignoreCase = true) }) {
+                        val value = clean(cells[1].text()).trimStart(':', '-').trim()
+                        if (value.isNotEmpty()) return value
+                    }
+                }
+            }
+            return ""
+        }
+
+        fun options(id: String): List<String> {
+            val select = doc.selectFirst("#$id") ?: return emptyList()
+            return select.select("option").mapNotNull { option ->
+                val text = clean(if (option.hasAttr("value")) option.attr("value") else option.text())
+                text.takeIf { it.isNotEmpty() && it != "--" }
+            }
+        }
+
+        val examSession = byId("lblexam_session").ifBlank { byLabel("Exam Session") }
+        val partOptions = options("ddlpart")
+        val recognised = examSession.isNotBlank() || partOptions.isNotEmpty() ||
+            doc.selectFirst("#lblheading") != null || doc.selectFirst("#txt_sgpa_obt") != null
+
+        return ResultEntry(
+            examSession = examSession,
+            courseCode = byId("lblcourse_code").ifBlank { byLabel("Course Code") },
+            courseName = byId("lblcourse_name").ifBlank { byLabel("Course Name") },
+            collegeRoll = byId("lblcollrollno").ifBlank { byLabel("College Rollno", "College Roll No") },
+            universityRoll = byId("lblrollno").ifBlank { byLabel("Univ. Rollno", "University Roll No") },
+            part = byId("lblpart").ifBlank { byLabel("Part") },
+            semester = byId("lblsem").ifBlank { byLabel("Sem") },
+            maxSgpa = inputValue("txt_sgpa_max"),
+            obtainedSgpa = inputValue("txt_sgpa_obt"),
+            maxCgpa = inputValue("txt_cgpa_max"),
+            obtainedCgpa = inputValue("txt_cgpa_obt"),
+            partOptions = partOptions,
+            semesters = emptyList(),
+            recognised = recognised
+        )
+    }
+
+    /** The semesters the result page offers for the part it is currently showing. */
+    fun resultSemesterOptions(doc: Document): List<String> {
+        val select = doc.selectFirst("#ddlsem") ?: return emptyList()
+        return select.select("option").mapNotNull { option ->
+            val text = clean(if (option.hasAttr("value")) option.attr("value") else option.text())
+            text.takeIf { it.isNotEmpty() && it != "--" }
+        }
+    }
+
+    /**
      * The marks page prints "IA & TU Confirm Status" and "IA & TU Confirm Date" in its header.
      * He was told not to press Submit Confirmation until the marks are uploaded, so these two
      * values are what tell him whether it is safe yet.

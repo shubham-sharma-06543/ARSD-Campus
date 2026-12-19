@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.arsdportal.R
+import com.arsdportal.data.CollegeInfo
 import com.arsdportal.data.CollegeWebsiteClient
 import com.arsdportal.data.DepartmentInfo
 import com.arsdportal.data.DocumentKind
@@ -90,11 +91,16 @@ private val portalAndExamLinks = listOf(
     OfficialLink("ARSD Student Portal", "Official ARSD student portal login", CollegeWebsiteClient.ARSD_STUDENT_PORTAL_URL, externalBrowserOnly = true),
     OfficialLink("Online Fee Payment", "Pay college fees via bank/UPI in browser tab", CollegeWebsiteClient.ARSD_FEE_PAYMENT_URL, externalBrowserOnly = true),
     OfficialLink("DU Official Results", "Check semester statement of marks", CollegeWebsiteClient.DU_RESULTS_URL),
-    OfficialLink("DU Samarth Student Portal", "Admit cards, exam forms & marksheets", CollegeWebsiteClient.DU_SAMARTH_URL, externalBrowserOnly = true, brandDrawable = R.drawable.ic_brand_samarth),
+    OfficialLink("DU Samarth Student Portal", "Check IA & CA marks, admit cards, exam forms", CollegeWebsiteClient.DU_SAMARTH_URL, externalBrowserOnly = true, brandDrawable = R.drawable.ic_brand_samarth),
     OfficialLink("DU Revaluation Portal", "Apply for re-evaluation or rechecking", CollegeWebsiteClient.DU_REVALUATION_URL),
+    OfficialLink("ARSD College on Instagram", "Official college account (@_arsdcollege_)", "https://www.instagram.com/_arsdcollege_/", externalBrowserOnly = true, brandDrawable = R.drawable.ic_brand_instagram),
+    OfficialLink("ARSD College on YouTube", "Official college YouTube channel", "https://youtube.com/@arsdcollegeuniversityofdel4142", externalBrowserOnly = true),
+    OfficialLink("ARSD College on LinkedIn", "Official college LinkedIn page", "https://www.linkedin.com/school/atma-ram-sanatan-dharma-college/", externalBrowserOnly = true),
+    OfficialLink("ARSD College on X", "Official college handle (@arsdcollegedu)", "https://x.com/arsdcollegedu", externalBrowserOnly = true),
+    OfficialLink("ARSD College on Facebook", "Official college Facebook page", "https://www.facebook.com/share/1BgSTVqEyi/", externalBrowserOnly = true),
     OfficialLink("ARSD Campus Updates (Telegram)", "Telegram group chat (ARSD Campus Updates)", CollegeWebsiteClient.ARSD_CAMPUS_UPDATES_TELEGRAM_URL, externalBrowserOnly = true, brandDrawable = R.drawable.ic_brand_telegram),
-    OfficialLink("ARSD Telegram Channel", "Official college updates on Telegram", CollegeWebsiteClient.TELEGRAM_CHANNEL_URL, externalBrowserOnly = true, brandDrawable = R.drawable.ic_brand_telegram),
-    OfficialLink("ARSD WhatsApp Channel", "Official college updates on WhatsApp", CollegeWebsiteClient.WHATSAPP_CHANNEL_URL, externalBrowserOnly = true, brandDrawable = R.drawable.ic_brand_whatsapp),
+    OfficialLink("ARSD Telegram Channel", "College updates channel on Telegram", CollegeWebsiteClient.TELEGRAM_CHANNEL_URL, externalBrowserOnly = true, brandDrawable = R.drawable.ic_brand_telegram),
+    OfficialLink("ARSD WhatsApp Channel", "College updates channel on WhatsApp", CollegeWebsiteClient.WHATSAPP_CHANNEL_URL, externalBrowserOnly = true, brandDrawable = R.drawable.ic_brand_whatsapp),
     OfficialLink("ARSD DIGITAL Helpdesk", "WhatsApp helpdesk group chat", CollegeWebsiteClient.HELPDESK_WHATSAPP_GROUP_URL, externalBrowserOnly = true, brandDrawable = R.drawable.ic_brand_whatsapp),
     OfficialLink("ARSD DIGITAL (Instagram)", "@arsd_digital on Instagram", CollegeWebsiteClient.ARSD_DIGITAL_INSTAGRAM_URL, externalBrowserOnly = true, brandDrawable = R.drawable.ic_brand_instagram),
     OfficialLink("Update Basic Details", "Edit portal contact/basic details", "https://arsdcollege.in/Internet/Student/Update_Mandatory_Basic_Details.aspx", authenticatedPortal = true),
@@ -140,7 +146,10 @@ fun CampusLinksScreen(
     val sectionOptions = remember(nonNativePortalLinks.isNotEmpty()) {
         buildList {
             add("ALL" to "All services")
-            add("FORMS" to "Forms, fees & results")
+            add("FORMS" to "Forms, fees & official socials")
+            add("ADMISSIONS" to "Admissions & add-on courses")
+            add("RESEARCH" to "Research & PRABODH")
+            add("GOVERNANCE" to "Governance, IQAC & alumni")
             add("LIBRARY" to "Library & handbooks")
             add("SUPPORT" to "Support, FAQs & grievances")
             add("DEPTS" to "Academic departments")
@@ -180,8 +189,48 @@ fun CampusLinksScreen(
             courseTokens.count { norm.contains(it) }
         }
     }
+    val admissionAndAddonLinks = remember {
+        CollegeInfo.ADMISSIONS + com.arsdportal.data.CollegeLink(
+            "Add-on courses at ARSD (PDF)",
+            "Skill and certificate courses alongside a degree",
+            CollegeInfo.ADD_ON_COURSES_PDF
+        )
+    }
+    val filteredAdmissions = remember(q) {
+        if (q.isEmpty()) admissionAndAddonLinks else admissionAndAddonLinks.filter {
+            it.title.contains(q, true) || it.subtitle.contains(q, true)
+        }
+    }
+    val filteredResearch = remember(q) {
+        if (q.isEmpty()) CollegeInfo.RESEARCH else CollegeInfo.RESEARCH.filter {
+            it.title.contains(q, true) || it.subtitle.contains(q, true)
+        }
+    }
+    val governanceAndAlumniLinks = remember {
+        CollegeInfo.GOVERNANCE + CollegeInfo.QUALITY + CollegeInfo.ALUMNI
+    }
+    val filteredGovernance = remember(q) {
+        if (q.isEmpty()) governanceAndAlumniLinks else governanceAndAlumniLinks.filter {
+            it.title.contains(q, true) || it.subtitle.contains(q, true)
+        }
+    }
     val filteredPortal = remember(nonNativePortalLinks, q) {
         if (q.isEmpty()) nonNativePortalLinks else nonNativePortalLinks.filter { it.title.contains(q, true) }
+    }
+
+    fun openCollegeDirectoryLink(link: com.arsdportal.data.CollegeLink) {
+        if (link.url.endsWith(".pdf", ignoreCase = true)) {
+            onOpenDocument(
+                InAppDocument(
+                    title = link.title,
+                    url = link.url,
+                    sourceLabel = "College Document",
+                    kind = DocumentKind.PDF
+                )
+            )
+        } else {
+            onOpenWebPortal(link.title, link.url, false)
+        }
     }
 
     fun openLink(link: OfficialLink) {
@@ -234,7 +283,7 @@ fun CampusLinksScreen(
         }
 
         if ((selectedSection == "ALL" || selectedSection == "FORMS") && filteredForms.isNotEmpty()) {
-            item { SectionHeader("Forms, fees & results") }
+            item { SectionHeader("Forms, fees & official socials") }
             itemsIndexed(filteredForms, key = { idx, it -> "pe_${idx}_${it.url}" }) { _, link ->
                 CleanSurfaceCard {
                     CompactActionRow(
@@ -243,6 +292,48 @@ fun CampusLinksScreen(
                         icon = if (link.brandDrawable == null) Icons.Filled.AccountBalance else null,
                         painter = link.brandDrawable?.let { painterResource(it) },
                         onClick = { openLink(link) }
+                    )
+                }
+            }
+        }
+
+        if ((selectedSection == "ALL" || selectedSection == "ADMISSIONS") && filteredAdmissions.isNotEmpty()) {
+            item { SectionHeader("Admissions & add-on courses") }
+            itemsIndexed(filteredAdmissions, key = { idx, it -> "adm_${idx}_${it.url}" }) { _, link ->
+                CleanSurfaceCard {
+                    CompactActionRow(
+                        title = link.title,
+                        subtitle = link.subtitle,
+                        icon = Icons.Filled.School,
+                        onClick = { openCollegeDirectoryLink(link) }
+                    )
+                }
+            }
+        }
+
+        if ((selectedSection == "ALL" || selectedSection == "RESEARCH") && filteredResearch.isNotEmpty()) {
+            item { SectionHeader("Research & PRABODH") }
+            itemsIndexed(filteredResearch, key = { idx, it -> "res_${idx}_${it.url}" }) { _, link ->
+                CleanSurfaceCard {
+                    CompactActionRow(
+                        title = link.title,
+                        subtitle = link.subtitle,
+                        icon = Icons.Filled.Description,
+                        onClick = { openCollegeDirectoryLink(link) }
+                    )
+                }
+            }
+        }
+
+        if ((selectedSection == "ALL" || selectedSection == "GOVERNANCE") && filteredGovernance.isNotEmpty()) {
+            item { SectionHeader("Governance, IQAC & alumni") }
+            itemsIndexed(filteredGovernance, key = { idx, it -> "gov_${idx}_${it.url}" }) { _, link ->
+                CleanSurfaceCard {
+                    CompactActionRow(
+                        title = link.title,
+                        subtitle = link.subtitle,
+                        icon = Icons.Filled.AccountBalance,
+                        onClick = { openCollegeDirectoryLink(link) }
                     )
                 }
             }
@@ -367,12 +458,17 @@ fun CampusLinksScreen(
 
         val nothingVisible = when (selectedSection) {
             "FORMS" -> filteredForms.isEmpty()
+            "ADMISSIONS" -> filteredAdmissions.isEmpty()
+            "RESEARCH" -> filteredResearch.isEmpty()
+            "GOVERNANCE" -> filteredGovernance.isEmpty()
             "LIBRARY" -> filteredLib.isEmpty()
             "SUPPORT" -> filteredSupport.isEmpty()
             "DEPTS" -> filteredDepts.isEmpty()
             "PORTAL" -> filteredPortal.isEmpty()
-            else -> filteredForms.isEmpty() && filteredLib.isEmpty() &&
-                filteredSupport.isEmpty() && filteredDepts.isEmpty() && filteredPortal.isEmpty()
+            else -> filteredForms.isEmpty() && filteredAdmissions.isEmpty() &&
+                filteredResearch.isEmpty() && filteredGovernance.isEmpty() &&
+                filteredLib.isEmpty() && filteredSupport.isEmpty() &&
+                filteredDepts.isEmpty() && filteredPortal.isEmpty()
         }
         if (q.isNotEmpty() && nothingVisible) {
             item {

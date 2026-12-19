@@ -79,6 +79,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.arsdportal.ui.theme.LocalArsdTheme
+import com.arsdportal.ui.theme.motionMillis
 import com.arsdportal.ui.theme.LocalSemanticColors
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
@@ -273,21 +275,30 @@ fun LoadingLine(message: String, modifier: Modifier = Modifier) {
 @Composable
 fun CleanSurfaceCard(
     modifier: Modifier = Modifier,
-    borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
-    containerColor: Color = MaterialTheme.colorScheme.surface,
-    shadowElevation: androidx.compose.ui.unit.Dp = 0.dp,
+    borderColor: Color = Color.Unspecified,
+    containerColor: Color = Color.Unspecified,
+    shadowElevation: androidx.compose.ui.unit.Dp? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    // A card takes its edge, fill, and elevation from the active theme unless a caller overrides
+    // them (e.g. a warning card). outlineVariant maps to the theme's own edge for existing callers.
+    val theme = LocalArsdTheme.current
+    val themeEdge = borderColor == Color.Unspecified ||
+        borderColor == MaterialTheme.colorScheme.outlineVariant
+    val resolvedBorder = if (themeEdge) theme.cardBorder else borderColor
+    val resolvedContainer = if (containerColor == Color.Unspecified) theme.cardContainer else containerColor
+    val resolvedShadow = shadowElevation ?: theme.cardElevation
+    val border = if (resolvedBorder == Color.Transparent) null else BorderStroke(1.dp, resolvedBorder)
     val base = modifier.fillMaxWidth()
     if (onClick != null) {
         Surface(
             onClick = onClick,
             modifier = base.heightIn(min = 52.dp),
             shape = MaterialTheme.shapes.medium,
-            color = containerColor,
-            shadowElevation = shadowElevation,
-            border = BorderStroke(1.dp, borderColor)
+            color = resolvedContainer,
+            shadowElevation = resolvedShadow,
+            border = border
         ) {
             Column(modifier = Modifier.padding(16.dp), content = content)
         }
@@ -295,9 +306,9 @@ fun CleanSurfaceCard(
         Surface(
             modifier = base,
             shape = MaterialTheme.shapes.medium,
-            color = containerColor,
-            shadowElevation = shadowElevation,
-            border = BorderStroke(1.dp, borderColor)
+            color = resolvedContainer,
+            shadowElevation = resolvedShadow,
+            border = border
         ) {
             Column(modifier = Modifier.padding(16.dp), content = content)
         }
@@ -534,7 +545,7 @@ fun DecorativeProgressBar(fraction: Float, isWarning: Boolean) {
     val sem = LocalSemanticColors.current
     val animatedFraction by animateFloatAsState(
         targetValue = fraction.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 650),
+        animationSpec = tween(durationMillis = motionMillis(650)),
         label = "progress_bar"
     )
     LinearProgressIndicator(
@@ -661,7 +672,7 @@ fun RemoteThumbnailImage(
     LaunchedEffect(bmp) { visible = true }
     val fade by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(durationMillis = if (cached != null) 0 else 280),
+        animationSpec = tween(durationMillis = if (cached != null) 0 else motionMillis(280)),
         label = "thumb_fade"
     )
     Image(

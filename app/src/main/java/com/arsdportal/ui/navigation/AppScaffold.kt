@@ -23,10 +23,15 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -92,6 +97,9 @@ import com.arsdportal.data.backgroundStatusText
 import com.arsdportal.data.certificateStatusText
 import com.arsdportal.data.syncStatusText
 import com.arsdportal.ui.academics.AcademicsScreen
+import com.arsdportal.ui.academics.AdmitCardScreen
+import com.arsdportal.ui.academics.IaVerificationScreen
+import com.arsdportal.ui.academics.ResultsScreen
 import com.arsdportal.ui.attendance.AttendanceListScreen
 import com.arsdportal.ui.attendance.SubjectDetailScreen
 import com.arsdportal.ui.components.SubtleDivider
@@ -101,12 +109,17 @@ import com.arsdportal.ui.notices.NoticesScreen
 import com.arsdportal.ui.profile.AboutScreen
 import com.arsdportal.ui.profile.LegalScreen
 import com.arsdportal.ui.profile.AcademicCalendarScreen
+import com.arsdportal.ui.profile.CampusGuideScreen
 import com.arsdportal.ui.profile.CampusLinksScreen
 import com.arsdportal.ui.profile.HelpDeskScreen
 import com.arsdportal.ui.profile.ProfileScreen
 import com.arsdportal.ui.profile.ScholarshipsScreen
 import com.arsdportal.ui.profile.SettingsScreen
 import com.arsdportal.ui.profile.SocietiesScreen
+import com.arsdportal.ui.profile.WellbeingScreen
+import com.arsdportal.ui.theme.IconStyle
+import com.arsdportal.ui.theme.LocalArsdTheme
+import com.arsdportal.ui.theme.ThemeGalleryScreen
 import com.arsdportal.ui.viewer.DocumentViewerScreen
 import com.arsdportal.ui.viewer.InAppWebScreen
 import java.io.File
@@ -153,6 +166,9 @@ fun MainAppScaffold(
     onRefreshScholarships: () -> Unit,
     onSetThemeMode: (com.arsdportal.data.ThemeMode) -> Unit,
     onSetHighContrast: (Boolean) -> Unit,
+    onSetThemeFamily: (com.arsdportal.data.ThemeFamily) -> Unit = {},
+    onOpenThemeGallery: () -> Unit = {},
+    onSetAutoTheme: (Boolean) -> Unit = {},
     onSetBiometricLock: (Boolean) -> Unit,
     onSetRememberIdentity: (Boolean) -> Unit = {},
     onSetUpdateAlerts: (Boolean) -> Unit = {},
@@ -170,6 +186,8 @@ fun MainAppScaffold(
     onRefreshSocieties: () -> Unit = {},
     onSignInAgain: () -> Unit = {},
     onOpenCampusLinks: () -> Unit = {},
+    onLoadResults: (String?) -> Unit = {},
+    onSelectResultsPart: (String) -> Unit = {},
     onRefreshDepartments: () -> Unit = {},
     onOpenWebPortal: (String, String, Boolean) -> Unit = { _, _, _ -> },
     portalCookies: String = "",
@@ -412,6 +430,20 @@ fun MainAppScaffold(
                                     expanded = quickLinksMenuOpen,
                                     onDismissRequest = { quickLinksMenuOpen = false }
                                 ) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text("Themes & appearance", style = MaterialTheme.typography.bodyMedium)
+                                                Text("Active: ${state.themeFamily.label}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        },
+                                        leadingIcon = { Icon(Icons.Outlined.Palette, contentDescription = null) },
+                                        onClick = {
+                                            quickLinksMenuOpen = false
+                                            if (activation.allow(key = "theme")) onOpenThemeGallery()
+                                        }
+                                    )
+                                    HorizontalDivider()
                                     Text(
                                         text = "Portals & Official Sites",
                                         style = MaterialTheme.typography.labelSmall,
@@ -853,6 +885,8 @@ fun MainAppScaffold(
                     onOpenSubjectStudy = onOpenSubjectStudy,
                     onLoadAutoTimetable = onLoadAutoTimetable,
                     onImportAutoTimetable = onImportAutoTimetable,
+                    onOpenIaVerification = { navigateOnce(AppRoute.IaVerification) },
+                    onOpenResults = { navigateOnce(AppRoute.Results) },
                     onSignInAgain = onSignInAgain
                 )
                 AppRoute.Notices -> com.arsdportal.ui.feed.NoticesWithChannel(
@@ -889,14 +923,42 @@ fun MainAppScaffold(
                     onSignOut = onSignOut,
                     onMessage = onMessage,
                     onOpenSocieties = { navigateOnce(AppRoute.Societies) },
+                    onOpenWellbeing = { navigateOnce(AppRoute.Wellbeing) },
+                    onOpenResults = { navigateOnce(AppRoute.Results) },
+                    onOpenAdmitCard = { navigateOnce(AppRoute.AdmitCard) },
+                    onOpenCampusGuide = { navigateOnce(AppRoute.CampusGuide) },
+                    onOpenThemeGallery = { navigateOnce(AppRoute.ThemeGallery) },
                     onRefresh = onRefreshPortal,
                     onSignInAgain = onSignInAgain,
                     onCheckForUpdates = onCheckForUpdates,
                     onOpenUpdateDialog = onOpenUpdateDialog
                 )
+                AppRoute.Results -> ResultsScreen(
+                    state = state,
+                    onLoad = onLoadResults,
+                    onSelectPart = onSelectResultsPart,
+                    onOpenWebPortal = onOpenWebPortal,
+                    onSignInAgain = onSignInAgain
+                )
+                AppRoute.AdmitCard -> AdmitCardScreen(
+                    onOpenWebPortal = onOpenWebPortal
+                )
+                AppRoute.IaVerification -> IaVerificationScreen(
+                    studentSemester = state.snapshot?.profile?.semester.orEmpty(),
+                    onOpenWebPortal = onOpenWebPortal
+                )
+                AppRoute.Wellbeing -> WellbeingScreen(
+                    onOpenWebPortal = onOpenWebPortal,
+                    onMessage = onMessage
+                )
+                AppRoute.CampusGuide -> CampusGuideScreen(
+                    onOpenWebPortal = onOpenWebPortal
+                )
                 AppRoute.Settings -> SettingsScreen(
                     state = state,
                     onSetThemeMode = onSetThemeMode,
+                    onSetThemeFamily = onSetThemeFamily,
+                    onOpenThemeGallery = onOpenThemeGallery,
                     onSetHighContrast = onSetHighContrast,
                     onSetBiometricLock = onSetBiometricLock,
                     onSetAlerts = onSetAlerts,
@@ -909,6 +971,16 @@ fun MainAppScaffold(
                     onRefreshNow = onRefreshPortal,
                     onClearPublicCache = onClearPublicCache,
                     onSignInAgain = onSignInAgain
+                )
+                AppRoute.ThemeGallery -> ThemeGalleryScreen(
+                    currentFamily = state.themeFamily,
+                    themeMode = state.themeMode,
+                    highContrast = state.highContrast,
+                    autoTheme = state.autoTheme,
+                    onSelectFamily = onSetThemeFamily,
+                    onSelectThemeMode = onSetThemeMode,
+                    onSetHighContrast = onSetHighContrast,
+                    onSetAutoTheme = onSetAutoTheme
                 )
                 AppRoute.CampusLinks -> CampusLinksScreen(
                     portalLinks = state.snapshot?.portalLinks.orEmpty(),
@@ -1065,13 +1137,7 @@ private fun SideNavRail(
                         }
                     ) {
                         Icon(
-                            imageVector = when (tab) {
-                                PrimaryTab.HOME -> Icons.Filled.Home
-                                PrimaryTab.ATTENDANCE -> Icons.Filled.CheckCircle
-                                PrimaryTab.ACADEMICS -> Icons.Filled.DateRange
-                                PrimaryTab.NOTICES -> Icons.Filled.Notifications
-                                PrimaryTab.PROFILE -> Icons.Filled.Person
-                            },
+                            imageVector = tabIcon(tab, LocalArsdTheme.current.iconStyle),
                             contentDescription = if (count > 0) {
                                 "$label, $count unread notice${if (count == 1) "" else "s"}"
                             } else null
@@ -1083,6 +1149,20 @@ private fun SideNavRail(
         }
     }
 }
+
+private fun tabIcon(tab: PrimaryTab, style: IconStyle): androidx.compose.ui.graphics.vector.ImageVector =
+    when (tab) {
+        PrimaryTab.HOME ->
+            if (style == IconStyle.OUTLINED) Icons.Outlined.Home else Icons.Filled.Home
+        PrimaryTab.ATTENDANCE ->
+            if (style == IconStyle.OUTLINED) Icons.Outlined.CheckCircle else Icons.Filled.CheckCircle
+        PrimaryTab.ACADEMICS ->
+            if (style == IconStyle.OUTLINED) Icons.Outlined.DateRange else Icons.Filled.DateRange
+        PrimaryTab.NOTICES ->
+            if (style == IconStyle.OUTLINED) Icons.Outlined.Notifications else Icons.Filled.Notifications
+        PrimaryTab.PROFILE ->
+            if (style == IconStyle.OUTLINED) Icons.Outlined.Person else Icons.Filled.Person
+    }
 
 /**
  * One fixed line under the title that never covers the content. It carries what a student needs
@@ -1189,13 +1269,7 @@ private fun BottomTabBar(
                         }
                     ) {
                         Icon(
-                            imageVector = when (tab) {
-                                PrimaryTab.HOME -> Icons.Filled.Home
-                                PrimaryTab.ATTENDANCE -> Icons.Filled.CheckCircle
-                                PrimaryTab.ACADEMICS -> Icons.Filled.DateRange
-                                PrimaryTab.NOTICES -> Icons.Filled.Notifications
-                                PrimaryTab.PROFILE -> Icons.Filled.Person
-                            },
+                            imageVector = tabIcon(tab, LocalArsdTheme.current.iconStyle),
                             contentDescription = null,
                             tint = if (selected) {
                                 MaterialTheme.colorScheme.primary

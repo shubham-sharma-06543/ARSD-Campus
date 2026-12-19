@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
@@ -32,11 +33,13 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -108,6 +111,11 @@ fun ProfileScreen(
     onSignOut: () -> Unit,
     onMessage: (String) -> Unit,
     onOpenSocieties: () -> Unit = {},
+    onOpenWellbeing: () -> Unit = {},
+    onOpenResults: () -> Unit = {},
+    onOpenAdmitCard: () -> Unit = {},
+    onOpenCampusGuide: () -> Unit = {},
+    onOpenThemeGallery: () -> Unit = {},
     onRefresh: () -> Unit = {},
     onSignInAgain: () -> Unit = {},
     onCheckForUpdates: () -> Unit = {},
@@ -265,6 +273,20 @@ fun ProfileScreen(
                         icon = Icons.Filled.DateRange,
                         onClick = onOpenCalendar
                     )
+                    SubtleDivider()
+                    CompactActionRow(
+                        title = "SGPA & CGPA results",
+                        subtitle = "Semester marksheets & results from the college portal",
+                        icon = Icons.Filled.School,
+                        onClick = onOpenResults
+                    )
+                    SubtleDivider()
+                    CompactActionRow(
+                        title = "Exam admit cards",
+                        subtitle = "Where to download and stamping instructions",
+                        icon = Icons.Filled.Description,
+                        onClick = onOpenAdmitCard
+                    )
                 }
             }
 
@@ -276,6 +298,20 @@ fun ProfileScreen(
                         subtitle = stringResource(R.string.you_services_subtitle),
                         icon = Icons.Filled.AccountBalance,
                         onClick = onOpenCampusLinks
+                    )
+                    SubtleDivider()
+                    CompactActionRow(
+                        title = "Well-being & counselling",
+                        subtitle = "Counselling hours, WhatsApp sessions & medical room",
+                        icon = Icons.Filled.Favorite,
+                        onClick = onOpenWellbeing
+                    )
+                    SubtleDivider()
+                    CompactActionRow(
+                        title = "Library, committees & facilities",
+                        subtitle = "NVDA computer cabin, campus accessibility & convenors",
+                        icon = Icons.AutoMirrored.Filled.MenuBook,
+                        onClick = onOpenCampusGuide
                     )
                     SubtleDivider()
                     CompactActionRow(
@@ -303,6 +339,13 @@ fun ProfileScreen(
 
             item {
                 CleanSurfaceCard {
+                    CompactActionRow(
+                        title = "Appearance & themes",
+                        subtitle = "Active theme: ${state.themeFamily.label}. Live theme gallery & auto day/night",
+                        icon = Icons.Outlined.Palette,
+                        onClick = onOpenThemeGallery
+                    )
+                    SubtleDivider()
                     CompactActionRow(
                         title = stringResource(R.string.you_settings_title),
                         subtitle = stringResource(R.string.you_settings_subtitle),

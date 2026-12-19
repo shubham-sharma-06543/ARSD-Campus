@@ -23,6 +23,7 @@ import com.arsdportal.data.AcademicCalendarItem
 import com.arsdportal.data.OpenRefresh
 import com.arsdportal.data.RecordDiff
 import com.arsdportal.data.ProfileImages
+import com.arsdportal.data.ResultEntry
 import com.arsdportal.data.AppUpdateInfo
 import com.arsdportal.data.AppUpdateUiState
 import com.arsdportal.data.AppUpdater
@@ -67,6 +68,7 @@ import com.arsdportal.data.SecureStore
 import com.arsdportal.data.Snapshot
 import com.arsdportal.data.StudyNoteItem
 import com.arsdportal.data.SyllabusItem
+import com.arsdportal.data.ThemeFamily
 import com.arsdportal.data.ThemeMode
 import com.arsdportal.data.TimetableCodec
 import com.arsdportal.data.UpdateCheckResult
@@ -140,9 +142,33 @@ sealed interface AppRoute {
         override val parentTab = PrimaryTab.PROFILE
         override val title = "You"
     }
+    data object Wellbeing : AppRoute {
+        override val parentTab = PrimaryTab.PROFILE
+        override val title = "Well-being and counselling"
+    }
+    data object Results : AppRoute {
+        override val parentTab = PrimaryTab.ACADEMICS
+        override val title = "Results (SGPA & CGPA)"
+    }
+    data object AdmitCard : AppRoute {
+        override val parentTab = PrimaryTab.ACADEMICS
+        override val title = "Exam admit cards"
+    }
+    data object IaVerification : AppRoute {
+        override val parentTab = PrimaryTab.ACADEMICS
+        override val title = "IA and CA verification"
+    }
+    data object CampusGuide : AppRoute {
+        override val parentTab = PrimaryTab.PROFILE
+        override val title = "Library, committees & facilities"
+    }
     data object Settings : AppRoute {
         override val parentTab = PrimaryTab.PROFILE
         override val title = "Settings"
+    }
+    data object ThemeGallery : AppRoute {
+        override val parentTab = PrimaryTab.PROFILE
+        override val title = "Themes"
     }
     data object CampusLinks : AppRoute {
         override val parentTab = PrimaryTab.PROFILE
@@ -308,6 +334,13 @@ data class AppUiState(
     val noticeQuery: String = "",
     val noticeCategory: NoticeCategory = NoticeCategory.ALL,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    /** The whole look the student picked; see [ThemeFamily]. */
+    val themeFamily: ThemeFamily = ThemeFamily.DEFAULT,
+    /**
+     * Light by day and dark by night, on Indian time. Off unless enabled; decides only
+     * light or dark, never which palette family is active.
+     */
+    val autoTheme: Boolean = false,
     val highContrast: Boolean = false,
     val alertsEnabled: Boolean = true,
     val examRemindersEnabled: Boolean = true,
@@ -320,12 +353,19 @@ data class AppUiState(
     val transientMessage: String? = null,
     val updateState: AppUpdateUiState = AppUpdateUiState(),
     /** What the running version changed, and the few before it, from the app's own list. */
-    val whatsNew: List<ChangelogNotes.Entry> = emptyList()
+    val whatsNew: List<ChangelogNotes.Entry> = emptyList(),
+    /** The SGPA and CGPA the college portal holds, as of the last read. */
+    val results: ResultEntry? = null,
+    val resultsLoading: Boolean = false,
+    /** Why the results screen has nothing new to show, in the student's own terms. */
+    val resultsProblem: String? = null
 ) {
     val currentRoute: AppRoute get() = backStack.lastOrNull() ?: AppRoute.Home
     val isSecondaryRoute: Boolean
         get() = when (currentRoute) {
-            is AppRoute.SubjectDetail, AppRoute.Settings, AppRoute.CampusLinks,
+            is AppRoute.SubjectDetail, AppRoute.Settings, AppRoute.ThemeGallery, AppRoute.CampusLinks,
+            AppRoute.Wellbeing, AppRoute.Results, AppRoute.IaVerification,
+            AppRoute.AdmitCard, AppRoute.CampusGuide,
             AppRoute.HelpDesk, AppRoute.Scholarships,
             AppRoute.AcademicCalendar, AppRoute.Societies, AppRoute.About,
             AppRoute.Terms, AppRoute.Privacy, AppRoute.Disclaimer,
@@ -343,6 +383,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     @Volatile private var loginJob: Job? = null
     @Volatile private var syncJob: Job? = null
     @Volatile private var examJob: Job? = null
+    @Volatile private var resultsJob: Job? = null
     @Volatile private var autoTimetableJob: Job? = null
     @Volatile private var noticeJob: Job? = null
     @Volatile private var feedJob: Job? = null
@@ -414,6 +455,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             notices = initialNotices.first,
             noticesFetchedAt = initialNotices.second,
             themeMode = store.themeMode,
+            themeFamily = store.themeFamily,
+            autoTheme = store.autoTheme,
             highContrast = store.highContrast,
             alertsEnabled = store.shortageAlerts,
             examRemindersEnabled = store.examReminders,
@@ -422,6 +465,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             recordSyncMinutes = store.recordSyncMinutes,
             recordNotifications = store.recordNotifications,
             whatsNew = ChangelogNotes.installed(app, BuildConfig.VERSION_NAME),
+            results = store.loadResults(),
             updateState = restoredPendingUpdate
         )
     )
@@ -817,6 +861,58 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         scholarshipsJob = launched
     }
+
+    /**
+     * Reads SGPA and CGPA from the college portal's result page for one part.
+     * Guarded by [accountEpoch] so an in-flight read cannot leak across sign-out or account switch.
+     */
+    fun loadResults(part: String? = null, force: Boolean = false) {
+        val target = part?.trim().orEmpty()
+        if (resultsJob?.isActive == true) {
+            if (!force) return
+            resultsJob?.cancel()
+        }
+        if (!store.hasLogin() && !_state.value.signedIn) {
+            _state.update {
+                it.copy(resultsProblem = "Sign in to read your results from the college portal.")
+            }
+            return
+        }
+        val epoch = accountEpoch.get()
+        lateinit var launched: Job
+        launched = viewModelScope.launch {
+            _state.update { it.copy(resultsLoading = true, resultsProblem = null) }
+            try {
+                val entry = repo.fetchResults(target.ifBlank { null })
+                if (accountEpoch.get() != epoch || !_state.value.signedIn) return@launch
+                store.saveResults(entry)
+                _state.update { it.copy(results = entry, resultsProblem = null) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: SessionExpiredException) {
+                if (accountEpoch.get() != epoch) return@launch
+                _state.update {
+                    it.copy(
+                        sessionExpired = true,
+                        resultsProblem = "The portal session has expired. Sign in again to read your results."
+                    )
+                }
+            } catch (_: Exception) {
+                if (accountEpoch.get() != epoch) return@launch
+                _state.update {
+                    it.copy(resultsProblem = "The college portal did not return your results just now.")
+                }
+            } finally {
+                if (resultsJob === launched) {
+                    _state.update { it.copy(resultsLoading = false) }
+                }
+            }
+        }
+        resultsJob = launched
+    }
+
+    /** Switches the results screen to another part (year). */
+    fun selectResultsPart(part: String) = loadResults(part = part, force = true)
 
     fun loadCalendar(force: Boolean = false) {
         if (!force && (calendarJob?.isActive == true || _state.value.calendarLoading)) return
@@ -1404,9 +1500,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val newRoll = snap.profile.collegeRoll.trim().ifBlank { cleanRoll }
                 val switchedAccount = prevRoll.isNotBlank() && !prevRoll.equals(newRoll, ignoreCase = true)
                 if (switchedAccount) {
+                    resultsJob?.cancel()
                     store.timetableJson = ""
                     store.saveExams(ExamResult())
                     store.saveAutoTimetable(AutoTimetableResult())
+                    store.clearResults()
                     store.pyqCache = ""
                     store.pyqCacheAt = 0L
                     store.lastShortageSignature = ""
@@ -1437,6 +1535,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         classes = if (switchedAccount) emptyList() else cur.classes,
                         exams = if (switchedAccount) null else cur.exams,
                         autoTimetable = if (switchedAccount) null else cur.autoTimetable,
+                        results = if (switchedAccount) null else cur.results,
+                        resultsLoading = if (switchedAccount) false else cur.resultsLoading,
+                        resultsProblem = if (switchedAccount) null else cur.resultsProblem,
                         pyqPapers = if (switchedAccount) emptyList() else cur.pyqPapers,
                         pyqCourseLabel = if (switchedAccount) "" else cur.pyqCourseLabel,
                         pyqMessage = if (switchedAccount) null else cur.pyqMessage,
@@ -1551,6 +1652,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         loginJob?.cancel()
         syncJob?.cancel()
         examJob?.cancel()
+        resultsJob?.cancel()
         autoTimetableJob?.cancel()
         noticeJob?.cancel()
         feedJob?.cancel()
@@ -1593,6 +1695,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 events = prev.events,
                 calendarItems = prev.calendarItems,
                 themeMode = store.themeMode,
+                themeFamily = store.themeFamily,
+                autoTheme = store.autoTheme,
                 highContrast = store.highContrast,
                 alertsEnabled = store.shortageAlerts,
                 examRemindersEnabled = store.examReminders,
@@ -1601,6 +1705,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 recordSyncMinutes = store.recordSyncMinutes,
                 recordNotifications = store.recordNotifications,
                 whatsNew = prev.whatsNew,
+                results = null,
+                resultsLoading = false,
+                resultsProblem = null,
                 updateState = prev.updateState,
                 transientMessage = "Signed out. Saved portal data has been cleared from this phone."
             )
@@ -2241,6 +2348,37 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setThemeMode(mode: ThemeMode) {
         store.themeMode = mode
         _state.update { it.copy(themeMode = mode) }
+    }
+
+    /** Applies a theme immediately and posts a polite live-region confirmation for screen readers. */
+    fun setThemeFamily(family: ThemeFamily) {
+        val previous = _state.value.themeFamily
+        store.themeFamily = family
+        _state.update {
+            it.copy(
+                themeFamily = family,
+                transientMessage = if (family == previous) {
+                    it.transientMessage
+                } else {
+                    "Theme changed to ${family.label}"
+                }
+            )
+        }
+    }
+
+    /** Toggles IST day/night auto theme (7 am light, 6 pm dark). */
+    fun setAutoTheme(enabled: Boolean) {
+        store.autoTheme = enabled
+        _state.update {
+            it.copy(
+                autoTheme = enabled,
+                transientMessage = if (enabled) {
+                    "Auto theme on: light by day, dark from 6 in the evening"
+                } else {
+                    "Auto theme off"
+                }
+            )
+        }
     }
 
     fun setHighContrast(enabled: Boolean) {

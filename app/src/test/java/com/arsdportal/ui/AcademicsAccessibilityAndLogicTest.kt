@@ -215,16 +215,34 @@ class AcademicsAccessibilityAndLogicTest {
     @Test
     fun marks_mergesOrphanClassTestHandlesDuplicatesAndExposesRefreshAction() {
         var refreshed = false
-        val (_, nodes) = renderTab(
+        val (activity, initialNodes) = renderTab(
             tab = AcademicsTab.MARKS,
             state = richState(),
             onRefreshPortal = { refreshed = true }
         )
+
+        val listNode = initialNodes.firstOrNull {
+            it.config.getOrNull(SemanticsActions.ScrollBy) != null &&
+                it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null
+        }
+        assertTrue("Expected the marks list to scroll", listNode != null)
+        val scrollBy = listNode!!.config.getOrNull(SemanticsActions.ScrollBy)?.action
+
+        var nodes = initialNodes
+        var step = 0
+        while (step < 12 && nodes.none { allTextIn(it).contains("Orphan Class Test") }) {
+            scrollBy?.invoke(0f, 400f)
+            pump()
+            nodes = collectNodes(activity.window.decorView)
+            step++
+        }
+
         val allTexts = nodes.map { allTextIn(it) }.joinToString(" ")
         assertTrue("Expected Orphan Class Test row", allTexts.contains("Orphan Class Test"))
         assertTrue("Expected Overall IA percentage", allTexts.contains("53 / 75 IA"))
 
-        val refreshAction = nodes.flatMap { it.config.getOrNull(SemanticsActions.CustomActions).orEmpty() }
+        val refreshAction = (initialNodes + nodes)
+            .flatMap { it.config.getOrNull(SemanticsActions.CustomActions).orEmpty() }
             .firstOrNull { it.label == "Refresh marks" }
         assertTrue("Expected Refresh marks custom action", refreshAction != null)
         assertTrue(refreshAction!!.action())

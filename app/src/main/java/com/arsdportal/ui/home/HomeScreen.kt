@@ -81,6 +81,7 @@ import com.arsdportal.data.CollegeNotice
 import com.arsdportal.data.CollegeWebsiteClient
 import com.arsdportal.data.DocumentKind
 import com.arsdportal.data.ExamsRepository
+import com.arsdportal.data.Greeting
 import com.arsdportal.data.InAppDocument
 import com.arsdportal.data.TimetableCodec
 import com.arsdportal.data.nothingUpcomingSentence
@@ -99,6 +100,8 @@ import com.arsdportal.ui.components.formatPercent
 import com.arsdportal.ui.components.formatRelativeSyncTime
 import com.arsdportal.ui.feed.FeedSection
 import com.arsdportal.ui.profile.rememberProfileBitmap
+import com.arsdportal.ui.theme.HeroPattern
+import com.arsdportal.ui.theme.LocalArsdTheme
 import com.arsdportal.ui.theme.LocalSemanticColors
 import com.arsdportal.ui.theme.Spacing
 import kotlinx.coroutines.delay
@@ -127,19 +130,19 @@ fun HomeScreen(
 ) {
     val snap = state.snapshot
     val sem = LocalSemanticColors.current
+    val hero = LocalArsdTheme.current.hero
     val context = LocalContext.current
     val is24Hour = android.text.format.DateFormat.is24HourFormat(context)
     var showAllEventsDialog by rememberSaveable { mutableStateOf(false) }
 
     var nowMinutes by remember {
-        val c = Calendar.getInstance()
-        mutableIntStateOf(c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE))
+        mutableIntStateOf(Greeting.minutesNow())
     }
-    var todayIdx by remember { mutableIntStateOf(TimetableCodec.todayIndex()) }
+    var todayIdx by remember { mutableIntStateOf(TimetableCodec.todayIndex(Calendar.getInstance(Greeting.INDIA))) }
     LaunchedEffect(Unit) {
         while (true) {
             delay(30_000L)
-            val c = Calendar.getInstance()
+            val c = Calendar.getInstance(Greeting.INDIA)
             nowMinutes = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
             todayIdx = TimetableCodec.todayIndex(c)
         }
@@ -233,12 +236,7 @@ fun HomeScreen(
             .ifBlank { "Student" }
     }
     val greetingLine = remember(nowMinutes, firstName) {
-        val salutation = when {
-            nowMinutes < 12 * 60 -> "Good morning"
-            nowMinutes < 17 * 60 -> "Good afternoon"
-            else -> "Good evening"
-        }
-        "$salutation, $firstName"
+        Greeting.line(firstName, nowMinutes)
     }
     val academicContextLine = remember(snap.profile.courseName, snap.profile.semester) {
         val cleanCourse = snap.profile.courseName
@@ -284,7 +282,7 @@ fun HomeScreen(
         modifier = Modifier.fillMaxSize()
     ) {
         LazyColumn(
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxSize()
         ) {
@@ -322,12 +320,17 @@ fun HomeScreen(
                         .fillMaxWidth()
                         .clip(MaterialTheme.shapes.large)
                         .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    MaterialTheme.colorScheme.primary,
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.86f)
+                            when (hero.pattern) {
+                                HeroPattern.SOLID -> Brush.linearGradient(
+                                    listOf(hero.start, hero.start)
                                 )
-                            )
+                                HeroPattern.VERTICAL -> Brush.verticalGradient(
+                                    listOf(hero.start, hero.end)
+                                )
+                                HeroPattern.DIAGONAL -> Brush.linearGradient(
+                                    listOf(hero.start, hero.end)
+                                )
+                            }
                         )
                         .semantics {
                             customActions = listOf(
@@ -395,7 +398,7 @@ fun HomeScreen(
                                     modifier = Modifier
                                         .size(48.dp)
                                         .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.2f))
+                                        .background(hero.onHero.copy(alpha = 0.2f))
                                         .clickable(
                                             role = Role.Button,
                                             onClickLabel = "Open your profile"
@@ -411,7 +414,7 @@ fun HomeScreen(
                                         text = initials,
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        color = hero.onHero,
                                         modifier = Modifier.clearAndSetSemantics { }
                                     )
                                 }
@@ -421,7 +424,7 @@ fun HomeScreen(
                                 Text(
                                     text = "Atma Ram Sanatan Dharma College",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f),
+                                    color = hero.onHeroMuted,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -430,7 +433,7 @@ fun HomeScreen(
                                     text = greetingLine,
                                     style = MaterialTheme.typography.headlineSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    color = hero.onHero,
                                     maxLines = 3,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.semantics { heading() }
@@ -440,7 +443,7 @@ fun HomeScreen(
                                     Text(
                                         text = academicContextLine,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f),
+                                        color = hero.onHeroMuted,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -454,13 +457,13 @@ fun HomeScreen(
                         ) {
                             Surface(
                                 shape = MaterialTheme.shapes.extraSmall,
-                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f),
+                                color = hero.onHero.copy(alpha = 0.16f),
                                 modifier = Modifier.clearAndSetSemantics { }
                             ) {
                                 Text(
                                     text = syncPill,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    color = hero.onHero,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
                             }
@@ -1455,13 +1458,14 @@ private fun QuickTile(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val theme = LocalArsdTheme.current
     Surface(
         onClick = onClick,
         modifier = modifier.heightIn(min = 84.dp),
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 1.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        color = theme.cardContainer,
+        shadowElevation = theme.cardElevation,
+        border = if (theme.cardBorder == Color.Transparent) null else BorderStroke(1.dp, theme.cardBorder)
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)) {
             Surface(

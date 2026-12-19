@@ -134,6 +134,17 @@ class SecureStore(context: Context) {
         get() = prefs.getLong("pyqCacheAt", 0L)
         set(v) = prefs.edit().putLong("pyqCacheAt", v).apply()
 
+    /** The SGPA and CGPA the portal last gave, so the results screen reads offline too. */
+    fun saveResults(entry: ResultEntry) {
+        prefs.edit().putString("results_json", ResultEntryCodec.encode(entry)).apply()
+    }
+
+    fun loadResults(): ResultEntry? = ResultEntryCodec.decode(prefs.getString("results_json", "").orEmpty())
+
+    fun clearResults() {
+        prefs.edit().remove("results_json").apply()
+    }
+
     /** The change list of the version installed through the app, so Settings can show it. */
     var notesForVersion: String
         get() = prefs.getString("notesForVersion", "") ?: ""
@@ -209,6 +220,19 @@ class SecureStore(context: Context) {
             return runCatching { ThemeMode.valueOf(raw) }.getOrDefault(ThemeMode.SYSTEM)
         }
         set(v) = prefs.edit().putString("themeMode", v.name).apply()
+
+    /**
+     * The look the student picked. Stored by its written id rather than the enum name, so a theme
+     * can be renamed later without quietly sending anyone back to the default.
+     */
+    var themeFamily: ThemeFamily
+        get() = ThemeFamily.fromId(prefs.getString("themeFamily", null))
+        set(v) = prefs.edit().putString("themeFamily", v.id).apply()
+
+    /** Light by day and dark by night, on Indian time. Off unless the student turns it on. */
+    var autoTheme: Boolean
+        get() = prefs.getBoolean("autoTheme", false)
+        set(v) = prefs.edit().putBoolean("autoTheme", v).apply()
 
     var highContrast: Boolean
         get() = prefs.getBoolean("highContrast", false)
@@ -788,6 +812,7 @@ class SecureStore(context: Context) {
             .remove("auto_timetable_cache")
             .remove("pyqCache")
             .remove("pyqCacheAt")
+            .remove("results_json")
             .remove("teacherDirectory")
             .remove("teacherDirectoryAt")
             .remove("lastShortageSignature")
