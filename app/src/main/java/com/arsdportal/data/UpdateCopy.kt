@@ -71,7 +71,9 @@ object UpdateCopy {
     const val INSTALL_CANCELLED = "The install was cancelled. Tap Install when you are ready."
     const val INSTALL_CONFLICT =
         "This version cannot be installed over the copy on this phone, because that copy came from " +
-            "somewhere else. Open the download page and install it once from there."
+            "somewhere else. If you installed the app from another place before, uninstall that " +
+            "copy first and then install this one. Or open the download page and install it once " +
+            "from there."
     const val INSTALL_NEEDS_SPACE =
         "There is not enough free space to install the update. Free some space, then tap Install again."
     const val INSTALL_CONFIRM_NEEDED = "Tap Install again to open the confirmation."

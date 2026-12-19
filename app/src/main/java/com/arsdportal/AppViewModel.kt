@@ -2918,6 +2918,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // one. The dialog disables its button, but the tap can still arrive before that lands.
         if (updateDownloadJob?.isActive == true || _state.value.updateState.installing) return
         val app = getApplication<Application>()
+        // Offline, the download used to start and then fail a minute later with a generic
+        // sentence. Saying it before anything starts is the same news, delivered in time to act on.
+        if (!NetworkClient.isOnline(app)) {
+            _state.update {
+                it.copy(
+                    updateState = it.updateState.copy(
+                        downloading = false,
+                        installing = false,
+                        error = UpdateCopy.OFFLINE,
+                        stage = UpdateStage.Failed,
+                        failedStep = null
+                    )
+                )
+            }
+            showTransient(UpdateCopy.OFFLINE)
+            return
+        }
         val previousJob = updateDownloadJob
         val cancelToken = UpdateCancelToken()
         activeDownloadCancelToken = cancelToken
