@@ -220,6 +220,11 @@ class SecureStore(context: Context) {
         get() = prefs.getBoolean("updateWifiOnly", false)
         set(v) = prefs.edit().putBoolean("updateWifiOnly", v).apply()
 
+    /** The version whose "what's new" was already shown, so it is shown once and not again. */
+    var lastWhatsNewVersion: String
+        get() = prefs.getString("lastWhatsNewVersion", "") ?: ""
+        set(v) = prefs.edit().putString("lastWhatsNewVersion", v).apply()
+
     var updateOpenItselfAsked: Boolean
         get() = prefs.getBoolean("updateOpenItselfAsked", false)
         set(v) = prefs.edit().putBoolean("updateOpenItselfAsked", v).apply()

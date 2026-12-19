@@ -346,6 +346,10 @@ data class AppUiState(
     val updateState: AppUpdateUiState = AppUpdateUiState(),
     /** Updates wait for Wi-Fi instead of using the student's mobile data. */
     val updateWifiOnly: Boolean = false,
+    /** The version whose "what's new" is being shown, or an empty string when nothing is. */
+    val showWhatsNewFor: String = "",
+    /** What that version changed, as lines the prompt can read out. */
+    val whatsNewLines: List<String> = emptyList(),
     /** What the running version changed, and the few before it, from the app's own list. */
     val whatsNew: List<ChangelogNotes.Entry> = emptyList(),
     /** The SGPA and CGPA the college portal holds, as of the last read. */
@@ -496,6 +500,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         refreshOnOpen()
         checkForUpdates(manual = false)
         registerConnectivityObserver(app)
+        maybeShowWhatsNew()
+    }
+
+    /**
+     * After an update, the first open of the new version says what changed. A fresh install
+     * records the version without a prompt: there is nothing to compare against, and a new
+     * student is already meeting the welcome screen.
+     */
+    private fun maybeShowWhatsNew() {
+        val running = BuildConfig.VERSION_NAME
+        val seen = runCatching { store.lastWhatsNewVersion }.getOrDefault("")
+        if (seen.isBlank() || seen == running) {
+            if (seen.isBlank()) runCatching { store.lastWhatsNewVersion = running }
+            return
+        }
+        val lines = runCatching {
+            ChangelogNotes.installed(getApplication(), running).firstOrNull()?.lines.orEmpty()
+        }.getOrDefault(emptyList())
+        if (lines.isEmpty()) {
+            runCatching { store.lastWhatsNewVersion = running }
+            return
+        }
+        _state.update { it.copy(showWhatsNewFor = running, whatsNewLines = lines) }
+    }
+
+    /** The student has read what changed, so it is not shown again for this version. */
+    fun dismissWhatsNew() {
+        runCatching { store.lastWhatsNewVersion = BuildConfig.VERSION_NAME }
+        _state.update { it.copy(showWhatsNewFor = "", whatsNewLines = emptyList()) }
     }
 
     private fun restorePendingUpdateState(): AppUpdateUiState {

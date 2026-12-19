@@ -396,6 +396,37 @@ class MainActivity : FragmentActivity() {
                                 )
                             }
 
+                            // The first open of a new version says what changed, once. It is a
+                            // prompt rather than a screen so nothing else has to move for it.
+                            if (state.showWhatsNewFor.isNotBlank() && state.whatsNewLines.isNotEmpty()) {
+                                AlertDialog(
+                                    onDismissRequest = { vm.dismissWhatsNew() },
+                                    title = {
+                                        Text("What's new in ${state.showWhatsNewFor}")
+                                    },
+                                    text = {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .verticalScroll(rememberScrollState()),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            state.whatsNewLines.forEach { line ->
+                                                Text(text = line)
+                                            }
+                                        }
+                                    },
+                                    confirmButton = {
+                                        Button(
+                                            onClick = { vm.dismissWhatsNew() },
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                        ) {
+                                            Text("Got it")
+                                        }
+                                    }
+                                )
+                            }
+
                             if (state.updateState.showDialog && state.updateState.available != null) {
                                 UpdateDialog(
                                     updateState = state.updateState,
