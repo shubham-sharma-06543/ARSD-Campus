@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.arsdportal.data.CrashLog
+import com.arsdportal.data.UpdateDiagnostics
 import com.arsdportal.data.LaunchTimes
 import com.arsdportal.ui.components.CompactActionRow
 import com.arsdportal.ui.components.SubtleDivider
@@ -58,6 +59,7 @@ fun DiagnosticsSection() {
     var showSteps by rememberSaveable { mutableStateOf(false) }
     var crashNote by rememberSaveable { mutableStateOf("") }
     var stepsNote by rememberSaveable { mutableStateOf("") }
+    var reportNote by rememberSaveable { mutableStateOf("") }
     // Reading the crash record touches files, so it happens off the main thread, once, when the
     // section opens rather than on every redraw.
     LaunchedEffect(Unit) {
@@ -176,6 +178,48 @@ fun DiagnosticsSection() {
         // live region. The node is always composed and only its text changes: a node that appears
         // for the first time is announced far less reliably than a text change.
         AnnouncementLine(crashNote)
+        // One button that puts everything worth sending into one message: the version, the phone,
+        // the last crash line and the recent update steps. The student chooses who gets it.
+        Spacer(Modifier.height(10.dp))
+        SubtleDivider()
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "Send a report",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "Copies one message with this app's version, your phone, the last crash and the recent update steps. Nothing is sent until you send it yourself.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(6.dp))
+        TextButton(
+            onClick = {
+                val message = UpdateDiagnostics.message(
+                    appVersion = com.arsdportal.BuildConfig.VERSION_NAME,
+                    versionCode = com.arsdportal.BuildConfig.VERSION_CODE,
+                    androidRelease = android.os.Build.VERSION.RELEASE.orEmpty(),
+                    androidApi = android.os.Build.VERSION.SDK_INT,
+                    phone = listOfNotNull(
+                        android.os.Build.MANUFACTURER,
+                        android.os.Build.MODEL
+                    ).joinToString(" ").trim(),
+                    steps = stepText,
+                    lastCrash = crashSummary
+                )
+                reportNote = if (copyDiagnostics(context, message)) {
+                    "Report copied. Paste it into a message to send it."
+                } else {
+                    "Could not copy the report on this phone."
+                }
+            },
+            modifier = Modifier.heightIn(min = 48.dp)
+        ) {
+            Text("Copy what happened")
+        }
+        AnnouncementLine(reportNote)
         if (!stepText.isNullOrBlank()) {
             Spacer(Modifier.height(8.dp))
             SubtleDivider()
