@@ -57,7 +57,6 @@ import com.arsdportal.ui.components.SearchBarField
 import com.arsdportal.ui.components.SectionHeader
 import com.arsdportal.ui.components.StatusBanner
 import com.arsdportal.ui.components.formatRelativeSyncTime
-import com.arsdportal.ui.theme.LocalSemanticColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -77,7 +76,6 @@ internal fun ExamsTab(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val sem = LocalSemanticColors.current
     val exams = state.exams
     val studentCourse = state.snapshot?.profile?.let { it.courseName.ifBlank { it.courseCode } }.orEmpty()
     var sheetFilter by rememberSaveable { mutableStateOf("") }
@@ -146,7 +144,7 @@ internal fun ExamsTab(
             byType.filter { it.label.contains(trimmed, ignoreCase = true) }
         }
         if (studentCourse.isBlank()) matched
-        else matched.sortedByDescending { ExamsRepository.scoreSheet(it.label, studentCourse) }
+        else matched.sortedByDescending { ExamsRepository.scoreSheet(it.label, studentCourse, it.url) }
     }
 
     fun openExamCalendar(entry: ExamEntry) {
@@ -401,24 +399,6 @@ internal fun ExamsTab(
                                 },
                                 onAddToCalendar = null
                             )
-                        }
-                    }
-
-                    if (exams.missing.isNotEmpty()) {
-                        item(key = "sec_missing") {
-                            CleanSurfaceCard(borderColor = sem.warning) {
-                                Text(
-                                    text = if (exams.skippedSheets.isNotEmpty()) "Some sheets could not be checked" else "Papers not matched",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = sem.warning
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = "No date has been published yet for: ${exams.missing.joinToString(", ")}. The college's own sheets are below.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
                         }
                     }
                 }

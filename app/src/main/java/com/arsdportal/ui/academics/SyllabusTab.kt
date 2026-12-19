@@ -68,8 +68,7 @@ internal fun SyllabusTab(
     val studentPaperNames = remember(snap) {
         if (snap == null) emptyList() else {
             (snap.papers.map { it.paperName } +
-                snap.attendance.map { it.paperName } +
-                snap.tentative.map { it.paperName })
+                snap.attendance.map { it.paperName })
                 .map { it.trim() }
                 .filter { it.isNotBlank() }
                 .distinct()

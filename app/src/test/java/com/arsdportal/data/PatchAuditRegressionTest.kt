@@ -216,4 +216,30 @@ class PatchAuditRegressionTest {
         assertEquals(1, parsed.sheets.size)
         assertTrue(parsed.sheets.single().fallbackRows.first().size <= 129)
     }
+
+    @Test
+    fun registeredPaperMapUsesOnlyPapersAndFacultyExcludingTentativeMarksAttendance() {
+        val snap = Snapshot(
+            profile = Profile(name = "Student", collegeRoll = "24/100", semester = "V"),
+            papers = listOf(
+                PaperDetail("2342013501", "Algorithms", "Core"),
+                PaperDetail("2342013501", "Algorithms Lab", "Practical")
+            ),
+            attendance = listOf(
+                PaperAttendance("2342099999", "Old Attendance Subject", "Theory", 10, 8, 10, 8, "Dr. B", emptyList())
+            ),
+            marks = listOf(
+                MarksRow("2342088888", "Old Marks Subject", "30", "25", "10", "8")
+            ),
+            tentative = listOf(
+                TentativeChoice("2346007777", "Next Sem Tentative SEC", "SEC", "1", "", "III", "6")
+            )
+        )
+        val mapped = ExamsRepository.registeredPaperMap(snap)
+        assertEquals(mapOf("2342013501" to "Algorithms"), mapped)
+        assertFalse(mapped.containsKey("2346007777"))
+        assertFalse(mapped.containsKey("2342088888"))
+        assertFalse(mapped.containsKey("2342099999"))
+        assertTrue(ExamsRepository.SHEET_CACHE_SCHEMA >= 5)
+    }
 }

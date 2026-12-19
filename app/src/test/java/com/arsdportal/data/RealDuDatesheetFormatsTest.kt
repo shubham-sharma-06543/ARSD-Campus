@@ -385,4 +385,30 @@ class RealDuDatesheetFormatsTest {
         val decoded = ExamsRepository.decode(ExamsRepository.encode(original))
         assertEquals(original.entries.single(), decoded?.entries?.single())
     }
+
+    @Test
+    fun slashSeparatedMultiSemesterRowMatchesListedSemestersOnly() {
+        val text = """
+            DATE OF EXAM: 15TH DECEMBER, 2026 (TUESDAY) | SESSION: EVENING | TIME: 02:30 PM TO 05:30 PM
+            15-12-2026 02:30 PM 1/3/5 2036000002 COMMUNICATION IN EVERYDAY LIFE
+        """.trimIndent()
+        val matchSem5 = ExamsRepository.parsePdfText(
+            text = text,
+            sheet = "Skill Enhancement Course",
+            sheetUrl = "https://misc.exam.du.ac.in/datesheetnd26/assets/NEP/sec.pdf",
+            targets = listOf("2036000002"),
+            hisSemester = "V",
+            expectedNames = mapOf("2036000002" to "COMMUNICATION IN EVERYDAY LIFE")
+        )
+        assertEquals(1, matchSem5.size)
+        val mismatchSem2 = ExamsRepository.parsePdfText(
+            text = text,
+            sheet = "Skill Enhancement Course",
+            sheetUrl = "https://misc.exam.du.ac.in/datesheetnd26/assets/NEP/sec.pdf",
+            targets = listOf("2036000002"),
+            hisSemester = "II",
+            expectedNames = mapOf("2036000002" to "COMMUNICATION IN EVERYDAY LIFE")
+        )
+        assertTrue(mismatchSem2.isEmpty())
+    }
 }

@@ -72,6 +72,22 @@ object ExamsRepository {
         }
     }
 
+    /**
+     * Collects only the papers listed under the portal's "Papers & Faculty" section so
+     * next-semester tentative selections, past marks, or lagged attendance rows never leak
+     * into exam date matching.
+     */
+    fun registeredPaperMap(snapshot: Snapshot): Map<String, String> {
+        val papers = LinkedHashMap<String, String>()
+        snapshot.papers.forEach { p ->
+            val code = p.paperCode.trim()
+            if (code.isNotBlank() && !papers.containsKey(code)) {
+                papers[code] = p.paperName.trim()
+            }
+        }
+        return papers
+    }
+
     suspend fun read(
         course: String,
         papers: Map<String, String>,
@@ -117,8 +133,10 @@ object ExamsRepository {
             )
         }
 
-        val scanList = if (candidates.isNotEmpty()) candidates else {
-            browsableSheets.take(4).map { SheetCandidate(it.label, it.url, 10) }
+        val scanList = when {
+            candidates.isEmpty() -> browsableSheets.take(4).map { SheetCandidate(it.label, it.url, 10) }
+            targets.isEmpty() -> candidates.take(4)
+            else -> candidates
         }
 
         val found = LinkedHashMap<String, ExamEntry>()
@@ -197,12 +215,12 @@ object ExamsRepository {
         val problem = when {
             entries.isNotEmpty() -> ""
             targets.isEmpty() && catalog.isNotEmpty() ->
-                "No paper codes found on your portal yet — search the extracted schedule below."
+                "No paper codes found in Papers & Faculty yet — search the extracted schedule below."
             targets.isEmpty() ->
-                "No paper codes found on your portal yet — browse official date sheets below."
+                "No paper codes found in Papers & Faculty yet — browse official date sheets below."
             read.isEmpty() -> "Date sheet PDFs could not be downloaded or read right now."
             skipped.isNotEmpty() -> "Some date sheet PDFs could not be read; search or open sheets below."
-            else -> "Your paper codes were not found in the scanned sheets; try searching below."
+            else -> "No written exam dates found for your current Papers & Faculty list."
         }
 
         val finalFoundCodes = found.values.mapTo(HashSet()) { it.code }
@@ -233,7 +251,7 @@ object ExamsRepository {
                     if (!lower.startsWith("https://")) return@mapNotNull null
                     if (!lower.contains("datesheet")) return@mapNotNull null
                     if (lower.contains(".pdf") || lower.contains(".html") || lower.contains(".php") || lower.contains("spc")) return@mapNotNull null
-                    val isPgLink = lower.contains("/pg")
+                    val isPgLink = lower.contains("/pg") || lower.contains("_pg")
                     if (isPgLink != wantPg) return@mapNotNull null
                     val score = indexSessionScore(lower)
                     resolved to score
@@ -1027,19 +1045,27 @@ object ExamsRepository {
     private fun resolveRowSemester(
         lines: List<String>,
         lineIdx: Int,
-        codeMatch: MatchResult
+        codeMatch: MatchResult,
+        preferredSemester: String = ""
     ): String {
         val line = lines[lineIdx]
         val beforeCode = line.substring(0, codeMatch.range.first)
-        val direct = Regex("(?:^|\\s)(\\d{1,2})\\s*$").find(beforeCode)?.groupValues?.get(1)
-        if (!direct.isNullOrEmpty()) return direct
+        fun extractSemFromPrefix(prefix: String): String? {
+            Regex("(?:^|\\s)([1-8](?:\\s*[/,&]\\s*[1-8])+)\\s*$").find(prefix)?.groupValues?.get(1)?.let { multi ->
+                val parts = multi.split('/', ',', '&').map { it.trim() }.filter { it.isNotEmpty() }
+                if (preferredSemester.isNotBlank() && preferredSemester in parts) return preferredSemester
+                return parts.firstOrNull()
+            }
+            return Regex("(?:^|\\s)([1-8])\\s*$").find(prefix)?.groupValues?.get(1)
+        }
+        extractSemFromPrefix(beforeCode)?.let { return it }
         // Dual-code on same line: "5 2036000002 / 2036001002"
         if (beforeCode.trimEnd().endsWith("/")) {
             val beforeSlash = beforeCode.substringBeforeLast('/')
             val priorCode = codeRe.findAll(beforeSlash).lastOrNull()
             if (priorCode != null) {
                 val beforePrior = beforeSlash.substring(0, priorCode.range.first)
-                Regex("(?:^|\\s)(\\d{1,2})\\s*$").find(beforePrior)?.groupValues?.get(1)?.let { return it }
+                extractSemFromPrefix(beforePrior)?.let { return it }
             }
         }
         // Dual-code wrapped across lines (e.g. SEC/VAC "code1 /" -> "1" -> "2026 AM code2").
@@ -1159,8 +1185,8 @@ object ExamsRepository {
                     ?: continue
                 if (out.any { it.code == code && it.dateText == date }) continue
 
-                val rowSemester = resolveRowSemester(lines, lineIdx, codeMatch)
                 val normalizedHisSem = arabicSemester(hisSemester)
+                val rowSemester = resolveRowSemester(lines, lineIdx, codeMatch, normalizedHisSem.trimStart('0'))
                 if (normalizedHisSem.isBlank() || rowSemester.isBlank()) continue
                 if (rowSemester.trimStart('0') != normalizedHisSem.trimStart('0')) continue
 
@@ -1300,7 +1326,7 @@ object ExamsRepository {
     internal fun cleanPaperCodeDigits(raw: String): String {
         val beforeFrag = raw.trim().substringBefore('#').trim()
         if (beforeFrag.isEmpty() || beforeFrag.contains(':')) return ""
-        val compacted = beforeFrag.replace("-", "").replace(" ", "")
+        val compacted = beforeFrag.replace("-", "").replace(" ", "").replace("\u00A0", "")
         return if (compacted.all { it.isDigit() }) compacted else ""
     }
 
@@ -1356,7 +1382,7 @@ object ExamsRepository {
      * as another semester's row, and showing it after an update is how a paper moved to the wrong
      * date on his phone.
      */
-    internal const val SHEET_CACHE_SCHEMA = 4
+    internal const val SHEET_CACHE_SCHEMA = 5
 
     fun encode(r: ExamResult): String {
         val o = JSONObject()

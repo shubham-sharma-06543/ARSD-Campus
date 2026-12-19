@@ -2045,27 +2045,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadExams(force: Boolean = false) {
         val snap = _state.value.snapshot ?: return
+        val papers = ExamsRepository.registeredPaperMap(snap)
+        val allowedCodes = papers.keys.mapNotNull {
+            ExamsRepository.cleanPaperCodeDigits(it).takeIf { d -> d.length in 8..10 }
+        }.toSet()
         val cached = _state.value.exams
+        val cacheMatchesPapersOnly = cached != null && cached.entries.all {
+            ExamsRepository.cleanPaperCodeDigits(it.code) in allowedCodes
+        }
         val age = if (cached != null) System.currentTimeMillis() - cached.fetchedAt else Long.MAX_VALUE
-        val fresh = !force && cached != null && cached.problem.isBlank() && cached.entries.isNotEmpty() &&
+        val fresh = !force && cached != null && cacheMatchesPapersOnly &&
+            cached.problem.isBlank() && cached.entries.isNotEmpty() &&
             age in 0 until ExamsRepository.CACHE_TTL_MILLIS
         if (force) examJob?.cancel()
         else if (fresh || examJob?.isActive == true) return
-
-        val papers = LinkedHashMap<String, String>()
-        snap.papers.forEach { if (it.paperCode.isNotBlank()) papers[it.paperCode.trim()] = it.paperName }
-        snap.marks.forEach {
-            val code = it.paperCode.trim()
-            if (code.isNotBlank() && !papers.containsKey(code)) papers[code] = it.paperName
-        }
-        snap.attendance.forEach {
-            val code = it.paperCode.trim()
-            if (code.isNotBlank() && !papers.containsKey(code)) papers[code] = it.paperName
-        }
-        snap.tentative.forEach {
-            val code = it.paperCode.trim()
-            if (code.isNotBlank() && !papers.containsKey(code)) papers[code] = it.paperName
-        }
 
         val epoch = accountEpoch.get()
         lateinit var launched: Job
